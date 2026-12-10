@@ -1,0 +1,85 @@
+# @id: jaycloud_crate_config
+# @do: declare_jaycloud_crate
+# @layer: 7
+# @human: Crate jaycloud — service de sauvegarde cloud souverain (héritier MiyuCloud + snapshots + restore + WebDAV).
+
+[package]
+name = "jaycloud"
+version.workspace = true
+edition.workspace = true
+authors.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+documentation.workspace = true
+keywords.workspace = true
+categories.workspace = true
+description = "JayCloud — service de sauvegarde cloud souverain du COG : backup chiffré, snapshots complets + incrémentaux, restore sélectif, liens publics signés, exposition WebDAV (RFC 4918) pour outils tiers (rclone, restic, Duplicati)."
+
+[[bin]]
+name = "jaycloud"
+path = "src/main.rs"
+
+[lib]
+name = "jaycloud"
+path = "src/lib.rs"
+
+[dependencies]
+# Stack workspace
+serde       = { version = "1", features = ["derive"] }
+serde_json  = "1"
+tokio       = { version = "1", features = ["rt-multi-thread", "macros", "fs", "io-util", "sync", "time"] }
+async-trait = "0.1"
+thiserror   = "2"
+tracing     = "0.1"
+chrono      = { version = "0.4", features = ["serde"] }
+uuid        = { version = "1", features = ["v4"] }
+hex         = "0.4"
+
+# Crypto + intégrité (PR-2)
+sha2             = "0.10"
+chacha20poly1305 = "0.10"
+hkdf             = "0.12"
+rand             = "0.8"
+subtle           = "2"      # comparaisons constant-time
+hmac             = "0.12"   # HMAC-SHA256 RFC 2104 (checksum token_kit, O-21)
+base32           = "0.5"    # format app-passwords
+zstd             = "0.13"   # compression CAS
+
+# KindMother — pas d'API derive_key dédiée ; on l'utilise comme storage SQL
+# délégué (cf. miyucloud) et on dérive nos clés via HKDF par-dessus.
+kindmother-client = { path = "../kindmother-client" }
+
+# Argon2 pour password_hash des liens partagés (PR-3.b).
+argon2 = "0.5"
+
+# WebDAV (PR-4) — dav-server 0.11 (Apache-2.0) avec sa fondation RFC 4918.
+dav-server = "0.11"
+bytes      = "1"
+futures    = "0.3"
+
+# Note : axum / dav-server / askama / tower-sessions arrivent en PR-3 / PR-4 / PR-5.
+
+[dev-dependencies]
+tokio    = { version = "1", features = ["macros", "rt", "rt-multi-thread"] }
+tempfile = "3"
+
+[lints.rust]
+unsafe_code = "forbid"
+missing_docs = "warn"
+
+[lints.clippy]
+all = { level = "warn", priority = -1 }
+pedantic = { level = "warn", priority = -1 }
+doc_markdown = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+must_use_candidate = "allow"
+return_self_not_must_use = "allow"
+module_name_repetitions = "allow"
+too_many_lines = "allow"
+wildcard_imports = "allow"
+unused_self = "allow"
+needless_pass_by_value = "allow"
+similar_names = "allow"
+items_after_statements = "allow"

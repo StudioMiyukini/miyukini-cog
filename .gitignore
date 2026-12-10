@@ -1,0 +1,123 @@
+# secret files
+hostinger_VPS.md
+hostinger_private_key.md
+hostinger_private_key.txt
+cle_ssh_hostinger.txt
+
+# Release builds (local distribution)
+release/
+# Rust build artifacts
+target/
+Cargo.lock
+
+# Public Distribution
+public-dist /
+
+#Catakana_Orga
+catakana_orga
+
+# Claude
+.claude
+
+# Git Token
+.git-token 
+# Contient le token GitHub pour le dépôt miyukini-core-system-public
+
+# Catakana
+.Catakana
+
+# Dependencies
+node_modules
+.pnp
+.pnp.js
+
+# egui supprimé — UI stack = Dioxus (apps/central)
+# deps/egui
+
+# Build
+.next
+out
+build
+dist
+
+# Debug
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# Local env files
+.env
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+docs\framework\inspiration\catakana_orga
+catakana_orga
+
+# IDE
+.idea
+.vscode
+*.swp
+*.swo
+
+# OS
+.DS_Store
+Thumbs.db
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# Misc
+.vercel
+.turbo
+
+# Secrets
+.github-token
+supabase-catakana.env
+
+# MIP — Secrets (auth GitHub, VPS, API, etc.)
+.mip/secrets/*
+!.mip/secrets/README.md
+
+# JayKoa — base fille SQLite (KindMother)
+jaykoa.db
+jaykoa.db-journal
+
+# Miyukini Central — auth profils COG (SQLite)
+miyukini_cog.db
+miyukini_cog.db-journal
+
+# Forum phpBB-COG (clone séparé : https://github.com/StudioMiyukini/phpbb-COG)
+forum/models/
+
+# Central Mobile — APK builds (trop gros pour GitHub)
+*.apk
+central-mobile-debug.apk
+central-mobile-release.apk
+
+# JayClub — DB persistance
+jayclub.db
+jayclub.db-journal
+
+# Jay Bureau — DB
+jaybureau.db
+jaybureau.db-journal
+.git_token.md
+
+# Secrets / signature (audit sécurité 2026-10-23)
+*.keystore
+*.jks
+Origin_VPS_SSH_and_IP
+.git_token.md
+
+# Journaux des hooks de revue (outillage local)
+receipts/
+review-receipts/
+
+# Couverture (cargo-llvm-cov)
+*.profraw
+__pycache__/
+
+# Rushs et rendus de la vidéo de présentation (476 Mo) — seuls les fichiers web vont dans apps/origin/assets
+brag-output/

@@ -1,0 +1,547 @@
+{
+  "central": [
+    "central.components",
+    "central.services"
+  ],
+  "central.components": [
+    "central.components.calendar",
+    "central.components.service_sidebar"
+  ],
+  "central.components.calendar": [
+    "central.components.calendar.agenda_list",
+    "central.components.calendar.day_view",
+    "central.components.calendar.event_slot",
+    "central.components.calendar.mini_calendar",
+    "central.components.calendar.month_view",
+    "central.components.calendar.types",
+    "central.components.calendar.week_view"
+  ],
+  "cog": [
+    "cog.adminApp",
+    "cog.adminTheme",
+    "cog.cloudAuth",
+    "cog.cloudAuthSession",
+    "cog.cloudBootstrap",
+    "cog.cloudContextMenus",
+    "cog.cloudCsrf",
+    "cog.cloudFavorites",
+    "cog.cloudFileOps",
+    "cog.cloudFileSharing",
+    "cog.cloudFilesView",
+    "cog.cloudFormatters",
+    "cog.cloudI18n",
+    "cog.cloudIcons",
+    "cog.cloudInlineViewer",
+    "cog.cloudLanguageSelector",
+    "cog.cloudMain",
+    "cog.cloudModal",
+    "cog.cloudMultiSelect",
+    "cog.cloudNavigation",
+    "cog.cloudNotifications",
+    "cog.cloudPhotos",
+    "cog.cloudPhotosLightbox",
+    "cog.cloudPwa",
+    "cog.cloudRecent",
+    "cog.cloudSearch",
+    "cog.cloudSearchView",
+    "cog.cloudServiceWorker",
+    "cog.cloudState",
+    "cog.cloudSwRegister",
+    "cog.cloudThemeInit",
+    "cog.cloudTrashView",
+    "cog.cloudUi",
+    "cog.cloudUiFileTypes",
+    "cog.cloudUiNotifications",
+    "cog.cloudUserMenu",
+    "cog.cloudViewAdmin",
+    "cog.cloudViewDeviceVerify",
+    "cog.cloudViewMobile",
+    "cog.cloudViewNcError",
+    "cog.cloudViewNcLogin",
+    "cog.cloudViewNcSuccess",
+    "cog.cloudViewProfile",
+    "cog.cloudViewShared",
+    "cog.cloudWopiEditor",
+    "cog.compAnimatedCard",
+    "cog.compCard",
+    "cog.compFeatureList",
+    "cog.compLayout",
+    "cog.compMiouMascot",
+    "cog.compPyramidDiagram",
+    "cog.compTimeline",
+    "cog.dataCores",
+    "cog.dataGlossary",
+    "cog.dataPyramid",
+    "cog.dataRoadmap",
+    "cog.dataServices",
+    "cog.dataServicesDetailed",
+    "cog.docsComponent",
+    "cog.docsDoc",
+    "cog.docsList",
+    "cog.pageAbout",
+    "cog.pageArchitecture",
+    "cog.pageCoreDetail",
+    "cog.pageCores",
+    "cog.pageDocs",
+    "cog.pageHome",
+    "cog.pageMockCog",
+    "cog.pageOnboarding",
+    "cog.pageRoadmap",
+    "cog.pageServiceDetail",
+    "cog.pageServices",
+    "cog.siteApp"
+  ],
+  "cog.cloudAuth": [
+    "cog.cloudAuth.buildLanguageCard",
+    "cog.cloudAuth.checkFirstRun",
+    "cog.cloudAuth.checkSystemStatus",
+    "cog.cloudAuth.configureOidcLoginUI",
+    "cog.cloudAuth.detectBrowserLanguage",
+    "cog.cloudAuth.fetchUserData",
+    "cog.cloudAuth.initLanguageSelector",
+    "cog.cloudAuth.initLoginElements",
+    "cog.cloudAuth.isFirstRun",
+    "cog.cloudAuth.login",
+    "cog.cloudAuth.logout",
+    "cog.cloudAuth.redirectToMainApp",
+    "cog.cloudAuth.refreshAuthToken",
+    "cog.cloudAuth.register",
+    "cog.cloudAuth.showInitialPanel",
+    "cog.cloudAuth.updateLanguagePanelTexts"
+  ],
+  "cog.cloudAuthSession": [
+    "cog.cloudAuthSession.checkAuthentication",
+    "cog.cloudAuthSession.refreshUserData",
+    "cog.cloudAuthSession.resolveHomeFolder"
+  ],
+  "cog.cloudCsrf": [
+    "cog.cloudCsrf.getCsrfHeaders",
+    "cog.cloudCsrf.getCsrfToken"
+  ],
+  "cog.cloudFileOps": [
+    "cog.cloudFileOps.getAuthHeaders"
+  ],
+  "cog.cloudFilesView": [
+    "cog.cloudFilesView.loadFiles"
+  ],
+  "cog.cloudFormatters": [
+    "cog.cloudFormatters.escapeHtml",
+    "cog.cloudFormatters.formatDateShort",
+    "cog.cloudFormatters.formatDateTime",
+    "cog.cloudFormatters.formatFileSize",
+    "cog.cloudFormatters.formatQuotaSize",
+    "cog.cloudFormatters.isTextViewable"
+  ],
+  "cog.cloudI18n": [
+    "cog.cloudI18n.getCurrentLocale",
+    "cog.cloudI18n.getNestedValue",
+    "cog.cloudI18n.getSupportedLocales",
+    "cog.cloudI18n.initI18n",
+    "cog.cloudI18n.interpolate",
+    "cog.cloudI18n.loadTranslations",
+    "cog.cloudI18n.safeT",
+    "cog.cloudI18n.setLocale",
+    "cog.cloudI18n.t",
+    "cog.cloudI18n.translateElement",
+    "cog.cloudI18n.translatePage"
+  ],
+  "cog.cloudIcons": [
+    "cog.cloudIcons.oxiIcon",
+    "cog.cloudIcons.replaceIconsInElement"
+  ],
+  "cog.cloudLanguageSelector": [
+    "cog.cloudLanguageSelector.closeDropdown",
+    "cog.cloudLanguageSelector.createLanguageSelector",
+    "cog.cloudLanguageSelector.getAvailableLanguages",
+    "cog.cloudLanguageSelector.openDropdown",
+    "cog.cloudLanguageSelector.selectLanguage",
+    "cog.cloudLanguageSelector.toggleDropdown",
+    "cog.cloudLanguageSelector.updateHtmlAttributes",
+    "cog.cloudLanguageSelector.updateSelectedLanguage"
+  ],
+  "cog.cloudMain": [
+    "cog.cloudMain.cacheElements",
+    "cog.cloudMain.initApp",
+    "cog.cloudMain.setActionsBarMode",
+    "cog.cloudMain.setupActionsBarDelegation",
+    "cog.cloudMain.setupEventListeners",
+    "cog.cloudMain.setupUploadDropdown",
+    "cog.cloudMain.updateStorageUsageDisplay"
+  ],
+  "cog.cloudNavigation": [
+    "cog.cloudNavigation.getSectionFromNavItem",
+    "cog.cloudNavigation.hideFileContainers",
+    "cog.cloudNavigation.initSidebarToggle",
+    "cog.cloudNavigation.setCurrentSection",
+    "cog.cloudNavigation.switchToFavoritesView",
+    "cog.cloudNavigation.switchToFilesView",
+    "cog.cloudNavigation.switchToPhotosView",
+    "cog.cloudNavigation.switchToRecentFilesView",
+    "cog.cloudNavigation.switchToSharedView",
+    "cog.cloudNavigation.syncViewContainers"
+  ],
+  "cog.cloudPwa": [
+    "cog.cloudPwa.uploadPhotosDirectly"
+  ],
+  "cog.cloudSearchView": [
+    "cog.cloudSearchView.performSearch"
+  ],
+  "cog.cloudTrashView": [
+    "cog.cloudTrashView.addTrashItemToView",
+    "cog.cloudTrashView.loadTrashItems"
+  ],
+  "cog.cloudUi": [
+    "cog.cloudUi.initRubberBandSelection",
+    "cog.cloudUi.showConfirmDialog",
+    "cog.cloudUi.showContextMenuAtElement",
+    "cog.cloudUi.toggleCardSelection"
+  ],
+  "cog.cloudUserMenu": [
+    "cog.cloudUserMenu.fetchAppVersion",
+    "cog.cloudUserMenu.logout",
+    "cog.cloudUserMenu.setupUserMenu",
+    "cog.cloudUserMenu.showUserProfileModal",
+    "cog.cloudUserMenu.updateUserMenuData"
+  ],
+  "cog.cloudViewAdmin": [
+    "cog.cloudViewAdmin.deleteUser",
+    "cog.cloudViewAdmin.init",
+    "cog.cloudViewAdmin.loadDashboard",
+    "cog.cloudViewAdmin.loadUsers",
+    "cog.cloudViewAdmin.openCreateUserModal",
+    "cog.cloudViewAdmin.openQuotaModal",
+    "cog.cloudViewAdmin.openResetPasswordModal",
+    "cog.cloudViewAdmin.saveOidcSettings",
+    "cog.cloudViewAdmin.saveQuota",
+    "cog.cloudViewAdmin.showAccessDenied",
+    "cog.cloudViewAdmin.showConfirm",
+    "cog.cloudViewAdmin.showOidcStatus",
+    "cog.cloudViewAdmin.submitCreateUser",
+    "cog.cloudViewAdmin.submitResetPassword",
+    "cog.cloudViewAdmin.switchTab",
+    "cog.cloudViewAdmin.t",
+    "cog.cloudViewAdmin.testConnection",
+    "cog.cloudViewAdmin.toggleActive",
+    "cog.cloudViewAdmin.toggleRegistration",
+    "cog.cloudViewAdmin.toggleRole"
+  ],
+  "cog.cloudViewMobile": [
+    "cog.cloudViewMobile.fetchExistingFileNames",
+    "cog.cloudViewMobile.scanDirectory",
+    "cog.cloudViewMobile.showModal",
+    "cog.cloudViewMobile.startBatchUpload",
+    "cog.cloudViewMobile.startQueueProcessing",
+    "cog.cloudViewMobile.streamSyncFromDirectory",
+    "cog.cloudViewMobile.syncWithCloudComparison",
+    "cog.cloudViewMobile.updateProgress",
+    "cog.cloudViewMobile.uploadFile"
+  ],
+  "cog.cloudViewProfile": [
+    "cog.cloudViewProfile.changePassword",
+    "cog.cloudViewProfile.createAppPassword",
+    "cog.cloudViewProfile.init",
+    "cog.cloudViewProfile.linkMiyuDevice",
+    "cog.cloudViewProfile.linkMiyuIdentity",
+    "cog.cloudViewProfile.loadAppPasswords",
+    "cog.cloudViewProfile.loadMiyuDevices",
+    "cog.cloudViewProfile.loadMiyuIdentities",
+    "cog.cloudViewProfile.removeMiyuDevice",
+    "cog.cloudViewProfile.revokeAppPassword",
+    "cog.cloudViewProfile.t",
+    "cog.cloudViewProfile.unlinkMiyuIdentity"
+  ],
+  "origin": [
+    "origin.relay",
+    "origin.tracker"
+  ],
+  "origin.relay": [
+    "origin.relay.identites",
+    "origin.relay.permis_registry"
+  ],
+  "origin.tracker": [
+    "origin.tracker.authentification",
+    "origin.tracker.visit_tracker"
+  ],
+  "service": [
+    "service.alicia",
+    "service.jaycloud",
+    "service.jaycontact",
+    "service.jaydocs",
+    "service.jaykoa",
+    "service.jaykonta",
+    "service.jaymail",
+    "service.jaymessage",
+    "service.jaymeteo",
+    "service.jayrdv",
+    "service.jaysheets",
+    "service.jayslides",
+    "service.media"
+  ],
+  "service.alicia": [
+    "service.alicia.api",
+    "service.alicia.capabilities_runtime",
+    "service.alicia.command",
+    "service.alicia.config",
+    "service.alicia.cores_gate",
+    "service.alicia.dispatcher",
+    "service.alicia.errors",
+    "service.alicia.intent",
+    "service.alicia.memory",
+    "service.alicia.nlu-bridge",
+    "service.alicia.nlu-fallback",
+    "service.alicia.nlu-local",
+    "service.alicia.orchestrator",
+    "service.alicia.rest-api",
+    "service.alicia.service",
+    "service.alicia.skills",
+    "service.alicia.snapshot"
+  ],
+  "service.alicia.api": [
+    "service.alicia.api.admin",
+    "service.alicia.api.auth",
+    "service.alicia.api.config",
+    "service.alicia.api.dto",
+    "service.alicia.api.errors",
+    "service.alicia.api.handlers",
+    "service.alicia.api.router",
+    "service.alicia.api.security",
+    "service.alicia.api.server"
+  ],
+  "service.alicia.api.handlers": [
+    "service.alicia.api.handlers.capabilities",
+    "service.alicia.api.handlers.devices",
+    "service.alicia.api.handlers.health",
+    "service.alicia.api.handlers.history",
+    "service.alicia.api.handlers.rooms",
+    "service.alicia.api.handlers.state"
+  ],
+  "service.alicia.cores_gate": [
+    "service.alicia.cores_gate.lib"
+  ],
+  "service.alicia.dispatcher": [
+    "service.alicia.dispatcher.chemin_politiques",
+    "service.alicia.dispatcher.core_gate",
+    "service.alicia.dispatcher.dispatcher",
+    "service.alicia.dispatcher.enrichisseur_intention",
+    "service.alicia.dispatcher.errors",
+    "service.alicia.dispatcher.intention_alicia",
+    "service.alicia.dispatcher.lib",
+    "service.alicia.dispatcher.service_client",
+    "service.alicia.dispatcher.strongfather_core_gate"
+  ],
+  "service.alicia.dispatcher.tests": [
+    "service.alicia.dispatcher.tests.strongfather_gate"
+  ],
+  "service.alicia.memory": [
+    "service.alicia.memory.copie_heritee",
+    "service.alicia.memory.entrepot",
+    "service.alicia.memory.errors",
+    "service.alicia.memory.heritage",
+    "service.alicia.memory.kindmother",
+    "service.alicia.memory.learning",
+    "service.alicia.memory.lib",
+    "service.alicia.memory.prompt",
+    "service.alicia.memory.recherche",
+    "service.alicia.memory.schema",
+    "service.alicia.memory.store",
+    "service.alicia.memory.types",
+    "service.alicia.memory.vif"
+  ],
+  "service.alicia.memory.bin": [
+    "service.alicia.memory.bin.import"
+  ],
+  "service.alicia.memory.tests": [
+    "service.alicia.memory.tests.fact_versions",
+    "service.alicia.memory.tests.kindmother"
+  ],
+  "service.alicia.orchestrator": [
+    "service.alicia.orchestrator.admin"
+  ],
+  "service.alicia.skills": [
+    "service.alicia.skills.capability",
+    "service.alicia.skills.discovery",
+    "service.alicia.skills.errors",
+    "service.alicia.skills.lib",
+    "service.alicia.skills.manifest",
+    "service.alicia.skills.policy",
+    "service.alicia.skills.registry",
+    "service.alicia.skills.tooling",
+    "service.alicia.skills.watcher"
+  ],
+  "service.alicia.tests": [
+    "service.alicia.tests.strongfather_runtime"
+  ],
+  "service.jaycloud": [
+    "service.jaycloud.alicia_client"
+  ],
+  "service.jaycontact": [
+    "service.jaycontact.alicia_client"
+  ],
+  "service.jaydocs": [
+    "service.jaydocs.alicia_client"
+  ],
+  "service.jaykoa": [
+    "service.jaykoa.alicia_client"
+  ],
+  "service.jaykonta": [
+    "service.jaykonta.alicia_client"
+  ],
+  "service.jaymail": [
+    "service.jaymail.alicia_client"
+  ],
+  "service.jaymessage": [
+    "service.jaymessage.alicia_client"
+  ],
+  "service.jaymeteo": [
+    "service.jaymeteo.alicia_client"
+  ],
+  "service.jayrdv": [
+    "service.jayrdv.alicia_client"
+  ],
+  "service.jaysheets": [
+    "service.jaysheets.alicia_client"
+  ],
+  "service.jayslides": [
+    "service.jayslides.alicia_client"
+  ],
+  "service.media": [
+    "service.media.jaymanga"
+  ],
+  "toolkit": [
+    "toolkit.accounting",
+    "toolkit.alicia",
+    "toolkit.calc",
+    "toolkit.communication",
+    "toolkit.content",
+    "toolkit.data",
+    "toolkit.discovery",
+    "toolkit.export",
+    "toolkit.hr",
+    "toolkit.identity",
+    "toolkit.jobs",
+    "toolkit.locale",
+    "toolkit.moderation",
+    "toolkit.narrative",
+    "toolkit.pos",
+    "toolkit.security",
+    "toolkit.social",
+    "toolkit.text",
+    "toolkit.validate"
+  ],
+  "toolkit.accounting": [
+    "toolkit.accounting.miyucomptareports",
+    "toolkit.accounting.miyudeclarations"
+  ],
+  "toolkit.alicia": [
+    "toolkit.alicia.automations",
+    "toolkit.alicia.capture",
+    "toolkit.alicia.devices",
+    "toolkit.alicia.http",
+    "toolkit.alicia.mqtt",
+    "toolkit.alicia.wakeword"
+  ],
+  "toolkit.alicia.automations": [
+    "toolkit.alicia.automations.admin",
+    "toolkit.alicia.automations.dispatcher",
+    "toolkit.alicia.automations.engine",
+    "toolkit.alicia.automations.errors",
+    "toolkit.alicia.automations.evaluator",
+    "toolkit.alicia.automations.executor",
+    "toolkit.alicia.automations.parser",
+    "toolkit.alicia.automations.types"
+  ],
+  "toolkit.alicia.devices": [
+    "toolkit.alicia.devices.admin",
+    "toolkit.alicia.devices.command",
+    "toolkit.alicia.devices.errors",
+    "toolkit.alicia.devices.registry",
+    "toolkit.alicia.devices.types"
+  ],
+  "toolkit.alicia.http": [
+    "toolkit.alicia.http.adapters",
+    "toolkit.alicia.http.admin",
+    "toolkit.alicia.http.client",
+    "toolkit.alicia.http.errors"
+  ],
+  "toolkit.alicia.http.adapters": [
+    "toolkit.alicia.http.adapters.generic",
+    "toolkit.alicia.http.adapters.shelly"
+  ],
+  "toolkit.alicia.mqtt": [
+    "toolkit.alicia.mqtt.admin",
+    "toolkit.alicia.mqtt.client",
+    "toolkit.alicia.mqtt.config",
+    "toolkit.alicia.mqtt.errors",
+    "toolkit.alicia.mqtt.message",
+    "toolkit.alicia.mqtt.topics",
+    "toolkit.alicia.mqtt.zigbee2mqtt"
+  ],
+  "toolkit.alicia.wakeword": [
+    "toolkit.alicia.wakeword.admin_cell",
+    "toolkit.alicia.wakeword.context",
+    "toolkit.alicia.wakeword.detector",
+    "toolkit.alicia.wakeword.errors",
+    "toolkit.alicia.wakeword.models"
+  ],
+  "toolkit.calc": [
+    "toolkit.calc.miyucalc"
+  ],
+  "toolkit.communication": [
+    "toolkit.communication.miyucontacts"
+  ],
+  "toolkit.content": [
+    "toolkit.content.miyubookmarks",
+    "toolkit.content.miyufeeds"
+  ],
+  "toolkit.data": [
+    "toolkit.data.miyusql"
+  ],
+  "toolkit.discovery": [
+    "toolkit.discovery.miyudiscovery"
+  ],
+  "toolkit.export": [
+    "toolkit.export.miyuexport"
+  ],
+  "toolkit.hr": [
+    "toolkit.hr.miyuhr"
+  ],
+  "toolkit.identity": [
+    "toolkit.identity.miyuprofile"
+  ],
+  "toolkit.jobs": [
+    "toolkit.jobs.miyujobs"
+  ],
+  "toolkit.locale": [
+    "toolkit.locale.miyulocale"
+  ],
+  "toolkit.moderation": [
+    "toolkit.moderation.miyumoderationforum"
+  ],
+  "toolkit.narrative": [
+    "toolkit.narrative.miyustory"
+  ],
+  "toolkit.pos": [
+    "toolkit.pos.miyuposanalytics",
+    "toolkit.pos.miyuposinventory",
+    "toolkit.pos.miyuposkitchen",
+    "toolkit.pos.miyuposloyalty",
+    "toolkit.pos.miyupospayment",
+    "toolkit.pos.miyupossales"
+  ],
+  "toolkit.security": [
+    "toolkit.security.miyuantispam"
+  ],
+  "toolkit.social": [
+    "toolkit.social.miyupolls",
+    "toolkit.social.miyusocialfeed",
+    "toolkit.social.miyusocialmessaging",
+    "toolkit.social.miyusocialmoderation",
+    "toolkit.social.miyusocialprofile"
+  ],
+  "toolkit.text": [
+    "toolkit.text.miyutext"
+  ],
+  "toolkit.validate": [
+    "toolkit.validate.miyuvalidate"
+  ]
+}

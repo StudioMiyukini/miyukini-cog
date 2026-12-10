@@ -1,0 +1,34 @@
+# MiyuCloud derrière Caddy (TLS ACME). Amont : 127.0.0.1:8086, comme l'unité
+# miyucloud.service et deploy/cog-vm/installer.sh. Domaine et courriel = exemples.
+
+{
+    email admin@example.com
+}
+
+miyucloud.example.com {
+    encode zstd gzip
+
+    @health path /health
+    handle @health {
+        reverse_proxy 127.0.0.1:8086
+    }
+
+    reverse_proxy 127.0.0.1:8086
+
+    header {
+        Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+        X-Content-Type-Options "nosniff"
+        Referrer-Policy "strict-origin-when-cross-origin"
+        Permissions-Policy "camera=(), microphone=(), geolocation=()"
+        -Server
+    }
+
+    tls {
+        issuer acme
+    }
+
+    log {
+        output file /var/log/caddy/miyucloud-access.log
+        format json
+    }
+}
