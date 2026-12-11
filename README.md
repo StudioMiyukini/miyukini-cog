@@ -177,7 +177,7 @@ stateDiagram-v2
 
 ## Un projet piloté par IA
 
-Miyukini COG est conçu en **Vibe Coding** : l'auteur définit l'intention, la vision et les contraintes ; des agents IA génèrent, implémentent et revoient, sous supervision humaine. Pour tenir la cohérence à cette échelle :
+Miyukini COG est conçu en **par orchestration ia** : l'auteur définit l'intention, la vision et les contraintes ; des agents IA génèrent, implémentent et revoient, sous supervision humaine. Pour tenir la cohérence à cette échelle :
 
 | Protocole | Rôle |
 |---|---|
