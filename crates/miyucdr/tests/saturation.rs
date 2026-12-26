@@ -75,5 +75,6 @@ fn fils_abandonnes_comptes_puis_saturation() {
         .write_to(&mut Cursor::new(&mut petite), ImageFormat::Png)
         .unwrap();
     assert!(desarmer("image/png", &petite, &Limites::default()).is_ok());
-    assert_eq!(decodages_en_cours(), 0);
+    // Le jeton est rendu à la fin du fil, donc juste après l'envoi du résultat.
+    attendre_vide();
 }
