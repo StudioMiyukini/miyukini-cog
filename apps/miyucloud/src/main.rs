@@ -68,6 +68,8 @@ use interfaces::{create_api_routes, create_public_api_routes, web::create_web_ro
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {
+    installer_fournisseur_tls();
+
     // Load .env file if present (for local development)
     dotenvy::dotenv().ok();
 
@@ -646,4 +648,21 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     tracing::info!("Server shutdown completed");
 
     Ok(())
+}
+
+/// Choisit le fournisseur cryptographique de rustls. Le binaire en contient deux
+/// (ring et aws-lc-rs) : sans choix explicite, rustls panique au premier usage de TLS.
+/// Un fournisseur déjà installé convient aussi.
+fn installer_fournisseur_tls() {
+    let _ = rustls::crypto::ring::default_provider().install_default();
+}
+
+#[cfg(test)]
+mod tests_tls {
+    #[test]
+    fn rustls_a_un_fournisseur_apres_le_demarrage() {
+        super::installer_fournisseur_tls();
+        // Même appel que `RustlsConfig::from_pem_file` : panique sans fournisseur.
+        let _ = rustls::ServerConfig::builder();
+    }
 }

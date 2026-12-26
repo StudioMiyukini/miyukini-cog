@@ -67,6 +67,8 @@ miyuregistre = { path = "../../crates/miyuregistre", features = ["miyauth"] }
 # EX-45 / A-004 : tout fichier entrant passe par le CDR (désarmement et reconstruction).
 miyucdr = { path = "../../crates/miyucdr" }
 axum-server = { version = "0.8", features = ["tls-rustls"] }
+# Fournisseur cryptographique choisi au démarrage (deux sont compilés dans le binaire).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 rcgen = "0.13"
 
 [features]
