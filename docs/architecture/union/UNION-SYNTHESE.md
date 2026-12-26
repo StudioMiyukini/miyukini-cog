@@ -36,7 +36,7 @@
 | AL-INV-08 | **Pas de donnée personnelle dans MAIA** sur un poste d'union, sauf politique explicite de classe 3 ; mémoire MAIA jamais dans MiyuCloud ni synchronisée | AL-D24, AL-D37, AL-D38 |
 | AL-INV-09 | **Aucun secret partagé** là où une signature suffit ; TOTP seulement en compatibilité, avec anti-rejeu | AL-D33 |
 | AL-INV-10 | Une politique qui élargit hors de l'enveloppe d'enrôlement exige **quorum et TAMR** | AL-D21 |
-| AL-INV-11 | **NTLM jamais** ; compatibilité Windows seulement après une Union entièrement COG réussie | AL-D07 |
+| AL-INV-11 | **NTLM jamais** ; domaine compatible AD seulement après une Union entièrement COG réussie ; l'agent COG pour Windows et Linux vient avant | AL-D07, AL-D55 |
 | AL-INV-12 | Données métier hors de MAIA : **Union-MAIA** les tient en Fiches signées ; les données sur des personnes restent dans les applications métier | AL-D39 |
 
 | AL-INV-13 | Jamais plus de `f` membres du CC **mis à jour en même temps** | AL-D42 |

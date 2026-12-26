@@ -107,7 +107,7 @@
 - **Secrets Kerberos — point dur**
   - Kerberos exige que le contrôleur détienne des **clés dérivées des mots de passe** (pas un hachage lent type Argon2) et la clé **krbtgt**, qui signe tous les tickets : la voler permet de forger n'importe quel ticket (« golden ticket »)
   - Proposé : clés Kerberos chiffrées sous une clé détenue **à seuil** par les membres du CC ; krbtgt en rotation régulière ; Union-CompatAD ne voit que ce que sa requête exige ([AL-Q18](UNION-DECISIONS.md))
-- **Alternative écartée** par AL-D07 : un fournisseur d'identifiants (Credential Provider) sans jonction de domaine ; Windows ne verrait pas l'Union comme un domaine AD
+- **Première étape, décidée (AL-D55, 2026-12-26)** : un agent COG sur le poste, avec son fournisseur d'identifiants, sans jonction de domaine AD. Windows ne voit pas l'Union comme un domaine : partages et logiciels qui exigent AD attendent W1 à W3. L'alternative avait d'abord été écartée par AL-D07
 
 ## 5. Client COG-Admin
 

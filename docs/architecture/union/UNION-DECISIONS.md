@@ -79,6 +79,7 @@
 | AL-D52 | 2026-10-26 | **Poste partagé** : base locale par compte, chiffrée sous sa clé ; à la réaffectation rien n'est effacé à distance, rien n'est lisible sans le compte (recommandation retenue, tranche AL-Q07) | propriétaire |
 | AL-D53 | 2026-10-26 | **Sauvegarde MAIA au CC** (si l'Union l'autorise, AL-D37) : politique de classe 3 et accord de l'utilisateur ; clé de recouvrement à seuil des membres du CC, qui refusent leur part avant 2 ans ; domaines sensibles chiffrés pour le compte seul ; magasin séparé, hors de portée de HECTOR (recommandation retenue, tranche AL-Q32) | propriétaire |
 | AL-D54 | 2026-12-26 | **Terme** : « Union » remplace « Alliance ». Rejoindre une Union, c'est, pour un COG, **perdre tout ou partie de son autonomie** face à l'autorité centrale (COG server) ; « Alliance » évoquait des égaux. Les identifiants `AL-…` restent inchangés, car ils sont cités ailleurs | propriétaire |
+| AL-D55 | 2026-12-26 | **Postes Windows et Linux : l'agent COG d'abord.** Un agent (Windows : fournisseur d'identifiants et service ; Linux : modules PAM et NSS) permet de rejoindre l'Union, d'ouvrir une session avec un compte d'union et d'appliquer les stratégies. Le domaine compatible AD (W3, AL-D07) reste visé, **ensuite**, pour les partages et logiciels qui l'exigent. Modifie AL-D07 : l'agent n'attend pas la réussite d'une Union entièrement COG, et le fournisseur d'identifiants n'est plus écarté. NTLM reste refusé (AL-INV-11) | propriétaire |
 
 ## 2. Questions ouvertes
 
