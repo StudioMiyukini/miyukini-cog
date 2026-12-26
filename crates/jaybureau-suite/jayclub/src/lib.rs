@@ -16,8 +16,8 @@ pub mod notification;
 pub mod post;
 pub mod profile;
 pub mod sqlite_store;
-pub mod story;
 pub mod store;
+pub mod story;
 
 pub use sqlite_store::SqliteStore;
 
@@ -25,8 +25,8 @@ pub use feed::FeedFilter;
 pub use notification::{Notification, NotificationKind};
 pub use post::{Post, PostVisibility, Reaction, ReactionKind};
 pub use profile::{Profile, ProfileBadge};
-pub use story::{Story, StoryMedia, StoryView};
 pub use store::JayClubStore;
+pub use story::{Story, StoryMedia, StoryView};
 
 // Re-exports pour compat Jay1Tribu
 pub use jay1tribu::{Friend, Salon, Tribe};

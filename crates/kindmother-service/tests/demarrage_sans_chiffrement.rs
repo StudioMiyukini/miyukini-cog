@@ -18,7 +18,10 @@ async fn demarrage_selon_mode_de_stockage() {
     } else if cfg!(debug_assertions) && dev_plaintext {
         assert!(result.is_ok(), "mode en clair de développement explicite");
     } else {
-        assert!(result.is_err(), "sans chiffrement : refus de démarrer (fail-closed)");
+        assert!(
+            result.is_err(),
+            "sans chiffrement : refus de démarrer (fail-closed)"
+        );
     }
     let _ = std::fs::remove_dir_all(dir);
 }

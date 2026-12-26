@@ -474,7 +474,8 @@ impl CentralAuthDb {
             }
         }
         let conn = self.conn.lock().map_err(|e| AuthDbError(e.to_string()))?;
-        let tx = rusqlite::Transaction::new_unchecked(&conn, rusqlite::TransactionBehavior::Immediate)?;
+        let tx =
+            rusqlite::Transaction::new_unchecked(&conn, rusqlite::TransactionBehavior::Immediate)?;
         tx.execute("DELETE FROM central_profile_saves", [])?;
         tx.execute("DELETE FROM profile_service_refs", [])?;
         tx.execute("DELETE FROM connect_credentials", [])?;
@@ -503,8 +504,8 @@ impl CentralAuthDb {
         }
         validate_password(password).map_err(|e| AuthDbError(e.to_string()))?;
         let id = uuid::Uuid::new_v4().to_string();
-        let hash = hash_password_argon2(password)
-            .map_err(|e| AuthDbError(format!("hash error: {e}")))?;
+        let hash =
+            hash_password_argon2(password).map_err(|e| AuthDbError(format!("hash error: {e}")))?;
         let now = chrono::Utc::now().to_rfc3339();
         let pseudo_val = pseudonyme.map(str::trim).filter(|s| !s.is_empty());
         // Vérification « table vide » + insertion + bascule « non vierge » dans UNE
@@ -558,7 +559,10 @@ impl CentralAuthDb {
     }
 
     /// Retourne le hash Argon2id Miyukini Connect associe a un profil.
-    pub fn get_connect_password_hash(&self, profile_id: &str) -> Result<Option<String>, AuthDbError> {
+    pub fn get_connect_password_hash(
+        &self,
+        profile_id: &str,
+    ) -> Result<Option<String>, AuthDbError> {
         let conn = self.conn.lock().map_err(|e| AuthDbError(e.to_string()))?;
         let mut stmt =
             conn.prepare("SELECT password_hash FROM connect_credentials WHERE profile_id = ?1")?;
@@ -779,7 +783,12 @@ mod tests_securite {
         let b = db.sign_up("b@example.com", PW, None).unwrap();
         assert!(a.is_admin);
         assert!(!b.is_admin);
-        let admins = db.list_profiles().unwrap().iter().filter(|p| p.is_admin).count();
+        let admins = db
+            .list_profiles()
+            .unwrap()
+            .iter()
+            .filter(|p| p.is_admin)
+            .count();
         assert_eq!(admins, 1);
         assert!(!db.is_cog_virgin().unwrap());
     }
@@ -791,7 +800,9 @@ mod tests_securite {
         let handles: Vec<_> = (0..6)
             .map(|i| {
                 let db = db.clone();
-                std::thread::spawn(move || db.sign_up(&format!("u{i}@example.com"), PW, None).unwrap())
+                std::thread::spawn(move || {
+                    db.sign_up(&format!("u{i}@example.com"), PW, None).unwrap()
+                })
             })
             .collect();
         let admins = handles
@@ -808,9 +819,15 @@ mod tests_securite {
         db.sign_up("admin@example.com", PW, None).unwrap();
         db.sign_up("user@example.com", PW, None).unwrap();
         assert!(db.reset_cog_to_virgin("user@example.com", PW).is_err());
-        assert!(db.reset_cog_to_virgin("admin@example.com", "mauvais").is_err());
+        assert!(db
+            .reset_cog_to_virgin("admin@example.com", "mauvais")
+            .is_err());
         assert!(db.reset_cog_to_virgin("inconnu@example.com", PW).is_err());
-        assert_eq!(db.list_profiles().unwrap().len(), 2, "rien ne doit être supprimé");
+        assert_eq!(
+            db.list_profiles().unwrap().len(),
+            2,
+            "rien ne doit être supprimé"
+        );
         assert!(!db.is_cog_virgin().unwrap());
         db.reset_cog_to_virgin("admin@example.com", PW).unwrap();
         assert!(db.list_profiles().unwrap().is_empty());

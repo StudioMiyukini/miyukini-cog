@@ -94,7 +94,8 @@ pub fn select_node(registry: &NodeRegistry, selector: &NodeSelector) -> Option<N
         });
 
         // Modèle chargé en premier
-        b_model_match.cmp(&a_model_match)
+        b_model_match
+            .cmp(&a_model_match)
             // Puis tier le plus élevé
             .then(b.info.hardware_tier.cmp(&a.info.hardware_tier))
     });

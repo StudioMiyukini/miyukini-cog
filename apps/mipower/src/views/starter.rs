@@ -7,31 +7,33 @@
 use crate::state::{MipowerCtx, Notification, View};
 use dioxus::prelude::*;
 
-const VALID_AGENTS: &[&str] = &["Maria", "Denis", "Lise", "Victor", "Hugo", "Fabrice", "George", "Jean", "Arianne", "Francois"];
+const VALID_AGENTS: &[&str] = &[
+    "Maria", "Denis", "Lise", "Victor", "Hugo", "Fabrice", "George", "Jean", "Arianne", "Francois",
+];
 
 #[component]
 pub fn Starter(
     prefill_title: Option<String>,
-    prefill_desc:  Option<String>,
+    prefill_desc: Option<String>,
     mut view: Signal<View>,
     mut notification: Signal<Option<Notification>>,
 ) -> Element {
     let ctx = use_context::<MipowerCtx>();
 
-    let mut title       = use_signal(|| prefill_title.clone().unwrap_or_default());
-    let mut task_class  = use_signal(|| "T5".to_string());
-    let mut complexity  = use_signal(|| "C5".to_string());
-    let mut domain      = use_signal(|| "fullstack".to_string());
-    let mut autonomy    = use_signal(|| String::new());
-    let mut stack       = use_signal(|| String::new());
+    let mut title = use_signal(|| prefill_title.clone().unwrap_or_default());
+    let mut task_class = use_signal(|| "T5".to_string());
+    let mut complexity = use_signal(|| "C5".to_string());
+    let mut domain = use_signal(|| "fullstack".to_string());
+    let mut autonomy = use_signal(|| String::new());
+    let mut stack = use_signal(|| String::new());
     let mut description = use_signal(|| prefill_desc.clone().unwrap_or_default());
     let mut constraints = use_signal(|| String::new());
-    let mut urgency     = use_signal(|| false);
-    let mut sensitive   = use_signal(|| false);
-    let mut msw         = use_signal(|| false);
+    let mut urgency = use_signal(|| false);
+    let mut sensitive = use_signal(|| false);
+    let mut msw = use_signal(|| false);
     let mut agents: Signal<Vec<String>> = use_signal(Vec::new);
-    let mut tags:   Signal<Vec<String>> = use_signal(Vec::new);
-    let mut tag_input   = use_signal(|| String::new());
+    let mut tags: Signal<Vec<String>> = use_signal(Vec::new);
+    let mut tag_input = use_signal(|| String::new());
 
     let mut init_status = use_signal(|| String::new());
 
@@ -373,13 +375,29 @@ pub fn Starter(
 }
 
 fn build_prompt(
-    title: &str, task_class: &str, domain: &str, stack: &str,
-    constraints: &str, autonomy: &str, description: &str,
-    agents: &[String], tags: &[String],
-    urgency: bool, sensitive: bool, msw: bool,
+    title: &str,
+    task_class: &str,
+    domain: &str,
+    stack: &str,
+    constraints: &str,
+    autonomy: &str,
+    description: &str,
+    agents: &[String],
+    tags: &[String],
+    urgency: bool,
+    sensitive: bool,
+    msw: bool,
 ) -> String {
-    let stack       = if stack.is_empty()       { "A definir en P0" } else { stack };
-    let constraints = if constraints.is_empty() { "Aucune contrainte specifique" } else { constraints };
+    let stack = if stack.is_empty() {
+        "A definir en P0"
+    } else {
+        stack
+    };
+    let constraints = if constraints.is_empty() {
+        "Aucune contrainte specifique"
+    } else {
+        constraints
+    };
 
     let mut lines = vec![
         format!("Lance une sequence MIP pour : {title}"),
@@ -389,12 +407,24 @@ fn build_prompt(
         format!("Stack : {stack}"),
         format!("Contraintes : {constraints}"),
     ];
-    if !autonomy.is_empty() { lines.push(format!("Mode autonomie : {autonomy}")); }
-    if urgency             { lines.push("Urgence : Oui".into()); }
-    if sensitive           { lines.push("Donnees sensibles : Oui".into()); }
-    if msw                 { lines.push("Mode Sans Web : Oui".into()); }
-    if !agents.is_empty()  { lines.push(format!("Agents actifs : {}", agents.join(", "))); }
-    if !tags.is_empty()    { lines.push(format!("Tags : {}", tags.join(", "))); }
+    if !autonomy.is_empty() {
+        lines.push(format!("Mode autonomie : {autonomy}"));
+    }
+    if urgency {
+        lines.push("Urgence : Oui".into());
+    }
+    if sensitive {
+        lines.push("Donnees sensibles : Oui".into());
+    }
+    if msw {
+        lines.push("Mode Sans Web : Oui".into());
+    }
+    if !agents.is_empty() {
+        lines.push(format!("Agents actifs : {}", agents.join(", ")));
+    }
+    if !tags.is_empty() {
+        lines.push(format!("Tags : {}", tags.join(", ")));
+    }
     lines.push(String::new());
     lines.push(format!("Description :\n{description}"));
     lines.push(String::new());

@@ -69,7 +69,10 @@ async fn book_appointment_returns_pending_under_strict_policy() {
         .unwrap();
     assert!(matches!(decision, Decision::PendingConfirmation { .. }));
     // Aucun rendez-vous posé tant que pas confirmé
-    assert_eq!(mem.recent_episodes(10).unwrap(), [] as [miyualicia_memory::Episode; 0]);
+    assert_eq!(
+        mem.recent_episodes(10).unwrap(),
+        [] as [miyualicia_memory::Episode; 0]
+    );
 }
 
 #[tokio::test]

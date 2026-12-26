@@ -188,7 +188,9 @@ impl GouvernanceMaia {
         let intent = intention_inference_externe(url, contexte);
         match self.executer(&intent, |_| ()) {
             Ok(()) => {
-                tracing::warn!("Moteur d'IA hors COG AUTORISÉ par la politique ({contexte}) : {url}");
+                tracing::warn!(
+                    "Moteur d'IA hors COG AUTORISÉ par la politique ({contexte}) : {url}"
+                );
                 true
             }
             Err(motif) => {

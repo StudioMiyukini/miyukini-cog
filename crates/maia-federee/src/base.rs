@@ -86,7 +86,11 @@ pub struct BaseEtrangere {
 impl BaseEtrangere {
     /// Base vide du COG `cog_local` (ses propres Fiches n'y entrent pas).
     pub fn new(cog_local: CogId) -> Self {
-        Self { cog_local, fiches: BTreeMap::new(), planchers: BTreeMap::new() }
+        Self {
+            cog_local,
+            fiches: BTreeMap::new(),
+            planchers: BTreeMap::new(),
+        }
     }
 
     /// Nombre de Fiches.
@@ -126,18 +130,34 @@ impl BaseEtrangere {
     /// plancher relevé), versions, quota. Une Fiche **identique** déjà admise
     /// est acquittée sans être réadmise, même si elle ne passerait plus
     /// l'admission (relecture, [`Self::relire`]).
-    pub fn recevoir(&mut self, octets: &[u8], vue: &dyn VueFederale, maintenant: u64) -> Result<[u8; 32], ErreurFederee> {
+    pub fn recevoir(
+        &mut self,
+        octets: &[u8],
+        vue: &dyn VueFederale,
+        maintenant: u64,
+    ) -> Result<[u8; 32], ErreurFederee> {
         let fiche = match verifier_fiche(octets, maintenant) {
             Ok(f) => f,
-            Err(e) => return self.relire(octets, maintenant).map(FicheVerifiee::empreinte).map_err(|_| e),
+            Err(e) => {
+                return self
+                    .relire(octets, maintenant)
+                    .map(FicheVerifiee::empreinte)
+                    .map_err(|_| e)
+            }
         };
         if fiche.cog() == &self.cog_local {
             return Err(ErreurFederee::FicheLocale);
         }
-        vue.qualifier(fiche.cog(), maintenant).map_err(ErreurFederee::EmetteurRefuse)?;
+        vue.qualifier(fiche.cog(), maintenant)
+            .map_err(ErreurFederee::EmetteurRefuse)?;
         if let SignatureFiche::Deleguee { generation, .. } = fiche.signature() {
-            if self.plancher_generation(fiche.cog()).is_some_and(|p| *generation < p) {
-                return Err(ErreurFederee::Delegation("génération de clé « fiches » antérieure à la dernière vue (rotation)"));
+            if self
+                .plancher_generation(fiche.cog())
+                .is_some_and(|p| *generation < p)
+            {
+                return Err(ErreurFederee::Delegation(
+                    "génération de clé « fiches » antérieure à la dernière vue (rotation)",
+                ));
             }
             // Délégation vérifiée, signée par l'identité d'un émetteur admis.
             self.restaurer_plancher(fiche.cog().clone(), *generation);
@@ -151,7 +171,9 @@ impl BaseEtrangere {
             if v_new <= v_old {
                 return Err(ErreurFederee::VersionObsolete);
             }
-        } else if self.fiches.keys().filter(|(c, _)| c == fiche.cog()).count() >= MAX_FICHES_PAR_EMETTEUR {
+        } else if self.fiches.keys().filter(|(c, _)| c == fiche.cog()).count()
+            >= MAX_FICHES_PAR_EMETTEUR
+        {
             return Err(ErreurFederee::BasePleine);
         }
         let f = fiche.fiche();
@@ -168,7 +190,10 @@ impl BaseEtrangere {
     /// admise : le verdict d'admission enregistré, rien de neuf.
     pub fn relire(&self, octets: &[u8], maintenant: u64) -> Result<&FicheVerifiee, ErreurFederee> {
         let lue = relire_fiche(octets, maintenant)?;
-        match self.fiches.get(&(lue.cog().clone(), lue.fiche().id.clone())) {
+        match self
+            .fiches
+            .get(&(lue.cog().clone(), lue.fiche().id.clone()))
+        {
             Some(e) if e.fiche.empreinte() == lue.empreinte() => Ok(&e.fiche),
             _ => Err(ErreurFederee::NonAdmise),
         }
@@ -185,7 +210,12 @@ impl BaseEtrangere {
     /// Fiches pertinentes pour la requête, émetteurs **re-qualifiés** à
     /// l'instant `maintenant`, triées (score de termes, similarité locale,
     /// puis émetteur et identifiant : déterministe), au plus `requete.max()`.
-    pub fn rechercher(&self, requete: &RequeteTypee, vue: &dyn VueFederale, maintenant: u64) -> Vec<(&FicheVerifiee, Qualite)> {
+    pub fn rechercher(
+        &self,
+        requete: &RequeteTypee,
+        vue: &dyn VueFederale,
+        maintenant: u64,
+    ) -> Vec<(&FicheVerifiee, Qualite)> {
         let q = PlongementLocal::calculer(requete.sujet());
         let mut trouvees: Vec<(usize, f32, &FicheVerifiee, Qualite)> = self
             .fiches
@@ -205,7 +235,11 @@ impl BaseEtrangere {
                 .then_with(|| a.2.cog().cmp(b.2.cog()))
                 .then_with(|| a.2.fiche().id.cmp(&b.2.fiche().id))
         });
-        trouvees.into_iter().take(usize::from(requete.max())).map(|(_, _, f, q)| (f, q)).collect()
+        trouvees
+            .into_iter()
+            .take(usize::from(requete.max()))
+            .map(|(_, _, f, q)| (f, q))
+            .collect()
     }
 }
 
@@ -229,7 +263,9 @@ mod tests {
     use super::essais::VueFigee;
     use super::*;
     use crate::fiche::essais::fiche;
-    use crate::fiche::{sceller_fiche, Fiche, SignataireFiches, FRAICHEUR_ADMISSION_SECS, INDICE_FICHES};
+    use crate::fiche::{
+        sceller_fiche, Fiche, SignataireFiches, FRAICHEUR_ADMISSION_SECS, INDICE_FICHES,
+    };
     use miyusceau::{CleSignature, DelegationCle};
 
     const T: u64 = 1_800_000_100;
@@ -251,17 +287,33 @@ mod tests {
         let o1 = sceller_fiche(&f1, &a).unwrap();
         base.recevoir(&o1, &vue, T).unwrap();
         base.recevoir(&o1, &vue, T).unwrap(); // idempotent
-        // Même version, contenu différent : modification silencieuse refusée.
-        let f1b = Fiche { texte: "Lyon est la capitale.".into(), ..f1.clone() };
-        assert_eq!(base.recevoir(&sceller_fiche(&f1b, &a).unwrap(), &vue, T), Err(ErreurFederee::VersionObsolete));
+                                              // Même version, contenu différent : modification silencieuse refusée.
+        let f1b = Fiche {
+            texte: "Lyon est la capitale.".into(),
+            ..f1.clone()
+        };
+        assert_eq!(
+            base.recevoir(&sceller_fiche(&f1b, &a).unwrap(), &vue, T),
+            Err(ErreurFederee::VersionObsolete)
+        );
         let f2 = Fiche { version: 2, ..f1b };
-        base.recevoir(&sceller_fiche(&f2, &a).unwrap(), &vue, T).unwrap();
-        assert_eq!(base.recevoir(&o1, &vue, T), Err(ErreurFederee::VersionObsolete));
+        base.recevoir(&sceller_fiche(&f2, &a).unwrap(), &vue, T)
+            .unwrap();
+        assert_eq!(
+            base.recevoir(&o1, &vue, T),
+            Err(ErreurFederee::VersionObsolete)
+        );
 
         let fi = fiche(&inconnu, "x", "texte", &[]);
-        assert!(matches!(base.recevoir(&sceller_fiche(&fi, &inconnu).unwrap(), &vue, T), Err(ErreurFederee::EmetteurRefuse(_))));
+        assert!(matches!(
+            base.recevoir(&sceller_fiche(&fi, &inconnu).unwrap(), &vue, T),
+            Err(ErreurFederee::EmetteurRefuse(_))
+        ));
         let fl = fiche(&local, "x", "texte", &[]);
-        assert_eq!(base.recevoir(&sceller_fiche(&fl, &local).unwrap(), &vue, T), Err(ErreurFederee::FicheLocale));
+        assert_eq!(
+            base.recevoir(&sceller_fiche(&fl, &local).unwrap(), &vue, T),
+            Err(ErreurFederee::FicheLocale)
+        );
 
         let r = RequeteTypee::nouvelle("capitale", &[], None, 5).unwrap();
         assert_eq!(base.rechercher(&r, &vue, T).len(), 1);
@@ -277,18 +329,34 @@ mod tests {
     const JOUR: u64 = 86_400;
 
     /// Signataire `fiches` de génération `generation` de `identite`, délégation sur [debut, fin].
-    fn signataire(identite: &CleSignature, generation: u32, debut: u64, fin: u64, maintenant: u64) -> SignataireFiches {
+    fn signataire(
+        identite: &CleSignature,
+        generation: u32,
+        debut: u64,
+        fin: u64,
+        maintenant: u64,
+    ) -> SignataireFiches {
         let fiches = CleSignature::generer();
         let cog = miyuracine::cog_id_depuis_cle(&identite.cle_publique());
-        let d = DelegationCle::nouvelle(&cog, INDICE_FICHES, generation, fiches.cle_publique(), debut, fin)
-            .unwrap()
-            .sceller(identite)
-            .unwrap();
+        let d = DelegationCle::nouvelle(
+            &cog,
+            INDICE_FICHES,
+            generation,
+            fiches.cle_publique(),
+            debut,
+            fin,
+        )
+        .unwrap()
+        .sceller(identite)
+        .unwrap();
         SignataireFiches::deleguee(fiches, identite.cle_publique(), d, maintenant).unwrap()
     }
 
     fn fiche_datee(identite: &CleSignature, id: &str, date: u64) -> Fiche {
-        Fiche { date, ..fiche(identite, id, "Paris est la capitale de la France.", &[]) }
+        Fiche {
+            date,
+            ..fiche(identite, id, "Paris est la capitale de la France.", &[])
+        }
     }
 
     fn base_et_vue(a: &CleSignature) -> (BaseEtrangere, VueFigee) {
@@ -303,8 +371,13 @@ mod tests {
         let (mut base, vue) = base_et_vue(&a);
         // Délégation [T-30j, T-10j] ; la clé `fiches` est compromise après son expiration.
         let s = signataire(&a, 0, T - 30 * JOUR, T - 10 * JOUR, T - 20 * JOUR);
-        let antidatee = s.sceller(&fiche_datee(&a, "geo.paris", T - 20 * JOUR), T - 20 * JOUR).unwrap();
-        assert!(matches!(base.recevoir(&antidatee, &vue, T), Err(ErreurFederee::Delegation(_))));
+        let antidatee = s
+            .sceller(&fiche_datee(&a, "geo.paris", T - 20 * JOUR), T - 20 * JOUR)
+            .unwrap();
+        assert!(matches!(
+            base.recevoir(&antidatee, &vue, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
         assert!(base.is_empty());
         assert_eq!(base.plancher_generation(&cog_de(&a)), None);
     }
@@ -316,9 +389,14 @@ mod tests {
         let s = signataire(&a, 0, T - 60 * JOUR, T + 30 * JOUR, T);
         let vieille = fiche_datee(&a, "geo.paris", T - FRAICHEUR_ADMISSION_SECS - 1);
         let octets = s.sceller(&vieille, T).unwrap();
-        assert_eq!(base.recevoir(&octets, &vue, T), Err(ErreurFederee::FichePerimee));
+        assert_eq!(
+            base.recevoir(&octets, &vue, T),
+            Err(ErreurFederee::FichePerimee)
+        );
         assert!(base.is_empty());
-        let fraiche = s.sceller(&fiche_datee(&a, "geo.paris", T - JOUR), T).unwrap();
+        let fraiche = s
+            .sceller(&fiche_datee(&a, "geo.paris", T - JOUR), T)
+            .unwrap();
         base.recevoir(&fraiche, &vue, T).unwrap();
         assert_eq!(base.len(), 1);
     }
@@ -331,22 +409,37 @@ mod tests {
         let g0 = signataire(&a, 0, T - JOUR, T + 60 * JOUR, T);
         let g1 = signataire(&a, 1, T - JOUR, T + 60 * JOUR, T);
         let g2 = signataire(&a, 2, T - JOUR, T + 60 * JOUR, T);
-        base.recevoir(&g0.sceller(&fiche_datee(&a, "a", T), T).unwrap(), &vue, T).unwrap();
+        base.recevoir(&g0.sceller(&fiche_datee(&a, "a", T), T).unwrap(), &vue, T)
+            .unwrap();
         assert_eq!(base.plancher_generation(&cog), Some(0));
-        base.recevoir(&g1.sceller(&fiche_datee(&a, "b", T), T).unwrap(), &vue, T).unwrap();
+        base.recevoir(&g1.sceller(&fiche_datee(&a, "b", T), T).unwrap(), &vue, T)
+            .unwrap();
         assert_eq!(base.plancher_generation(&cog), Some(1));
         // Ancienne génération, encore dans sa fenêtre : refusée après la rotation.
         let ancienne = g0.sceller(&fiche_datee(&a, "c", T), T).unwrap();
-        assert!(matches!(base.recevoir(&ancienne, &vue, T), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            base.recevoir(&ancienne, &vue, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
         // Nouvelle version d'une Fiche déjà admise, signée par l'ancienne clé : refusée aussi.
-        let v2 = Fiche { version: 2, ..fiche_datee(&a, "a", T) };
-        assert!(matches!(base.recevoir(&g0.sceller(&v2, T).unwrap(), &vue, T), Err(ErreurFederee::Delegation(_))));
+        let v2 = Fiche {
+            version: 2,
+            ..fiche_datee(&a, "a", T)
+        };
+        assert!(matches!(
+            base.recevoir(&g0.sceller(&v2, T).unwrap(), &vue, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
         // Même génération : admise.
-        base.recevoir(&g1.sceller(&fiche_datee(&a, "d", T), T).unwrap(), &vue, T).unwrap();
+        base.recevoir(&g1.sceller(&fiche_datee(&a, "d", T), T).unwrap(), &vue, T)
+            .unwrap();
         assert_eq!(base.len(), 3);
         // Le plancher survit au retrait de l'émetteur et ne fait que monter.
         base.retirer_emetteur(&cog);
-        assert!(matches!(base.recevoir(&ancienne, &vue, T), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            base.recevoir(&ancienne, &vue, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
         base.restaurer_plancher(cog.clone(), 0);
         assert_eq!(base.plancher_generation(&cog), Some(1));
         base.restaurer_plancher(cog.clone(), 2);
@@ -355,11 +448,18 @@ mod tests {
             base.recevoir(&g1.sceller(&fiche_datee(&a, "e", T), T).unwrap(), &vue, T),
             Err(ErreurFederee::Delegation(_))
         ));
-        base.recevoir(&g2.sceller(&fiche_datee(&a, "e", T), T).unwrap(), &vue, T).unwrap();
+        base.recevoir(&g2.sceller(&fiche_datee(&a, "e", T), T).unwrap(), &vue, T)
+            .unwrap();
         // Un émetteur non admis ne relève aucun plancher.
         let inconnu = CleSignature::generer();
         let gi = signataire(&inconnu, 7, T - JOUR, T + JOUR, T);
-        assert!(base.recevoir(&gi.sceller(&fiche_datee(&inconnu, "x", T), T).unwrap(), &vue, T).is_err());
+        assert!(base
+            .recevoir(
+                &gi.sceller(&fiche_datee(&inconnu, "x", T), T).unwrap(),
+                &vue,
+                T
+            )
+            .is_err());
         assert_eq!(base.plancher_generation(&cog_de(&inconnu)), None);
     }
 
@@ -380,14 +480,33 @@ mod tests {
         assert_eq!(base.len(), 1);
         // Une autre Fiche de la même clé, antidatée dans l'ancienne fenêtre : refusée,
         // et la relecture ne l'admet pas.
-        let autre = s.sceller(&fiche_datee(&a, "geo.lyon", T + JOUR), T + JOUR).unwrap();
-        assert!(matches!(base.recevoir(&autre, &vue, apres), Err(ErreurFederee::Delegation(_))));
-        assert_eq!(base.relire(&autre, apres).unwrap_err(), ErreurFederee::NonAdmise);
+        let autre = s
+            .sceller(&fiche_datee(&a, "geo.lyon", T + JOUR), T + JOUR)
+            .unwrap();
+        assert!(matches!(
+            base.recevoir(&autre, &vue, apres),
+            Err(ErreurFederee::Delegation(_))
+        ));
+        assert_eq!(
+            base.relire(&autre, apres).unwrap_err(),
+            ErreurFederee::NonAdmise
+        );
         assert_eq!(base.len(), 1);
         // Même (cog, id), contenu différent antidaté : refusé, l'entrée admise reste.
-        let v2 = s.sceller(&Fiche { version: 2, ..fiche_datee(&a, "geo.paris", T) }, T).unwrap();
+        let v2 = s
+            .sceller(
+                &Fiche {
+                    version: 2,
+                    ..fiche_datee(&a, "geo.paris", T)
+                },
+                T,
+            )
+            .unwrap();
         assert!(base.recevoir(&v2, &vue, apres).is_err());
-        assert_eq!(base.relire(&v2, apres).unwrap_err(), ErreurFederee::NonAdmise);
+        assert_eq!(
+            base.relire(&v2, apres).unwrap_err(),
+            ErreurFederee::NonAdmise
+        );
         assert_eq!(base.relire(&octets, apres).unwrap().fiche().version, 1);
     }
 }

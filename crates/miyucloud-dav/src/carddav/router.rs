@@ -4,11 +4,11 @@
 //! @layer  core
 //! @human  miyucloud-dav — module « carddav router ».
 
-use axum::Router;
 use axum::routing::any;
+use axum::Router;
 
-use crate::carddav::service::CardDavService;
 use super::handlers;
+use crate::carddav::service::CardDavService;
 
 /// Create the CardDAV router mounted at `/carddav/`.
 ///

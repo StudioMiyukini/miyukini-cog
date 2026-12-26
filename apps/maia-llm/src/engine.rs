@@ -259,9 +259,12 @@ impl LlmEngine {
         ouvert
             .inchange()
             .map_err(|e| LlmError::ProvenanceRefusee(e.to_string()))?;
-        let model =
-            LlamaModel::load_from_file(&state.backend, ouvert.chemin_de_chargement(), &model_params)
-                .map_err(|e| LlmError::LlamaError(format!("Chargement échoué : {e}")))?;
+        let model = LlamaModel::load_from_file(
+            &state.backend,
+            ouvert.chemin_de_chargement(),
+            &model_params,
+        )
+        .map_err(|e| LlmError::LlamaError(format!("Chargement échoué : {e}")))?;
         ouvert
             .inchange()
             .map_err(|e| LlmError::ProvenanceRefusee(e.to_string()))?;
@@ -282,7 +285,10 @@ impl LlmEngine {
             licence: manifeste.as_ref().map(|m| m.licence.clone()),
         };
 
-        state.loaded = Some(LoadedModel { model, info: info.clone() });
+        state.loaded = Some(LoadedModel {
+            model,
+            info: info.clone(),
+        });
         tracing::info!("Modèle chargé : {model_name} ({gpu_layers} couches GPU, ctx {ctx_size})");
 
         Ok(info)
@@ -444,7 +450,10 @@ impl LlmEngine {
         let engine = self.clone();
 
         tokio::task::spawn_blocking(move || {
-            let mut envoyer = |morceau: &str| tx.blocking_send(StreamMsg::Token(morceau.to_string())).is_ok();
+            let mut envoyer = |morceau: &str| {
+                tx.blocking_send(StreamMsg::Token(morceau.to_string()))
+                    .is_ok()
+            };
             match engine.generer(&messages, &generation, &mut envoyer) {
                 Ok(m) => {
                     let _ = tx.blocking_send(StreamMsg::Done(m.jetons_prompt, m.jetons_generes));
@@ -476,8 +485,7 @@ fn threads_effectifs(cfg: u32) -> i32 {
     let n = if cfg > 0 {
         cfg
     } else {
-        (std::thread::available_parallelism()
-            .map_or(4, |n| u32::try_from(n.get()).unwrap_or(4))
+        (std::thread::available_parallelism().map_or(4, |n| u32::try_from(n.get()).unwrap_or(4))
             / 2)
         .clamp(1, 8)
     };

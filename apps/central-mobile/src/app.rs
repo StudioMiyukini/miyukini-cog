@@ -19,7 +19,12 @@ pub fn App() -> Element {
     let state = use_signal(|| {
         let mut s = AppState::default();
         if let Some(saved) = crate::platform::load_connection() {
-            tracing::info!("Connexion sauvegardée trouvée: {}@{}:{}", saved.mode, saved.host, saved.port);
+            tracing::info!(
+                "Connexion sauvegardée trouvée: {}@{}:{}",
+                saved.mode,
+                saved.host,
+                saved.port
+            );
             s.saved_connection = Some(saved);
             // Skip l'appairage, aller directement à la connexion
             s.screen = AppScreen::Connexion;

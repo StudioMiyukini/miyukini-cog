@@ -56,9 +56,14 @@ impl fmt::Display for ErreurDouane {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::MauvaiseFrontiere { attendue, trouvee } => {
-                write!(f, "arrêté de la frontière {trouvee} présenté à l'instance {attendue}")
+                write!(
+                    f,
+                    "arrêté de la frontière {trouvee} présenté à l'instance {attendue}"
+                )
             }
-            Self::Rejeu { dernier, presente } => write!(f, "arrêté n° {presente} ≤ dernier chargé n° {dernier}"),
+            Self::Rejeu { dernier, presente } => {
+                write!(f, "arrêté n° {presente} ≤ dernier chargé n° {dernier}")
+            }
             Self::HorsVigueur => f.write_str("arrêté hors de sa fenêtre de validité"),
             Self::FrontiereHorsPlan => f.write_str("frontière absente du plan réseau"),
             Self::Compilation(e) => write!(f, "{e}"),
@@ -85,11 +90,21 @@ pub struct InstanceDouane {
 impl InstanceDouane {
     /// Instance fermée (aucun arrêté). `dernier_numero` : dernier numéro déjà
     /// appliqué (persisté hors de l'instance), 0 au premier démarrage.
-    pub fn nouvelle(frontiere: Frontiere, plan: PlanReseau, dernier_numero: u64) -> Result<Self, ErreurDouane> {
+    pub fn nouvelle(
+        frontiere: Frontiere,
+        plan: PlanReseau,
+        dernier_numero: u64,
+    ) -> Result<Self, ErreurDouane> {
         if plan.frontiere(frontiere).is_none() {
             return Err(ErreurDouane::FrontiereHorsPlan);
         }
-        Ok(Self { frontiere, plan, arrete: None, regles: Vec::new(), dernier_numero })
+        Ok(Self {
+            frontiere,
+            plan,
+            arrete: None,
+            regles: Vec::new(),
+            dernier_numero,
+        })
     }
 
     /// Frontière gardée.
@@ -114,20 +129,36 @@ impl InstanceDouane {
 
     /// Charge un arrêté vérifié : frontière, anti-rejeu, vigueur, compilation, audit.
     /// En cas d'erreur, l'état précédent est conservé.
-    pub fn charger(&mut self, arrete: ArreteVerifie, maintenant_secs: u64) -> Result<(), ErreurDouane> {
+    pub fn charger(
+        &mut self,
+        arrete: ArreteVerifie,
+        maintenant_secs: u64,
+    ) -> Result<(), ErreurDouane> {
         let a = arrete.arrete();
         if a.frontiere != self.frontiere {
-            return Err(ErreurDouane::MauvaiseFrontiere { attendue: self.frontiere, trouvee: a.frontiere });
+            return Err(ErreurDouane::MauvaiseFrontiere {
+                attendue: self.frontiere,
+                trouvee: a.frontiere,
+            });
         }
         if a.numero <= self.dernier_numero {
-            return Err(ErreurDouane::Rejeu { dernier: self.dernier_numero, presente: a.numero });
+            return Err(ErreurDouane::Rejeu {
+                dernier: self.dernier_numero,
+                presente: a.numero,
+            });
         }
         if !arrete.en_vigueur(maintenant_secs) {
             return Err(ErreurDouane::HorsVigueur);
         }
         let regles = compiler(&arrete, &self.plan).map_err(ErreurDouane::Compilation)?;
-        let texte = nft::generer_frontiere(&arrete, &regles, &self.plan, &BTreeSet::new(), MiseEnForme::Absente)
-            .ok_or(ErreurDouane::FrontiereHorsPlan)?;
+        let texte = nft::generer_frontiere(
+            &arrete,
+            &regles,
+            &self.plan,
+            &BTreeSet::new(),
+            MiseEnForme::Absente,
+        )
+        .ok_or(ErreurDouane::FrontiereHorsPlan)?;
         let voies: BTreeSet<String> = a.voies.iter().map(|v| v.id.clone()).collect();
         let ecarts = nft::auditer(&texte, &voies);
         if !ecarts.is_empty() {
@@ -143,7 +174,8 @@ impl InstanceDouane {
     /// s'il est en vigueur, sinon fermeture. Règle `DEBIT` **stricte**
     /// (mise en forme `tc` non déclarée) : voir [`Self::ruleset_selon`].
     pub fn ruleset(&self, maintenant_secs: u64, voies_coupees: &BTreeSet<String>) -> String {
-        self.ruleset_selon(maintenant_secs, voies_coupees, MiseEnForme::Absente).unwrap_or_default()
+        self.ruleset_selon(maintenant_secs, voies_coupees, MiseEnForme::Absente)
+            .unwrap_or_default()
     }
 
     /// Comme [`Self::ruleset`], avec l'état de mise en forme `tc` déclaré par
@@ -164,7 +196,8 @@ impl InstanceDouane {
         let def = self.plan.frontiere(self.frontiere);
         Ok(match (&self.arrete, def) {
             (Some(a), Some(_)) if a.en_vigueur(maintenant_secs) => {
-                nft::generer_frontiere(a, &self.regles, &self.plan, voies_coupees, mise_en_forme).unwrap_or_default()
+                nft::generer_frontiere(a, &self.regles, &self.plan, voies_coupees, mise_en_forme)
+                    .unwrap_or_default()
             }
             (Some(_), Some(d)) => nft::generer_fermeture(self.frontiere, d, "arrete hors vigueur"),
             (None, Some(d)) => nft::generer_fermeture(self.frontiere, d, "aucun arrete"),

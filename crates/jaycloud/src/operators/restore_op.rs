@@ -20,9 +20,7 @@ use std::path::{Path, PathBuf};
 
 use crate::kits::cas_kit::{self, CasKitError};
 use crate::kits::crypto_kit::Key32;
-use crate::operators::snapshots_op::{
-    Manifest, ManifestEntry, SnapshotsOp, SnapshotsOpError,
-};
+use crate::operators::snapshots_op::{Manifest, ManifestEntry, SnapshotsOp, SnapshotsOpError};
 
 /// Erreurs de l'Opérateur Restore.
 #[derive(Debug, thiserror::Error)]

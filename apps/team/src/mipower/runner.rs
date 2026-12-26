@@ -55,7 +55,11 @@ pub struct MiPowerRunner {
 
 impl MiPowerRunner {
     pub fn new(client: reqwest::Client, registry: NodeRegistry, cle: Arc<CleSignature>) -> Self {
-        Self { client, registry, cle }
+        Self {
+            client,
+            registry,
+            cle,
+        }
     }
 
     /// Exécute une étape en sélectionnant le meilleur nœud.
@@ -80,10 +84,7 @@ impl MiPowerRunner {
             };
         };
 
-        let url = format!(
-            "{}/v1/agents/{}/chat",
-            node.info.maia_url, req.agent_id
-        );
+        let url = format!("{}/v1/agents/{}/chat", node.info.maia_url, req.agent_id);
 
         let body = serde_json::json!({
             "messages": req.messages,

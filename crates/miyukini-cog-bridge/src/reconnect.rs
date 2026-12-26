@@ -62,9 +62,8 @@ impl ReconnectState {
         self.attempts += 1;
 
         // Backoff exponentiel
-        let next = Duration::from_secs_f64(
-            self.current_delay.as_secs_f64() * self.config.backoff_factor,
-        );
+        let next =
+            Duration::from_secs_f64(self.current_delay.as_secs_f64() * self.config.backoff_factor);
         self.current_delay = next.min(self.config.max_delay);
 
         Some(delay)

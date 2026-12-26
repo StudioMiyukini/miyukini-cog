@@ -55,7 +55,8 @@
 
 use miyuportail::{ClasseExposition, ContratVoies, IdService, Sens, Traite};
 use miyusceau::{
-    AncresDeConfiance, CleSignature, EcrivainTlv, ErreurSceau, Kid, LecteurTlv, Titre, TypeSceau, Verifie,
+    AncresDeConfiance, CleSignature, EcrivainTlv, ErreurSceau, Kid, LecteurTlv, Titre, TypeSceau,
+    Verifie,
 };
 use sha2::{Digest, Sha256};
 
@@ -186,7 +187,9 @@ impl PointEntree {
         let origine = match o[0] {
             4 => OrigineExterne::Federation,
             5 | 6 => {
-                return Err(ErreurManifeste::NonSpecifie("entrée Origin / International : liste blanche de pairs"))
+                return Err(ErreurManifeste::NonSpecifie(
+                    "entrée Origin / International : liste blanche de pairs",
+                ))
             }
             _ => return Err(ErreurManifeste::Contrat("origine d'entrée inconnue")),
         };
@@ -254,7 +257,8 @@ fn borne(v: u32, plafond: u32, quoi: &'static str) -> Result<(), ErreurManifeste
 }
 
 fn u32_de(l: &mut LecteurTlv<'_>, tag: u8) -> Result<u32, ErreurManifeste> {
-    u32::try_from(l.exiger_u64(tag)?).map_err(|_| ErreurManifeste::Sceau(ErreurSceau::ValeurInvalide(tag)))
+    u32::try_from(l.exiger_u64(tag)?)
+        .map_err(|_| ErreurManifeste::Sceau(ErreurSceau::ValeurInvalide(tag)))
 }
 
 fn version_valide(v: &str) -> bool {
@@ -276,8 +280,14 @@ impl ContratService {
         borne(r.sessions_max, PLAFOND_SESSIONS, "sessions hors bornes")?;
         match self.classe {
             ClasseExposition::H0 => {
-                if self.voie.is_some() || self.traite.is_some() || self.facade.is_some() || !self.entrees.is_empty() {
-                    return Err(ErreurManifeste::Classe("H0 : ni voie, ni traité, ni façade, ni entrée"));
+                if self.voie.is_some()
+                    || self.traite.is_some()
+                    || self.facade.is_some()
+                    || !self.entrees.is_empty()
+                {
+                    return Err(ErreurManifeste::Classe(
+                        "H0 : ni voie, ni traité, ni façade, ni entrée",
+                    ));
                 }
                 return Ok(());
             }
@@ -288,27 +298,44 @@ impl ContratService {
             }
             ClasseExposition::H1 | ClasseExposition::H2 => {}
         }
-        let contrat =
-            self.contrat_voies(service).ok_or(ErreurManifeste::Classe("voie, traité et façade obligatoires"))?;
+        let contrat = self.contrat_voies(service).ok_or(ErreurManifeste::Classe(
+            "voie, traité et façade obligatoires",
+        ))?;
         contrat.valider().map_err(ErreurManifeste::Traite)?;
         let traite = &contrat.traite;
-        if !traite.types.iter().any(|t| t.sens == Sens::Sortante) && self.classe == ClasseExposition::H1 {
-            return Err(ErreurManifeste::Classe("H1 : au moins un type de publication"));
+        if !traite.types.iter().any(|t| t.sens == Sens::Sortante)
+            && self.classe == ClasseExposition::H1
+        {
+            return Err(ErreurManifeste::Classe(
+                "H1 : au moins un type de publication",
+            ));
         }
-        if self.classe == ClasseExposition::H2 && !traite.types.iter().any(|t| t.sens == Sens::Entrante) {
+        if self.classe == ClasseExposition::H2
+            && !traite.types.iter().any(|t| t.sens == Sens::Entrante)
+        {
             return Err(ErreurManifeste::Classe("H2 : au moins un type entrant"));
         }
-        let facade = self.facade.ok_or(ErreurManifeste::Classe("façade obligatoire"))?;
+        let facade = self
+            .facade
+            .ok_or(ErreurManifeste::Classe("façade obligatoire"))?;
         if facade.db_secondaire_max_mio == 0 || facade.db_secondaire_max_mio > r.disque_mio {
-            return Err(ErreurManifeste::Contrat("DB secondaire hors du disque déclaré"));
+            return Err(ErreurManifeste::Contrat(
+                "DB secondaire hors du disque déclaré",
+            ));
         }
-        if facade.duree_max_session_secs == 0 || facade.duree_max_session_secs > DUREE_MAX_SESSION_SECS {
+        if facade.duree_max_session_secs == 0
+            || facade.duree_max_session_secs > DUREE_MAX_SESSION_SECS
+        {
             return Err(ErreurManifeste::Contrat("durée de session hors bornes"));
         }
         if self.entrees.is_empty() || self.entrees.len() > MAX_ENTREES {
             return Err(ErreurManifeste::Contrat("entrées externes : 1 à 16"));
         }
-        if self.entrees.windows(2).any(|p| p[0].encoder() >= p[1].encoder()) {
+        if self
+            .entrees
+            .windows(2)
+            .any(|p| p[0].encoder() >= p[1].encoder())
+        {
             return Err(ErreurManifeste::Contrat("entrées non canoniques"));
         }
         for e in &self.entrees {
@@ -335,7 +362,9 @@ impl ContratService {
     /// Encodage TLV canonique du contrat (tag 5 du manifeste).
     pub fn encoder(&self) -> Result<Vec<u8>, ErreurSceau> {
         let mut e = EcrivainTlv::new();
-        e.texte(C_GENRE, GENRE_CONTRAT)?.octets(C_CLASSE, &[code_classe(self.classe)])?.octets(C_EXPOSITION, &[0])?;
+        e.texte(C_GENRE, GENRE_CONTRAT)?
+            .octets(C_CLASSE, &[code_classe(self.classe)])?
+            .octets(C_EXPOSITION, &[0])?;
         let r = &self.ressources;
         let mut er = EcrivainTlv::new();
         er.u64(1, r.cpu_pourcent.into())?
@@ -346,7 +375,9 @@ impl ContratService {
         e.octets(C_RESSOURCES, &er.finir())?;
         if let Some(v) = self.voie {
             let mut ev = EcrivainTlv::new();
-            ev.u64(1, v.taille_max_trame.into())?.u64(2, v.debit_max_par_minute.into())?.u64(3, v.quota_file.into())?;
+            ev.u64(1, v.taille_max_trame.into())?
+                .u64(2, v.debit_max_par_minute.into())?
+                .u64(3, v.quota_file.into())?;
             e.octets(C_VOIE, &ev.finir())?;
         }
         if let Some(t) = &self.traite {
@@ -354,11 +385,14 @@ impl ContratService {
         }
         if let Some(f) = self.facade {
             let mut ef = EcrivainTlv::new();
-            ef.b32(1, &f.image)?.u64(2, f.db_secondaire_max_mio.into())?.u64(3, f.duree_max_session_secs)?;
+            ef.b32(1, &f.image)?
+                .u64(2, f.db_secondaire_max_mio.into())?
+                .u64(3, f.duree_max_session_secs)?;
             e.octets(C_FACADE, &ef.finir())?;
         }
         if !self.entrees.is_empty() {
-            let n = u8::try_from(self.entrees.len()).map_err(|_| ErreurSceau::ValeurInvalide(C_ENTREES))?;
+            let n = u8::try_from(self.entrees.len())
+                .map_err(|_| ErreurSceau::ValeurInvalide(C_ENTREES))?;
             let mut liste = vec![n];
             for p in &self.entrees {
                 liste.extend_from_slice(&p.encoder());
@@ -409,7 +443,9 @@ impl ContratService {
             None => None,
         };
         let traite = match l.optionnel(C_TRAITE)? {
-            Some(o) => Some(Traite::decoder(o).map_err(|_| ErreurManifeste::Contrat("traité mal formé"))?),
+            Some(o) => {
+                Some(Traite::decoder(o).map_err(|_| ErreurManifeste::Contrat("traité mal formé"))?)
+            }
             None => None,
         };
         let facade = match l.optionnel(C_FACADE)? {
@@ -427,16 +463,30 @@ impl ContratService {
         };
         let entrees = match l.optionnel(C_ENTREES)? {
             Some(o) => {
-                let (&n, reste) = o.split_first().ok_or(ErreurManifeste::Contrat("entrées vides"))?;
+                let (&n, reste) = o
+                    .split_first()
+                    .ok_or(ErreurManifeste::Contrat("entrées vides"))?;
                 if n == 0 || reste.len() != usize::from(n) * TAILLE_ENTREE {
                     return Err(ErreurManifeste::Contrat("entrées mal formées"));
                 }
-                reste.as_chunks::<TAILLE_ENTREE>().0.iter().map(PointEntree::decoder).collect::<Result<Vec<_>, _>>()?
+                reste
+                    .as_chunks::<TAILLE_ENTREE>()
+                    .0
+                    .iter()
+                    .map(PointEntree::decoder)
+                    .collect::<Result<Vec<_>, _>>()?
             }
             None => Vec::new(),
         };
         l.terminer()?;
-        Ok(Self { classe, ressources, voie, traite, facade, entrees })
+        Ok(Self {
+            classe,
+            ressources,
+            voie,
+            traite,
+            facade,
+            entrees,
+        })
     }
 }
 
@@ -464,8 +514,8 @@ impl Titre for ManifesteService {
     }
 
     fn decoder(l: &mut LecteurTlv<'_>) -> Result<Self, ErreurSceau> {
-        let service =
-            IdService::new(l.exiger_texte(TAG_SERVICE)?).map_err(|_| ErreurSceau::ValeurInvalide(TAG_SERVICE))?;
+        let service = IdService::new(l.exiger_texte(TAG_SERVICE)?)
+            .map_err(|_| ErreurSceau::ValeurInvalide(TAG_SERVICE))?;
         let version = l.exiger_texte(TAG_VERSION)?.to_string();
         if !version_valide(&version) {
             return Err(ErreurSceau::ValeurInvalide(TAG_VERSION));
@@ -473,7 +523,8 @@ impl Titre for ManifesteService {
         let sha256_archive = l.exiger_b32(TAG_ARCHIVE)?;
         let nom_binaire = match l.optionnel(TAG_BINAIRE)? {
             Some(o) => {
-                let b = std::str::from_utf8(o).map_err(|_| ErreurSceau::ValeurInvalide(TAG_BINAIRE))?;
+                let b =
+                    std::str::from_utf8(o).map_err(|_| ErreurSceau::ValeurInvalide(TAG_BINAIRE))?;
                 if !binaire_valide(b) {
                     return Err(ErreurSceau::ValeurInvalide(TAG_BINAIRE));
                 }
@@ -485,8 +536,16 @@ impl Titre for ManifesteService {
             ErreurManifeste::Sceau(s) => s,
             _ => ErreurSceau::ValeurInvalide(TAG_CONTRAT),
         })?;
-        contrat.valider(&service).map_err(|_| ErreurSceau::ValeurInvalide(TAG_CONTRAT))?;
-        Ok(Self { service, version, sha256_archive, nom_binaire, contrat })
+        contrat
+            .valider(&service)
+            .map_err(|_| ErreurSceau::ValeurInvalide(TAG_CONTRAT))?;
+        Ok(Self {
+            service,
+            version,
+            sha256_archive,
+            nom_binaire,
+            contrat,
+        })
     }
 }
 
@@ -541,7 +600,10 @@ impl ManifesteVerifie {
 }
 
 /// Scelle un manifeste avec la clé de l'éditeur, après validation du contrat.
-pub fn sceller_manifeste(m: &ManifesteService, cle_editeur: &CleSignature) -> Result<Vec<u8>, ErreurManifeste> {
+pub fn sceller_manifeste(
+    m: &ManifesteService,
+    cle_editeur: &CleSignature,
+) -> Result<Vec<u8>, ErreurManifeste> {
     m.contrat.valider(&m.service)?;
     Ok(miyusceau::sceller(m, cle_editeur)?)
 }
@@ -564,7 +626,11 @@ pub fn verifier_manifeste(
             let mut l = LecteurTlv::new(&sceau.charge);
             let service = IdService::new(l.exiger_texte(TAG_SERVICE)?)
                 .map_err(|_| ErreurManifeste::Contrat("service invalide"))?;
-            let _ = (l.exiger(TAG_VERSION)?, l.exiger(TAG_ARCHIVE)?, l.optionnel(TAG_BINAIRE)?);
+            let _ = (
+                l.exiger(TAG_VERSION)?,
+                l.exiger(TAG_ARCHIVE)?,
+                l.optionnel(TAG_BINAIRE)?,
+            );
             let contrat = ContratService::decoder(l.exiger(TAG_CONTRAT)?)?;
             contrat.valider(&service)?;
             return Err(ErreurManifeste::Contrat("contrat refusé"));

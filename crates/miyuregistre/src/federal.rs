@@ -33,8 +33,8 @@
 use std::collections::BTreeMap;
 
 use miyusceau::{
-    verifier_seuil, Acceptation, AncresDeConfiance, ErreurSceau, NiveauConfiance, PolitiqueTete, PreuveCoherence,
-    TeteRegistre, MAX_SIGNATURES,
+    verifier_seuil, Acceptation, AncresDeConfiance, ErreurSceau, NiveauConfiance, PolitiqueTete,
+    PreuveCoherence, TeteRegistre, MAX_SIGNATURES,
 };
 
 use crate::erreurs::ErreurJournal;
@@ -79,8 +79,12 @@ pub fn verifier_temoins<'a>(
     }
     match verifier_seuil::<TeteRegistre>(sceau, &temoins, requis, maintenant) {
         Ok(v) => Ok(v.signataires().len()),
-        Err(ErreurSceau::SignataireInconnu) => Err(ErreurJournal::TemoinsInsuffisants { requis, obtenu: 0 }),
-        Err(ErreurSceau::SeuilNonAtteint { obtenu, .. }) => Err(ErreurJournal::TemoinsInsuffisants { requis, obtenu }),
+        Err(ErreurSceau::SignataireInconnu) => {
+            Err(ErreurJournal::TemoinsInsuffisants { requis, obtenu: 0 })
+        }
+        Err(ErreurSceau::SeuilNonAtteint { obtenu, .. }) => {
+            Err(ErreurJournal::TemoinsInsuffisants { requis, obtenu })
+        }
         Err(e) => Err(e.into()),
     }
 }
@@ -105,7 +109,11 @@ impl RegistreFederal {
     /// facultatif (`None` : fédération sans Origin, EX-30). Exige
     /// [`TEMOINS_MIN`] témoins.
     pub fn new(origin: Option<[u8; 32]>) -> Self {
-        Self { origin, temoins_min: TEMOINS_MIN, registres: BTreeMap::new() }
+        Self {
+            origin,
+            temoins_min: TEMOINS_MIN,
+            registres: BTreeMap::new(),
+        }
     }
 
     /// Durcit le nombre de témoins exigés (`3..=7`).
@@ -139,9 +147,10 @@ impl RegistreFederal {
         ancres.ajouter(journal, NiveauConfiance::Reconnu)?;
         let politique = PolitiqueTete::nouvelle(1, age_max_secs)?;
         let journal = *journal;
-        self.registres
-            .entry(registre)
-            .or_insert_with(|| Inscrit { journal, suivi: SuiviTetes::new(registre, ancres, politique) });
+        self.registres.entry(registre).or_insert_with(|| Inscrit {
+            journal,
+            suivi: SuiviTetes::new(registre, ancres, politique),
+        });
         Ok(())
     }
 
@@ -164,9 +173,19 @@ impl RegistreFederal {
         horloge: &mut HorlogeConfiance,
         maintenant: u64,
     ) -> Result<Acceptation, ErreurJournal> {
-        let inscrit = self.registres.get_mut(registre).ok_or(ErreurJournal::RegistreInconnu)?;
+        let inscrit = self
+            .registres
+            .get_mut(registre)
+            .ok_or(ErreurJournal::RegistreInconnu)?;
         let preparee = inscrit.suivi.preparer(sceau, coherence, maintenant)?;
-        verifier_temoins(sceau, &inscrit.journal, membres, self.origin.as_ref(), self.temoins_min, maintenant)?;
+        verifier_temoins(
+            sceau,
+            &inscrit.journal,
+            membres,
+            self.origin.as_ref(),
+            self.temoins_min,
+            maintenant,
+        )?;
         Ok(inscrit.suivi.appliquer(preparee, horloge))
     }
 
@@ -177,7 +196,10 @@ impl RegistreFederal {
 
     /// Dernières têtes fraîches de tous les COG (les registres gelés sont omis).
     pub fn tetes_fraiches(&self, maintenant: u64) -> Vec<&TeteRegistre> {
-        self.registres.values().filter_map(|i| i.suivi.tete_fraiche(maintenant).ok()).collect()
+        self.registres
+            .values()
+            .filter_map(|i| i.suivi.tete_fraiche(maintenant).ok())
+            .collect()
     }
 }
 
@@ -203,24 +225,38 @@ mod tests {
         let origin = CleSignature::generer();
         let journal_cle = CleSignature::generer();
         let mut fed = RegistreFederal::new(avec_origin.then(|| origin.cle_publique()));
-        fed.inscrire([8; 32], &journal_cle.cle_publique(), 86_400).unwrap();
+        fed.inscrire([8; 32], &journal_cle.cle_publique(), 86_400)
+            .unwrap();
         let j = Journal::ouvrir([8; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
         let membres = (0..4).map(|_| CleSignature::generer()).collect();
-        Banc { fed, journal_cle, membres, origin, j, horloge: HorlogeConfiance::new() }
+        Banc {
+            fed,
+            journal_cle,
+            membres,
+            origin,
+            j,
+            horloge: HorlogeConfiance::new(),
+        }
     }
 
     fn temoigner(sceau: &[u8], cles: &[&CleSignature]) -> Vec<u8> {
-        cles.iter().fold(sceau.to_vec(), |s, c| cosigner::<TeteRegistre>(&s, c).unwrap())
+        cles.iter().fold(sceau.to_vec(), |s, c| {
+            cosigner::<TeteRegistre>(&s, c).unwrap()
+        })
     }
 
     impl Banc {
         fn journaux(&self) -> Vec<[u8; 32]> {
-            self.membres.iter().map(CleSignature::cle_publique).collect()
+            self.membres
+                .iter()
+                .map(CleSignature::cle_publique)
+                .collect()
         }
 
         fn accepter(&mut self, sceau: &[u8], t: u64) -> Result<Acceptation, ErreurJournal> {
             let journaux = self.journaux();
-            self.fed.accepter(&[8; 32], sceau, None, &journaux, &mut self.horloge, t)
+            self.fed
+                .accepter(&[8; 32], sceau, None, &journaux, &mut self.horloge, t)
         }
     }
 
@@ -228,9 +264,21 @@ mod tests {
     fn trois_temoins_membres_sans_origin() {
         let mut b = banc(false);
         let seule = b.j.emettre_tete(&[&b.journal_cle], T0, 86_400).unwrap();
-        assert!(matches!(b.accepter(&seule, T0), Err(ErreurJournal::TemoinsInsuffisants { requis: 3, obtenu: 0 })));
+        assert!(matches!(
+            b.accepter(&seule, T0),
+            Err(ErreurJournal::TemoinsInsuffisants {
+                requis: 3,
+                obtenu: 0
+            })
+        ));
         let deux = temoigner(&seule, &[&b.membres[0], &b.membres[1]]);
-        assert!(matches!(b.accepter(&deux, T0), Err(ErreurJournal::TemoinsInsuffisants { requis: 3, obtenu: 2 })));
+        assert!(matches!(
+            b.accepter(&deux, T0),
+            Err(ErreurJournal::TemoinsInsuffisants {
+                requis: 3,
+                obtenu: 2
+            })
+        ));
         // Refus sans effet : aucune tête retenue, horloge intacte.
         assert!(b.fed.suivi(&[8; 32]).unwrap().etat().is_none());
         assert_eq!(b.horloge.mtp(), None);
@@ -241,7 +289,8 @@ mod tests {
         assert_eq!(b.horloge.mtp(), Some(T0));
         let journaux = b.journaux();
         assert!(matches!(
-            b.fed.accepter(&[9; 32], &trois, None, &journaux, &mut b.horloge, T0),
+            b.fed
+                .accepter(&[9; 32], &trois, None, &journaux, &mut b.horloge, T0),
             Err(ErreurJournal::RegistreInconnu)
         ));
     }
@@ -252,15 +301,25 @@ mod tests {
         let seule = b.j.emettre_tete(&[&b.journal_cle], T0, 86_400).unwrap();
         let inconnu = CleSignature::generer();
         let h = temoigner(&seule, &[&b.membres[0], &b.membres[1], &inconnu]);
-        assert!(matches!(b.accepter(&h, T0), Err(ErreurJournal::TemoinsInsuffisants { requis: 3, obtenu: 2 })));
+        assert!(matches!(
+            b.accepter(&h, T0),
+            Err(ErreurJournal::TemoinsInsuffisants {
+                requis: 3,
+                obtenu: 2
+            })
+        ));
         // Le propriétaire n'est jamais son propre témoin, même s'il est membre.
         let mut journaux = b.journaux();
         journaux.truncate(2);
         journaux.push(b.journal_cle.cle_publique());
         let h2 = temoigner(&seule, &[&b.membres[0], &b.membres[1]]);
         assert!(matches!(
-            b.fed.accepter(&[8; 32], &h2, None, &journaux, &mut b.horloge, T0),
-            Err(ErreurJournal::TemoinsInsuffisants { requis: 3, obtenu: 2 })
+            b.fed
+                .accepter(&[8; 32], &h2, None, &journaux, &mut b.horloge, T0),
+            Err(ErreurJournal::TemoinsInsuffisants {
+                requis: 3,
+                obtenu: 2
+            })
         ));
     }
 
@@ -272,22 +331,37 @@ mod tests {
         let par_origin = temoigner(&seule, &[&b.origin]);
         assert!(matches!(
             b.accepter(&par_origin, T0),
-            Err(ErreurJournal::TemoinsInsuffisants { requis: 3, obtenu: 1 })
+            Err(ErreurJournal::TemoinsInsuffisants {
+                requis: 3,
+                obtenu: 1
+            })
         ));
         // Origin + 1 membre : refusé.
         let o1 = temoigner(&par_origin, &[&b.membres[0]]);
-        assert!(matches!(b.accepter(&o1, T0), Err(ErreurJournal::TemoinsInsuffisants { requis: 3, obtenu: 2 })));
+        assert!(matches!(
+            b.accepter(&o1, T0),
+            Err(ErreurJournal::TemoinsInsuffisants {
+                requis: 3,
+                obtenu: 2
+            })
+        ));
         // Origin + 2 membres : accepté.
         let o2 = temoigner(&o1, &[&b.membres[1]]);
         assert_eq!(b.accepter(&o2, T0).unwrap(), Acceptation::Nouvelle);
         // Origin listé aussi parmi les membres : compté une seule fois.
-        let suivante = b.j.emettre_tete(&[&b.journal_cle], T0 + 10, 86_400).unwrap();
+        let suivante =
+            b.j.emettre_tete(&[&b.journal_cle], T0 + 10, 86_400)
+                .unwrap();
         let h = temoigner(&suivante, &[&b.origin, &b.membres[0]]);
         let mut journaux = b.journaux();
         journaux.push(b.origin.cle_publique());
         assert!(matches!(
-            b.fed.accepter(&[8; 32], &h, None, &journaux, &mut b.horloge, T0 + 10),
-            Err(ErreurJournal::TemoinsInsuffisants { requis: 3, obtenu: 2 })
+            b.fed
+                .accepter(&[8; 32], &h, None, &journaux, &mut b.horloge, T0 + 10),
+            Err(ErreurJournal::TemoinsInsuffisants {
+                requis: 3,
+                obtenu: 2
+            })
         ));
     }
 
@@ -299,17 +373,28 @@ mod tests {
         let h = temoigner(&par_origin, &[&b.membres[0], &b.membres[1], &b.membres[2]]);
         assert!(matches!(
             b.accepter(&h, T0),
-            Err(ErreurJournal::Registre(ErreurRegistre::Sceau(ErreurSceau::SignataireInconnu)))
+            Err(ErreurJournal::Registre(ErreurRegistre::Sceau(
+                ErreurSceau::SignataireInconnu
+            )))
         ));
         // La clé d'Origin ne peut pas être celle d'un COG inscrit.
-        assert!(b.fed.inscrire([7; 32], &b.origin.cle_publique(), 86_400).is_err());
+        assert!(b
+            .fed
+            .inscrire([7; 32], &b.origin.cle_publique(), 86_400)
+            .is_err());
     }
 
     #[test]
     fn temoins_exiges_bornes() {
         assert!(RegistreFederal::new(None).avec_temoins(2).is_err());
         assert!(RegistreFederal::new(None).avec_temoins(8).is_err());
-        assert_eq!(RegistreFederal::new(None).avec_temoins(5).unwrap().temoins_min(), 5);
+        assert_eq!(
+            RegistreFederal::new(None)
+                .avec_temoins(5)
+                .unwrap()
+                .temoins_min(),
+            5
+        );
         assert!(verifier_temoins(&[], &[0; 32], [], None, 2, T0).is_err());
     }
 }

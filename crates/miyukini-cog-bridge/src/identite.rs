@@ -63,7 +63,9 @@ pub struct ClientAppareil {
 
 impl std::fmt::Debug for ClientAppareil {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ClientAppareil").field("base_url", &self.base_url).finish_non_exhaustive()
+        f.debug_struct("ClientAppareil")
+            .field("base_url", &self.base_url)
+            .finish_non_exhaustive()
     }
 }
 
@@ -91,15 +93,23 @@ impl ClientAppareil {
         }
     }
 
-    async fn lire<T: for<'de> serde::Deserialize<'de>>(contexte: &str, resp: reqwest::Response) -> BridgeResult<T> {
+    async fn lire<T: for<'de> serde::Deserialize<'de>>(
+        contexte: &str,
+        resp: reqwest::Response,
+    ) -> BridgeResult<T> {
         if !resp.status().is_success() {
             return Err(refus(contexte, resp.status()));
         }
         let octets = crate::bridge::read_bounded(resp, TAILLE_MAX_REPONSE).await?;
-        serde_json::from_slice(&octets).map_err(|e| BridgeError::AuthFailed(format!("{contexte} : {e}")))
+        serde_json::from_slice(&octets)
+            .map_err(|e| BridgeError::AuthFailed(format!("{contexte} : {e}")))
     }
 
-    async fn post(&self, chemin: &str, entetes: &[(&'static str, String)]) -> BridgeResult<reqwest::Response> {
+    async fn post(
+        &self,
+        chemin: &str,
+        entetes: &[(&'static str, String)],
+    ) -> BridgeResult<reqwest::Response> {
         let mut req = self
             .http
             .post(format!("{}{chemin}", self.base_url))
@@ -107,12 +117,22 @@ impl ClientAppareil {
         for (nom, valeur) in entetes {
             req = req.header(*nom, valeur);
         }
-        req.send().await.map_err(|e| BridgeError::NetworkError(e.to_string()))
+        req.send()
+            .await
+            .map_err(|e| BridgeError::NetworkError(e.to_string()))
     }
 
     /// Demande un passeport (requête signée par la clé d'appareil, corps vide).
     async fn demander_passeport(&self) -> BridgeResult<(Vec<u8>, u64)> {
-        let entetes = signer_requete(&self.cle, USAGE_PASSEPORT, "POST", PASSEPORT_ENDPOINT, b"", maintenant()).en_entetes();
+        let entetes = signer_requete(
+            &self.cle,
+            USAGE_PASSEPORT,
+            "POST",
+            PASSEPORT_ENDPOINT,
+            b"",
+            maintenant(),
+        )
+        .en_entetes();
         let resp = self.post(PASSEPORT_ENDPOINT, &entetes).await?;
         let r: PasseportResponse = Self::lire("passeport", resp).await?;
         Ok((decoder_titre(&r.passeport)?, r.expire_a))
@@ -131,7 +151,12 @@ impl ClientAppareil {
         let defi: [u8; 32] = decoder_titre(&d.defi)?
             .try_into()
             .map_err(|_| BridgeError::AuthFailed("défi mal formé".into()))?;
-        let signature = signer_pop(&self.cle, &defi, AUDIENCE, &liaison_requete(methode, chemin, corps));
+        let signature = signer_pop(
+            &self.cle,
+            &defi,
+            AUDIENCE,
+            &liaison_requete(methode, chemin, corps),
+        );
         Ok(formater_pop(&id, &signature))
     }
 
@@ -166,7 +191,12 @@ impl ClientAppareil {
 
     /// En-têtes `Authorization: MiyuVisa …` + `X-Miyu-PoP` (preuve neuve) pour
     /// la requête `methode chemin` de corps `corps`. Renouvelle les titres au besoin.
-    pub async fn entetes(&self, methode: &str, chemin: &str, corps: &[u8]) -> BridgeResult<EntetesAuth> {
+    pub async fn entetes(
+        &self,
+        methode: &str,
+        chemin: &str,
+        corps: &[u8],
+    ) -> BridgeResult<EntetesAuth> {
         let a_renouveler = {
             let titres = self.titres.lock().await;
             !matches!(&titres.visa, Some((_, exp)) if *exp > maintenant() + MARGE_RENOUVELLEMENT_SECS)
@@ -182,7 +212,13 @@ impl ClientAppareil {
             }
         };
         let pop = self.preuve(methode, chemin, corps).await?;
-        Ok([("authorization", formater_autorisation_visa(&visa, &passeport)), (ENTETE_POP, pop)])
+        Ok([
+            (
+                "authorization",
+                formater_autorisation_visa(&visa, &passeport),
+            ),
+            (ENTETE_POP, pop),
+        ])
     }
 
     /// En-têtes d'ouverture du WebSocket (`GET /ws`, corps vide) : à poser sur

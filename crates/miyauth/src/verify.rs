@@ -33,7 +33,10 @@ pub fn verify(
     if !ctx.has_mandate() {
         return Err(MiyauthError::NoMandate);
     }
-    let (Some(passeport), Some(visa)) = (artefacts.passport_raw.as_deref(), artefacts.visa_raw.as_deref()) else {
+    let (Some(passeport), Some(visa)) = (
+        artefacts.passport_raw.as_deref(),
+        artefacts.visa_raw.as_deref(),
+    ) else {
         return Err(MiyauthError::Refus(RefusIdentite::ArtefactManquant));
     };
     verifier_visa(visa, passeport, audience, politique, maintenant).map_err(MiyauthError::Refus)
@@ -42,9 +45,9 @@ pub fn verify(
 /// Résumé à trois états d'un refus (compatibilité avec [`VerificationResult`]).
 pub fn resultat(refus: &RefusIdentite) -> VerificationResult {
     match refus {
-        RefusIdentite::Sceau(miyusceau::ErreurSceau::Expire | miyusceau::ErreurSceau::PasEncoreValide) => {
-            VerificationResult::Expired
-        }
+        RefusIdentite::Sceau(
+            miyusceau::ErreurSceau::Expire | miyusceau::ErreurSceau::PasEncoreValide,
+        ) => VerificationResult::Expired,
         _ => VerificationResult::Invalid,
     }
 }

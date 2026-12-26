@@ -87,7 +87,9 @@ impl Scheduler {
             }
             TaskType::Cron => {
                 if !validate_cron_five_fields(schedule) {
-                    anyhow::bail!("Expression cron invalide: '{schedule}'. Format: 'min hour dom month dow'");
+                    anyhow::bail!(
+                        "Expression cron invalide: '{schedule}'. Format: 'min hour dom month dow'"
+                    );
                 }
                 // Le next_run sera calcule par le background loop
                 "pending".to_string()
@@ -180,9 +182,7 @@ async fn check_due_tasks(db_path: &PathBuf) -> anyhow::Result<()> {
     let db = db_path.clone();
     tokio::task::spawn_blocking(move || -> anyhow::Result<()> {
         let conn = rusqlite::Connection::open(&db)?;
-        let now = chrono::Utc::now()
-            .format("%Y-%m-%d %H:%M:%S")
-            .to_string();
+        let now = chrono::Utc::now().format("%Y-%m-%d %H:%M:%S").to_string();
 
         // Taches one-shot dues
         let mut stmt = conn.prepare(

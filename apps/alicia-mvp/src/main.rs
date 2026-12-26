@@ -33,11 +33,11 @@ mod runtime;
 mod scheduler;
 mod shell;
 mod skills;
+#[cfg(feature = "whisper-cuda")]
+mod stt_whisper;
 mod tools;
 mod train;
 mod voice;
-#[cfg(feature = "whisper-cuda")]
-mod stt_whisper;
 
 use runtime::{AliciaRuntime, ServiceArgs};
 
@@ -86,7 +86,10 @@ impl From<ConnectedArgs> for ServiceArgs {
 }
 
 #[derive(Parser)]
-#[command(name = "alicia-mvp", about = "MVP test du parcours STT -> Alicia -> TTS")]
+#[command(
+    name = "alicia-mvp",
+    about = "MVP test du parcours STT -> Alicia -> TTS"
+)]
 struct Cli {
     #[command(subcommand)]
     mode: Mode,
@@ -96,10 +99,14 @@ struct Cli {
 enum Mode {
     /// Mode texte : saisie clavier -> NLU -> intent -> reponse
     Text {
-        #[arg(long)] llm_url: Option<String>,
-        #[arg(long)] llm_key: Option<String>,
-        #[arg(long)] search_url: Option<String>,
-        #[arg(long)] workspace: Option<PathBuf>,
+        #[arg(long)]
+        llm_url: Option<String>,
+        #[arg(long)]
+        llm_key: Option<String>,
+        #[arg(long)]
+        search_url: Option<String>,
+        #[arg(long)]
+        workspace: Option<PathBuf>,
     },
     /// Mode voix : micro -> STT -> NLU -> TTS -> haut-parleur
     Voice {
@@ -126,9 +133,12 @@ enum Mode {
     },
     /// Entrainement du wake word : enregistre des echantillons et cree un modele .rpw
     TrainWakeWord {
-        #[arg(long, default_value = "models/hey_alicia.rpw")] output: PathBuf,
-        #[arg(long, default_value = "5")] samples: usize,
-        #[arg(long)] threshold: Option<f32>,
+        #[arg(long, default_value = "models/hey_alicia.rpw")]
+        output: PathBuf,
+        #[arg(long, default_value = "5")]
+        samples: usize,
+        #[arg(long)]
+        threshold: Option<f32>,
     },
 }
 
@@ -146,20 +156,53 @@ async fn main() -> anyhow::Result<()> {
         .init();
 
     match Cli::parse().mode {
-        Mode::Text { llm_url, llm_key, search_url, workspace } => {
-            run_text_mode(llm_url, llm_key, search_url, workspace).await
-        }
+        Mode::Text {
+            llm_url,
+            llm_key,
+            search_url,
+            workspace,
+        } => run_text_mode(llm_url, llm_key, search_url, workspace).await,
         Mode::Voice { conn } => {
             let a = ServiceArgs::from(conn);
-            voice::run_voice_mode(a.stt_url, a.tts_url, a.llm_url, a.llm_key, a.face_url, a.search_url, a.workspace).await
+            voice::run_voice_mode(
+                a.stt_url,
+                a.tts_url,
+                a.llm_url,
+                a.llm_key,
+                a.face_url,
+                a.search_url,
+                a.workspace,
+            )
+            .await
         }
-        Mode::Listen { conn, model, threshold, whisper_model, whisper_lang } => {
+        Mode::Listen {
+            conn,
+            model,
+            threshold,
+            whisper_model,
+            whisper_lang,
+        } => {
             let a = ServiceArgs::from(conn);
-            listen::run_listen_mode(a.stt_url, a.tts_url, a.llm_url, a.llm_key, a.face_url, a.search_url, a.workspace, model, threshold, whisper_model, whisper_lang).await
+            listen::run_listen_mode(
+                a.stt_url,
+                a.tts_url,
+                a.llm_url,
+                a.llm_key,
+                a.face_url,
+                a.search_url,
+                a.workspace,
+                model,
+                threshold,
+                whisper_model,
+                whisper_lang,
+            )
+            .await
         }
-        Mode::TrainWakeWord { output, samples, threshold } => {
-            train::run_train_wake_word(output, samples, threshold).await
-        }
+        Mode::TrainWakeWord {
+            output,
+            samples,
+            threshold,
+        } => train::run_train_wake_word(output, samples, threshold).await,
     }
 }
 
@@ -184,14 +227,27 @@ async fn run_text_mode(
         io::stdout().flush()?;
 
         let mut line = String::new();
-        if stdin.lock().read_line(&mut line)? == 0 { break; }
+        if stdin.lock().read_line(&mut line)? == 0 {
+            break;
+        }
         let line = line.trim();
-        if line.is_empty() { continue; }
-        if line == "quit" || line == "exit" { println!("Au revoir !"); break; }
+        if line.is_empty() {
+            continue;
+        }
+        if line == "quit" || line == "exit" {
+            println!("Au revoir !");
+            break;
+        }
 
         let start = Instant::now();
         let (intent, raw_nlu) = rt.nlu.parse(line).await;
-        println!("\n  [NLU-{}] {} → {:?} ({:?})", rt.nlu.label(), raw_nlu, intent, start.elapsed());
+        println!(
+            "\n  [NLU-{}] {} → {:?} ({:?})",
+            rt.nlu.label(),
+            raw_nlu,
+            intent,
+            start.elapsed()
+        );
 
         let response = rt.nlu.generate_response(&intent, line).await;
         println!("  [Alicia] {response}");

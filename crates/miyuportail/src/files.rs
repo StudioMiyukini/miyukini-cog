@@ -80,7 +80,8 @@ pub const MAGIC_PUBLICATION: &[u8; 4] = b"MPP1";
 /// Magic d'un descripteur de voie (Cores → entrée ou sortie).
 pub const MAGIC_DESCRIPTEUR: &[u8; 4] = b"MPV1";
 /// Taille maximale d'une enveloppe (réponse de 32 messages).
-pub const TAILLE_MAX_ENVELOPPE: usize = 4 + 2 + TAILLE_MAX_JETON + 1 + MAX_MESSAGES_REPONSE * (4 + TAILLE_MAX_TRAME);
+pub const TAILLE_MAX_ENVELOPPE: usize =
+    4 + 2 + TAILLE_MAX_JETON + 1 + MAX_MESSAGES_REPONSE * (4 + TAILLE_MAX_TRAME);
 /// Taille maximale d'un descripteur de voie.
 pub const TAILLE_MAX_DESCRIPTEUR: usize = 256 * 1024;
 /// Extension d'une trame MSCE (dépôt, publication).
@@ -301,7 +302,11 @@ impl PublicationH1 {
         let message = lire_interne(&mut c)?;
         c.fin()?;
         message_conforme(&message.service, &message)?;
-        Ok(Self { etiquette, declencheur, message })
+        Ok(Self {
+            etiquette,
+            declencheur,
+            message,
+        })
     }
 
     /// Publication à remettre à la sortie.
@@ -400,8 +405,16 @@ impl DescripteurVoie {
         s.push(so.len() as u8);
         s.extend_from_slice(so);
         s.push(code_classe(self.contrat.classe));
-        for v in [self.contrat.taille_max_trame, self.contrat.debit_max_par_minute as usize, self.contrat.quota_file] {
-            s.extend_from_slice(&u32::try_from(v).map_err(|_| RefusDecodage::Valeur)?.to_be_bytes());
+        for v in [
+            self.contrat.taille_max_trame,
+            self.contrat.debit_max_par_minute as usize,
+            self.contrat.quota_file,
+        ] {
+            s.extend_from_slice(
+                &u32::try_from(v)
+                    .map_err(|_| RefusDecodage::Valeur)?
+                    .to_be_bytes(),
+            );
         }
         let (etat, motif) = match self.etat {
             EtatVoie::Desactivee => (0, 0),
@@ -416,7 +429,15 @@ impl DescripteurVoie {
         s.extend_from_slice(&t);
         match (&self.session, self.role) {
             (None, _) => s.push(0),
-            (Some(SessionDecrite::Entree { id, cle_facade, auteurs, graine_jetons }), Role::Entree) => {
+            (
+                Some(SessionDecrite::Entree {
+                    id,
+                    cle_facade,
+                    auteurs,
+                    graine_jetons,
+                }),
+                Role::Entree,
+            ) => {
                 if auteurs.is_empty() || auteurs.len() > MAX_AUTEURS {
                     return Err(RefusDecodage::Valeur);
                 }
@@ -499,17 +520,38 @@ impl DescripteurVoie {
                         for _ in 0..na {
                             auteurs.push(c.b32()?);
                         }
-                        SessionDecrite::Entree { id, cle_facade, auteurs, graine_jetons: c.b32()? }
+                        SessionDecrite::Entree {
+                            id,
+                            cle_facade,
+                            auteurs,
+                            graine_jetons: c.b32()?,
+                        }
                     }
-                    Role::Sortie => SessionDecrite::Sortie { id, ancre_jetons: c.b32()? },
+                    Role::Sortie => SessionDecrite::Sortie {
+                        id,
+                        ancre_jetons: c.b32()?,
+                    },
                 })
             }
             _ => return Err(RefusDecodage::Valeur),
         };
         c.fin()?;
-        let contrat = ContratVoies { service, classe, traite, taille_max_trame, debit_max_par_minute, quota_file };
+        let contrat = ContratVoies {
+            service,
+            classe,
+            traite,
+            taille_max_trame,
+            debit_max_par_minute,
+            quota_file,
+        };
         contrat.valider().map_err(|_| RefusDecodage::Valeur)?;
-        Ok(Self { role, contrat, etat, rotation, session })
+        Ok(Self {
+            role,
+            contrat,
+            etat,
+            rotation,
+            session,
+        })
     }
 }
 
@@ -535,11 +577,21 @@ pub const MODE_SECRET: u32 = 0o600;
 /// session d'entrée (graine des jetons : secret), le fichier est en `0600`
 /// et remis au compte destinataire `proprietaire` (`(uid, gid)`, root
 /// requis) ; sans secret, `0640`, groupe hérité du répertoire.
-pub fn ecrire_descripteur(dir: &Path, d: &DescripteurVoie, proprietaire: Option<(u32, u32)>) -> std::io::Result<()> {
-    let octets = d.encoder().map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
+pub fn ecrire_descripteur(
+    dir: &Path,
+    d: &DescripteurVoie,
+    proprietaire: Option<(u32, u32)>,
+) -> std::io::Result<()> {
+    let octets = d
+        .encoder()
+        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidInput, e.to_string()))?;
     let secret = matches!(d.session, Some(SessionDecrite::Entree { .. }));
     let nom = format!("{}.{EXT_DESCRIPTEUR}", d.contrat.service);
-    let (mode, prop) = if secret { (MODE_SECRET, proprietaire) } else { (MODE_ELEMENT, None) };
+    let (mode, prop) = if secret {
+        (MODE_SECRET, proprietaire)
+    } else {
+        (MODE_ELEMENT, None)
+    };
     File::new(dir).ecrire_avec(&nom, &octets, mode, prop)
 }
 
@@ -557,9 +609,18 @@ fn nom_admis(nom: &str) -> bool {
 
 /// Analyse `<service>+<reste>.<ext>`.
 pub fn analyser_nom(nom: &str) -> Element {
-    let extension = nom.rsplit_once('.').map(|(_, e)| e.to_string()).unwrap_or_default();
-    let service = nom.split_once('+').and_then(|(s, _)| IdService::new(s).ok());
-    Element { nom: nom.to_string(), service, extension }
+    let extension = nom
+        .rsplit_once('.')
+        .map(|(_, e)| e.to_string())
+        .unwrap_or_default();
+    let service = nom
+        .split_once('+')
+        .and_then(|(s, _)| IdService::new(s).ok());
+    Element {
+        nom: nom.to_string(),
+        service,
+        extension,
+    }
 }
 
 impl File {
@@ -575,16 +636,30 @@ impl File {
 
     fn chemin(&self, nom: &str) -> std::io::Result<PathBuf> {
         if !nom_admis(nom) {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidInput, "nom d'élément refusé"));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidInput,
+                "nom d'élément refusé",
+            ));
         }
         Ok(self.dir.join(nom))
     }
 
     /// Écrit un élément (atomique) ; rend son nom.
-    pub fn ecrire(&self, service: &IdService, extension: &str, octets: &[u8]) -> std::io::Result<String> {
-        let ns = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_nanos());
+    pub fn ecrire(
+        &self,
+        service: &IdService,
+        extension: &str,
+        octets: &[u8],
+    ) -> std::io::Result<String> {
+        let ns = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos());
         let n = COMPTEUR.fetch_add(1, Ordering::Relaxed);
-        let nom = format!("{service}+{:020}-{}-{n:06}.{extension}", ns as u64, std::process::id());
+        let nom = format!(
+            "{service}+{:020}-{}-{n:06}.{extension}",
+            ns as u64,
+            std::process::id()
+        );
         self.ecrire_nomme(&nom, octets)?;
         Ok(nom)
     }
@@ -651,12 +726,18 @@ impl File {
             .open(self.chemin(nom)?)?;
         let m = f.metadata()?;
         if !m.file_type().is_file() || m.len() > max as u64 {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "élément refusé (type ou taille)"));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "élément refusé (type ou taille)",
+            ));
         }
         let mut octets = Vec::with_capacity(m.len() as usize);
         f.take(max as u64 + 1).read_to_end(&mut octets)?;
         if octets.len() > max {
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "élément trop grand"));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "élément trop grand",
+            ));
         }
         Ok(octets)
     }
@@ -695,7 +776,10 @@ mod tests {
             type_code,
             sequence: 0,
             emise_le: 0,
-            champs: vec![Champ { tag: 1, valeur: Valeur::Entier(3) }],
+            champs: vec![Champ {
+                tag: 1,
+                valeur: Valeur::Entier(3),
+            }],
             signataires: Vec::new(),
         }
     }
@@ -709,7 +793,11 @@ mod tests {
                 types: vec![TypeDeclaration {
                     code: 1,
                     sens: Sens::Entrante,
-                    champs: vec![ChampTraite { tag: 1, nature: NatureChamp::Entier, obligatoire: true }],
+                    champs: vec![ChampTraite {
+                        tag: 1,
+                        nature: NatureChamp::Entier,
+                        obligatoire: true,
+                    }],
                 }],
             },
             taille_max_trame: 4096,
@@ -721,8 +809,10 @@ mod tests {
     #[test]
     fn enveloppes_aller_retour() {
         let j = CleJetons::generer().emettre(&service(), &[1; 32], &[2; 32], 9);
-        let r =
-            Reponse { jeton: JetonReponse::decoder(j.octets()).unwrap(), messages: vec![sortant(101), sortant(102)] };
+        let r = Reponse {
+            jeton: JetonReponse::decoder(j.octets()).unwrap(),
+            messages: vec![sortant(101), sortant(102)],
+        };
         let o = r.encoder().unwrap();
         assert_eq!(Reponse::decoder(&o).unwrap(), r);
         assert_eq!(Admise::decoder(&o), Err(RefusDecodage::Magic));
@@ -738,7 +828,10 @@ mod tests {
         // Message signé, séquencé ou entrant : refusé.
         let mut m = sortant(101);
         m.sequence = 4;
-        let r = Reponse { jeton: JetonReponse::decoder(j.octets()).unwrap(), messages: vec![m] };
+        let r = Reponse {
+            jeton: JetonReponse::decoder(j.octets()).unwrap(),
+            messages: vec![m],
+        };
         assert!(r.encoder().is_err());
     }
 
@@ -749,7 +842,10 @@ mod tests {
             contrat: contrat(),
             etat: EtatVoie::Coupee(MotifCoupure::Decision),
             rotation: 3,
-            session: Some(SessionDecrite::Sortie { id: [4; 32], ancre_jetons: [5; 32] }),
+            session: Some(SessionDecrite::Sortie {
+                id: [4; 32],
+                ancre_jetons: [5; 32],
+            }),
         };
         let o = d.encoder().unwrap();
         assert_eq!(DescripteurVoie::decoder(&o, Role::Sortie).unwrap(), d);
@@ -785,7 +881,10 @@ mod tests {
             session: None,
         };
         ecrire_descripteur(&dir, &d, None).unwrap();
-        assert_eq!(std::fs::metadata(dir.join("jayrdv.voie")).unwrap().mode() & 0o777, 0o640);
+        assert_eq!(
+            std::fs::metadata(dir.join("jayrdv.voie")).unwrap().mode() & 0o777,
+            0o640
+        );
         d.session = Some(SessionDecrite::Entree {
             id: [4; 32],
             cle_facade: [1; 32],
@@ -793,7 +892,10 @@ mod tests {
             graine_jetons: [3; 32],
         });
         ecrire_descripteur(&dir, &d, None).unwrap();
-        assert_eq!(std::fs::metadata(dir.join("jayrdv.voie")).unwrap().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(dir.join("jayrdv.voie")).unwrap().mode() & 0o777,
+            0o600
+        );
         std::fs::remove_dir_all(&dir).unwrap();
     }
 
@@ -809,7 +911,10 @@ mod tests {
         let a = f.ecrire(&service(), EXT_MSCE, b"un").unwrap();
         let b = f.ecrire(&service(), EXT_MSCE, b"deux").unwrap();
         let e = f.elements(10).unwrap();
-        assert_eq!(e.iter().map(|x| x.nom.clone()).collect::<Vec<_>>(), vec![a.clone(), b.clone()]);
+        assert_eq!(
+            e.iter().map(|x| x.nom.clone()).collect::<Vec<_>>(),
+            vec![a.clone(), b.clone()]
+        );
         assert_eq!(e[0].service.as_ref(), Some(&service()));
         assert_eq!(f.lire(&a, 16).unwrap(), b"un");
         assert!(f.lire(&b, 3).is_err());
@@ -818,7 +923,10 @@ mod tests {
         assert!(f.lire("jayrdv+lien.msce", 1024).is_err());
         // Permissions effectives : propriétaire + groupe, jamais les autres.
         use std::os::unix::fs::MetadataExt;
-        assert_eq!(std::fs::metadata(dir.join(&b)).unwrap().mode() & 0o777, 0o640);
+        assert_eq!(
+            std::fs::metadata(dir.join(&b)).unwrap().mode() & 0o777,
+            0o640
+        );
         f.retirer(&a).unwrap();
         assert!(!f.existe(&a));
         std::fs::remove_dir_all(&dir).unwrap();

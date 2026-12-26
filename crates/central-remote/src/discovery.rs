@@ -125,7 +125,9 @@ mod tests {
         assert!(!should_start_discovery(&"127.0.0.1:8091".parse().unwrap()));
         assert!(!should_start_discovery(&"[::1]:8091".parse().unwrap()));
         assert!(should_start_discovery(&"0.0.0.0:8091".parse().unwrap()));
-        assert!(should_start_discovery(&"192.168.1.10:8091".parse().unwrap()));
+        assert!(should_start_discovery(
+            &"192.168.1.10:8091".parse().unwrap()
+        ));
     }
 
     #[test]

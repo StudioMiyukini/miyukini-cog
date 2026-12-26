@@ -78,7 +78,10 @@ impl std::fmt::Display for ErreurApplication {
             Self::Nft(etape, err) => write!(f, "nft ({etape}) : {err}"),
             Self::Tc(etape, err) => write!(f, "tc ({etape}) : {err}"),
             Self::TcEtranger(e) => write!(f, "configuration tc étrangère, rien n'est touché : {e}"),
-            Self::Ordre(e) => write!(f, "ordre d'application (règles strictes → tc → filet) : {e}"),
+            Self::Ordre(e) => write!(
+                f,
+                "ordre d'application (règles strictes → tc → filet) : {e}"
+            ),
         }
     }
 }
@@ -102,7 +105,10 @@ fn executer(mut c: Command, etape: &'static str) -> Result<(), ErreurApplication
     if sortie.status.success() {
         Ok(())
     } else {
-        Err(ErreurApplication::Nft(etape, String::from_utf8_lossy(&sortie.stderr).into_owned()))
+        Err(ErreurApplication::Nft(
+            etape,
+            String::from_utf8_lossy(&sortie.stderr).into_owned(),
+        ))
     }
 }
 
@@ -147,11 +153,16 @@ pub fn appliquer_avec_filet(
         return Err(ErreurApplication::NetnsInvalide);
     }
     if interfaces.is_empty() {
-        return Err(ErreurApplication::Ordre("aucune interface de frontière".into()));
+        return Err(ErreurApplication::Ordre(
+            "aucune interface de frontière".into(),
+        ));
     }
     let mut sans = Vec::new();
     for dev in interfaces {
-        match classer_racine(&sortie_tc(tc(netns, &["qdisc", "show", "dev", dev, "root"]), "lecture")?) {
+        match classer_racine(&sortie_tc(
+            tc(netns, &["qdisc", "show", "dev", dev, "root"]),
+            "lecture",
+        )?) {
             RacineTc::Douane => {}
             RacineTc::Defaut => sans.push(format!("{dev} : file par défaut")),
             RacineTc::Etrangere(e) => sans.push(format!("{dev} : {e}")),
@@ -167,7 +178,10 @@ pub fn appliquer_avec_filet(
 }
 
 fn netns_valide(ns: &str) -> bool {
-    !ns.is_empty() && ns.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+    !ns.is_empty()
+        && ns
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 fn tc(netns: &str, args: &[&str]) -> Command {
@@ -183,7 +197,10 @@ fn sortie_tc(c: Command, etape: &'static str) -> Result<String, ErreurApplicatio
     if sortie.status.success() {
         Ok(String::from_utf8_lossy(&sortie.stdout).into_owned())
     } else {
-        Err(ErreurApplication::Tc(etape, String::from_utf8_lossy(&sortie.stderr).into_owned()))
+        Err(ErreurApplication::Tc(
+            etape,
+            String::from_utf8_lossy(&sortie.stderr).into_owned(),
+        ))
     }
 }
 
@@ -206,7 +223,11 @@ fn sortie_tc(c: Command, etape: &'static str) -> Result<String, ErreurApplicatio
 /// En cas d'échec en 4 ou 5, la racine de la Douane est retirée des
 /// interfaces où elle se trouve (retour à la file par défaut ; les règles
 /// **strictes** vérifiées en 1 restent en place) et l'erreur est rendue.
-pub fn appliquer_tc(texte: &str, attendu: &PlanTc, fichier: &Path) -> Result<(), ErreurApplication> {
+pub fn appliquer_tc(
+    texte: &str,
+    attendu: &PlanTc,
+    fichier: &Path,
+) -> Result<(), ErreurApplication> {
     let ecarts = auditer_tc(texte, attendu);
     if !ecarts.is_empty() {
         return Err(ErreurApplication::Audit(ecarts));
@@ -216,7 +237,16 @@ pub fn appliquer_tc(texte: &str, attendu: &PlanTc, fichier: &Path) -> Result<(),
         return Err(ErreurApplication::NetnsInvalide);
     }
     let mut lister = Command::new("ip");
-    lister.args(["netns", "exec", ns, "nft", "list", "table", "inet", TABLE_FRONTIERE]);
+    lister.args([
+        "netns",
+        "exec",
+        ns,
+        "nft",
+        "list",
+        "table",
+        "inet",
+        TABLE_FRONTIERE,
+    ]);
     let en_place = lister.output().map_err(ErreurApplication::Es)?;
     if !en_place.status.success() {
         return Err(ErreurApplication::Ordre(format!(
@@ -232,7 +262,10 @@ pub fn appliquer_tc(texte: &str, attendu: &PlanTc, fichier: &Path) -> Result<(),
     let mut etrangeres = Vec::new();
     for i in &attendu.interfaces {
         let dev = i.interface.as_str();
-        match classer_racine(&sortie_tc(tc(ns, &["qdisc", "show", "dev", dev, "root"]), "lecture")?) {
+        match classer_racine(&sortie_tc(
+            tc(ns, &["qdisc", "show", "dev", dev, "root"]),
+            "lecture",
+        )?) {
             RacineTc::Defaut => {}
             RacineTc::Douane => a_retirer.push(dev),
             RacineTc::Etrangere(e) => etrangeres.push(format!("{dev} : {e}")),
@@ -249,7 +282,14 @@ pub fn appliquer_tc(texte: &str, attendu: &PlanTc, fichier: &Path) -> Result<(),
     let resultat = a_retirer
         .iter()
         .try_for_each(|dev| {
-            sortie_tc(tc(ns, &["qdisc", "del", "dev", dev, "root", "handle", &poignee]), "retrait").map(|_| ())
+            sortie_tc(
+                tc(
+                    ns,
+                    &["qdisc", "del", "dev", dev, "root", "handle", &poignee],
+                ),
+                "retrait",
+            )
+            .map(|_| ())
         })
         .and_then(|()| sortie_tc(tc(ns, &["-batch", &chemin]), "application").map(|_| ()));
     if resultat.is_err() {
@@ -266,7 +306,13 @@ fn retirer_racines_douane(attendu: &PlanTc) {
         let lue = sortie_tc(tc(ns, &["qdisc", "show", "dev", dev, "root"]), "lecture");
         if lue.is_ok_and(|s| classer_racine(&s) == RacineTc::Douane) {
             let poignee = format!("{POIGNEE_RACINE:x}:");
-            let _ = sortie_tc(tc(ns, &["qdisc", "del", "dev", dev, "root", "handle", &poignee]), "retrait");
+            let _ = sortie_tc(
+                tc(
+                    ns,
+                    &["qdisc", "del", "dev", dev, "root", "handle", &poignee],
+                ),
+                "retrait",
+            );
         }
     }
 }
@@ -275,7 +321,11 @@ fn retirer_racines_douane(attendu: &PlanTc) {
 /// l'hôte ([`auditer_hote`] : aucune autre table, jamais `flush ruleset`),
 /// puis `nft -c -f` et `nft -f` **sur l'hôte** (pas d'espace de noms). Le
 /// fichier ne remplace que cette table, en une transaction.
-pub fn appliquer_hote(texte: &str, voies_exceptions: &BTreeSet<String>, fichier: &Path) -> Result<(), ErreurApplication> {
+pub fn appliquer_hote(
+    texte: &str,
+    voies_exceptions: &BTreeSet<String>,
+    fichier: &Path,
+) -> Result<(), ErreurApplication> {
     let ecarts = auditer_hote(texte, voies_exceptions);
     if !ecarts.is_empty() {
         return Err(ErreurApplication::Audit(ecarts));
@@ -292,11 +342,16 @@ fn ecrire(texte: &str, fichier: &Path) -> Result<(), ErreurApplication> {
         .mode(0o600)
         .open(fichier)
         .map_err(ErreurApplication::Es)?;
-    f.write_all(texte.as_bytes()).map_err(ErreurApplication::Es)?;
+    f.write_all(texte.as_bytes())
+        .map_err(ErreurApplication::Es)?;
     f.sync_all().map_err(ErreurApplication::Es)
 }
 
-fn ecrire_controler_appliquer(texte: &str, netns: Option<&str>, fichier: &Path) -> Result<(), ErreurApplication> {
+fn ecrire_controler_appliquer(
+    texte: &str,
+    netns: Option<&str>,
+    fichier: &Path,
+) -> Result<(), ErreurApplication> {
     ecrire(texte, fichier)?;
     let chemin = fichier.to_string_lossy();
     executer(nft(netns, &["-c", "-f", &chemin]), "contrôle")?;

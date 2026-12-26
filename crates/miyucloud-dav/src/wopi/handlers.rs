@@ -18,13 +18,18 @@ pub async fn handle_get_file(
     Path(file_id): Path<String>,
     Query(query): Query<WopiQuery>,
 ) -> Result<Response, DavError> {
-    let (validated_file_id, owner_id) = state.token_validator.validate_token(&query.access_token)?;
+    let (validated_file_id, owner_id) =
+        state.token_validator.validate_token(&query.access_token)?;
     if validated_file_id != file_id {
         return Err(DavError::Forbidden("Token file_id mismatch".into()));
     }
 
-    let resource = state.store.resolve_path(&owner_id, &format!("/{file_id}"))?;
-    let DavResource::File(file) = resource else { return Err(DavError::NotFound("File not found".into())) };
+    let resource = state
+        .store
+        .resolve_path(&owner_id, &format!("/{file_id}"))?;
+    let DavResource::File(file) = resource else {
+        return Err(DavError::NotFound("File not found".into()));
+    };
 
     let data = state.store.get_file(&file)?;
 
@@ -43,22 +48,24 @@ pub async fn handle_put_file(
     Query(query): Query<WopiQuery>,
     body: axum::body::Bytes,
 ) -> Result<Response, DavError> {
-    let (validated_file_id, owner_id) = state.token_validator.validate_token(&query.access_token)?;
+    let (validated_file_id, owner_id) =
+        state.token_validator.validate_token(&query.access_token)?;
     if validated_file_id != file_id {
         return Err(DavError::Forbidden("Token file_id mismatch".into()));
     }
 
-    let resource = state.store.resolve_path(&owner_id, &format!("/{file_id}"))?;
-    let DavResource::File(file) = resource else { return Err(DavError::NotFound("File not found".into())) };
+    let resource = state
+        .store
+        .resolve_path(&owner_id, &format!("/{file_id}"))?;
+    let DavResource::File(file) = resource else {
+        return Err(DavError::NotFound("File not found".into()));
+    };
 
     // Delete old, create new (same approach as WebDAV PUT)
     state.store.delete_file(&file.id)?;
-    state.store.put_file(
-        &owner_id,
-        file.parent_id.as_deref(),
-        &file.name,
-        &body,
-    )?;
+    state
+        .store
+        .put_file(&owner_id, file.parent_id.as_deref(), &file.name, &body)?;
 
     Ok(StatusCode::OK.into_response())
 }

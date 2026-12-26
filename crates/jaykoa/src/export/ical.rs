@@ -28,11 +28,7 @@ pub fn entries_to_ical(entries: &[TemporalEntry], calendar_name: &str) -> String
     out.push_str("PRODID:-//Miyukini//JayKoa//FR\r\n");
     out.push_str("CALSCALE:GREGORIAN\r\n");
     out.push_str("METHOD:PUBLISH\r\n");
-    let _ = write!(
-        out,
-        "X-WR-CALNAME:{}\r\n",
-        escape_ical_text(calendar_name)
-    );
+    let _ = write!(out, "X-WR-CALNAME:{}\r\n", escape_ical_text(calendar_name));
 
     // --- VEVENTs ---
     for entry in entries {

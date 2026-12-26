@@ -50,9 +50,10 @@ use miyauth::revocation::FRAICHEUR_MAX_DEFAUT_SECS;
 use miyauth::{CibleRevocation, CogId, ErreurRevocation, SourceRevocation};
 use miyuregistre::{verifier_temoins, Cible, Corps, EntreeRegistre, ErreurJournal};
 use miyusceau::{
-    decoder_titre, empreinte_cle, sceller, verifier, verifier_seuil, verifier_tete, Acceptation, AncresDeConfiance,
-    CleSignature, ErreurSceau, EtatRegistre, Kid, NiveauConfiance, PolitiqueTete, PreuveCoherence, Sceau,
-    TeteRegistre, AGE_MAX_TETE_DEFAUT_SECS, MAX_SIGNATURES, TOLERANCE_HORLOGE_SECS,
+    decoder_titre, empreinte_cle, sceller, verifier, verifier_seuil, verifier_tete, Acceptation,
+    AncresDeConfiance, CleSignature, ErreurSceau, EtatRegistre, Kid, NiveauConfiance,
+    PolitiqueTete, PreuveCoherence, Sceau, TeteRegistre, AGE_MAX_TETE_DEFAUT_SECS, MAX_SIGNATURES,
+    TOLERANCE_HORLOGE_SECS,
 };
 
 use crate::calcul::{DIFFICULTE_DEFAUT, DIFFICULTE_MAX, DIFFICULTE_PLANCHER};
@@ -61,8 +62,8 @@ use crate::erreurs::ErreurFederation;
 use crate::note::{NoteLocale, Observation};
 use crate::preuve::Preuve;
 use crate::statut::{
-    Sanction, Statut, CONFIRMATIONS_INVITE, CONFIRMATIONS_MEMBRE, DELAI_CONTESTATION_SECS, DUREE_MEMBRE_SECS,
-    QUORUM_BLACKLIST, QUORUM_RECOURS,
+    Sanction, Statut, CONFIRMATIONS_INVITE, CONFIRMATIONS_MEMBRE, DELAI_CONTESTATION_SECS,
+    DUREE_MEMBRE_SECS, QUORUM_BLACKLIST, QUORUM_RECOURS,
 };
 use crate::titres::{Accusation, Candidature, Confirmation, Recours};
 
@@ -178,7 +179,13 @@ impl RevocationFederale {
         for o in &self.accusation[..8] {
             let _ = write!(motif, "{o:02x}");
         }
-        EntreeRegistre { inscrite_a: self.revoque_a, corps: Corps::Revocation { cible: Cible::Cle(self.kid), motif } }
+        EntreeRegistre {
+            inscrite_a: self.revoque_a,
+            corps: Corps::Revocation {
+                cible: Cible::Cle(self.kid),
+                motif,
+            },
+        }
     }
 
     /// Octets de l'entrée scellée par la clé de journal du COG local.
@@ -326,7 +333,8 @@ pub struct Federation {
 }
 
 fn cog_de(racine: &[u8; 32]) -> Result<CogId, ErreurFederation> {
-    CogId::new(&miyuracine::cog_id_depuis_cle(racine)).ok_or(ErreurFederation::ParametreInvalide("cog_id"))
+    CogId::new(&miyuracine::cog_id_depuis_cle(racine))
+        .ok_or(ErreurFederation::ParametreInvalide("cog_id"))
 }
 
 fn ancre(cle: &[u8; 32]) -> Result<AncresDeConfiance, ErreurFederation> {
@@ -337,7 +345,10 @@ fn ancre(cle: &[u8; 32]) -> Result<AncresDeConfiance, ErreurFederation> {
 
 /// Nombre de confirmateurs dont un intervalle couvre `t`.
 fn couverture(intervalles: &[&Vec<(u64, u64)>], t: u64) -> usize {
-    intervalles.iter().filter(|iv| iv.iter().any(|&(s, e)| s <= t && t <= e)).count()
+    intervalles
+        .iter()
+        .filter(|iv| iv.iter().any(|&(s, e)| s <= t && t <= e))
+        .count()
 }
 
 /// Début de la plage continue se terminant à `maintenant` où la couverture
@@ -413,7 +424,12 @@ impl Federation {
     }
 
     /// Enregistre une observation locale sur un pair (disponibilité, faute de protocole).
-    pub fn observer(&mut self, cog: &CogId, observation: Observation, maintenant: u64) -> Result<(), ErreurFederation> {
+    pub fn observer(
+        &mut self,
+        cog: &CogId,
+        observation: Observation,
+        maintenant: u64,
+    ) -> Result<(), ErreurFederation> {
         let kid = *self.par_cog.get(cog).ok_or(ErreurFederation::Inconnu)?;
         self.note.observer(&kid, observation, maintenant);
         Ok(())
@@ -430,7 +446,12 @@ impl Federation {
     /// évincé ; s'il n'y en a pas, le nouveau pair est ignoré (`Ok(false)`) —
     /// un afflux de nouveaux venus ne chasse jamais les anciens pairs
     /// éligibles (EX-37). Étiquette invalide : `Ok(false)`.
-    pub fn noter_contact(&mut self, cog: &CogId, reseau: &str, maintenant: u64) -> Result<bool, ErreurFederation> {
+    pub fn noter_contact(
+        &mut self,
+        cog: &CogId,
+        reseau: &str,
+        maintenant: u64,
+    ) -> Result<bool, ErreurFederation> {
         self.horloge(maintenant)?;
         if !reseau_valide(reseau) {
             return Ok(false);
@@ -473,13 +494,22 @@ impl Federation {
     }
 
     fn est_membre(&self, kid: &Kid) -> bool {
-        !self.est_revoque(kid) && !self.est_suspendu(kid) && self.dossiers.get(kid).is_some_and(|d| d.statut == Statut::Membre)
+        !self.est_revoque(kid)
+            && !self.est_suspendu(kid)
+            && self
+                .dossiers
+                .get(kid)
+                .is_some_and(|d| d.statut == Statut::Membre)
     }
 
     // ── Candidatures ────────────────────────────────────────────────────────
 
     /// Vérifie une candidature (signature de l'identité, fenêtre, preuve de calcul).
-    pub fn verifier_candidature(&self, octets: &[u8], maintenant: u64) -> Result<Candidature, ErreurFederation> {
+    pub fn verifier_candidature(
+        &self,
+        octets: &[u8],
+        maintenant: u64,
+    ) -> Result<Candidature, ErreurFederation> {
         let brute = decoder_titre::<Candidature>(&Sceau::decoder(octets)?.charge)?;
         let c = verifier::<Candidature>(octets, &ancre(&brute.racine)?, maintenant)?.into_titre();
         if c.difficulte < self.parametres.difficulte_min || !c.preuve_valide() {
@@ -488,7 +518,12 @@ impl Federation {
         Ok(c)
     }
 
-    fn inscrire(&mut self, octets: &[u8], fondateur: bool, maintenant: u64) -> Result<CogId, ErreurFederation> {
+    fn inscrire(
+        &mut self,
+        octets: &[u8],
+        fondateur: bool,
+        maintenant: u64,
+    ) -> Result<CogId, ErreurFederation> {
         self.horloge(maintenant)?;
         let c = self.verifier_candidature(octets, maintenant)?;
         let kid = empreinte_cle(&c.racine);
@@ -496,7 +531,8 @@ impl Federation {
             return Err(ErreurFederation::Revoque);
         }
         if let Some(d) = self.dossiers.get(&kid) {
-            return if d.journal == c.journal && d.registre == c.registre && d.fondateur == fondateur {
+            return if d.journal == c.journal && d.registre == c.registre && d.fondateur == fondateur
+            {
                 Ok(d.cog.clone())
             } else {
                 Err(ErreurFederation::Contradictoire)
@@ -504,7 +540,9 @@ impl Federation {
         }
         // Une clé ne sert qu'à un usage et à un COG.
         let reemploi = self.dossiers.values().any(|d| {
-            [d.racine, d.journal].contains(&c.journal) || d.journal == c.racine || d.registre == c.registre
+            [d.racine, d.journal].contains(&c.journal)
+                || d.journal == c.racine
+                || d.registre == c.registre
         }) || self.origin == Some(c.journal);
         if reemploi {
             return Err(ErreurFederation::Contradictoire);
@@ -521,7 +559,11 @@ impl Federation {
                 fondateur,
                 inscrit_a: maintenant,
                 candidature: octets.to_vec(),
-                statut: if fondateur { Statut::Membre } else { Statut::Candidat },
+                statut: if fondateur {
+                    Statut::Membre
+                } else {
+                    Statut::Candidat
+                },
                 membre: fondateur,
                 confirmations: BTreeMap::new(),
                 titres: BTreeMap::new(),
@@ -533,19 +575,31 @@ impl Federation {
     }
 
     /// Membre fondateur (graine de l'image, configuration locale) : membre d'office.
-    pub fn ajouter_fondateur(&mut self, candidature: &[u8], maintenant: u64) -> Result<CogId, ErreurFederation> {
+    pub fn ajouter_fondateur(
+        &mut self,
+        candidature: &[u8],
+        maintenant: u64,
+    ) -> Result<CogId, ErreurFederation> {
         self.inscrire(candidature, true, maintenant)
     }
 
     /// Candidature reçue (commérage) : statut candidat.
-    pub fn recevoir_candidature(&mut self, candidature: &[u8], maintenant: u64) -> Result<CogId, ErreurFederation> {
+    pub fn recevoir_candidature(
+        &mut self,
+        candidature: &[u8],
+        maintenant: u64,
+    ) -> Result<CogId, ErreurFederation> {
         self.inscrire(candidature, false, maintenant)
     }
 
     // ── Confirmations et statuts ────────────────────────────────────────────
 
     /// Confirmation reçue (commérage). Le statut est recalculé par [`Self::actualiser`].
-    pub fn recevoir_confirmation(&mut self, octets: &[u8], maintenant: u64) -> Result<(), ErreurFederation> {
+    pub fn recevoir_confirmation(
+        &mut self,
+        octets: &[u8],
+        maintenant: u64,
+    ) -> Result<(), ErreurFederation> {
         self.horloge(maintenant)?;
         let brute = decoder_titre::<Confirmation>(&Sceau::decoder(octets)?.charge)?;
         let kid_m = empreinte_cle(&brute.confirmatrice);
@@ -561,7 +615,8 @@ impl Federation {
         if self.note.est_banni(&kid_m, maintenant) {
             return Err(ErreurFederation::Banni);
         }
-        let c = verifier::<Confirmation>(octets, &ancre(&brute.confirmatrice)?, maintenant)?.into_titre();
+        let c = verifier::<Confirmation>(octets, &ancre(&brute.confirmatrice)?, maintenant)?
+            .into_titre();
         let kid_c = empreinte_cle(&c.reconnue);
         if self.est_revoque(&kid_c) {
             return Err(ErreurFederation::Revoque);
@@ -574,12 +629,18 @@ impl Federation {
         if let Some(q) = quota.iter_mut().find(|q| q.confirme == kid_c) {
             q.derniere = maintenant;
         } else {
-            let recents =
-                quota.iter().filter(|q| q.premiere.saturating_add(PERIODE_QUOTA_SECS) >= maintenant).count();
+            let recents = quota
+                .iter()
+                .filter(|q| q.premiere.saturating_add(PERIODE_QUOTA_SECS) >= maintenant)
+                .count();
             if recents >= QUOTA_CONFIRMATIONS {
                 return Err(ErreurFederation::QuotaDepasse);
             }
-            quota.push(Quota { confirme: kid_c, premiere: maintenant, derniere: maintenant });
+            quota.push(Quota {
+                confirme: kid_c,
+                premiere: maintenant,
+                derniere: maintenant,
+            });
         }
         if let Some(d) = self.dossiers.get_mut(&kid_c) {
             d.ajouter_confirmation(kid_m, &c, octets, maintenant);
@@ -592,7 +653,10 @@ impl Federation {
     /// révocations définitives, renvoyées (entrée de registre :
     /// [`RevocationFederale::entree`]) ; puis les statuts sont recalculés
     /// (point fixe : seules les confirmations de membres actuels comptent).
-    pub fn actualiser(&mut self, maintenant: u64) -> Result<Vec<RevocationFederale>, ErreurFederation> {
+    pub fn actualiser(
+        &mut self,
+        maintenant: u64,
+    ) -> Result<Vec<RevocationFederale>, ErreurFederation> {
         self.horloge(maintenant)?;
         let definitives = self.echeances(maintenant);
         self.recalculer(maintenant);
@@ -609,9 +673,17 @@ impl Federation {
             .collect();
         let mut definitives = Vec::with_capacity(echues.len());
         for kid in echues {
-            let Some(en) = self.suspensions.remove(&kid) else { continue };
+            let Some(en) = self.suspensions.remove(&kid) else {
+                continue;
+            };
             let s = en.publique;
-            self.pieces_revocations.insert(kid, PiecesRevocation { pieces: en.pieces, depuis: s.depuis });
+            self.pieces_revocations.insert(
+                kid,
+                PiecesRevocation {
+                    pieces: en.pieces,
+                    depuis: s.depuis,
+                },
+            );
             let revocation = RevocationFederale {
                 racine: s.racine,
                 kid,
@@ -639,7 +711,8 @@ impl Federation {
             d.statut = Statut::Revoque;
             d.membre = false;
             for c in d.confirmations.keys() {
-                self.note.observer(c, Observation::ConfirmateurResponsable, maintenant);
+                self.note
+                    .observer(c, Observation::ConfirmateurResponsable, maintenant);
             }
         }
     }
@@ -649,7 +722,11 @@ impl Federation {
     /// ([`Self::acquitter`]). La file est persistée avec l'état (`MFED`) :
     /// un plantage entre la décision et l'inscription ne perd rien.
     pub fn revocations_a_publier(&self) -> Vec<RevocationFederale> {
-        self.a_publier.iter().filter_map(|k| self.revocations.get(k)).cloned().collect()
+        self.a_publier
+            .iter()
+            .filter_map(|k| self.revocations.get(k))
+            .cloned()
+            .collect()
     }
 
     /// Accusé d'inscription au registre : retire `kid` de la file des
@@ -680,9 +757,17 @@ impl Federation {
         let heure = self.heure;
         match self.suspensions.get(&kid).map(|s| s.publique.echeance()) {
             Some(echeance) if echeance <= heure => {
-                let Some(en) = self.suspensions.remove(&kid) else { return false };
+                let Some(en) = self.suspensions.remove(&kid) else {
+                    return false;
+                };
                 let s = en.publique;
-                self.pieces_revocations.insert(kid, PiecesRevocation { pieces: en.pieces, depuis: s.depuis });
+                self.pieces_revocations.insert(
+                    kid,
+                    PiecesRevocation {
+                        pieces: en.pieces,
+                        depuis: s.depuis,
+                    },
+                );
                 let revocation = RevocationFederale {
                     racine: s.racine,
                     kid,
@@ -716,7 +801,13 @@ impl Federation {
                 let (statut, membre) = if self.est_revoque(kid) {
                     (Statut::Revoque, false)
                 } else if let Some(s) = self.suspensions.get(kid) {
-                    (Statut::Suspendu { depuis: s.publique.depuis, accusation: s.publique.accusation }, false)
+                    (
+                        Statut::Suspendu {
+                            depuis: s.publique.depuis,
+                            accusation: s.publique.accusation,
+                        },
+                        false,
+                    )
                 } else if d.fondateur {
                     (Statut::Membre, true)
                 } else {
@@ -766,7 +857,11 @@ impl Federation {
 
     /// `cog_id` des membres actuels.
     pub fn membres(&self) -> Vec<CogId> {
-        self.dossiers.iter().filter(|(k, _)| self.est_membre(k)).map(|(_, d)| d.cog.clone()).collect()
+        self.dossiers
+            .iter()
+            .filter(|(k, _)| self.est_membre(k))
+            .map(|(_, d)| d.cog.clone())
+            .collect()
     }
 
     /// Clé de journal annoncée par un COG (sa candidature).
@@ -780,7 +875,10 @@ impl Federation {
         self.par_cog.get(cog).is_some_and(|k| {
             !self.est_revoque(k)
                 && !self.note.est_banni(k, maintenant)
-                && self.dossiers.get(k).is_some_and(|d| d.statut.acces_federe())
+                && self
+                    .dossiers
+                    .get(k)
+                    .is_some_and(|d| d.statut.acces_federe())
         })
     }
 
@@ -793,11 +891,15 @@ impl Federation {
         if self.est_suspendu(kid) {
             return Err(ErreurFederation::Suspendu);
         }
-        self.controler_vue(maintenant).map_err(|_| ErreurFederation::VuePerimee)?;
+        self.controler_vue(maintenant)
+            .map_err(|_| ErreurFederation::VuePerimee)?;
         if self.note.est_banni(kid, maintenant) {
             return Err(ErreurFederation::Banni);
         }
-        let statut = self.dossiers.get(kid).map_or(Statut::Candidat, |d| d.statut);
+        let statut = self
+            .dossiers
+            .get(kid)
+            .map_or(Statut::Candidat, |d| d.statut);
         if statut.acces_federe() {
             Ok(statut)
         } else {
@@ -808,10 +910,17 @@ impl Federation {
     // ── Têtes témoignées (anti-éclipse) ─────────────────────────────────────
 
     fn politique_tete(&self) -> Result<PolitiqueTete, ErreurFederation> {
-        Ok(PolitiqueTete::nouvelle(1, self.parametres.age_max_tete_secs)?)
+        Ok(PolitiqueTete::nouvelle(
+            1,
+            self.parametres.age_max_tete_secs,
+        )?)
     }
 
-    fn dossier_actif(&self, cog: &CogId, maintenant: u64) -> Result<(Kid, &Dossier), ErreurFederation> {
+    fn dossier_actif(
+        &self,
+        cog: &CogId,
+        maintenant: u64,
+    ) -> Result<(Kid, &Dossier), ErreurFederation> {
         let kid = *self.par_cog.get(cog).ok_or(ErreurFederation::Inconnu)?;
         if self.est_revoque(&kid) {
             return Err(ErreurFederation::Revoque);
@@ -843,7 +952,13 @@ impl Federation {
         if journal_local.cle_publique() == d.journal {
             return Err(ErreurFederation::AutoConfirmation);
         }
-        let tv = verifier_tete(octets, &ancre(&d.journal)?, &politique, &d.registre, maintenant)?;
+        let tv = verifier_tete(
+            octets,
+            &ancre(&d.journal)?,
+            &politique,
+            &d.registre,
+            maintenant,
+        )?;
         let mut etat = d.temoignage.clone();
         let resultat = match etat.as_mut() {
             None => {
@@ -855,7 +970,8 @@ impl Federation {
         if let Err(e) = resultat {
             let e = ErreurFederation::from(e);
             if matches!(e, ErreurFederation::Equivoque(_)) {
-                self.note.observer(&kid, Observation::ViolationGrave, maintenant);
+                self.note
+                    .observer(&kid, Observation::ViolationGrave, maintenant);
             }
             return Err(e);
         }
@@ -879,7 +995,13 @@ impl Federation {
         self.horloge(maintenant)?;
         let politique = self.politique_tete()?;
         let (kid, d) = self.dossier_actif(cog, maintenant)?;
-        let tv = verifier_tete(octets, &ancre(&d.journal)?, &politique, &d.registre, maintenant)?;
+        let tv = verifier_tete(
+            octets,
+            &ancre(&d.journal)?,
+            &politique,
+            &d.registre,
+            maintenant,
+        )?;
         let emise_a = tv.tete().emise_a;
         // Monotonie d'abord : une équivoque signée par le propriétaire est une
         // preuve, même si les témoins manquent.
@@ -896,7 +1018,8 @@ impl Federation {
             Err(e) => {
                 let e = ErreurFederation::from(e);
                 if matches!(e, ErreurFederation::Equivoque(_)) {
-                    self.note.observer(&kid, Observation::ViolationGrave, maintenant);
+                    self.note
+                        .observer(&kid, Observation::ViolationGrave, maintenant);
                 }
                 return Err(e);
             }
@@ -906,11 +1029,20 @@ impl Federation {
         let journaux: Vec<[u8; 32]> = self
             .dossiers
             .iter()
-            .filter(|(k, _)| **k != kid && self.est_membre(k) && !self.note.est_banni(k, maintenant))
+            .filter(|(k, _)| {
+                **k != kid && self.est_membre(k) && !self.note.est_banni(k, maintenant)
+            })
             .map(|(_, autre)| autre.journal)
             .collect();
         let requis = self.parametres.temoins_min;
-        match verifier_temoins(octets, &d.journal, &journaux, self.origin.as_ref(), requis, maintenant) {
+        match verifier_temoins(
+            octets,
+            &d.journal,
+            &journaux,
+            self.origin.as_ref(),
+            requis,
+            maintenant,
+        ) {
             Ok(_) => {}
             Err(ErreurJournal::TemoinsInsuffisants { requis, obtenu }) => {
                 return Err(ErreurFederation::TemoinsInsuffisants { requis, obtenu });
@@ -933,7 +1065,10 @@ impl Federation {
             return Err(ErreurRevocation::HorlogeIncoherente);
         }
         if a_jour_au.saturating_add(self.parametres.fraicheur_vue_secs) < maintenant {
-            return Err(ErreurRevocation::Perimee { a_jour_au, maintenant });
+            return Err(ErreurRevocation::Perimee {
+                a_jour_au,
+                maintenant,
+            });
         }
         Ok(())
     }
@@ -945,12 +1080,24 @@ impl Federation {
 
     // ── Accusations et révocations ──────────────────────────────────────────
 
-    fn verifier_preuve(&self, accuse: &[u8; 32], preuve: &Preuve, maintenant: u64) -> Result<(), ErreurFederation> {
-        let d = self.dossiers.get(&empreinte_cle(accuse)).ok_or(ErreurFederation::Inconnu)?;
+    fn verifier_preuve(
+        &self,
+        accuse: &[u8; 32],
+        preuve: &Preuve,
+        maintenant: u64,
+    ) -> Result<(), ErreurFederation> {
+        let d = self
+            .dossiers
+            .get(&empreinte_cle(accuse))
+            .ok_or(ErreurFederation::Inconnu)?;
         preuve.verifier(&d.journal, &d.registre, maintenant)
     }
 
-    fn exiger_membre_signataire(&self, identite: &CleSignature, accuse: &[u8; 32]) -> Result<(), ErreurFederation> {
+    fn exiger_membre_signataire(
+        &self,
+        identite: &CleSignature,
+        accuse: &[u8; 32],
+    ) -> Result<(), ErreurFederation> {
         if &identite.cle_publique() == accuse {
             return Err(ErreurFederation::AutoConfirmation);
         }
@@ -970,7 +1117,11 @@ impl Federation {
         maintenant: u64,
     ) -> Result<Vec<u8>, ErreurFederation> {
         let kid = self.par_cog.get(accuse).ok_or(ErreurFederation::Inconnu)?;
-        let racine = self.dossiers.get(kid).ok_or(ErreurFederation::Inconnu)?.racine;
+        let racine = self
+            .dossiers
+            .get(kid)
+            .ok_or(ErreurFederation::Inconnu)?
+            .racine;
         self.exiger_membre_signataire(identite, &racine)?;
         self.verifier_preuve(&racine, preuve, maintenant)?;
         Accusation::depuis_preuve(racine, preuve, maintenant).sceller(identite)
@@ -1018,7 +1169,10 @@ impl Federation {
         if self.levees.contains_key(&identite_accusation) {
             return Err(ErreurFederation::AccusationLevee);
         }
-        let dossier = self.dossiers.get(&kid_accuse).ok_or(ErreurFederation::Inconnu)?;
+        let dossier = self
+            .dossiers
+            .get(&kid_accuse)
+            .ok_or(ErreurFederation::Inconnu)?;
         let mut ancres = AncresDeConfiance::new();
         for (k, d) in &self.dossiers {
             if *k != kid_accuse && self.est_membre(k) {
@@ -1037,12 +1191,16 @@ impl Federation {
         if let Err(e) = preuve.verifier(&dossier.journal, &dossier.registre, maintenant) {
             // Faux signalement prouvé : sanction (locale) des auteurs.
             for s in &signataires {
-                self.note.observer(s, Observation::FauxSignalement, maintenant);
+                self.note
+                    .observer(s, Observation::FauxSignalement, maintenant);
             }
             return Err(e);
         }
         if signataires.len() < QUORUM_BLACKLIST {
-            return Err(ErreurFederation::QuorumNonAtteint { requis: QUORUM_BLACKLIST, obtenu: signataires.len() });
+            return Err(ErreurFederation::QuorumNonAtteint {
+                requis: QUORUM_BLACKLIST,
+                obtenu: signataires.len(),
+            });
         }
         let suspension = SuspensionFederale {
             racine: dossier.racine,
@@ -1059,12 +1217,19 @@ impl Federation {
                 publique: suspension.clone(),
                 statut: dossier.statut,
                 membre: dossier.membre,
-                pieces: Pieces { accusation: octets.to_vec(), preuve: preuve.clone() },
+                pieces: Pieces {
+                    accusation: octets.to_vec(),
+                    preuve: preuve.clone(),
+                },
             },
         );
-        self.note.observer(&kid_accuse, Observation::PreuveCorroboree, maintenant);
+        self.note
+            .observer(&kid_accuse, Observation::PreuveCorroboree, maintenant);
         if let Some(d) = self.dossiers.get_mut(&kid_accuse) {
-            d.statut = Statut::Suspendu { depuis: maintenant, accusation: identite_accusation };
+            d.statut = Statut::Suspendu {
+                depuis: maintenant,
+                accusation: identite_accusation,
+            };
             d.membre = false;
         }
         self.recalculer(maintenant);
@@ -1074,11 +1239,19 @@ impl Federation {
     // ── Recours (contestation, EX-32, A-007) ────────────────────────────────
 
     /// Suspension en cours (non échue à `maintenant`) d'un COG.
-    fn suspension_ouverte(&self, kid: &Kid, maintenant: u64) -> Result<&SuspensionFederale, ErreurFederation> {
+    fn suspension_ouverte(
+        &self,
+        kid: &Kid,
+        maintenant: u64,
+    ) -> Result<&SuspensionFederale, ErreurFederation> {
         if self.est_revoque(kid) {
             return Err(ErreurFederation::Revoque);
         }
-        let s = &self.suspensions.get(kid).ok_or(ErreurFederation::AucuneSuspension)?.publique;
+        let s = &self
+            .suspensions
+            .get(kid)
+            .ok_or(ErreurFederation::AucuneSuspension)?
+            .publique;
         if maintenant >= s.echeance() {
             // Délai écoulé : la révocation est acquise (appliquée à la prochaine actualisation).
             return Err(ErreurFederation::Revoque);
@@ -1130,7 +1303,11 @@ impl Federation {
     /// précédent rétabli ; compteur des 7 jours repris de zéro (fail-closed :
     /// seules comptent les confirmations à partir de la levée). L'accusation
     /// levée ne peut plus être rejouée.
-    pub fn recevoir_recours(&mut self, octets: &[u8], maintenant: u64) -> Result<SuspensionFederale, ErreurFederation> {
+    pub fn recevoir_recours(
+        &mut self,
+        octets: &[u8],
+        maintenant: u64,
+    ) -> Result<SuspensionFederale, ErreurFederation> {
         self.horloge(maintenant)?;
         self.echeances(maintenant);
         let brute = decoder_titre::<Recours>(&Sceau::decoder(octets)?.charge)?;
@@ -1151,7 +1328,10 @@ impl Federation {
         };
         let obtenu = verifie.signataires().len();
         if obtenu < QUORUM_RECOURS {
-            return Err(ErreurFederation::QuorumNonAtteint { requis: QUORUM_RECOURS, obtenu });
+            return Err(ErreurFederation::QuorumNonAtteint {
+                requis: QUORUM_RECOURS,
+                obtenu,
+            });
         }
         let Some(levee) = self.suspensions.remove(&kid_accuse) else {
             return Err(ErreurFederation::AucuneSuspension);
@@ -1205,17 +1385,31 @@ impl Dossier {
     /// à partir de la réception (un antidatage n'achète pas d'historique) ;
     /// le titre signé est conservé pour la persistance. Même chemin à la
     /// réception et à la reprise d'un état persisté.
-    fn ajouter_confirmation(&mut self, confirmateur: Kid, c: &Confirmation, octets: &[u8], recue_a: u64) {
+    fn ajouter_confirmation(
+        &mut self,
+        confirmateur: Kid,
+        c: &Confirmation,
+        octets: &[u8],
+        recue_a: u64,
+    ) {
         let debut = c.emise_a.max(recue_a);
         if debut > c.expire_a {
             return;
         }
         let oubli_avant = recue_a.saturating_sub(HISTORIQUE_SECS);
-        fusionner(self.confirmations.entry(confirmateur).or_default(), (debut, c.expire_a), oubli_avant);
+        fusionner(
+            self.confirmations.entry(confirmateur).or_default(),
+            (debut, c.expire_a),
+            oubli_avant,
+        );
         let titres = self.titres.entry(confirmateur).or_default();
         titres.retain(|t| t.expire_a >= oubli_avant);
         if !titres.iter().any(|t| t.octets == octets) {
-            titres.push(TitreRecu { recue_a, expire_a: c.expire_a, octets: octets.to_vec() });
+            titres.push(TitreRecu {
+                recue_a,
+                expire_a: c.expire_a,
+                octets: octets.to_vec(),
+            });
             if titres.len() > MAX_TITRES_PAR_CONFIRMATEUR {
                 titres.remove(0);
             }
@@ -1267,19 +1461,27 @@ pub struct RevocationsFederation<'a> {
 impl<'a> RevocationsFederation<'a> {
     /// Source composée.
     pub fn new(federation: &'a Federation, locales: &'a dyn SourceRevocation) -> Self {
-        Self { federation, locales }
+        Self {
+            federation,
+            locales,
+        }
     }
 }
 
 impl std::fmt::Debug for RevocationsFederation<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("RevocationsFederation").finish_non_exhaustive()
+        f.debug_struct("RevocationsFederation")
+            .finish_non_exhaustive()
     }
 }
 
 impl SourceRevocation for RevocationsFederation<'_> {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
         if self.federation.est_federe(emetteur) {
             if self.federation.cog_revoque(emetteur) || self.federation.cog_suspendu(emetteur) {
                 return Ok(true);

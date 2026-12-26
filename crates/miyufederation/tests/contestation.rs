@@ -15,12 +15,13 @@ mod commun;
 
 use commun::{federation, CogTest, JOUR, T0};
 use miyauth::{
-    emettre_passeport, verifier_passeport, AnnuaireEmetteurs, CibleRevocation, DemandePasseport, ListeRevocation,
-    PolitiqueIdentite, Portees, RefusIdentite, RevocationsFederees, SecretTitulaire,
+    emettre_passeport, verifier_passeport, AnnuaireEmetteurs, CibleRevocation, DemandePasseport,
+    ListeRevocation, PolitiqueIdentite, Portees, RefusIdentite, RevocationsFederees,
+    SecretTitulaire,
 };
 use miyufederation::{
-    ErreurFederation, Federation, Preuve, Recours, RevocationsFederation, Statut, DELAI_CONTESTATION_SECS,
-    QUORUM_RECOURS,
+    ErreurFederation, Federation, Preuve, Recours, RevocationsFederation, Statut,
+    DELAI_CONTESTATION_SECS, QUORUM_RECOURS,
 };
 use miyuregistre::{Cible, Corps};
 use miyusceau::{cosigner, empreinte_cle, NiveauConfiance};
@@ -49,14 +50,24 @@ fn accusation(v: &Federation, f: &[CogTest], accuse: &CogTest, t: u64) -> (Vec<u
     let preuve = Preuve::equivoque(accuse.tete(1, 5, [1; 32], t), accuse.tete(1, 5, [2; 32], t));
     let mut acc = v.accuser(&accuse.cog, &preuve, &f[0].identite, t).unwrap();
     for m in &f[1..6] {
-        acc = v.contresigner_accusation(&acc, &preuve, &m.identite, t).unwrap();
+        acc = v
+            .contresigner_accusation(&acc, &preuve, &m.identite, t)
+            .unwrap();
     }
     (acc, preuve)
 }
 
 /// Recours signé par les membres `signataires` (premier : ouvreur).
-fn recours(v: &Federation, f: &[CogTest], accuse: &CogTest, signataires: &[usize], t: u64) -> Vec<u8> {
-    let mut r = v.ouvrir_recours(&accuse.cog, &f[signataires[0]].identite, t).unwrap();
+fn recours(
+    v: &Federation,
+    f: &[CogTest],
+    accuse: &CogTest,
+    signataires: &[usize],
+    t: u64,
+) -> Vec<u8> {
+    let mut r = v
+        .ouvrir_recours(&accuse.cog, &f[signataires[0]].identite, t)
+        .unwrap();
     for &m in &signataires[1..] {
         r = v.contresigner_recours(&r, &f[m].identite, t).unwrap();
     }
@@ -79,14 +90,30 @@ fn passeport(emetteur: &CogTest, destination: &CogTest, t: u64) -> Vec<u8> {
     .unwrap()
 }
 
-fn verifier_chez(vue: &Federation, hote: &CogTest, emetteur: &CogTest, octets: &[u8], t: u64) -> Result<(), RefusIdentite> {
+fn verifier_chez(
+    vue: &Federation,
+    hote: &CogTest,
+    emetteur: &CogTest,
+    octets: &[u8],
+    t: u64,
+) -> Result<(), RefusIdentite> {
     let mut annuaire = AnnuaireEmetteurs::new();
-    annuaire.ajouter(emetteur.cog.clone(), &emetteur.emission.cle_publique(), NiveauConfiance::Reconnu).unwrap();
+    annuaire
+        .ajouter(
+            emetteur.cog.clone(),
+            &emetteur.emission.cle_publique(),
+            NiveauConfiance::Reconnu,
+        )
+        .unwrap();
     let mut locales = RevocationsFederees::new();
     locales.inserer(ListeRevocation::new(emetteur.cog.clone(), t, 900));
     locales.inserer(ListeRevocation::new(hote.cog.clone(), t, 900));
     let source = RevocationsFederation::new(vue, &locales);
-    let politique = PolitiqueIdentite { cog_local: hote.cog.clone(), annuaire: &annuaire, revocations: &source };
+    let politique = PolitiqueIdentite {
+        cog_local: hote.cog.clone(),
+        annuaire: &annuaire,
+        revocations: &source,
+    };
     verifier_passeport(octets, &politique, t).map(|_| ())
 }
 
@@ -104,7 +131,13 @@ fn suspension_immediate_puis_revocation_apres_72h() {
     assert_eq!(v.recevoir_accusation(&acc, &preuve, t + 1).unwrap(), s);
 
     // Suspension effective immédiatement : titres de l'accusé refusés.
-    assert_eq!(v.statut(&f[X].cog), Some(Statut::Suspendu { depuis: t, accusation: s.accusation }));
+    assert_eq!(
+        v.statut(&f[X].cog),
+        Some(Statut::Suspendu {
+            depuis: t,
+            accusation: s.accusation
+        })
+    );
     assert!(v.cog_suspendu(&f[X].cog));
     assert!(!v.cog_revoque(&f[X].cog));
     assert_eq!(v.revocations().count(), 0);
@@ -113,14 +146,23 @@ fn suspension_immediate_puis_revocation_apres_72h() {
         verifier_chez(&v, &f[0], &f[X], &p, t + 10),
         Err(RefusIdentite::Revoque(CibleRevocation::Serie(_)))
     ));
-    assert!(matches!(v.acces_federe(&f[X].cog, t + 10), Err(ErreurFederation::Suspendu)));
+    assert!(matches!(
+        v.acces_federe(&f[X].cog, t + 10),
+        Err(ErreurFederation::Suspendu)
+    ));
     assert!(!v.pair_eligible(&f[X].cog, t + 10));
     assert!(!v.membres().contains(&f[X].cog));
     // L'accusé ne confirme plus, ses têtes ne sont plus reçues.
     let c = f[X].confirmer(&f[0], t + 10);
-    assert!(matches!(v.recevoir_confirmation(&c, t + 10), Err(ErreurFederation::Suspendu)));
+    assert!(matches!(
+        v.recevoir_confirmation(&c, t + 10),
+        Err(ErreurFederation::Suspendu)
+    ));
     let h = f[X].tete(2, 6, [3; 32], t + 10);
-    assert!(matches!(v.recevoir_tete(&f[X].cog, &h, None, t + 10), Err(ErreurFederation::Suspendu)));
+    assert!(matches!(
+        v.recevoir_tete(&f[X].cog, &h, None, t + 10),
+        Err(ErreurFederation::Suspendu)
+    ));
 
     // Juste avant 72 h : toujours suspendu, aucune révocation.
     let echeance = s.echeance();
@@ -135,7 +177,10 @@ fn suspension_immediate_puis_revocation_apres_72h() {
     assert_eq!(rev.accusation, s.accusation);
     assert_eq!(rev.revoque_a, echeance);
     match rev.entree().corps {
-        Corps::Revocation { cible: Cible::Cle(kid), .. } => assert_eq!(kid, empreinte_cle(&f[X].identite.cle_publique())),
+        Corps::Revocation {
+            cible: Cible::Cle(kid),
+            ..
+        } => assert_eq!(kid, empreinte_cle(&f[X].identite.cle_publique())),
         autre => panic!("révocation attendue : {autre:?}"),
     }
     assert_eq!(v.statut(&f[X].cog), Some(Statut::Revoque));
@@ -145,8 +190,14 @@ fn suspension_immediate_puis_revocation_apres_72h() {
     // Une seule fois.
     assert_eq!(v.actualiser(echeance + 10).unwrap().len(), 0);
     // Plus de recours possible, ni de nouvelle accusation.
-    assert!(matches!(v.ouvrir_recours(&f[X].cog, &f[0].identite, echeance + 20), Err(ErreurFederation::Revoque)));
-    assert!(matches!(v.recevoir_accusation(&acc, &preuve, echeance + 20), Err(ErreurFederation::Revoque)));
+    assert!(matches!(
+        v.ouvrir_recours(&f[X].cog, &f[0].identite, echeance + 20),
+        Err(ErreurFederation::Revoque)
+    ));
+    assert!(matches!(
+        v.recevoir_accusation(&acc, &preuve, echeance + 20),
+        Err(ErreurFederation::Revoque)
+    ));
 }
 
 #[test]
@@ -159,7 +210,10 @@ fn recours_tardif_refuse_et_revocation_appliquee() {
     let r = recours(&v, &f, &f[X], &[0, 1, 2, 3, 4, 5], t + 60);
     // Présenté après l'échéance (sans actualisation intermédiaire) : la
     // révocation est appliquée, le recours refusé.
-    assert!(matches!(v.recevoir_recours(&r, s.echeance()), Err(ErreurFederation::Revoque)));
+    assert!(matches!(
+        v.recevoir_recours(&r, s.echeance()),
+        Err(ErreurFederation::Revoque)
+    ));
     assert_eq!(v.statut(&f[X].cog), Some(Statut::Revoque));
     assert_eq!(v.revocations().count(), 1);
 }
@@ -186,14 +240,23 @@ fn recours_de_six_membres_leve_la_suspension() {
     assert_eq!(v.statut(&f[X].cog), Some(Statut::Membre));
     // L'accusation levée ne peut pas être rejouée ; le recours non plus.
     let t2 = s.echeance() + JOUR + 10;
-    assert!(matches!(v.recevoir_accusation(&acc, &preuve, t2), Err(ErreurFederation::AccusationLevee)));
-    assert!(matches!(v.recevoir_recours(&r, t2), Err(ErreurFederation::AucuneSuspension)));
+    assert!(matches!(
+        v.recevoir_accusation(&acc, &preuve, t2),
+        Err(ErreurFederation::AccusationLevee)
+    ));
+    assert!(matches!(
+        v.recevoir_recours(&r, t2),
+        Err(ErreurFederation::AucuneSuspension)
+    ));
     // Une nouvelle accusation (nouveau quorum) peut suspendre de nouveau.
     let (acc2, preuve2) = accusation(&v, &f, &f[X], t2);
     let s2 = v.recevoir_accusation(&acc2, &preuve2, t2).unwrap();
     assert_ne!(s2.accusation, s.accusation);
     // L'ancien recours ne lève pas la nouvelle suspension.
-    assert!(matches!(v.recevoir_recours(&r, t2 + 1), Err(ErreurFederation::PreuveNonConcordante)));
+    assert!(matches!(
+        v.recevoir_recours(&r, t2 + 1),
+        Err(ErreurFederation::PreuveNonConcordante)
+    ));
 }
 
 #[test]
@@ -206,7 +269,10 @@ fn recours_de_cinq_membres_insuffisant() {
     let r = recours(&v, &f, &f[X], &[0, 1, 2, 3, 4], t + 60);
     assert!(matches!(
         v.recevoir_recours(&r, t + 60),
-        Err(ErreurFederation::QuorumNonAtteint { requis: 6, obtenu: 5 })
+        Err(ErreurFederation::QuorumNonAtteint {
+            requis: 6,
+            obtenu: 5
+        })
     ));
     assert!(matches!(v.statut(&f[X].cog), Some(Statut::Suspendu { .. })));
     // Signé par des non-membres seulement : refusé.
@@ -221,11 +287,25 @@ fn recours_de_cinq_membres_insuffisant() {
     }
     .sceller(&etranger.identite)
     .unwrap();
-    assert!(matches!(v.recevoir_recours(&forge, t + 70), Err(ErreurFederation::NonMembre)));
+    assert!(matches!(
+        v.recevoir_recours(&forge, t + 70),
+        Err(ErreurFederation::NonMembre)
+    ));
     // Autre empreinte de preuve : refusé.
-    let autre = Recours { empreinte_preuve: [9; 32], ..decoder(&r) }.sceller(&f[0].identite).unwrap();
-    assert!(matches!(v.recevoir_recours(&autre, t + 70), Err(ErreurFederation::PreuveNonConcordante)));
-    assert!(matches!(v.contresigner_recours(&autre, &f[1].identite, t + 70), Err(ErreurFederation::PreuveNonConcordante)));
+    let autre = Recours {
+        empreinte_preuve: [9; 32],
+        ..decoder(&r)
+    }
+    .sceller(&f[0].identite)
+    .unwrap();
+    assert!(matches!(
+        v.recevoir_recours(&autre, t + 70),
+        Err(ErreurFederation::PreuveNonConcordante)
+    ));
+    assert!(matches!(
+        v.contresigner_recours(&autre, &f[1].identite, t + 70),
+        Err(ErreurFederation::PreuveNonConcordante)
+    ));
 }
 
 fn decoder(octets: &[u8]) -> Recours {
@@ -240,7 +320,10 @@ fn recours_signe_par_l_accuse_refuse() {
     let (acc, preuve) = accusation(&v, &f, &f[X], t);
     v.recevoir_accusation(&acc, &preuve, t).unwrap();
     // L'accusé ne peut ni ouvrir, ni cosigner son recours.
-    assert!(matches!(v.ouvrir_recours(&f[X].cog, &f[X].identite, t + 60), Err(ErreurFederation::AutoConfirmation)));
+    assert!(matches!(
+        v.ouvrir_recours(&f[X].cog, &f[X].identite, t + 60),
+        Err(ErreurFederation::AutoConfirmation)
+    ));
     let r5 = recours(&v, &f, &f[X], &[0, 1, 2, 3, 4], t + 60);
     assert!(v.contresigner_recours(&r5, &f[X].identite, t + 60).is_err());
     assert!(Recours::cosigner(&r5, &f[X].identite).is_err());
@@ -248,12 +331,18 @@ fn recours_signe_par_l_accuse_refuse() {
     let force = cosigner::<Recours>(&r5, &f[X].identite).unwrap();
     assert!(matches!(
         v.recevoir_recours(&force, t + 60),
-        Err(ErreurFederation::QuorumNonAtteint { requis: 6, obtenu: 5 })
+        Err(ErreurFederation::QuorumNonAtteint {
+            requis: 6,
+            obtenu: 5
+        })
     ));
     assert!(matches!(v.statut(&f[X].cog), Some(Statut::Suspendu { .. })));
     // Un invité (non membre) ne compte pas non plus.
     let invite = CogTest::nouveau(60, T0);
-    assert!(matches!(v.ouvrir_recours(&f[X].cog, &invite.identite, t + 60), Err(ErreurFederation::NonMembre)));
+    assert!(matches!(
+        v.ouvrir_recours(&f[X].cog, &invite.identite, t + 60),
+        Err(ErreurFederation::NonMembre)
+    ));
 }
 
 #[test]

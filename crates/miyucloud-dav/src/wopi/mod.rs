@@ -4,9 +4,9 @@
 //! @layer  core
 //! @human  miyucloud-dav — module « wopi mod ».
 
+pub mod auth;
 pub mod discovery;
 pub mod handlers;
-pub mod auth;
 pub mod router;
 
 pub use router::wopi_router;

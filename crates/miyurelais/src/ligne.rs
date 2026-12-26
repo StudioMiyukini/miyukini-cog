@@ -45,7 +45,10 @@
 use std::fmt::Write as _;
 use std::net::IpAddr;
 
-use crate::ip::{resumer_ipv4, resumer_ipv6, ResumeIp, Transport, IPPROTO_ICMP, IPPROTO_ICMPV6, IPPROTO_TCP, IPPROTO_UDP};
+use crate::ip::{
+    resumer_ipv4, resumer_ipv6, ResumeIp, Transport, IPPROTO_ICMP, IPPROTO_ICMPV6, IPPROTO_TCP,
+    IPPROTO_UDP,
+};
 use crate::netlink::PaquetNflog;
 
 /// Préfixe d'un paquet témoin (preuve de vie, aucune ligne produite).
@@ -85,12 +88,18 @@ pub enum Conversion {
 
 /// Vrai si `s` est un nom d'hôte admis dans la ligne.
 pub fn hote_valide(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
+    !s.is_empty()
+        && s.len() <= 64
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b'-' | b'_'))
 }
 
 /// Vrai si `s` est un nom d'interface admis dans la ligne.
 pub fn nom_interface_valide(s: &str) -> bool {
-    !s.is_empty() && s.len() <= 15 && s.bytes().all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b':' | b'-' | b'_'))
+    !s.is_empty()
+        && s.len() <= 15
+        && s.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || matches!(b, b'.' | b':' | b'-' | b'_'))
 }
 
 /// Index des interfaces (entrée, sortie) écrits dans la ligne : en famille
@@ -155,8 +164,13 @@ pub fn convertir(p: &PaquetNflog, ctx: &Contexte<'_>) -> Result<Conversion, Refu
     let r = resumer(p)?;
     // TCP / UDP sans ports : protocole en numéro (le lecteur des Vigies n'exige
     // alors pas DPT), marqué FRAG / TRONQUE.
-    let sans_ports = matches!(r.transport, Transport::Absent) && matches!(r.protocole, IPPROTO_TCP | IPPROTO_UDP);
-    let protocole = if sans_ports { r.protocole.to_string() } else { nom_protocole(r.protocole) };
+    let sans_ports = matches!(r.transport, Transport::Absent)
+        && matches!(r.protocole, IPPROTO_TCP | IPPROTO_UDP);
+    let protocole = if sans_ports {
+        r.protocole.to_string()
+    } else {
+        nom_protocole(r.protocole)
+    };
     let mut l = String::with_capacity(160);
     // Écritures dans une String : infaillibles.
     let _ = write!(
@@ -176,10 +190,21 @@ pub fn convertir(p: &PaquetNflog, ctx: &Contexte<'_>) -> Result<Conversion, Refu
         protocole,
     );
     match r.transport {
-        Transport::Tcp { port_source, port_destination, drapeaux } => {
+        Transport::Tcp {
+            port_source,
+            port_destination,
+            drapeaux,
+        } => {
             let _ = write!(l, " SPT={port_source} DPT={port_destination}");
             if let Some(d) = drapeaux {
-                for (bit, nom) in [(0x02, "SYN"), (0x10, "ACK"), (0x01, "FIN"), (0x04, "RST"), (0x08, "PSH"), (0x20, "URG")] {
+                for (bit, nom) in [
+                    (0x02, "SYN"),
+                    (0x10, "ACK"),
+                    (0x01, "FIN"),
+                    (0x04, "RST"),
+                    (0x08, "PSH"),
+                    (0x20, "URG"),
+                ] {
                     if d & bit != 0 {
                         l.push(' ');
                         l.push_str(nom);
@@ -187,14 +212,21 @@ pub fn convertir(p: &PaquetNflog, ctx: &Contexte<'_>) -> Result<Conversion, Refu
                 }
             }
         }
-        Transport::Udp { port_source, port_destination } => {
+        Transport::Udp {
+            port_source,
+            port_destination,
+        } => {
             let _ = write!(l, " SPT={port_source} DPT={port_destination}");
         }
         Transport::Icmp { type_, code } => {
             let _ = write!(l, " TYPE={type_} CODE={code}");
         }
         Transport::Absent if sans_ports => {
-            l.push_str(if r.fragment_non_initial { " FRAG" } else { " TRONQUE" });
+            l.push_str(if r.fragment_non_initial {
+                " FRAG"
+            } else {
+                " TRONQUE"
+            });
         }
         Transport::Absent => {}
     }
@@ -210,18 +242,32 @@ pub fn convertir(p: &PaquetNflog, ctx: &Contexte<'_>) -> Result<Conversion, Refu
 /// nouvelle = TCP `SYN` sans `ACK` ; UDP jamais (NFLOG ne porte pas l'état
 /// conntrack demandé : l'IPS traitera le datagramme hors état, sans
 /// bannissement ni attribution de voie — sens prudent).
-pub fn meta_flux(p: &PaquetNflog, horodatage_secs: u64, entree: Option<&str>) -> Option<miyudouane::MetaFlux> {
+pub fn meta_flux(
+    p: &PaquetNflog,
+    horodatage_secs: u64,
+    entree: Option<&str>,
+) -> Option<miyudouane::MetaFlux> {
     let r = resumer(p).ok()?;
     let (protocole, port_source, port_destination, nouvelle) = match r.transport {
-        Transport::Tcp { port_source, port_destination, drapeaux } => (
+        Transport::Tcp {
+            port_source,
+            port_destination,
+            drapeaux,
+        } => (
             borderguard::Protocole::Tcp,
             port_source,
             port_destination,
             drapeaux.is_some_and(|d| d & 0x12 == 0x02),
         ),
-        Transport::Udp { port_source, port_destination } => {
-            (borderguard::Protocole::Udp, port_source, port_destination, false)
-        }
+        Transport::Udp {
+            port_source,
+            port_destination,
+        } => (
+            borderguard::Protocole::Udp,
+            port_source,
+            port_destination,
+            false,
+        ),
         Transport::Icmp { .. } | Transport::Absent => return None,
     };
     Some(miyudouane::MetaFlux {
@@ -233,7 +279,9 @@ pub fn meta_flux(p: &PaquetNflog, horodatage_secs: u64, entree: Option<&str>) ->
         port_destination,
         taille: r.longueur,
         nouvelle_connexion: nouvelle,
-        interface_entree: entree.filter(|n| nom_interface_valide(n)).map(str::to_owned),
+        interface_entree: entree
+            .filter(|n| nom_interface_valide(n))
+            .map(str::to_owned),
     })
 }
 
@@ -267,13 +315,23 @@ mod tests {
     }
 
     fn ctx<'a>() -> Contexte<'a> {
-        Contexte { hote: "essai", horodatage_us: 1_729_760_000_000_042, entree: "sv0", sortie: "sv1" }
+        Contexte {
+            hote: "essai",
+            horodatage_us: 1_729_760_000_000_042,
+            entree: "sv0",
+            sortie: "sv1",
+        }
     }
 
     #[test]
     fn ligne_lue_par_les_vigies() {
-        let p = paquet("MDOU|zone-franche|transit|NON-DECLARE|", ipv4_tcp([10, 77, 1, 10], [10, 77, 1, 20], 9999, 0x02));
-        let Ok(Conversion::Ligne(l)) = convertir(&p, &ctx()) else { panic!() };
+        let p = paquet(
+            "MDOU|zone-franche|transit|NON-DECLARE|",
+            ipv4_tcp([10, 77, 1, 10], [10, 77, 1, 20], 9999, 0x02),
+        );
+        let Ok(Conversion::Ligne(l)) = convertir(&p, &ctx()) else {
+            panic!()
+        };
         assert_eq!(
             l,
             "1729760000.000042 essai nflog-111: MDOU|zone-franche|transit|NON-DECLARE| IN=sv0 OUT=sv1 \
@@ -281,7 +339,9 @@ mod tests {
         );
         let mut lecteur = LecteurNftables::new(PlanAdressage::indicatif());
         lecteur.declarer_interface_voie("sv0", VoieId::new("jayoffice").unwrap());
-        let ResultatLigne::Evenement(e) = lecteur.analyser(&l) else { panic!("{:?}", lecteur.analyser(&l)) };
+        let ResultatLigne::Evenement(e) = lecteur.analyser(&l) else {
+            panic!("{:?}", lecteur.analyser(&l))
+        };
         assert_eq!(e.voie.as_ref().map(VoieId::as_str), Some("jayoffice"));
         assert_eq!(e.port_dst, Some(9999));
         assert_eq!(e.motif, Some(miyuvigie::MotifJournal::NonDeclare));
@@ -299,16 +359,25 @@ mod tests {
         fragment[7] = 0x10;
         let tronque = ipv4_tcp([10, 77, 1, 10], [10, 77, 1, 20], 9999, 0x02)[..22].to_vec();
         for (charge, marque) in [(fragment, " FRAG"), (tronque, " TRONQUE")] {
-            let Ok(Conversion::Ligne(l)) = convertir(&paquet(prefixe, charge), &ctx()) else { panic!() };
+            let Ok(Conversion::Ligne(l)) = convertir(&paquet(prefixe, charge), &ctx()) else {
+                panic!()
+            };
             assert!(l.ends_with(&format!("PROTO=6{marque}")), "{l}");
             assert!(!l.contains("SPT="), "{l}");
-            let ResultatLigne::Evenement(e) = lecteur.analyser(&l) else { panic!("{:?}", lecteur.analyser(&l)) };
+            let ResultatLigne::Evenement(e) = lecteur.analyser(&l) else {
+                panic!("{:?}", lecteur.analyser(&l))
+            };
             assert_eq!(e.port_dst, None);
             assert_eq!(e.voie.as_ref().map(VoieId::as_str), Some("jayoffice"));
         }
-        let mut v6 = paquet(prefixe, crate::ip::tests::ipv6_extensions(crate::ip::EXTENSIONS_IPV6_MAX + 2));
+        let mut v6 = paquet(
+            prefixe,
+            crate::ip::tests::ipv6_extensions(crate::ip::EXTENSIONS_IPV6_MAX + 2),
+        );
         v6.famille = NFPROTO_IPV6;
-        let Ok(Conversion::Ligne(l)) = convertir(&v6, &ctx()) else { panic!() };
+        let Ok(Conversion::Ligne(l)) = convertir(&v6, &ctx()) else {
+            panic!()
+        };
         assert!(l.contains(" PROTO=60"), "{l}");
     }
 
@@ -320,19 +389,35 @@ mod tests {
         p.interface_sortie_physique = Some(14);
         assert_eq!(interfaces(&p), (Some(13), Some(14)));
         p.famille = NFPROTO_IPV4;
-        assert_eq!(interfaces(&p), (Some(3), Some(4)), "hors pont : IN / OUT du crochet");
+        assert_eq!(
+            interfaces(&p),
+            (Some(3), Some(4)),
+            "hors pont : IN / OUT du crochet"
+        );
     }
 
     #[test]
     fn temoin_et_refus() {
         let charge = ipv4_tcp([10, 77, 1, 10], [10, 77, 1, 20], 80, 0x12);
-        assert_eq!(convertir(&paquet("MDOU-TEMOIN|zone-franche|", charge.clone()), &ctx()), Ok(Conversion::Temoin));
-        assert_eq!(convertir(&paquet("MDOU|a b|", charge.clone()), &ctx()), Err(RefusPaquet::PrefixeInvalide));
-        assert_eq!(convertir(&paquet("MDOU|é|", charge.clone()), &ctx()), Err(RefusPaquet::PrefixeInvalide));
+        assert_eq!(
+            convertir(&paquet("MDOU-TEMOIN|zone-franche|", charge.clone()), &ctx()),
+            Ok(Conversion::Temoin)
+        );
+        assert_eq!(
+            convertir(&paquet("MDOU|a b|", charge.clone()), &ctx()),
+            Err(RefusPaquet::PrefixeInvalide)
+        );
+        assert_eq!(
+            convertir(&paquet("MDOU|é|", charge.clone()), &ctx()),
+            Err(RefusPaquet::PrefixeInvalide)
+        );
         let mut sans = paquet("x", charge.clone());
         sans.prefixe = None;
         assert_eq!(convertir(&sans, &ctx()), Err(RefusPaquet::SansPrefixe));
-        assert!(matches!(convertir(&paquet("x", charge[..22].to_vec()), &ctx()), Ok(Conversion::Ligne(_))));
+        assert!(matches!(
+            convertir(&paquet("x", charge[..22].to_vec()), &ctx()),
+            Ok(Conversion::Ligne(_))
+        ));
         let mut arp = paquet("x", charge.clone());
         arp.famille = 3;
         assert_eq!(convertir(&arp, &ctx()), Err(RefusPaquet::Famille(3)));
@@ -343,9 +428,21 @@ mod tests {
 
     #[test]
     fn drapeaux_marque_et_meta_flux() {
-        let mut p = paquet("MDOU|externe|entree|NON-DECLARE|", ipv4_tcp([1, 2, 3, 4], [10, 77, 1, 5], 22, 0x12));
+        let mut p = paquet(
+            "MDOU|externe|entree|NON-DECLARE|",
+            ipv4_tcp([1, 2, 3, 4], [10, 77, 1, 5], 22, 0x12),
+        );
         p.marque = Some(0x2a);
-        let Ok(Conversion::Ligne(l)) = convertir(&p, &Contexte { entree: "ext0", sortie: "", ..ctx() }) else { panic!() };
+        let Ok(Conversion::Ligne(l)) = convertir(
+            &p,
+            &Contexte {
+                entree: "ext0",
+                sortie: "",
+                ..ctx()
+            },
+        ) else {
+            panic!()
+        };
         assert!(l.ends_with(" OUT= SRC=1.2.3.4 DST=10.77.1.5 LEN=60 TTL=64 PROTO=TCP SPT=40000 DPT=22 SYN ACK MARK=0x2a"), "{l}");
         let m = meta_flux(&p, 1_729_760_000, Some("ext0")).unwrap();
         assert!(!m.nouvelle_connexion, "SYN+ACK n'ouvre pas de connexion");

@@ -69,13 +69,18 @@ pub struct ServiceHybride {
 
 impl std::fmt::Debug for ServiceHybride {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("ServiceHybride").field("service", self.manifeste.service()).finish_non_exhaustive()
+        f.debug_struct("ServiceHybride")
+            .field("service", self.manifeste.service())
+            .finish_non_exhaustive()
     }
 }
 
 impl ServiceHybride {
     /// Installe un service H1/H2 : déclare sa voie (désactivée). H0 : refus (jamais de voie).
-    pub fn installer(portail: Arc<PortailInterne>, manifeste: ManifesteVerifie) -> Result<Self, ErreurHybride> {
+    pub fn installer(
+        portail: Arc<PortailInterne>,
+        manifeste: ManifesteVerifie,
+    ) -> Result<Self, ErreurHybride> {
         let contrat = manifeste.contrat_voies().ok_or(ErreurHybride::Classe)?;
         let facade = manifeste.contrat().facade.ok_or(ErreurHybride::Classe)?;
         let traite = contrat.traite.clone();
@@ -93,7 +98,9 @@ impl ServiceHybride {
     }
 
     fn session(&self) -> Result<MutexGuard<'_, Option<AuteursSession>>, ErreurHybride> {
-        self.session.lock().map_err(|_| ErreurHybride::EtatIndisponible)
+        self.session
+            .lock()
+            .map_err(|_| ErreurHybride::EtatIndisponible)
     }
 
     /// Service.
@@ -135,13 +142,21 @@ impl ServiceHybride {
 
     /// Guichet du moteur (zone COG).
     pub fn guichet_moteur(&self) -> GuichetMoteur {
-        GuichetMoteur::new(Arc::clone(&self.portail), self.service().clone(), Arc::clone(&self.epoque))
+        GuichetMoteur::new(
+            Arc::clone(&self.portail),
+            self.service().clone(),
+            Arc::clone(&self.epoque),
+        )
     }
 
     /// Ouvre une session à façade neuve : image conforme au manifeste,
     /// clé de session éphémère, auteurs épinglés, DB secondaire vierge.
     /// Refusé si l'exposition n'est pas active.
-    pub fn ouvrir_session(&self, image: &[u8; 32], auteurs: Vec<[u8; 32]>) -> Result<LancementFacade, ErreurHybride> {
+    pub fn ouvrir_session(
+        &self,
+        image: &[u8; 32],
+        auteurs: Vec<[u8; 32]>,
+    ) -> Result<LancementFacade, ErreurHybride> {
         if image != &self.facade.image {
             return Err(ErreurHybride::ImageNonConforme);
         }
@@ -152,10 +167,17 @@ impl ServiceHybride {
         }
         let mut session = self.session()?;
         // Quota disque : la DB secondaire est comptée avant toute écriture.
-        let db = DbSecondaire::avec_quota((self.facade.db_secondaire_max_mio as usize).saturating_mul(MIO), &self.quotas)?;
+        let db = DbSecondaire::avec_quota(
+            (self.facade.db_secondaire_max_mio as usize).saturating_mul(MIO),
+            &self.quotas,
+        )?;
         let cle_session = SigningKey::generate(&mut OsRng);
         if self.manifeste.classe() != ClasseExposition::H1 {
-            self.portail.ouvrir_session(self.service(), cle_session.verifying_key().to_bytes(), auteurs.clone())?;
+            self.portail.ouvrir_session(
+                self.service(),
+                cle_session.verifying_key().to_bytes(),
+                auteurs.clone(),
+            )?;
         }
         self.epoque.fetch_add(1, Ordering::SeqCst);
         let partages: AuteursSession = Arc::new(RwLock::new(auteurs));
@@ -184,7 +206,9 @@ impl ServiceHybride {
     pub fn ajouter_auteur(&self, auteur: [u8; 32]) -> Result<(), ErreurHybride> {
         let session = self.session()?;
         let auteurs = session.as_ref().ok_or(ErreurPortail::SessionAbsente)?;
-        let mut a = auteurs.write().map_err(|_| ErreurHybride::EtatIndisponible)?;
+        let mut a = auteurs
+            .write()
+            .map_err(|_| ErreurHybride::EtatIndisponible)?;
         if a.contains(&auteur) {
             return Err(ErreurPortail::AuteurDejaEpingle.into());
         }
@@ -201,7 +225,9 @@ impl ServiceHybride {
     pub fn retirer_auteur(&self, auteur: &[u8; 32]) -> Result<(), ErreurHybride> {
         let session = self.session()?;
         let auteurs = session.as_ref().ok_or(ErreurPortail::SessionAbsente)?;
-        let mut a = auteurs.write().map_err(|_| ErreurHybride::EtatIndisponible)?;
+        let mut a = auteurs
+            .write()
+            .map_err(|_| ErreurHybride::EtatIndisponible)?;
         if !a.contains(auteur) {
             return Err(ErreurPortail::AuteurNonEpingle.into());
         }
@@ -271,13 +297,22 @@ impl<F: FacadeJetable> Superviseur<F> {
         auteurs: Vec<[u8; 32]>,
         fabrique: impl Fn(LancementFacade) -> F + Send + Sync + 'static,
     ) -> Self {
-        Self { service, image, auteurs, fabrique: Box::new(fabrique), facade: None, lancements: 0 }
+        Self {
+            service,
+            image,
+            auteurs,
+            fabrique: Box::new(fabrique),
+            facade: None,
+            lancements: 0,
+        }
     }
 
     /// Lance une façade neuve (détruit la précédente s'il y en a une).
     pub fn lancer(&mut self) -> Result<&mut F, ErreurHybride> {
         self.detruire();
-        let lancement = self.service.ouvrir_session(&self.image, self.auteurs.clone())?;
+        let lancement = self
+            .service
+            .ouvrir_session(&self.image, self.auteurs.clone())?;
         self.lancements += 1;
         Ok(self.facade.insert((self.fabrique)(lancement)))
     }

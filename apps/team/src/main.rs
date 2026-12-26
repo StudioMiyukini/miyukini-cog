@@ -73,19 +73,31 @@ async fn main() {
         std::process::exit(1);
     }
     if cfg.ancien_secret_present() {
-        tracing::warn!("hmac_secret est obsolète et ignoré : épinglez les clés des nœuds (noeuds_autorises)");
+        tracing::warn!(
+            "hmac_secret est obsolète et ignoré : épinglez les clés des nœuds (noeuds_autorises)"
+        );
     }
     if cfg.noeuds_autorises.is_empty() {
         tracing::warn!("Aucun nœud épinglé (noeuds_autorises) : enregistrements refusés (503)");
     }
     if cfg.clients_autorises.is_empty() {
-        tracing::warn!("Aucun client épinglé (clients_autorises) : /team/nodes et /api/* refusés (503)");
+        tracing::warn!(
+            "Aucun client épinglé (clients_autorises) : /team/nodes et /api/* refusés (503)"
+        );
     }
-    let cle = match miyauth::http::service::charger_ou_creer_cle(std::path::Path::new(&cfg.cle_service)) {
+    let cle = match miyauth::http::service::charger_ou_creer_cle(std::path::Path::new(
+        &cfg.cle_service,
+    )) {
         Ok(c) => Arc::new(c),
         Err(e) => {
-            tracing::error!("Clé de service du hub illisible ({}) : {e}", cfg.cle_service);
-            eprintln!("Refus de démarrer : clé de service ({}) : {e}", cfg.cle_service);
+            tracing::error!(
+                "Clé de service du hub illisible ({}) : {e}",
+                cfg.cle_service
+            );
+            eprintln!(
+                "Refus de démarrer : clé de service ({}) : {e}",
+                cfg.cle_service
+            );
             std::process::exit(1);
         }
     };
@@ -104,13 +116,19 @@ async fn main() {
     tracing::info!("║  Isolation  : {:<35}║", cfg.isolation_policy);
     tracing::info!(
         "║  Heartbeat  : {:<35}║",
-        format!("{}s (stale: {}s)", cfg.health_interval_secs, cfg.stale_threshold_secs)
+        format!(
+            "{}s (stale: {}s)",
+            cfg.health_interval_secs, cfg.stale_threshold_secs
+        )
     );
 
     // Charger les séquences MIPOWER
     let sequences_dir = std::path::Path::new(".mip/sequences");
     let sequences = mipower::load_sequences(sequences_dir);
-    tracing::info!("║  Séquences  : {:<35}║", format!("{} chargées", sequences.len()));
+    tracing::info!(
+        "║  Séquences  : {:<35}║",
+        format!("{} chargées", sequences.len())
+    );
 
     tracing::info!("╚══════════════════════════════════════════════════╝");
 

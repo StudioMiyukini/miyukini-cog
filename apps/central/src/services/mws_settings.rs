@@ -133,7 +133,10 @@ mod tests {
     fn default_config_exposition_desactivee() {
         let config = default_mws_config();
         assert!(!config.enabled, "MWS inactif par défaut (EX-48)");
-        assert!(!config.auto_connect, "pas de connexion automatique par défaut");
+        assert!(
+            !config.auto_connect,
+            "pas de connexion automatique par défaut"
+        );
         assert_eq!(config.home_http_bind, None, "page Home éteinte par défaut");
         assert_eq!(config.public_address, DEFAULT_PUBLIC_ADDRESS);
     }

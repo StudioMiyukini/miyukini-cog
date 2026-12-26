@@ -118,8 +118,16 @@ pub const TABLE_FRONTIERE: &str = "miyudouane";
 /// Préfixe commun des journaux Douane.
 pub const PREFIXE_JOURNAL: &str = "MDOU";
 /// Motifs de journal (dernier champ du préfixe).
-pub const MOTIFS_JOURNAL: [&str; 8] =
-    ["NON-DECLARE", "SORTIE-COG", "ENTREE-COG", "INVALIDE", "DEBIT", "TAILLE", "LATERAL", "FERME"];
+pub const MOTIFS_JOURNAL: [&str; 8] = [
+    "NON-DECLARE",
+    "SORTIE-COG",
+    "ENTREE-COG",
+    "INVALIDE",
+    "DEBIT",
+    "TAILLE",
+    "LATERAL",
+    "FERME",
+];
 
 /// Débit de journalisation par flux (clé `source . destination . protocole`) :
 /// une ligne par flux et par seconde au plus.
@@ -148,7 +156,11 @@ pub const COMPTEUR_REJETS: &str = "rejets";
 /// Le sélecteur `sel` est répété : ce sont des correspondances sans état, sauf
 /// `limit rate over` (règle `DEBIT`) dont chaque copie voit le même trafic.
 pub(crate) fn rejet(sel: &str, lieu: &str, chaine: &str, motif: &str, groupe: u16) -> Vec<String> {
-    let sel = if sel.is_empty() { String::new() } else { format!("{sel} ") };
+    let sel = if sel.is_empty() {
+        String::new()
+    } else {
+        format!("{sel} ")
+    };
     let log = format!("limit name \"journal\" log prefix \"{PREFIXE_JOURNAL}|{lieu}|{chaine}|{motif}|\" group {groupe}");
     // Un sélecteur déjà lié à une famille n'est journalisé que dans celle-ci
     // (`ip saddr … ip6 saddr` serait contradictoire).
@@ -182,7 +194,10 @@ pub(crate) fn objets_journal(texte: &mut String) {
         let _ = writeln!(texte, "\t}}");
     }
     let _ = writeln!(texte, "\tlimit journal {{");
-    let _ = writeln!(texte, "\t\trate {JOURNAL_DEBIT_GLOBAL}/second burst {JOURNAL_RAFALE_GLOBALE} packets");
+    let _ = writeln!(
+        texte,
+        "\t\trate {JOURNAL_DEBIT_GLOBAL}/second burst {JOURNAL_RAFALE_GLOBALE} packets"
+    );
     let _ = writeln!(texte, "\t}}");
     let _ = writeln!(texte, "\tcounter {COMPTEUR_REJETS} {{");
     let _ = writeln!(texte, "\t}}");
@@ -201,7 +216,10 @@ fn ensemble(rs: &[&Reseau]) -> String {
     if let [r] = rs {
         adresse(r)
     } else {
-        format!("{{ {} }}", rs.iter().map(|r| adresse(r)).collect::<Vec<_>>().join(", "))
+        format!(
+            "{{ {} }}",
+            rs.iter().map(|r| adresse(r)).collect::<Vec<_>>().join(", ")
+        )
     }
 }
 
@@ -232,7 +250,10 @@ pub(crate) fn selecteurs_adresses(sources: &[Reseau], destinations: &[Reseau]) -
 }
 
 fn commentaire(r: &RegleCompilee) -> String {
-    format!("comment \"voie={} service={} flux={}\"", r.voie, r.service, r.index_flux)
+    format!(
+        "comment \"voie={} service={} flux={}\"",
+        r.voie, r.service, r.index_flux
+    )
 }
 
 /// Marque posée sur une connexion nouvelle.
@@ -246,7 +267,12 @@ enum Marque {
     FluxEtPaquet,
 }
 
-fn regle_nouvelle(r: &RegleCompilee, iif: Option<&str>, oif: Option<&str>, poser: Marque) -> Vec<String> {
+fn regle_nouvelle(
+    r: &RegleCompilee,
+    iif: Option<&str>,
+    oif: Option<&str>,
+    poser: Marque,
+) -> Vec<String> {
     let mut prefixe = String::new();
     if let Some(i) = iif {
         let _ = write!(prefixe, "iifname \"{i}\" ");
@@ -257,7 +283,10 @@ fn regle_nouvelle(r: &RegleCompilee, iif: Option<&str>, oif: Option<&str>, poser
     let marque = match poser {
         Marque::Aucune => String::new(),
         Marque::Flux => format!("ct mark set 0x{:08x} ", r.marque),
-        Marque::FluxEtPaquet => format!("ct mark set 0x{m:08x} meta mark set 0x{m:08x} ", m = r.marque),
+        Marque::FluxEtPaquet => format!(
+            "ct mark set 0x{m:08x} meta mark set 0x{m:08x} ",
+            m = r.marque
+        ),
     };
     selecteurs_adresses(&r.sources, &r.destinations)
         .into_iter()
@@ -282,7 +311,10 @@ fn avec_lo(sens: &str, rejets: Vec<String>) -> Vec<String> {
 
 fn entete(texte: &mut String, titre: &str, lignes: &[String]) {
     let _ = writeln!(texte, "#!/usr/sbin/nft -f");
-    let _ = writeln!(texte, "# Généré par miyudouane — ne pas modifier à la main.");
+    let _ = writeln!(
+        texte,
+        "# Généré par miyudouane — ne pas modifier à la main."
+    );
     let _ = writeln!(texte, "# {titre}");
     for l in lignes {
         let _ = writeln!(texte, "# {l}");
@@ -293,7 +325,10 @@ fn entete(texte: &mut String, titre: &str, lignes: &[String]) {
 
 fn chaine(texte: &mut String, nom: &str, crochet: &str, regles: &[String]) {
     let _ = writeln!(texte, "\tchain {nom} {{");
-    let _ = writeln!(texte, "\t\ttype filter hook {crochet} priority filter; policy drop;");
+    let _ = writeln!(
+        texte,
+        "\t\ttype filter hook {crochet} priority filter; policy drop;"
+    );
     for r in regles {
         let _ = writeln!(texte, "\t\t{r}");
     }
@@ -321,21 +356,40 @@ pub fn generer_frontiere(
     let cog = plan.zone(Zone::Cog).map(|z| z.reseau);
     let lieu = a.frontiere.nom();
     let g = def.groupe_nflog;
-    let actives: Vec<&RegleCompilee> = regles.iter().filter(|r| !voies_coupees.contains(&r.voie)).collect();
+    let actives: Vec<&RegleCompilee> = regles
+        .iter()
+        .filter(|r| !voies_coupees.contains(&r.voie))
+        .collect();
 
     let mut texte = String::new();
     let mut infos = vec![
-        format!("frontiere={lieu} arrete={} empreinte={}", a.numero, arrete.empreinte_hex()),
-        format!("validite={}..{} emetteur={}", a.pas_avant, a.pas_apres, a.emetteur),
-        format!("journal : nflog groupe {g}, prefixe \"{PREFIXE_JOURNAL}|{lieu}|<chaine>|<MOTIF>|\""),
+        format!(
+            "frontiere={lieu} arrete={} empreinte={}",
+            a.numero,
+            arrete.empreinte_hex()
+        ),
+        format!(
+            "validite={}..{} emetteur={}",
+            a.pas_avant, a.pas_apres, a.emetteur
+        ),
+        format!(
+            "journal : nflog groupe {g}, prefixe \"{PREFIXE_JOURNAL}|{lieu}|<chaine>|<MOTIF>|\""
+        ),
     ];
     if !voies_coupees.is_empty() {
-        infos.push(format!("voies coupees : {}", voies_coupees.iter().cloned().collect::<Vec<_>>().join(",")));
+        infos.push(format!(
+            "voies coupees : {}",
+            voies_coupees.iter().cloned().collect::<Vec<_>>().join(",")
+        ));
     }
     if mise_en_forme == MiseEnForme::Appliquee {
         infos.push(INFO_FILET.to_string());
     }
-    entete(&mut texte, "Douane — règles de frontière (refus par défaut)", &infos);
+    entete(
+        &mut texte,
+        "Douane — règles de frontière (refus par défaut)",
+        &infos,
+    );
     let _ = writeln!(texte, "table inet miyudouane {{");
     objets_journal(&mut texte);
 
@@ -358,7 +412,10 @@ pub fn generer_frontiere(
         lignes.extend(rejet("ct state invalid", lieu, nom, "INVALIDE", g));
         for m in &marques {
             lignes.extend(rejet(
-                &format!("ct mark 0x{:08x} meta length > {}", m.marque, m.taille_max_paquet),
+                &format!(
+                    "ct mark 0x{:08x} meta length > {}",
+                    m.marque, m.taille_max_paquet
+                ),
                 lieu,
                 nom,
                 "TAILLE",
@@ -367,7 +424,10 @@ pub fn generer_frontiere(
             match mise_en_forme {
                 // Règle stricte : le débit déclaré, tenu par nftables seul.
                 MiseEnForme::Absente => lignes.extend(rejet(
-                    &format!("ct mark 0x{:08x} limit rate over {} kbytes/second", m.marque, m.debit_max_kio_s),
+                    &format!(
+                        "ct mark 0x{:08x} limit rate over {} kbytes/second",
+                        m.marque, m.debit_max_kio_s
+                    ),
                     lieu,
                     nom,
                     "DEBIT",
@@ -399,14 +459,35 @@ pub fn generer_frontiere(
             lignes.push(COPIE_MARQUE.to_string());
         }
         lignes.push("ct state established,related counter accept".to_string());
-        let marque = if externe { Marque::FluxEtPaquet } else { Marque::Flux };
+        let marque = if externe {
+            Marque::FluxEtPaquet
+        } else {
+            Marque::Flux
+        };
         for r in actives.iter().filter(|r| r.crochet == crochet) {
-            lignes.extend(regle_nouvelle(r, r.iif.as_deref(), r.oif.as_deref(), marque));
+            lignes.extend(regle_nouvelle(
+                r,
+                r.iif.as_deref(),
+                r.oif.as_deref(),
+                marque,
+            ));
         }
         if let Some(cog) = cog {
             let mot = if cog.est_v4() { "ip" } else { "ip6" };
-            lignes.extend(rejet(&format!("{mot} saddr {cog}"), lieu, nom, "SORTIE-COG", g));
-            lignes.extend(rejet(&format!("{mot} daddr {cog}"), lieu, nom, "ENTREE-COG", g));
+            lignes.extend(rejet(
+                &format!("{mot} saddr {cog}"),
+                lieu,
+                nom,
+                "SORTIE-COG",
+                g,
+            ));
+            lignes.extend(rejet(
+                &format!("{mot} daddr {cog}"),
+                lieu,
+                nom,
+                "ENTREE-COG",
+                g,
+            ));
         }
         lignes.extend(rejet("", lieu, nom, "NON-DECLARE", g));
         let crochet_nft = match crochet {
@@ -425,7 +506,10 @@ pub fn generer_frontiere(
 pub fn generer_fermeture(frontiere: Frontiere, def: &DefinitionFrontiere, motif: &str) -> String {
     let lieu = frontiere.nom();
     let g = def.groupe_nflog;
-    let motif_sur: String = motif.chars().filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-').collect();
+    let motif_sur: String = motif
+        .chars()
+        .filter(|c| c.is_ascii_alphanumeric() || *c == ' ' || *c == '-')
+        .collect();
     let mut texte = String::new();
     entete(
         &mut texte,
@@ -434,18 +518,40 @@ pub fn generer_fermeture(frontiere: Frontiere, def: &DefinitionFrontiere, motif:
     );
     let _ = writeln!(texte, "table inet miyudouane {{");
     objets_journal(&mut texte);
-    chaine(&mut texte, "entree", "input", &avec_lo("iif", rejet("", lieu, "entree", "FERME", g)));
-    chaine(&mut texte, "transit", "forward", &rejet("", lieu, "transit", "FERME", g));
-    chaine(&mut texte, "sortie", "output", &avec_lo("oif", rejet("", lieu, "sortie", "FERME", g)));
+    chaine(
+        &mut texte,
+        "entree",
+        "input",
+        &avec_lo("iif", rejet("", lieu, "entree", "FERME", g)),
+    );
+    chaine(
+        &mut texte,
+        "transit",
+        "forward",
+        &rejet("", lieu, "transit", "FERME", g),
+    );
+    chaine(
+        &mut texte,
+        "sortie",
+        "output",
+        &avec_lo("oif", rejet("", lieu, "sortie", "FERME", g)),
+    );
     let _ = writeln!(texte, "}}");
     texte
 }
 
 /// Port de pont côté zone pour une extrémité de règle : sandbox du service si
 /// l'extrémité est la zone elle-même, sinon port du lien de la frontière.
-fn port_zone(plan: &PlanReseau, def: &DefinitionFrontiere, zone: Zone, r: &RegleCompilee, cote_sandbox: bool) -> Option<String> {
+fn port_zone(
+    plan: &PlanReseau,
+    def: &DefinitionFrontiere,
+    zone: Zone,
+    r: &RegleCompilee,
+    cote_sandbox: bool,
+) -> Option<String> {
     if cote_sandbox {
-        plan.sandbox(zone, &r.service).map(|s| s.interface_zone.clone())
+        plan.sandbox(zone, &r.service)
+            .map(|s| s.interface_zone.clone())
     } else {
         def.lien(zone).map(|l| l.interface_zone.clone())
     }
@@ -453,7 +559,11 @@ fn port_zone(plan: &PlanReseau, def: &DefinitionFrontiere, zone: Zone, r: &Regle
 
 /// Génère les règles d'un espace de zone (pont filtré) depuis les règles
 /// compilées de toutes les frontières qui touchent la zone.
-pub fn generer_zone(zone: Zone, frontieres: &[(Frontiere, Vec<RegleCompilee>)], plan: &PlanReseau) -> Option<String> {
+pub fn generer_zone(
+    zone: Zone,
+    frontieres: &[(Frontiere, Vec<RegleCompilee>)],
+    plan: &PlanReseau,
+) -> Option<String> {
     let defz = plan.zone(zone)?;
     let lieu = format!("zone-{}", zone.nom());
     let g = defz.groupe_nflog;
@@ -471,7 +581,11 @@ pub fn generer_zone(zone: Zone, frontieres: &[(Frontiere, Vec<RegleCompilee>)], 
             };
             let sandbox = port_zone(plan, def, zone, r, true)?;
             let frontiere = port_zone(plan, def, zone, r, false)?;
-            let (iif, oif) = if sandbox_emet { (sandbox, frontiere) } else { (frontiere, sandbox) };
+            let (iif, oif) = if sandbox_emet {
+                (sandbox, frontiere)
+            } else {
+                (frontiere, sandbox)
+            };
             declarees.extend(regle_nouvelle(r, Some(&iif), Some(&oif), Marque::Aucune));
         }
     }
@@ -487,15 +601,25 @@ pub fn generer_zone(zone: Zone, frontieres: &[(Frontiere, Vec<RegleCompilee>)], 
     );
     let _ = writeln!(texte, "table bridge miyudouane_zone {{");
     objets_journal(&mut texte);
-    let mut lignes = vec![
-        "ether type arp accept".to_string(),
-    ];
+    let mut lignes = vec!["ether type arp accept".to_string()];
     lignes.extend(rejet("ct state invalid", &lieu, "transit", "INVALIDE", g));
     lignes.push("ct state established,related counter accept".to_string());
     lignes.extend(declarees);
-    lignes.extend(rejet("iifname \"sv*\" oifname \"sv*\"", &lieu, "transit", "LATERAL", g));
+    lignes.extend(rejet(
+        "iifname \"sv*\" oifname \"sv*\"",
+        &lieu,
+        "transit",
+        "LATERAL",
+        g,
+    ));
     if zone == Zone::Cog {
-        lignes.extend(rejet(&format!("ip saddr {}", defz.reseau), &lieu, "transit", "SORTIE-COG", g));
+        lignes.extend(rejet(
+            &format!("ip saddr {}", defz.reseau),
+            &lieu,
+            "transit",
+            "SORTIE-COG",
+            g,
+        ));
     }
     lignes.extend(rejet("", &lieu, "transit", "NON-DECLARE", g));
     chaine(&mut texte, "transit", "forward", &lignes);
@@ -503,9 +627,24 @@ pub fn generer_zone(zone: Zone, frontieres: &[(Frontiere, Vec<RegleCompilee>)], 
     let _ = writeln!(texte);
     let _ = writeln!(texte, "table inet miyudouane_zone {{");
     objets_journal(&mut texte);
-    chaine(&mut texte, "entree", "input", &avec_lo("iif", rejet("", &lieu, "entree", "NON-DECLARE", g)));
-    chaine(&mut texte, "transit", "forward", &rejet("", &lieu, "transit", "NON-DECLARE", g));
-    chaine(&mut texte, "sortie", "output", &avec_lo("oif", rejet("", &lieu, "sortie", "SORTIE-COG", g)));
+    chaine(
+        &mut texte,
+        "entree",
+        "input",
+        &avec_lo("iif", rejet("", &lieu, "entree", "NON-DECLARE", g)),
+    );
+    chaine(
+        &mut texte,
+        "transit",
+        "forward",
+        &rejet("", &lieu, "transit", "NON-DECLARE", g),
+    );
+    chaine(
+        &mut texte,
+        "sortie",
+        "output",
+        &avec_lo("oif", rejet("", &lieu, "sortie", "SORTIE-COG", g)),
+    );
     let _ = writeln!(texte, "}}");
     Some(texte)
 }
@@ -541,8 +680,16 @@ enum FormeDebit {
 /// Classe une règle portant `limit rate over` ; `Err` = forme inconnue ou
 /// incohérente (filet et rafale ne dérivent pas d'un même débit).
 fn forme_debit(mots: &[&str]) -> Result<FormeDebit, String> {
-    let hex = |m: &str| m.strip_prefix("0x").filter(|h| h.len() == 8).and_then(|h| u32::from_str_radix(h, 16).ok());
-    let entier = |m: &str| m.parse::<u64>().ok().filter(|_| m.bytes().all(|b| b.is_ascii_digit()));
+    let hex = |m: &str| {
+        m.strip_prefix("0x")
+            .filter(|h| h.len() == 8)
+            .and_then(|h| u32::from_str_radix(h, 16).ok())
+    };
+    let entier = |m: &str| {
+        m.parse::<u64>()
+            .ok()
+            .filter(|_| m.bytes().all(|b| b.is_ascii_digit()))
+    };
     match mots {
         ["ct", "mark", m, "limit", "rate", "over", d, "kbytes/second", reste @ ..]
             if hex(m).is_some() && entier(d).is_some() && reste.first() != Some(&"burst") =>
@@ -556,11 +703,17 @@ fn forme_debit(mots: &[&str]) -> Result<FormeDebit, String> {
             };
             // `⌈5D/4⌉` est strictement croissant : un seul `D` candidat.
             let d = n * FILET_DEN / FILET_NUM;
-            let coherent = u32::try_from(d).is_ok_and(|d| filet_kio_s(d) == n && rafale_octets(d) == b);
+            let coherent =
+                u32::try_from(d).is_ok_and(|d| filet_kio_s(d) == n && rafale_octets(d) == b);
             if coherent {
-                Ok(FormeDebit::Filet { marque, reponse: *sens == "reply" })
+                Ok(FormeDebit::Filet {
+                    marque,
+                    reponse: *sens == "reply",
+                })
             } else {
-                Err(format!("filet {n} Kio/s, rafale {b} o : ne dérivent pas d'un même débit déclaré"))
+                Err(format!(
+                    "filet {n} Kio/s, rafale {b} o : ne dérivent pas d'un même débit déclaré"
+                ))
             }
         }
         _ => Err("forme de limite de débit inconnue".into()),
@@ -574,7 +727,9 @@ const FILET_DEN: u64 = crate::tc::FILET_DENOMINATEUR;
 /// par sens (`ct direction … limit rate over`) ? Sert à l'étape privilégiée
 /// pour vérifier l'ordre d'application ([`crate::application`]).
 pub fn porte_filet(texte: &str) -> bool {
-    texte.lines().any(|l| l.contains("ct direction") && l.contains("limit rate over"))
+    texte
+        .lines()
+        .any(|l| l.contains("ct direction") && l.contains("limit rate over"))
 }
 
 /// Audit de [`auditer`], avec l'état de mise en forme **déclaré** :
@@ -587,9 +742,14 @@ pub fn porte_filet(texte: &str) -> bool {
 ///   rate over` doit être un filet cohérent (`N = ⌈D × 5/4⌉`, `B` = rafale de
 ///   `D`), présent pour **les deux** sens de chaque marque ; une règle stricte
 ///   ⇒ écart.
-pub fn auditer_selon(texte: &str, voies_declarees: &BTreeSet<String>, mise_en_forme: MiseEnForme) -> Vec<String> {
+pub fn auditer_selon(
+    texte: &str,
+    voies_declarees: &BTreeSet<String>,
+    mise_en_forme: MiseEnForme,
+) -> Vec<String> {
     let mut ecarts = Vec::new();
-    let mut sens_par_marque: std::collections::BTreeMap<u32, (bool, bool)> = std::collections::BTreeMap::new();
+    let mut sens_par_marque: std::collections::BTreeMap<u32, (bool, bool)> =
+        std::collections::BTreeMap::new();
     for (n, brute) in texte.lines().enumerate() {
         let l = brute.trim();
         if !l.contains("limit rate over") {
@@ -600,10 +760,16 @@ pub fn auditer_selon(texte: &str, voies_declarees: &BTreeSet<String>, mise_en_fo
             (Err(e), _) => ecarts.push(format!("ligne {} : {e}", n + 1)),
             (Ok(FormeDebit::Stricte), MiseEnForme::Absente) => {}
             (Ok(FormeDebit::Stricte), MiseEnForme::Appliquee) => {
-                ecarts.push(format!("ligne {} : règle de débit stricte alors que la mise en forme tc est déclarée", n + 1));
+                ecarts.push(format!(
+                    "ligne {} : règle de débit stricte alors que la mise en forme tc est déclarée",
+                    n + 1
+                ));
             }
             (Ok(FormeDebit::Filet { .. }), MiseEnForme::Absente) => {
-                ecarts.push(format!("ligne {} : filet 5/4 sans mise en forme tc déclarée", n + 1));
+                ecarts.push(format!(
+                    "ligne {} : filet 5/4 sans mise en forme tc déclarée",
+                    n + 1
+                ));
             }
             (Ok(FormeDebit::Filet { marque, reponse }), MiseEnForme::Appliquee) => {
                 let s = sens_par_marque.entry(marque).or_default();
@@ -620,7 +786,11 @@ pub fn auditer_selon(texte: &str, voies_declarees: &BTreeSet<String>, mise_en_fo
         if !lignes.iter().any(|l| l.starts_with("# frontiere=externe ")) {
             ecarts.push("filet 5/4 hors frontière externe".into());
         }
-        if !sens_par_marque.is_empty() && !lignes.iter().any(|l| l.strip_prefix("# ") == Some(INFO_FILET)) {
+        if !sens_par_marque.is_empty()
+            && !lignes
+                .iter()
+                .any(|l| l.strip_prefix("# ") == Some(INFO_FILET))
+        {
             ecarts.push("filet 5/4 sans déclaration de mise en forme dans l'en-tête".into());
         }
         for (m, &(original, reponse)) in &sens_par_marque {

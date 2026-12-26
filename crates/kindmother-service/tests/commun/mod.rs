@@ -65,7 +65,11 @@ pub fn dechiffrer_page(cle: &[u8; 32], pgno: u32, page: &[u8]) -> Vec<u8> {
 /// Toutes les pages déchiffrées du fichier principal (contrôle de la page 1 inclus).
 pub fn pages_principales(cle: &[u8; 32], db: &Path) -> Vec<Vec<u8>> {
     let octets = std::fs::read(db).expect("read db");
-    assert_eq!(octets.len() % PAGE, 0, "fichier de base non aligné sur les pages");
+    assert_eq!(
+        octets.len() % PAGE,
+        0,
+        "fichier de base non aligné sur les pages"
+    );
     let pages: Vec<Vec<u8>> = octets
         .chunks(PAGE)
         .enumerate()
@@ -73,7 +77,11 @@ pub fn pages_principales(cle: &[u8; 32], db: &Path) -> Vec<Vec<u8>> {
         .collect();
     // Contrôle du déchiffrement : en-tête SQLite (octets 16.. du fichier) en clair.
     let p1 = &pages[0];
-    assert_eq!(u16::from_be_bytes([p1[0], p1[1]]) as usize, PAGE, "taille de page");
+    assert_eq!(
+        u16::from_be_bytes([p1[0], p1[1]]) as usize,
+        PAGE,
+        "taille de page"
+    );
     assert_eq!(p1[4] as usize, RESERVE, "réserve SQLCipher");
     assert_eq!(&p1[5..8], &[64, 32, 32], "fractions de charge utile");
     pages
@@ -111,4 +119,3 @@ pub fn temoin_present(cle: &[u8; 32], db: &Path, temoin: &[u8]) -> (bool, bool) 
         contient(&pages_wal(cle, db), temoin),
     )
 }
-

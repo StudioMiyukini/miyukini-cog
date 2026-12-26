@@ -52,8 +52,7 @@ pub fn ContactsView(
                     }
                 }
                 Err(e) => {
-                    state.write().error_message =
-                        Some(format!("Echec chargement carnets : {e}"));
+                    state.write().error_message = Some(format!("Echec chargement carnets : {e}"));
                 }
             }
         });
@@ -74,8 +73,7 @@ pub fn ContactsView(
                     state.write().contacts = cts;
                 }
                 Err(e) => {
-                    state.write().error_message =
-                        Some(format!("Echec chargement contacts : {e}"));
+                    state.write().error_message = Some(format!("Echec chargement contacts : {e}"));
                 }
             }
         });
@@ -90,7 +88,12 @@ pub fn ContactsView(
             .iter()
             .filter(|ct| {
                 ct.full_name.to_lowercase().contains(&q)
-                    || ct.email.as_deref().unwrap_or("").to_lowercase().contains(&q)
+                    || ct
+                        .email
+                        .as_deref()
+                        .unwrap_or("")
+                        .to_lowercase()
+                        .contains(&q)
                     || ct.phone.as_deref().unwrap_or("").contains(&q)
             })
             .cloned()

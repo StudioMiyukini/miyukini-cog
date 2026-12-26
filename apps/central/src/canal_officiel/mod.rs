@@ -108,14 +108,17 @@ impl ConfigCanalCentral {
     pub fn charger(chemin: &Path) -> Result<Option<Self>, String> {
         match persistance::lire(chemin)? {
             None => Ok(None),
-            Some(o) => serde_json::from_slice(&o).map(Some).map_err(|e| format!("{} : {e}", chemin.display())),
+            Some(o) => serde_json::from_slice(&o)
+                .map(Some)
+                .map_err(|e| format!("{} : {e}", chemin.display())),
         }
     }
 
     /// Configuration vérifiée du canal (clés et registre décodés, clés distinctes).
     pub fn config_canal(&self) -> Result<ConfigCanal, String> {
         let hex = |nom: &str, v: &str| {
-            miyumarket::signature::cle_publique_depuis_hex(v).ok_or_else(|| format!("{nom} : 64 hex attendus"))
+            miyumarket::signature::cle_publique_depuis_hex(v)
+                .ok_or_else(|| format!("{nom} : 64 hex attendus"))
         };
         ConfigCanal::nouvelle(
             hex("registre", &self.registre)?,
@@ -128,7 +131,10 @@ impl ConfigCanalCentral {
 
     /// Installateur `installateur` avec, si configuré, l'installateur de
     /// modèles délégué branché ; configuration `modeles` invalide ⇒ erreur.
-    pub fn brancher_modeles(&self, installateur: InstallateurCentral) -> Result<InstallateurCentral, String> {
+    pub fn brancher_modeles(
+        &self,
+        installateur: InstallateurCentral,
+    ) -> Result<InstallateurCentral, String> {
         match &self.modeles {
             None => Ok(installateur),
             Some(m) => Ok(installateur.avec_modeles(Box::new(m.installateur()?))),
@@ -153,7 +159,9 @@ pub struct CanalCentral {
 
 impl std::fmt::Debug for CanalCentral {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CanalCentral").field("dossier", &self.dossier).finish_non_exhaustive()
+        f.debug_struct("CanalCentral")
+            .field("dossier", &self.dossier)
+            .finish_non_exhaustive()
     }
 }
 
@@ -168,7 +176,8 @@ impl CanalCentral {
         miyukini_central::fichiers_secrets::creer_dossier_prive(dossier)
             .map_err(|e| format!("dossier du canal {} : {e}", dossier.display()))?;
         let cle = CleQuarantaine::deriver(&persistance::secret_local(dossier)?);
-        let stockage = StockageFichier::ouvrir(dossier.join(FICHIER_MIROIR)).map_err(|e| format!("miroir : {e}"))?;
+        let stockage = StockageFichier::ouvrir(dossier.join(FICHIER_MIROIR))
+            .map_err(|e| format!("miroir : {e}"))?;
         let etat = persistance::lire(&dossier.join(FICHIER_ETAT))?;
         let quarantaine = persistance::lire(&dossier.join(FICHIER_QUARANTAINE))?;
         let (releveur, horloge) = match etat {
@@ -184,19 +193,40 @@ impl CanalCentral {
             }
             Some(o) => {
                 let e = EtatCanal::decoder(&o).ok_or("état du relevé illisible (etat.mcce)")?;
-                let horloge = HorlogeConfiance::decoder(&e.horloge).map_err(|e| format!("horloge de confiance : {e}"))?;
-                let r = Releveur::reprendre(config, stockage, &e.etat, &e.temps, quarantaine.as_deref().unwrap_or(&[]), &cle)
-                    .map_err(|e| format!("reprise du relevé refusée : {e}"))?;
+                let horloge = HorlogeConfiance::decoder(&e.horloge)
+                    .map_err(|e| format!("horloge de confiance : {e}"))?;
+                let r = Releveur::reprendre(
+                    config,
+                    stockage,
+                    &e.etat,
+                    &e.temps,
+                    quarantaine.as_deref().unwrap_or(&[]),
+                    &cle,
+                )
+                .map_err(|e| format!("reprise du relevé refusée : {e}"))?;
                 (r, horloge)
             }
         };
-        Ok(Self { releveur, horloge, cle, dossier: dossier.to_path_buf(), installateur, puits })
+        Ok(Self {
+            releveur,
+            horloge,
+            cle,
+            dossier: dossier.to_path_buf(),
+            installateur,
+            puits,
+        })
     }
 
     /// Relevé complet puis installation des mises à jour prêtes ; chaque refus
     /// est remonté au puits ; l'état est persisté dans tous les cas.
-    pub fn cycle<T: TransportCanal>(&mut self, transport: &mut T, mural: u64) -> Result<Vec<Evenement>, ErreurCanal> {
-        let resultat = self.releveur.cycle(transport, &mut self.installateur, &mut self.horloge, mural);
+    pub fn cycle<T: TransportCanal>(
+        &mut self,
+        transport: &mut T,
+        mural: u64,
+    ) -> Result<Vec<Evenement>, ErreurCanal> {
+        let resultat =
+            self.releveur
+                .cycle(transport, &mut self.installateur, &mut self.horloge, mural);
         match &resultat {
             Ok(evenements) => {
                 for e in evenements {
@@ -206,7 +236,10 @@ impl CanalCentral {
             Err(e) => self.puits.signaler(&alertes::signal_erreur(e)),
         }
         if let Err(e) = self.persister() {
-            self.puits.signaler(&SignalCanal { niveau: ThreatLevel::High, motif: format!("persistance : {e}") });
+            self.puits.signaler(&SignalCanal {
+                niveau: ThreatLevel::High,
+                motif: format!("persistance : {e}"),
+            });
         }
         resultat
     }
@@ -214,10 +247,17 @@ impl CanalCentral {
     /// Persiste l'état du relevé (si une tête a été acceptée) et la quarantaine.
     pub fn persister(&self) -> Result<(), String> {
         if let Some((etat, temps)) = self.releveur.etat_persistant() {
-            let e = EtatCanal { etat, temps, horloge: self.horloge.encoder() };
+            let e = EtatCanal {
+                etat,
+                temps,
+                horloge: self.horloge.encoder(),
+            };
             persistance::ecrire(&self.dossier.join(FICHIER_ETAT), &e.encoder())?;
         }
-        persistance::ecrire(&self.dossier.join(FICHIER_QUARANTAINE), &self.releveur.etat_quarantaine(&self.cle))
+        persistance::ecrire(
+            &self.dossier.join(FICHIER_QUARANTAINE),
+            &self.releveur.etat_quarantaine(&self.cle),
+        )
     }
 
     /// Releveur (lecture : miroir, annonces en attente).
@@ -288,21 +328,28 @@ static CANAL: OnceLock<Option<Arc<Mutex<CanalCentral>>>> = OnceLock::new();
 /// Démarrage (une fois par processus) : configuration, état vérifié. Aucun
 /// cycle n'est lancé tant que la voie de relevé du Portail n'est pas branchée.
 pub fn demarrer(sm: &ServiceManager) -> Option<Arc<Mutex<CanalCentral>>> {
-    CANAL.get_or_init(|| ouvrir_depuis_configuration(sm)).clone()
+    CANAL
+        .get_or_init(|| ouvrir_depuis_configuration(sm))
+        .clone()
 }
 
 fn ouvrir_depuis_configuration(sm: &ServiceManager) -> Option<Arc<Mutex<CanalCentral>>> {
     let chemin = match miyukini_central::chemins::dossier_config() {
         Ok(d) => d.join(FICHIER_CONFIG),
         Err(e) => {
-            tracing::error!("canal officiel désactivé : dossier de configuration introuvable ({e})");
+            tracing::error!(
+                "canal officiel désactivé : dossier de configuration introuvable ({e})"
+            );
             return None;
         }
     };
     let conf = match ConfigCanalCentral::charger(&chemin) {
         Ok(Some(c)) if c.actif => c,
         Ok(Some(_)) => {
-            tracing::info!("canal officiel désactivé (« actif » faux dans {})", chemin.display());
+            tracing::info!(
+                "canal officiel désactivé (« actif » faux dans {})",
+                chemin.display()
+            );
             return None;
         }
         Ok(None) => {
@@ -367,12 +414,18 @@ mod tests {
     /// Éditeur `.msp` officiel (Souverain) : seul cas autorisé par la politique de base.
     fn ancres_msp() -> AncresDeConfiance {
         let mut a = AncresDeConfiance::new();
-        a.ajouter(&cle_editeur_msp().cle_publique(), NiveauConfiance::Souverain).unwrap();
+        a.ajouter(
+            &cle_editeur_msp().cle_publique(),
+            NiveauConfiance::Souverain,
+        )
+        .unwrap();
         a
     }
 
     fn gouvernance_base() -> GouvernanceMarket {
-        GouvernanceMarket::depuis_fichier(&Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/strongfather/market.toml"))
+        GouvernanceMarket::depuis_fichier(
+            &Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/strongfather/market.toml"),
+        )
     }
 
     fn gouvernance_restrictive() -> GouvernanceMarket {
@@ -380,7 +433,9 @@ mod tests {
             "version = 1\n[[policy]]\nid = \"seulement-desinstaller\"\ntype = \"permission\"\neffect = \"authorize\"\nrule = \"data.operation == 'desinstaller'\"\n",
         )
         .unwrap();
-        GouvernanceMarket::depuis_porte(bondingbrother::PorteStrongFather::depuis_politiques(p).unwrap())
+        GouvernanceMarket::depuis_porte(
+            bondingbrother::PorteStrongFather::depuis_politiques(p).unwrap(),
+        )
     }
 
     /// Faux paquet `.msp` signé du service `svc`.
@@ -395,10 +450,12 @@ mod tests {
             w.start_file("service.manifest.json", o).unwrap();
             w.write_all(manifeste.as_bytes()).unwrap();
             w.start_file("bin/svc", o).unwrap();
-            w.write_all(format!("binaire {version}").as_bytes()).unwrap();
+            w.write_all(format!("binaire {version}").as_bytes())
+                .unwrap();
             w.finish().unwrap();
         }
-        miyumarket::signature::signer_paquet(&zip, "svc", version, None, &cle_editeur_msp()).unwrap()
+        miyumarket::signature::signer_paquet(&zip, "svc", version, None, &cle_editeur_msp())
+            .unwrap()
     }
 
     fn racine(tag: &str) -> PathBuf {
@@ -408,14 +465,37 @@ mod tests {
     }
 
     /// Installateur sur une racine temporaire, `svc` 1.0.0 déjà installé.
-    fn installateur(racine: &Path, gouvernance: GouvernanceMarket) -> (InstallateurCentral, Arc<Mutex<ServiceRegistryData>>) {
+    fn installateur(
+        racine: &Path,
+        gouvernance: GouvernanceMarket,
+    ) -> (InstallateurCentral, Arc<Mutex<ServiceRegistryData>>) {
         let mut reg = ServiceRegistryData::default();
         let a = ancres_msp();
-        let contexte = ContexteVerification { ancres: &a, maintenant_secs: mural(), dev_non_signe: false };
-        verifier_puis_installer(&paquet("1.0.0"), "svc", Some("1.0.0"), contexte, &gouvernance_base(), OperationMarket::Installer, &mut reg, racine)
-            .unwrap();
+        let contexte = ContexteVerification {
+            ancres: &a,
+            maintenant_secs: mural(),
+            dev_non_signe: false,
+        };
+        verifier_puis_installer(
+            &paquet("1.0.0"),
+            "svc",
+            Some("1.0.0"),
+            contexte,
+            &gouvernance_base(),
+            OperationMarket::Installer,
+            &mut reg,
+            racine,
+        )
+        .unwrap();
         let reg = Arc::new(Mutex::new(reg));
-        let i = InstallateurCentral::new(reg.clone(), Arc::new(ServiceProcesses::new()), gouvernance, racine.to_path_buf(), None, ancres_msp());
+        let i = InstallateurCentral::new(
+            reg.clone(),
+            Arc::new(ServiceProcesses::new()),
+            gouvernance,
+            racine.to_path_buf(),
+            None,
+            ancres_msp(),
+        );
         (i, reg)
     }
 
@@ -424,9 +504,17 @@ mod tests {
     }
 
     /// Relevés jusqu'après la quarantaine ; renvoie tous les événements.
-    fn traverser(banc: &mut BancCanal, mut cycle: impl FnMut(&mut BancCanal, u64) -> Vec<Evenement>) -> Vec<Evenement> {
+    fn traverser(
+        banc: &mut BancCanal,
+        mut cycle: impl FnMut(&mut BancCanal, u64) -> Vec<Evenement>,
+    ) -> Vec<Evenement> {
         let mut tous = Vec::new();
-        for t in [T0, T0 + 24 * H, T0 + QUARANTAINE_SECS + 1, T0 + QUARANTAINE_SECS + 2] {
+        for t in [
+            T0,
+            T0 + 24 * H,
+            T0 + QUARANTAINE_SECS + 1,
+            T0 + QUARANTAINE_SECS + 2,
+        ] {
             banc.emettre(t);
             tous.extend(cycle(banc, t));
         }
@@ -442,16 +530,35 @@ mod tests {
         let root = racine("ok");
         let (mut inst, reg) = installateur(&root, gouvernance_base());
         let v2 = version_canal("2.0.0").unwrap();
-        assert_eq!(inst.version_installee(Categorie::Cores, "svc"), version_canal("1.0.0"));
+        assert_eq!(
+            inst.version_installee(Categorie::Cores, "svc"),
+            version_canal("1.0.0")
+        );
         let mut banc = BancCanal::new(REGISTRE);
         let mut releveur = Releveur::new(banc.config(), StockageMemoire::new()).unwrap();
         let mut horloge = HorlogeConfiance::new();
         banc.publier(Categorie::Cores, "svc", v2, &paquet("2.0.0"), T0);
-        let ev = traverser(&mut banc, |b, t| releveur.cycle(&mut b.depot, &mut inst, &mut horloge, t).unwrap());
-        assert_eq!(compte(&ev, |e| matches!(e, Evenement::Installee { version, .. } if *version == v2)), 1);
-        assert_eq!(compte(&ev, |e| matches!(e, Evenement::InstallationRefusee { .. })), 0);
+        let ev = traverser(&mut banc, |b, t| {
+            releveur
+                .cycle(&mut b.depot, &mut inst, &mut horloge, t)
+                .unwrap()
+        });
+        assert_eq!(
+            compte(
+                &ev,
+                |e| matches!(e, Evenement::Installee { version, .. } if *version == v2)
+            ),
+            1
+        );
+        assert_eq!(
+            compte(&ev, |e| matches!(e, Evenement::InstallationRefusee { .. })),
+            0
+        );
         assert_eq!(version_svc(&reg), "2.0.0");
-        assert_eq!(std::fs::read(root.join("svc/bin/svc")).unwrap(), b"binaire 2.0.0");
+        assert_eq!(
+            std::fs::read(root.join("svc/bin/svc")).unwrap(),
+            b"binaire 2.0.0"
+        );
         assert_eq!(inst.version_installee(Categorie::Cores, "svc"), Some(v2));
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -465,12 +572,19 @@ mod tests {
         let mut releveur = Releveur::new(banc.config(), StockageMemoire::new()).unwrap();
         let mut horloge = HorlogeConfiance::new();
         banc.publier(Categorie::Cores, "svc", v2, &paquet("2.0.0"), T0);
-        let ev = traverser(&mut banc, |b, t| releveur.cycle(&mut b.depot, &mut inst, &mut horloge, t).unwrap());
+        let ev = traverser(&mut banc, |b, t| {
+            releveur
+                .cycle(&mut b.depot, &mut inst, &mut horloge, t)
+                .unwrap()
+        });
         assert_eq!(compte(&ev, |e| matches!(e, Evenement::Installee { .. })), 0);
         assert!(ev.iter().any(|e| matches!(e,
             Evenement::InstallationRefusee { motif: Motif::Installateur(m), .. } if m.contains("StrongFather"))));
         assert_eq!(version_svc(&reg), "1.0.0");
-        assert_eq!(std::fs::read(root.join("svc/bin/svc")).unwrap(), b"binaire 1.0.0");
+        assert_eq!(
+            std::fs::read(root.join("svc/bin/svc")).unwrap(),
+            b"binaire 1.0.0"
+        );
         // L'annonce reste en attente (décision réversible du propriétaire).
         assert_eq!(releveur.en_attente().len(), 1);
         let _ = std::fs::remove_dir_all(&root);
@@ -486,25 +600,34 @@ mod tests {
         banc.publier(Categorie::Os, "noyau-linux", 7, b"correctif", T0);
         banc.publier(Categorie::ModeleIa, "qwen", 1, b"modele", T0);
         // Annonce v3 portant un paquet signé 2.0.0 : refus (version du paquet ≠ annoncée).
-        banc.publier(Categorie::Cores, "svc", version_canal("3.0.0").unwrap(), &paquet("2.0.0"), T0);
+        banc.publier(
+            Categorie::Cores,
+            "svc",
+            version_canal("3.0.0").unwrap(),
+            &paquet("2.0.0"),
+            T0,
+        );
         let puits = PuitsMemoire::default();
         let ev = traverser(&mut banc, |b, t| {
-            let ev = releveur.cycle(&mut b.depot, &mut inst, &mut horloge, t).unwrap();
+            let ev = releveur
+                .cycle(&mut b.depot, &mut inst, &mut horloge, t)
+                .unwrap();
             for e in &ev {
                 alertes::remonter(&puits, e);
             }
             ev
         });
-        let refus = |texte: &'static str| {
-            move |e: &Evenement| matches!(e, Evenement::InstallationRefusee { motif: Motif::Installateur(m), .. } if m.contains(texte))
-        };
+        let refus = |texte: &'static str| move |e: &Evenement| matches!(e, Evenement::InstallationRefusee { motif: Motif::Installateur(m), .. } if m.contains(texte));
         assert!(compte(&ev, refus(REFUS_OS)) >= 1);
         assert!(compte(&ev, refus(REFUS_MODELES)) >= 1);
         assert!(compte(&ev, refus("différente de la version annoncée")) >= 1);
         assert_eq!(compte(&ev, |e| matches!(e, Evenement::Installee { .. })), 0);
         assert_eq!(version_svc(&reg), "1.0.0");
         // Refus remontés à WorrySentinel.
-        assert!(puits.signaux().iter().any(|s| s.niveau == ThreatLevel::Medium && s.motif.contains("noyau-linux")));
+        assert!(puits
+            .signaux()
+            .iter()
+            .any(|s| s.niveau == ThreatLevel::Medium && s.motif.contains("noyau-linux")));
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -519,8 +642,14 @@ mod tests {
         let cfg = banc.config();
         let config = || cfg.clone();
         let nouveau = |cfg: ConfigCanal, puits: &PuitsMemoire| {
-            let (inst, reg) = installateur(&root.join(uuid::Uuid::new_v4().to_string()), gouvernance_base());
-            (CanalCentral::ouvrir(cfg, &dossier, inst, Box::new(puits.clone())), reg)
+            let (inst, reg) = installateur(
+                &root.join(uuid::Uuid::new_v4().to_string()),
+                gouvernance_base(),
+            );
+            (
+                CanalCentral::ouvrir(cfg, &dossier, inst, Box::new(puits.clone())),
+                reg,
+            )
         };
         let puits = PuitsMemoire::default();
         let (canal, _) = nouveau(config(), &puits);
@@ -531,8 +660,20 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            for f in [persistance::FICHIER_SECRET, FICHIER_ETAT, FICHIER_QUARANTAINE] {
-                assert_eq!(std::fs::metadata(dossier.join(f)).unwrap().permissions().mode() & 0o777, 0o600, "{f}");
+            for f in [
+                persistance::FICHIER_SECRET,
+                FICHIER_ETAT,
+                FICHIER_QUARANTAINE,
+            ] {
+                assert_eq!(
+                    std::fs::metadata(dossier.join(f))
+                        .unwrap()
+                        .permissions()
+                        .mode()
+                        & 0o777,
+                    0o600,
+                    "{f}"
+                );
             }
         }
         drop(canal);
@@ -544,21 +685,36 @@ mod tests {
         banc.emettre(T0 + 24 * H);
         let ev = canal.cycle(&mut banc.depot, T0 + 24 * H).unwrap();
         assert!(ev.iter().any(|e| matches!(e, Evenement::EnQuarantaine { installable_a, .. } if *installable_a == T0 + QUARANTAINE_SECS)));
-        assert!(!ev.iter().any(|e| matches!(e, Evenement::QuarantaineAlteree { .. })));
-        assert!(puits.signaux().iter().all(|s| s.niveau < ThreatLevel::Medium));
+        assert!(!ev
+            .iter()
+            .any(|e| matches!(e, Evenement::QuarantaineAlteree { .. })));
+        assert!(puits
+            .signaux()
+            .iter()
+            .all(|s| s.niveau < ThreatLevel::Medium));
         banc.emettre(T0 + QUARANTAINE_SECS + 1);
-        let ev = canal.cycle(&mut banc.depot, T0 + QUARANTAINE_SECS + 1).unwrap();
+        let ev = canal
+            .cycle(&mut banc.depot, T0 + QUARANTAINE_SECS + 1)
+            .unwrap();
         assert_eq!(compte(&ev, |e| matches!(e, Evenement::Installee { .. })), 1);
         assert_eq!(version_svc(&reg), "2.0.0");
         drop(canal);
 
         // Quarantaine altérée : refus signalé à WorrySentinel (High) à la reprise.
-        banc.publier(Categorie::Cores, "svc", version_canal("3.0.0").unwrap(), &paquet("3.0.0"), T0 + QUARANTAINE_SECS + 2);
+        banc.publier(
+            Categorie::Cores,
+            "svc",
+            version_canal("3.0.0").unwrap(),
+            &paquet("3.0.0"),
+            T0 + QUARANTAINE_SECS + 2,
+        );
         let puits = PuitsMemoire::default();
         let (canal, _) = nouveau(config(), &puits);
         let mut canal = canal.unwrap();
         banc.emettre(T0 + QUARANTAINE_SECS + 2);
-        canal.cycle(&mut banc.depot, T0 + QUARANTAINE_SECS + 2).unwrap();
+        canal
+            .cycle(&mut banc.depot, T0 + QUARANTAINE_SECS + 2)
+            .unwrap();
         drop(canal);
         let fq = dossier.join(FICHIER_QUARANTAINE);
         let mut q = std::fs::read(&fq).unwrap();
@@ -569,9 +725,16 @@ mod tests {
         let (canal, _) = nouveau(config(), &puits);
         let mut canal = canal.unwrap();
         banc.emettre(T0 + QUARANTAINE_SECS + 3);
-        let ev = canal.cycle(&mut banc.depot, T0 + QUARANTAINE_SECS + 3).unwrap();
-        assert!(ev.iter().any(|e| matches!(e, Evenement::QuarantaineAlteree { refuses: 1, .. })));
-        assert!(puits.signaux().iter().any(|s| s.niveau == ThreatLevel::High));
+        let ev = canal
+            .cycle(&mut banc.depot, T0 + QUARANTAINE_SECS + 3)
+            .unwrap();
+        assert!(ev
+            .iter()
+            .any(|e| matches!(e, Evenement::QuarantaineAlteree { refuses: 1, .. })));
+        assert!(puits
+            .signaux()
+            .iter()
+            .any(|s| s.niveau == ThreatLevel::High));
         drop(canal);
 
         // État illisible : canal désactivé (aucune reprise au premier usage).
@@ -591,7 +754,10 @@ mod tests {
             empreinte: sha2::Sha256::digest(artefact).into(),
             taille: artefact.len() as u64,
         };
-        let entree = miyuregistre::EntreeRegistre { inscrite_a: T0, corps: miyuregistre::Corps::Publication(publication) };
+        let entree = miyuregistre::EntreeRegistre {
+            inscrite_a: T0,
+            corps: miyuregistre::Corps::Publication(publication),
+        };
         miyusceau::sceller_multi(&entree, cles).unwrap()
     }
 
@@ -612,12 +778,18 @@ mod tests {
         // épinglée à la place d'Origin ; 3. paire 2 sur 2 entièrement étrangère.
         let seule = banc.inscrire(&annonce_scellee(v3, &p3, &[&editeur]));
         let mixte = banc.inscrire(&annonce_scellee(v3, &p3, &[&intrus, &editeur]));
-        let etrangere = banc.inscrire(&annonce_scellee(v3, &p3, &[&CleSignature::generer(), &intrus]));
+        let etrangere = banc.inscrire(&annonce_scellee(
+            v3,
+            &p3,
+            &[&CleSignature::generer(), &intrus],
+        ));
         // Annonce 2 sur 2 authentique d'une version inférieure : seule installée.
         banc.publier(Categorie::Cores, "svc", v2, &paquet("2.0.0"), T0);
         let puits = PuitsMemoire::default();
         let ev = traverser(&mut banc, |b, t| {
-            let ev = releveur.cycle(&mut b.depot, &mut inst, &mut horloge, t).unwrap();
+            let ev = releveur
+                .cycle(&mut b.depot, &mut inst, &mut horloge, t)
+                .unwrap();
             for e in &ev {
                 alertes::remonter(&puits, e);
             }
@@ -630,15 +802,41 @@ mod tests {
             );
         }
         // Aucune signature épinglée : l'entrée n'est même pas une entrée du canal.
-        assert!(ev.iter().any(|e| matches!(e, Evenement::EntreeIgnoree { index } if *index == etrangere)));
-        assert!(!ev.iter().any(|e| matches!(e, Evenement::EnQuarantaine { version, .. } if *version == v3)));
-        assert_eq!(compte(&ev, |e| matches!(e, Evenement::Installee { version, .. } if *version == v3)), 0);
-        assert_eq!(compte(&ev, |e| matches!(e, Evenement::Installee { version, .. } if *version == v2)), 1);
+        assert!(ev
+            .iter()
+            .any(|e| matches!(e, Evenement::EntreeIgnoree { index } if *index == etrangere)));
+        assert!(!ev
+            .iter()
+            .any(|e| matches!(e, Evenement::EnQuarantaine { version, .. } if *version == v3)));
+        assert_eq!(
+            compte(
+                &ev,
+                |e| matches!(e, Evenement::Installee { version, .. } if *version == v3)
+            ),
+            0
+        );
+        assert_eq!(
+            compte(
+                &ev,
+                |e| matches!(e, Evenement::Installee { version, .. } if *version == v2)
+            ),
+            1
+        );
         assert_eq!(version_svc(&reg), "2.0.0");
-        assert_eq!(std::fs::read(root.join("svc/bin/svc")).unwrap(), b"binaire 2.0.0");
+        assert_eq!(
+            std::fs::read(root.join("svc/bin/svc")).unwrap(),
+            b"binaire 2.0.0"
+        );
         assert_eq!(releveur.en_attente().len(), 0, "aucune annonce en attente");
         // Refus remontés à WorrySentinel.
-        assert!(puits.signaux().iter().filter(|s| s.niveau >= ThreatLevel::Medium && s.motif.contains("refusée")).count() >= 2);
+        assert!(
+            puits
+                .signaux()
+                .iter()
+                .filter(|s| s.niveau >= ThreatLevel::Medium && s.motif.contains("refusée"))
+                .count()
+                >= 2
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -647,7 +845,10 @@ mod tests {
     }
 
     fn config_modeles(dossier: &Path, ancres: &[[u8; 32]]) -> ConfigModeles {
-        let ancres = ancres.iter().map(|k| miyumarket::signature::hex_encoder(k)).collect::<Vec<_>>();
+        let ancres = ancres
+            .iter()
+            .map(|k| miyumarket::signature::hex_encoder(k))
+            .collect::<Vec<_>>();
         serde_json::from_value(serde_json::json!({ "dossier": dossier, "ancres": ancres })).unwrap()
     }
 
@@ -676,20 +877,48 @@ mod tests {
         let mut releveur = Releveur::new(banc.config(), StockageMemoire::new()).unwrap();
         let mut horloge = HorlogeConfiance::new();
         let v1 = b"GGUF\x03 modele officiel v1".to_vec();
-        banc.publier(Categorie::ModeleIa, "qwen-mini", 1, &artefact_modele("qwen-mini.gguf", &v1, &cle_modeles()), T0);
+        banc.publier(
+            Categorie::ModeleIa,
+            "qwen-mini",
+            1,
+            &artefact_modele("qwen-mini.gguf", &v1, &cle_modeles()),
+            T0,
+        );
         // v2 : manifeste signé par une ancre de modèles non épinglée (annonce 2 sur 2 valide).
         let etranger = CleSignature::depuis_graine(&[0x5c; 32]);
         let v2 = b"GGUF\x03 modele v2 etranger".to_vec();
-        banc.publier(Categorie::ModeleIa, "autre", 2, &artefact_modele("autre.gguf", &v2, &etranger), T0);
-        let ev = traverser(&mut banc, |b, t| releveur.cycle(&mut b.depot, &mut inst, &mut horloge, t).unwrap());
-        assert_eq!(compte(&ev, |e| matches!(e, Evenement::Installee { composant, version: 1 } if composant == "qwen-mini")), 1);
+        banc.publier(
+            Categorie::ModeleIa,
+            "autre",
+            2,
+            &artefact_modele("autre.gguf", &v2, &etranger),
+            T0,
+        );
+        let ev = traverser(&mut banc, |b, t| {
+            releveur
+                .cycle(&mut b.depot, &mut inst, &mut horloge, t)
+                .unwrap()
+        });
+        assert_eq!(
+            compte(
+                &ev,
+                |e| matches!(e, Evenement::Installee { composant, version: 1 } if composant == "qwen-mini")
+            ),
+            1
+        );
         assert!(ev.iter().any(|e| matches!(e,
             Evenement::InstallationRefusee { composant, motif: Motif::Installateur(m), .. } if composant == "autre" && m.contains("manifeste"))));
         assert!(!ev.iter().any(|e| matches!(e, Evenement::InstallationRefusee { motif: Motif::Installateur(m), .. } if m.contains(REFUS_MODELES))));
-        assert_eq!(std::fs::read(dossier_modeles.join("qwen-mini.gguf")).unwrap(), v1);
+        assert_eq!(
+            std::fs::read(dossier_modeles.join("qwen-mini.gguf")).unwrap(),
+            v1
+        );
         assert!(dossier_modeles.join("qwen-mini.gguf.sceau").is_file());
         assert!(!dossier_modeles.join("autre.gguf").exists());
-        assert_eq!(inst.version_installee(Categorie::ModeleIa, "qwen-mini"), Some(1));
+        assert_eq!(
+            inst.version_installee(Categorie::ModeleIa, "qwen-mini"),
+            Some(1)
+        );
         assert_eq!(inst.version_installee(Categorie::ModeleIa, "autre"), None);
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -704,7 +933,10 @@ mod tests {
         let hx = |k: [u8; 32]| miyumarket::signature::hex_encoder(&k);
         let base = format!(
             r#""actif": true, "registre": "{}", "origin": "{}", "journal_origin": "{}", "editeur": "{}""#,
-            hx(REGISTRE), hx(origin), hx(journal), hx(editeur)
+            hx(REGISTRE),
+            hx(origin),
+            hx(journal),
+            hx(editeur)
         );
         let fichier = root.join(FICHIER_CONFIG);
         let charger = |extra: &str| {
@@ -717,21 +949,46 @@ mod tests {
         assert!(format!("{inst:?}").contains("modeles: false"));
         assert_eq!(inst.version_installee(Categorie::ModeleIa, "m"), None);
         // Valide : branché.
-        let ok = charger(&format!(r#", "modeles": {{"dossier": "{}", "ancres": ["{}"]}}"#, root.join("m").display(), hx(k)));
+        let ok = charger(&format!(
+            r#", "modeles": {{"dossier": "{}", "ancres": ["{}"]}}"#,
+            root.join("m").display(),
+            hx(k)
+        ));
         let (inst2, _) = installateur(&root.join("b"), gouvernance_base());
-        assert!(format!("{:?}", ok.unwrap().unwrap().brancher_modeles(inst2).unwrap()).contains("modeles: true"));
+        assert!(format!(
+            "{:?}",
+            ok.unwrap().unwrap().brancher_modeles(inst2).unwrap()
+        )
+        .contains("modeles: true"));
         // Invalides : dossier relatif, aucune ancre, ancre mal formée ⇒ erreur (canal désactivé).
         for extra in [
-            format!(r#", "modeles": {{"dossier": "models", "ancres": ["{}"]}}"#, hx(k)),
-            format!(r#", "modeles": {{"dossier": "{}", "ancres": []}}"#, root.display()),
-            format!(r#", "modeles": {{"dossier": "{}", "ancres": ["zz"]}}"#, root.display()),
+            format!(
+                r#", "modeles": {{"dossier": "models", "ancres": ["{}"]}}"#,
+                hx(k)
+            ),
+            format!(
+                r#", "modeles": {{"dossier": "{}", "ancres": []}}"#,
+                root.display()
+            ),
+            format!(
+                r#", "modeles": {{"dossier": "{}", "ancres": ["zz"]}}"#,
+                root.display()
+            ),
         ] {
             let c = charger(&extra).unwrap().unwrap();
-            let (i, _) = installateur(&root.join(uuid::Uuid::new_v4().to_string()), gouvernance_base());
+            let (i, _) = installateur(
+                &root.join(uuid::Uuid::new_v4().to_string()),
+                gouvernance_base(),
+            );
             assert!(c.brancher_modeles(i).is_err(), "{extra}");
         }
         // Champ inconnu : configuration refusée.
-        assert!(charger(&format!(r#", "modeles": {{"dossier": "{}", "ancres": ["{}"], "x": 1}}"#, root.display(), hx(k))).is_err());
+        assert!(charger(&format!(
+            r#", "modeles": {{"dossier": "{}", "ancres": ["{}"], "x": 1}}"#,
+            root.display(),
+            hx(k)
+        ))
+        .is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -759,7 +1016,11 @@ mod tests {
             format!(r#"{{"actif": true, "registre": "{}", "origin": "{}", "journal_origin": "{}", "editeur": "{}"}}"#, hx(REGISTRE), hx(origin), hx(origin), hx(editeur)),
         )
         .unwrap();
-        assert!(ConfigCanalCentral::charger(&fichier).unwrap().unwrap().config_canal().is_err());
+        assert!(ConfigCanalCentral::charger(&fichier)
+            .unwrap()
+            .unwrap()
+            .config_canal()
+            .is_err());
         let _ = std::fs::remove_dir_all(&dossier);
     }
 }

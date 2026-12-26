@@ -91,7 +91,10 @@ pub fn save_registry(registry: &ServiceRegistryData) -> Result<(), String> {
 }
 
 /// Sauvegarde le registre dans un fichier explicite.
-pub fn save_registry_to(path: &std::path::Path, registry: &ServiceRegistryData) -> Result<(), String> {
+pub fn save_registry_to(
+    path: &std::path::Path,
+    registry: &ServiceRegistryData,
+) -> Result<(), String> {
     // Créer le répertoire parent si nécessaire
     if let Some(parent) = path.parent() {
         std::fs::create_dir_all(parent)

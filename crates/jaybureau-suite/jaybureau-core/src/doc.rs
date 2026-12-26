@@ -37,15 +37,9 @@ pub enum DocBlock {
     /// Paragraphe de texte.
     Paragraph { text: String, style: TextStyle },
     /// Titre (h1-h6).
-    Heading {
-        level: u8,
-        text: String,
-    },
+    Heading { level: u8, text: String },
     /// Élément de liste à puces.
-    BulletItem {
-        text: String,
-        indent: u8,
-    },
+    BulletItem { text: String, indent: u8 },
     /// Élément de liste numérotée.
     NumberedItem {
         text: String,

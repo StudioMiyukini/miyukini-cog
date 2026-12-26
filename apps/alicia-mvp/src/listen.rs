@@ -94,8 +94,14 @@ pub async fn run_listen_mode(
         Some(ref id) => {
             println!("  [Whisper] Chargement du modele {}...", id);
             match crate::stt_whisper::WhisperLocal::load(id) {
-                Ok(w) => { println!("  [Whisper] Pret."); Some(w) }
-                Err(e) => { println!("  [Whisper] ERREUR: {e:#} — fallback HTTP STT"); None }
+                Ok(w) => {
+                    println!("  [Whisper] Pret.");
+                    Some(w)
+                }
+                Err(e) => {
+                    println!("  [Whisper] ERREUR: {e:#} — fallback HTTP STT");
+                    None
+                }
             }
         }
         None => None,
@@ -108,13 +114,18 @@ pub async fn run_listen_mode(
         #[cfg(feature = "whisper-cuda")]
         {
             if whisper_local.is_some() {
-                format!("Whisper local ({})", whisper_model.as_deref().unwrap_or("?"))
+                format!(
+                    "Whisper local ({})",
+                    whisper_model.as_deref().unwrap_or("?")
+                )
             } else {
                 rt.stt_url.clone()
             }
         }
         #[cfg(not(feature = "whisper-cuda"))]
-        { rt.stt_url.clone() }
+        {
+            rt.stt_url.clone()
+        }
     };
 
     println!("=== Alicia MVP — Mode Listen [NLU: {}] ===", rt.nlu.label());
@@ -132,7 +143,10 @@ pub async fn run_listen_mode(
         if keyword == "__manual__" {
             println!("\n  [PressToSpeak] Activation manuelle — parlez !");
         } else {
-            println!("\n  [WakeWord] \"{}\" detecte ! (score: {:.3})", keyword, confidence);
+            println!(
+                "\n  [WakeWord] \"{}\" detecte ! (score: {:.3})",
+                keyword, confidence
+            );
         }
 
         // Phase 2 : chime de confirmation
@@ -142,10 +156,20 @@ pub async fn run_listen_mode(
         println!("  [Listen] Ecoute de la commande...");
         let samples = match voice::capture_speech().await {
             Ok(s) if !s.is_empty() => s,
-            Ok(_) => { println!("  [Listen] Aucune parole, retour en ecoute."); continue; }
-            Err(e) => { println!("  [Listen] Erreur capture : {e}"); continue; }
+            Ok(_) => {
+                println!("  [Listen] Aucune parole, retour en ecoute.");
+                continue;
+            }
+            Err(e) => {
+                println!("  [Listen] Erreur capture : {e}");
+                continue;
+            }
         };
-        println!("  [Listen] {} samples ({:.1}s)", samples.len(), samples.len() as f64 / 16_000.0);
+        println!(
+            "  [Listen] {} samples ({:.1}s)",
+            samples.len(),
+            samples.len() as f64 / 16_000.0
+        );
 
         // Phase 4 : STT (Whisper local ou HTTP)
         let start = Instant::now();
@@ -154,21 +178,42 @@ pub async fn run_listen_mode(
             {
                 if let Some(ref mut wh) = whisper_local {
                     match wh.transcribe(&samples, &whisper_lang) {
-                        Ok(t) => { println!("  [STT/Whisper] \"{}\" ({:?})", t, start.elapsed()); t }
-                        Err(e) => { println!("  [STT/Whisper] Erreur : {e:#}"); continue; }
+                        Ok(t) => {
+                            println!("  [STT/Whisper] \"{}\" ({:?})", t, start.elapsed());
+                            t
+                        }
+                        Err(e) => {
+                            println!("  [STT/Whisper] Erreur : {e:#}");
+                            continue;
+                        }
                     }
                 } else {
-                    match voice::call_stt(&rt.http, &rt.stt_url, rt.stt_key.as_deref(), &samples).await {
-                        Ok(t) => { println!("  [STT] \"{}\" ({:?})", t, start.elapsed()); t }
-                        Err(e) => { println!("  [STT] Erreur : {e:#}"); continue; }
+                    match voice::call_stt(&rt.http, &rt.stt_url, rt.stt_key.as_deref(), &samples)
+                        .await
+                    {
+                        Ok(t) => {
+                            println!("  [STT] \"{}\" ({:?})", t, start.elapsed());
+                            t
+                        }
+                        Err(e) => {
+                            println!("  [STT] Erreur : {e:#}");
+                            continue;
+                        }
                     }
                 }
             }
             #[cfg(not(feature = "whisper-cuda"))]
             {
-                match voice::call_stt(&rt.http, &rt.stt_url, rt.stt_key.as_deref(), &samples).await {
-                    Ok(t) => { println!("  [STT] \"{}\" ({:?})", t, start.elapsed()); t }
-                    Err(e) => { println!("  [STT] Erreur : {e:#}"); continue; }
+                match voice::call_stt(&rt.http, &rt.stt_url, rt.stt_key.as_deref(), &samples).await
+                {
+                    Ok(t) => {
+                        println!("  [STT] \"{}\" ({:?})", t, start.elapsed());
+                        t
+                    }
+                    Err(e) => {
+                        println!("  [STT] Erreur : {e:#}");
+                        continue;
+                    }
                 }
             }
         };
@@ -183,7 +228,10 @@ pub async fn run_listen_mode(
         let response = rt.nlu.generate_response(&intent, &transcript).await;
         println!("  [Alicia] \"{}\"", response);
         match voice::call_tts(&rt.http, &rt.tts_url, rt.tts_key.as_deref(), &response).await {
-            Ok(wav) => { println!("  [TTS] {} octets", wav.len()); voice::play_wav(&wav); }
+            Ok(wav) => {
+                println!("  [TTS] {} octets", wav.len());
+                voice::play_wav(&wav);
+            }
             Err(e) => println!("  [TTS] Erreur : {e}"),
         }
 
@@ -226,13 +274,16 @@ async fn listen_for_wake_word(
 
     for &rate in &rates_to_try {
         match AudioCapture::start(CaptureConfig::for_room("listen").with_sample_rate(rate)) {
-            Ok(result) => { capture_result = Some((result, rate)); break; }
+            Ok(result) => {
+                capture_result = Some((result, rate));
+                break;
+            }
             Err(e) => last_err = e.to_string(),
         }
     }
 
-    let ((_capture, mut handle), sample_rate) = capture_result
-        .ok_or_else(|| anyhow::anyhow!("aucun sample rate supporte : {last_err}"))?;
+    let ((_capture, mut handle), sample_rate) =
+        capture_result.ok_or_else(|| anyhow::anyhow!("aucun sample rate supporte : {last_err}"))?;
 
     println!("  [Listen] Capture {sample_rate}Hz → 16kHz → rustpotter ({samples_per_frame} samples/frame)");
 
@@ -251,7 +302,9 @@ async fn listen_for_wake_word(
 
         tokio::time::sleep(std::time::Duration::from_millis(20)).await;
         let raw = handle.read_available();
-        if raw.is_empty() { continue; }
+        if raw.is_empty() {
+            continue;
+        }
 
         total_received += raw.len() as u64;
         let samples = resample_avg(&raw, sample_rate, 16_000);
@@ -262,9 +315,14 @@ async fn listen_for_wake_word(
             frames_processed += 1;
 
             if let Some(det) = rp.process_samples(frame) {
-                if det.score > best_score { best_score = det.score; }
+                if det.score > best_score {
+                    best_score = det.score;
+                }
                 if det.score > 0.1 {
-                    println!("  [WW] score={:.3}  avg={:.3}  seuil={:.2}  mot={}", det.score, det.avg_score, threshold, det.name);
+                    println!(
+                        "  [WW] score={:.3}  avg={:.3}  seuil={:.2}  mot={}",
+                        det.score, det.avg_score, threshold, det.name
+                    );
                 }
                 if det.score >= threshold {
                     handle.stop();
@@ -291,25 +349,30 @@ async fn listen_for_wake_word(
 
 /// Resample par moyennage (ratio entier) ou interpolation lineaire.
 fn resample_avg(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
-    if from == to { return samples.to_vec(); }
+    if from == to {
+        return samples.to_vec();
+    }
     if from % to == 0 {
         let n = (from / to) as usize;
-        samples.chunks(n)
+        samples
+            .chunks(n)
             .map(|chunk| chunk.iter().sum::<f32>() / chunk.len() as f32)
             .collect()
     } else {
         let ratio = from as f64 / to as f64;
         let out_len = (samples.len() as f64 / ratio) as usize;
-        (0..out_len).filter_map(|i| {
-            let pos = i as f64 * ratio;
-            let idx = pos as usize;
-            let frac = (pos - idx as f64) as f32;
-            match (samples.get(idx), samples.get(idx + 1)) {
-                (Some(&a), Some(&b)) => Some(a * (1.0 - frac) + b * frac),
-                (Some(&a), None) => Some(a),
-                _ => None,
-            }
-        }).collect()
+        (0..out_len)
+            .filter_map(|i| {
+                let pos = i as f64 * ratio;
+                let idx = pos as usize;
+                let frac = (pos - idx as f64) as f32;
+                match (samples.get(idx), samples.get(idx + 1)) {
+                    (Some(&a), Some(&b)) => Some(a * (1.0 - frac) + b * frac),
+                    (Some(&a), None) => Some(a),
+                    _ => None,
+                }
+            })
+            .collect()
     }
 }
 
@@ -336,7 +399,13 @@ fn play_chime() {
 
     for i in 0..n {
         let t = i as f32 / sr as f32;
-        let env = if t < 0.01 { t / 0.01 } else if t > 0.12 { (0.15 - t) / 0.03 } else { 1.0 };
+        let env = if t < 0.01 {
+            t / 0.01
+        } else if t > 0.12 {
+            (0.15 - t) / 0.03
+        } else {
+            1.0
+        };
         let s = (0.3 * env * (2.0 * std::f32::consts::PI * freq * t).sin() * 32767.0) as i16;
         wav.extend_from_slice(&s.to_le_bytes());
     }

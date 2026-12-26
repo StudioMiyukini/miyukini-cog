@@ -39,7 +39,10 @@ fn msql_q_001_execute_select_valid() {
     let _ = query_execute(&ctx, sql, &[], &exec).unwrap();
     let sql2 = "SELECT * FROM t1";
     let res = query_execute(&ctx, sql2, &[], &exec).unwrap();
-    assert_eq!(res.rows, [] as [std::collections::HashMap<std::string::String, std::string::String>; 0]);
+    assert_eq!(
+        res.rows,
+        [] as [std::collections::HashMap<std::string::String, std::string::String>; 0]
+    );
     assert_eq!(res.count, 0);
 }
 
@@ -260,9 +263,7 @@ fn msql_s_002_read_schema_columns() {
     .unwrap();
     let _ = query_execute(
         &ctx,
-        &format!(
-            "ALTER TABLE {MIYUKINI_SQLTEST_TABLE} ADD COLUMN test_value text"
-        ),
+        &format!("ALTER TABLE {MIYUKINI_SQLTEST_TABLE} ADD COLUMN test_value text"),
         &[],
         &exec,
     )

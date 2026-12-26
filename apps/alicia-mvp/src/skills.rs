@@ -43,7 +43,10 @@ impl SkillStore {
                         match std::fs::read_to_string(&path) {
                             Ok(content) => {
                                 if let Some(skill) = parse_skill_md(&content) {
-                                    println!("  [Skills] Charge: {} — {}", skill.name, skill.description);
+                                    println!(
+                                        "  [Skills] Charge: {} — {}",
+                                        skill.name, skill.description
+                                    );
                                     cache.insert(skill.name.clone(), skill);
                                 }
                             }
@@ -57,7 +60,10 @@ impl SkillStore {
         }
 
         if cache.is_empty() {
-            println!("  [Skills] Aucun skill trouve dans {}", skills_dir.display());
+            println!(
+                "  [Skills] Aucun skill trouve dans {}",
+                skills_dir.display()
+            );
         } else {
             println!("  [Skills] {} skill(s) charge(s)", cache.len());
         }
@@ -67,11 +73,7 @@ impl SkillStore {
 
     /// Recharge les skills depuis le disque.
     pub fn reload(&mut self) {
-        *self = Self::scan(
-            self.skills_dir
-                .parent()
-                .unwrap_or(&self.skills_dir),
-        );
+        *self = Self::scan(self.skills_dir.parent().unwrap_or(&self.skills_dir));
     }
 
     pub fn find(&self, name: &str) -> Option<&SkillDef> {

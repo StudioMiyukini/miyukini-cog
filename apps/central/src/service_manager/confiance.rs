@@ -82,7 +82,12 @@ pub fn charger_ancres_depuis(fichier: Option<&Path>) -> AncresDeConfiance {
             Ok(texte) => match serde_json::from_str::<FichierEditeurs>(&texte) {
                 Ok(f) => {
                     for e in &f.editeurs {
-                        epingler(&mut ancres, &e.nom, &e.cle_publique, NiveauConfiance::Reconnu);
+                        epingler(
+                            &mut ancres,
+                            &e.nom,
+                            &e.cle_publique,
+                            NiveauConfiance::Reconnu,
+                        );
                     }
                 }
                 Err(e) => tracing::warn!("{} illisible : {e}", chemin.display()),

@@ -217,7 +217,10 @@ impl StubModuleDiscovery {
 
     /// Retourne les modules enregistrés.
     pub fn list(&self) -> Vec<ModuleInfo> {
-        self.modules.read().unwrap_or_else(PoisonError::into_inner).clone()
+        self.modules
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 

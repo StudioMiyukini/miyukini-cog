@@ -55,12 +55,20 @@ fn analyser(args: &[String]) -> Result<Options, String> {
     };
     let mut i = 0;
     while i < args.len() {
-        let valeur = |i: usize| args.get(i + 1).cloned().ok_or_else(|| format!("valeur manquante après {}", args[i]));
+        let valeur = |i: usize| {
+            args.get(i + 1)
+                .cloned()
+                .ok_or_else(|| format!("valeur manquante après {}", args[i]))
+        };
         match args[i].as_str() {
-            "--groupe" => o.groupes.push(valeur(i)?.parse().map_err(|_| "groupe invalide")?),
+            "--groupe" => o
+                .groupes
+                .push(valeur(i)?.parse().map_err(|_| "groupe invalide")?),
             "--hote" => o.hote = valeur(i)?,
             "--copie" => o.copie = valeur(i)?.parse().map_err(|_| "copie invalide")?,
-            "--delai-muet-s" => o.delai_muet_s = valeur(i)?.parse().map_err(|_| "délai invalide")?,
+            "--delai-muet-s" => {
+                o.delai_muet_s = valeur(i)?.parse().map_err(|_| "délai invalide")?
+            }
             "--releve-ms" => o.releve_ms = valeur(i)?.parse().map_err(|_| "période invalide")?,
             "--duree-s" => o.duree_s = Some(valeur(i)?.parse().map_err(|_| "durée invalide")?),
             "--voie-active" => {
@@ -81,7 +89,9 @@ fn analyser(args: &[String]) -> Result<Options, String> {
         return Err("--groupe et --hote sont obligatoires".into());
     }
     if o.voie_active == o.sans_veille {
-        return Err("choisir explicitement --voie-active (veille du capteur muet) ou --sans-veille".into());
+        return Err(
+            "choisir explicitement --voie-active (veille du capteur muet) ou --sans-veille".into(),
+        );
     }
     Ok(o)
 }
@@ -103,7 +113,10 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
-    let parametres = ParametresInstance { copie: o.copie, ..ParametresInstance::default() };
+    let parametres = ParametresInstance {
+        copie: o.copie,
+        ..ParametresInstance::default()
+    };
     let socket = match SocketNflog::ouvrir(&o.groupes, parametres) {
         Ok(s) => s,
         Err(e) => {
@@ -124,7 +137,11 @@ fn main() -> ExitCode {
     eprintln!(
         "INFO tampon de réception effectif = {} octets ({})",
         tampon.effectif,
-        if tampon.force { "SO_RCVBUFFORCE" } else { "SO_RCVBUF, plafonné par net.core.rmem_max" }
+        if tampon.force {
+            "SO_RCVBUFFORCE"
+        } else {
+            "SO_RCVBUF, plafonné par net.core.rmem_max"
+        }
     );
     let mut relais = match Relais::new(config, socket) {
         Ok(r) => r,
@@ -154,7 +171,9 @@ fn main() -> ExitCode {
             }
             Err(e) => eprintln!("ECHEC {}", e.0),
         }
-        if o.duree_s.is_some_and(|d| debut.elapsed() >= Duration::from_secs(d)) {
+        if o.duree_s
+            .is_some_and(|d| debut.elapsed() >= Duration::from_secs(d))
+        {
             break;
         }
         std::thread::sleep(Duration::from_millis(o.releve_ms));
@@ -179,7 +198,15 @@ mod tests {
     #[test]
     fn veille_explicite_obligatoire() {
         assert!(analyser(&args(&["--groupe", "110", "--hote", "h"])).is_err());
-        assert!(analyser(&args(&["--groupe", "110", "--hote", "h", "--voie-active", "--sans-veille"])).is_err());
+        assert!(analyser(&args(&[
+            "--groupe",
+            "110",
+            "--hote",
+            "h",
+            "--voie-active",
+            "--sans-veille"
+        ]))
+        .is_err());
         assert!(analyser(&args(&["--groupe", "110", "--hote", "h", "--voie-active"])).is_ok());
         assert!(analyser(&args(&["--groupe", "110", "--hote", "h", "--sans-veille"])).is_ok());
     }

@@ -20,12 +20,12 @@ pub fn maybe_compress(data: &[u8]) -> Result<(Vec<u8>, bool), MiyucloudError> {
     }
 
     let mut encoder = GzEncoder::new(Vec::new(), Compression::fast());
-    encoder.write_all(data).map_err(|e| {
-        MiyucloudError::Internal(format!("Compression failed: {e}"))
-    })?;
-    let compressed = encoder.finish().map_err(|e| {
-        MiyucloudError::Internal(format!("Compression finalize failed: {e}"))
-    })?;
+    encoder
+        .write_all(data)
+        .map_err(|e| MiyucloudError::Internal(format!("Compression failed: {e}")))?;
+    let compressed = encoder
+        .finish()
+        .map_err(|e| MiyucloudError::Internal(format!("Compression finalize failed: {e}")))?;
 
     // Only use compressed version if it's actually smaller
     if compressed.len() < data.len() {
@@ -39,9 +39,9 @@ pub fn maybe_compress(data: &[u8]) -> Result<(Vec<u8>, bool), MiyucloudError> {
 pub fn decompress(data: &[u8]) -> Result<Vec<u8>, MiyucloudError> {
     let mut decoder = GzDecoder::new(data);
     let mut decompressed = Vec::new();
-    decoder.read_to_end(&mut decompressed).map_err(|e| {
-        MiyucloudError::Internal(format!("Decompression failed: {e}"))
-    })?;
+    decoder
+        .read_to_end(&mut decompressed)
+        .map_err(|e| MiyucloudError::Internal(format!("Decompression failed: {e}")))?;
     Ok(decompressed)
 }
 

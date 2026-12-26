@@ -104,10 +104,17 @@ impl Instantane {
     /// vérificateurs, `miyusceau`) : une tête précédente plus récente que cela
     /// (saut d'horloge en arrière) ⇒ [`ErreurEmission::HorlogeEnRecul`], aucune
     /// tête émise. Un léger recul (dans la tolérance) reste toléré.
-    pub fn emettre<S: Stockage>(journal: &mut Journal<S>, cle: &CleSignature, maintenant: u64) -> Result<Self, ErreurEmission> {
+    pub fn emettre<S: Stockage>(
+        journal: &mut Journal<S>,
+        cle: &CleSignature,
+        maintenant: u64,
+    ) -> Result<Self, ErreurEmission> {
         let emise_a = match journal.derniere_tete() {
             Some(d) if d.emise_a > maintenant.saturating_add(TOLERANCE_HORLOGE_SECS) => {
-                return Err(ErreurEmission::HorlogeEnRecul { derniere: d.emise_a, maintenant });
+                return Err(ErreurEmission::HorlogeEnRecul {
+                    derniere: d.emise_a,
+                    maintenant,
+                });
             }
             Some(d) => d.emise_a.max(maintenant),
             None => maintenant,
@@ -118,7 +125,13 @@ impl Instantane {
         if entrees.len() as u64 != taille {
             return Err(ErreurJournal::StockageIncoherent.into());
         }
-        Ok(Self { tete, taille, racine: journal.racine(), emise_a, entrees })
+        Ok(Self {
+            tete,
+            taille,
+            racine: journal.racine(),
+            emise_a,
+            entrees,
+        })
     }
 }
 
@@ -134,12 +147,22 @@ mod tests {
     #[test]
     fn instantane_applicable_et_jamais_en_recul() {
         let cle = CleSignature::generer();
-        let mut journal = Journal::ouvrir([3; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
-        let e = EntreeRegistre { inscrite_a: 1, corps: Corps::Revocation { cible: Cible::Cle([5; 32]), motif: "x".into() } };
+        let mut journal =
+            Journal::ouvrir([3; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
+        let e = EntreeRegistre {
+            inscrite_a: 1,
+            corps: Corps::Revocation {
+                cible: Cible::Cle([5; 32]),
+                motif: "x".into(),
+            },
+        };
         journal.ajouter(&sceller(&e, &cle).unwrap()).unwrap();
         let t0 = 1_800_000_000;
         let premier = Instantane::emettre(&mut journal, &cle, t0).unwrap();
-        assert_eq!((premier.taille, premier.emise_a, premier.entrees.len()), (1, t0, 1));
+        assert_eq!(
+            (premier.taille, premier.emise_a, premier.entrees.len()),
+            (1, t0, 1)
+        );
         // Léger recul (dans la tolérance) : tête datée de la précédente.
         let second = Instantane::emettre(&mut journal, &cle, t0 - 10).unwrap();
         assert_eq!(second.emise_a, t0);
@@ -151,14 +174,26 @@ mod tests {
             Instantane::emettre(&mut journal, &cle, recul),
             Err(ErreurEmission::HorlogeEnRecul { derniere, maintenant }) if derniere == t0 && maintenant == recul
         ));
-        assert_eq!(journal.derniere_tete().map(|t| t.emise_a), taille_tetes, "aucune tête émise");
+        assert_eq!(
+            journal.derniere_tete().map(|t| t.emise_a),
+            taille_tetes,
+            "aucune tête émise"
+        );
         // Limite exacte : dernière = maintenant + tolérance ⇒ accepté.
         let limite = Instantane::emettre(&mut journal, &cle, t0 - TOLERANCE_HORLOGE_SECS).unwrap();
         assert_eq!(limite.emise_a, t0);
         let cog = CogId::new(&"q".repeat(26)).unwrap();
-        let suivi = SuiviRevocationsRegistre::new(cog.clone(), [3; 32], &cle.cle_publique()).unwrap();
-        suivi.appliquer(&premier.tete, 0, &premier.entrees, t0).unwrap();
-        suivi.appliquer(&second.tete, 0, &second.entrees, t0).unwrap();
-        assert_eq!(suivi.est_revoque(&cog, &CibleRevocation::Cle([5; 32]), t0 + 1), Ok(true));
+        let suivi =
+            SuiviRevocationsRegistre::new(cog.clone(), [3; 32], &cle.cle_publique()).unwrap();
+        suivi
+            .appliquer(&premier.tete, 0, &premier.entrees, t0)
+            .unwrap();
+        suivi
+            .appliquer(&second.tete, 0, &second.entrees, t0)
+            .unwrap();
+        assert_eq!(
+            suivi.est_revoque(&cog, &CibleRevocation::Cle([5; 32]), t0 + 1),
+            Ok(true)
+        );
     }
 }

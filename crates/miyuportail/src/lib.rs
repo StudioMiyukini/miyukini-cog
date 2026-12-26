@@ -68,8 +68,8 @@ pub use erreurs::{ErreurPortail, ErreurSas, RefusDecodage};
 pub use jeton::{CleJetons, IdSession, JetonReponse};
 pub use msce::{Ancres, Champ, Declaration, Valeur};
 pub use portail::{
-    CompteursVoie, ContratVoies, CoupureVoie, DeclarationAdmise, Declencheur, EtatVoie, PoigneeCoupure, PortailInterne,
-    Publication, Sensibilite,
+    CompteursVoie, ContratVoies, CoupureVoie, DeclarationAdmise, Declencheur, EtatVoie,
+    PoigneeCoupure, PortailInterne, Publication, Sensibilite,
 };
 #[cfg(unix)]
 pub use registre::RegistreJournal;
@@ -77,14 +77,17 @@ pub use registre::{Evenement, Inscription, MotifCoupure, RegistreMemoire};
 pub use sas::{DecodeurIsole, RequeteSas, SasProcessus};
 pub use sortie::{PortailSortie, SessionSortie};
 pub use traite::{
-    ChampTraite, ClasseExposition, IdService, NatureChamp, NatureDocument, Sens, Traite, TypeDeclaration, TypeMime,
+    ChampTraite, ClasseExposition, IdService, NatureChamp, NatureDocument, Sens, Traite,
+    TypeDeclaration, TypeMime,
 };
 
 /// Hexadécimal minuscule (journaux, clé publique de publication).
 pub(crate) fn hex(octets: &[u8]) -> String {
     use std::fmt::Write;
-    octets.iter().fold(String::with_capacity(2 * octets.len()), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    octets
+        .iter()
+        .fold(String::with_capacity(2 * octets.len()), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }

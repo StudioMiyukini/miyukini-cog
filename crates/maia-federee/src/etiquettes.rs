@@ -160,7 +160,12 @@ impl EtiquetteLue {
     /// Depuis les champs hexadécimaux rendus par KindMother ; une empreinte mal
     /// formée est traitée comme absente (fail-closed). Identité de la donnée et
     /// paramètres : [`Self::avec_donnee`], [`Self::avec_parametres`].
-    pub fn depuis_hex(nationale: bool, posee: bool, empreinte_contenu: Option<&str>, empreinte_actuelle: Option<&str>) -> Self {
+    pub fn depuis_hex(
+        nationale: bool,
+        posee: bool,
+        empreinte_contenu: Option<&str>,
+        empreinte_actuelle: Option<&str>,
+    ) -> Self {
         Self {
             nationale,
             posee,
@@ -202,7 +207,10 @@ pub trait LecteurEtiquettes {
     type Donnee: ?Sized + Sync;
 
     /// Lit l'état **courant** de l'étiquette de `donnee`.
-    fn lire(&self, donnee: &Self::Donnee) -> impl Future<Output = Result<EtiquetteLue, ErreurFederee>> + Send;
+    fn lire(
+        &self,
+        donnee: &Self::Donnee,
+    ) -> impl Future<Output = Result<EtiquetteLue, ErreurFederee>> + Send;
 }
 
 /// Règle de dérivation stricte (voir la documentation du module) ;
@@ -214,7 +222,9 @@ pub fn verifier_derivation(
     maintenant: u64,
 ) -> Result<(), ErreurFederee> {
     if etiquette.nationale {
-        return Err(ErreurFederee::Interdit("donnée nationale : jamais publiable"));
+        return Err(ErreurFederee::Interdit(
+            "donnée nationale : jamais publiable",
+        ));
     }
     if fiche.est_reprise() {
         return Err(ErreurFederee::ValidationRequise);
@@ -230,7 +240,9 @@ pub fn verifier_derivation(
     }
     let f = fiche.fiche();
     if empreinte_contenu(&f.texte) != etiquete {
-        return Err(ErreurFederee::NonDerivee("texte différent du contenu étiqueté"));
+        return Err(ErreurFederee::NonDerivee(
+            "texte différent du contenu étiqueté",
+        ));
     }
     let corpus = cle_comparaison(&f.texte);
     let derive = |champ: &str| {
@@ -240,11 +252,19 @@ pub fn verifier_derivation(
     if !derive(&f.sujet) {
         return Err(ErreurFederee::NonDerivee("sujet absent du texte étiqueté"));
     }
-    if !f.relations.iter().all(|r| derive(&r.sujet) && derive(&r.predicat) && derive(&r.objet)) {
-        return Err(ErreurFederee::NonDerivee("relation absente du texte étiqueté"));
+    if !f
+        .relations
+        .iter()
+        .all(|r| derive(&r.sujet) && derive(&r.predicat) && derive(&r.objet))
+    {
+        return Err(ErreurFederee::NonDerivee(
+            "relation absente du texte étiqueté",
+        ));
     }
     if !f.sources.iter().all(|s| derive(s)) {
-        return Err(ErreurFederee::NonDerivee("source absente du texte étiqueté"));
+        return Err(ErreurFederee::NonDerivee(
+            "source absente du texte étiqueté",
+        ));
     }
     verifier_structure(fiche, etiquette, derniere_version, maintenant)
 }
@@ -261,28 +281,40 @@ fn verifier_structure(
         return Err(ErreurFederee::NonPubliable);
     };
     if f.id != id_fiche_derivee(&donnee) {
-        return Err(ErreurFederee::NonDerivee("id non dérivé de la donnée étiquetée"));
+        return Err(ErreurFederee::NonDerivee(
+            "id non dérivé de la donnée étiquetée",
+        ));
     }
     if f.date.abs_diff(maintenant) > FENETRE_DATE_SECS {
         return Err(ErreurFederee::NonDerivee("date hors de la fenêtre"));
     }
     if Some(f.version) != derniere_version.checked_add(1) {
-        return Err(ErreurFederee::NonDerivee("version ≠ dernière version publiée + 1"));
+        return Err(ErreurFederee::NonDerivee(
+            "version ≠ dernière version publiée + 1",
+        ));
     }
     let Some(p) = &etiquette.parametres else {
         return Err(ErreurFederee::NonPubliable);
     };
     if f.type_fiche != p.type_fiche {
-        return Err(ErreurFederee::NonDerivee("type différent du choix de l'utilisateur"));
+        return Err(ErreurFederee::NonDerivee(
+            "type différent du choix de l'utilisateur",
+        ));
     }
     if f.langue != p.langue {
-        return Err(ErreurFederee::NonDerivee("langue différente du choix de l'utilisateur"));
+        return Err(ErreurFederee::NonDerivee(
+            "langue différente du choix de l'utilisateur",
+        ));
     }
     if f.licence != p.licence {
-        return Err(ErreurFederee::NonDerivee("licence différente du choix de l'utilisateur"));
+        return Err(ErreurFederee::NonDerivee(
+            "licence différente du choix de l'utilisateur",
+        ));
     }
     if f.audience != p.audience {
-        return Err(ErreurFederee::NonDerivee("audience différente du choix de l'utilisateur"));
+        return Err(ErreurFederee::NonDerivee(
+            "audience différente du choix de l'utilisateur",
+        ));
     }
     Ok(())
 }
@@ -379,10 +411,20 @@ mod tests {
 
     /// Paramètres choisis par l'utilisateur (ceux de la Fiche d'essai).
     fn parametres() -> ParametresLus {
-        ParametresLus { type_fiche: TypeFiche::Fait, langue: "fr".into(), licence: "CC-BY-4.0".into(), audience: Audience::Membres }
+        ParametresLus {
+            type_fiche: TypeFiche::Fait,
+            langue: "fr".into(),
+            licence: "CC-BY-4.0".into(),
+            audience: Audience::Membres,
+        }
     }
 
-    fn lue(id: &str, posee: bool, contenu: Option<[u8; 32]>, actuelle: Option<[u8; 32]>) -> EtiquetteLue {
+    fn lue(
+        id: &str,
+        posee: bool,
+        contenu: Option<[u8; 32]>,
+        actuelle: Option<[u8; 32]>,
+    ) -> EtiquetteLue {
         EtiquetteLue {
             nationale: id.starts_with("maia-"),
             posee,
@@ -420,7 +462,10 @@ mod tests {
 
     impl LecteurEtiquettes for KindMotherFactice {
         type Donnee = str;
-        fn lire(&self, donnee: &str) -> impl Future<Output = Result<EtiquetteLue, ErreurFederee>> + Send {
+        fn lire(
+            &self,
+            donnee: &str,
+        ) -> impl Future<Output = Result<EtiquetteLue, ErreurFederee>> + Send {
             std::future::ready(Ok(self
                 .0
                 .lock()
@@ -441,7 +486,12 @@ mod tests {
             sujet: "capitale de la France".into(),
             sources: Vec::new(),
             version,
-            ..fiche(cle, &id_fiche_derivee(&identite(donnee)), TEXTE, &[("Paris", "capitale de", "France")])
+            ..fiche(
+                cle,
+                &id_fiche_derivee(&identite(donnee)),
+                TEXTE,
+                &[("Paris", "capitale de", "France")],
+            )
         }
     }
 
@@ -456,17 +506,31 @@ mod tests {
     #[test]
     fn vecteur_partage_avec_kindmother() {
         // Même vecteur que `kindmother-service::etiquettes` (domaine et règle identiques).
-        let hex = empreinte_contenu(TEXTE).iter().fold(String::new(), |mut s, b| {
-            use std::fmt::Write as _;
-            let _ = write!(s, "{b:02x}");
-            s
-        });
-        assert_eq!(hex, "fc13b5df90b60dd6b4fcc79af479c7c6e6eb0b5f791fd19845d523897f865284");
-        assert_eq!(EtiquetteLue::depuis_hex(false, true, Some(&hex), Some(&hex)).empreinte_contenu, Some(empreinte_contenu(TEXTE)));
-        assert_eq!(EtiquetteLue::depuis_hex(false, true, Some("zz"), None).empreinte_contenu, None);
+        let hex = empreinte_contenu(TEXTE)
+            .iter()
+            .fold(String::new(), |mut s, b| {
+                use std::fmt::Write as _;
+                let _ = write!(s, "{b:02x}");
+                s
+            });
+        assert_eq!(
+            hex,
+            "fc13b5df90b60dd6b4fcc79af479c7c6e6eb0b5f791fd19845d523897f865284"
+        );
+        assert_eq!(
+            EtiquetteLue::depuis_hex(false, true, Some(&hex), Some(&hex)).empreinte_contenu,
+            Some(empreinte_contenu(TEXTE))
+        );
+        assert_eq!(
+            EtiquetteLue::depuis_hex(false, true, Some("zz"), None).empreinte_contenu,
+            None
+        );
         let l = EtiquetteLue::depuis_hex(false, true, None, None).avec_donnee(Some(&hex));
         assert_eq!(l.empreinte_donnee, Some(empreinte_contenu(TEXTE)));
-        assert_eq!(id_fiche_derivee(&empreinte_contenu(TEXTE)), format!("km.{}", &hex[..32]));
+        assert_eq!(
+            id_fiche_derivee(&empreinte_contenu(TEXTE)),
+            format!("km.{}", &hex[..32])
+        );
     }
 
     #[test]
@@ -476,23 +540,34 @@ mod tests {
         let km = KindMotherFactice(Mutex::new(Vec::new()));
         let p = publieur();
         // Non étiquetée : refus.
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonPubliable));
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
         // Étiquetée par l'utilisateur : publication possible.
         km.poser("notes.n1", TEXTE);
         let capacite = bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)).unwrap();
         let mut s = ServiceRequete::new(cog(&cle));
-        s.publier(octets.clone(), Publication::Originale(capacite), T + 1).unwrap();
+        s.publier(octets.clone(), Publication::Originale(capacite), T + 1)
+            .unwrap();
         assert_eq!(s.derniere_version(&fiche_derivee(&cle).id), 1);
         // Retrait : plus de nouvelle publication (nouvelle version refusée).
         km.retirer("notes.n1");
         let v2 = sceller_fiche(&derivee(&cle, "notes.n1", 2), &cle).unwrap();
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &v2, 1, T)), Err(ErreurFederee::NonPubliable));
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &v2, 1, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
         // Capacité attestée avant le retrait : périmée après VALIDITE_PUBLIABLE_SECS.
         km.poser("notes.n1", TEXTE);
         let ancienne = bloquer(p.attester(&km, "notes.n1", "alice", &v2, 1, T)).unwrap();
         km.retirer("notes.n1");
         assert_eq!(
-            s.publier(v2, Publication::Originale(ancienne), T + VALIDITE_PUBLIABLE_SECS + 1),
+            s.publier(
+                v2,
+                Publication::Originale(ancienne),
+                T + VALIDITE_PUBLIABLE_SECS + 1
+            ),
             Err(ErreurFederee::NonPubliable)
         );
     }
@@ -505,19 +580,33 @@ mod tests {
         let p = publieur();
         // Mémoire de MAIA (`nationale`) : refus même « posée ».
         km.poser("maia-alice.n1", TEXTE);
-        assert!(matches!(bloquer(p.attester(&km, "maia-alice.n1", "alice", &octets, 0, T)), Err(ErreurFederee::Interdit(_))));
+        assert!(matches!(
+            bloquer(p.attester(&km, "maia-alice.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::Interdit(_))
+        ));
         // Contenu courant modifié depuis la pose.
         let e = empreinte_contenu(TEXTE);
-        km.fixer("notes.n1", lue("notes.n1", true, Some(e), Some(empreinte_contenu("autre"))));
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonPubliable));
+        km.fixer(
+            "notes.n1",
+            lue("notes.n1", true, Some(e), Some(empreinte_contenu("autre"))),
+        );
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
         // Étiquette d'une autre donnée (autre contenu) : la Fiche n'en dérive pas.
         km.poser("notes.n2", "Note privée : code 1234.");
-        assert!(matches!(bloquer(p.attester(&km, "notes.n2", "alice", &octets, 0, T)), Err(ErreurFederee::NonDerivee(_))));
+        assert!(matches!(
+            bloquer(p.attester(&km, "notes.n2", "alice", &octets, 0, T)),
+            Err(ErreurFederee::NonDerivee(_))
+        ));
         // Autre donnée au même contenu : l'id imposé diffère.
         km.poser("notes.n3", TEXTE);
         assert_eq!(
             bloquer(p.attester(&km, "notes.n3", "alice", &octets, 0, T)),
-            Err(ErreurFederee::NonDerivee("id non dérivé de la donnée étiquetée"))
+            Err(ErreurFederee::NonDerivee(
+                "id non dérivé de la donnée étiquetée"
+            ))
         );
     }
 
@@ -530,25 +619,65 @@ mod tests {
         let base = fiche_derivee(&cle);
         let refusees = [
             // Texte différent (ajout d'une information privée).
-            Fiche { texte: format!("{TEXTE} Code 1234."), ..base.clone() },
+            Fiche {
+                texte: format!("{TEXTE} Code 1234."),
+                ..base.clone()
+            },
             // Sujet, relation ou source qui publient une information hors du texte étiqueté.
-            Fiche { sujet: "Code d'accès 1234".into(), ..base.clone() },
-            Fiche { relations: vec![Relation { sujet: "Alice".into(), predicat: "habite".into(), objet: "Lyon".into() }], ..base.clone() },
-            Fiche { sources: vec!["https://exemple.org/alice-privé".into()], ..base.clone() },
+            Fiche {
+                sujet: "Code d'accès 1234".into(),
+                ..base.clone()
+            },
+            Fiche {
+                relations: vec![Relation {
+                    sujet: "Alice".into(),
+                    predicat: "habite".into(),
+                    objet: "Lyon".into(),
+                }],
+                ..base.clone()
+            },
+            Fiche {
+                sources: vec!["https://exemple.org/alice-privé".into()],
+                ..base.clone()
+            },
             // Octets signés non normalisés (canal caché par invisibles).
-            Fiche { texte: "Paris est la\u{200B} capitale de la France.".into(), ..base.clone() },
+            Fiche {
+                texte: "Paris est la\u{200B} capitale de la France.".into(),
+                ..base.clone()
+            },
         ];
         for f in refusees {
             let octets = sceller_fiche(&f, &cle).unwrap();
-            assert!(matches!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonDerivee(_))), "{f:?}");
+            assert!(
+                matches!(
+                    bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+                    Err(ErreurFederee::NonDerivee(_))
+                ),
+                "{f:?}"
+            );
         }
         // Fiche à reprises : jamais par ce chemin.
         let source = verifier_fiche(&sceller_fiche(&base, &cle).unwrap(), T).unwrap();
-        let reprise = Fiche { reprises: vec![crate::fiche::Reprise::de(&source)], id: "geo.reprise".into(), ..base.clone() };
+        let reprise = Fiche {
+            reprises: vec![crate::fiche::Reprise::de(&source)],
+            id: "geo.reprise".into(),
+            ..base.clone()
+        };
         let octets = sceller_fiche(&reprise, &cle).unwrap();
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::ValidationRequise));
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::ValidationRequise)
+        );
         // La Fiche dérivée exacte passe.
-        assert!(bloquer(p.attester(&km, "notes.n1", "alice", &sceller_fiche(&base, &cle).unwrap(), 0, T)).is_ok());
+        assert!(bloquer(p.attester(
+            &km,
+            "notes.n1",
+            "alice",
+            &sceller_fiche(&base, &cle).unwrap(),
+            0,
+            T
+        ))
+        .is_ok());
     }
 
     /// M1 : champs structurels (id, date, version, type, langue, licence,
@@ -563,44 +692,120 @@ mod tests {
         let autre_cog = crate::fiche::cog_de_cle(&[9; 32]).unwrap();
         let refusees = [
             // id libre (canal d'exfiltration) ou d'une autre donnée.
-            Fiche { id: "code.1234".into(), ..base.clone() },
-            Fiche { id: id_fiche_derivee(&identite("notes.n2")), ..base.clone() },
+            Fiche {
+                id: "code.1234".into(),
+                ..base.clone()
+            },
+            Fiche {
+                id: id_fiche_derivee(&identite("notes.n2")),
+                ..base.clone()
+            },
             // date hors fenêtre (canal : bits de la date).
-            Fiche { date: T - FENETRE_DATE_SECS - 1, ..base.clone() },
-            Fiche { date: 1, ..base.clone() },
+            Fiche {
+                date: T - FENETRE_DATE_SECS - 1,
+                ..base.clone()
+            },
+            Fiche {
+                date: 1,
+                ..base.clone()
+            },
             // version ≠ dernière + 1 (canal : saut de version).
-            Fiche { version: 7, ..base.clone() },
+            Fiche {
+                version: 7,
+                ..base.clone()
+            },
             // type, langue, licence, audience ≠ choix de l'utilisateur.
-            Fiche { type_fiche: TypeFiche::Document, ..base.clone() },
-            Fiche { langue: "en".into(), ..base.clone() },
-            Fiche { licence: "MIT".into(), ..base.clone() },
-            Fiche { audience: Audience::Invites, ..base.clone() },
-            Fiche { audience: Audience::Nommes(vec![autre_cog]), ..base.clone() },
+            Fiche {
+                type_fiche: TypeFiche::Document,
+                ..base.clone()
+            },
+            Fiche {
+                langue: "en".into(),
+                ..base.clone()
+            },
+            Fiche {
+                licence: "MIT".into(),
+                ..base.clone()
+            },
+            Fiche {
+                audience: Audience::Invites,
+                ..base.clone()
+            },
+            Fiche {
+                audience: Audience::Nommes(vec![autre_cog]),
+                ..base.clone()
+            },
         ];
         for f in refusees {
             let octets = sceller_fiche(&f, &cle).unwrap();
             assert!(
-                matches!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonDerivee(_))),
+                matches!(
+                    bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+                    Err(ErreurFederee::NonDerivee(_))
+                ),
                 "{f:?}"
             );
         }
         // Date au-delà de la fenêtre dans le futur : refusée (DateFuture ou NonDerivee).
-        let future = Fiche { date: T + FENETRE_DATE_SECS + 1, ..base.clone() };
-        assert!(bloquer(p.attester(&km, "notes.n1", "alice", &sceller_fiche(&future, &cle).unwrap(), 0, T)).is_err());
+        let future = Fiche {
+            date: T + FENETRE_DATE_SECS + 1,
+            ..base.clone()
+        };
+        assert!(bloquer(p.attester(
+            &km,
+            "notes.n1",
+            "alice",
+            &sceller_fiche(&future, &cle).unwrap(),
+            0,
+            T
+        ))
+        .is_err());
         // Date dans la fenêtre (passé proche) : admise.
-        let ok = Fiche { date: T - FENETRE_DATE_SECS, ..base.clone() };
-        assert!(bloquer(p.attester(&km, "notes.n1", "alice", &sceller_fiche(&ok, &cle).unwrap(), 0, T)).is_ok());
+        let ok = Fiche {
+            date: T - FENETRE_DATE_SECS,
+            ..base.clone()
+        };
+        assert!(bloquer(p.attester(
+            &km,
+            "notes.n1",
+            "alice",
+            &sceller_fiche(&ok, &cle).unwrap(),
+            0,
+            T
+        ))
+        .is_ok());
         // Version 2 seulement après la version 1.
         let v2 = sceller_fiche(&derivee(&cle, "notes.n1", 2), &cle).unwrap();
-        assert!(matches!(bloquer(p.attester(&km, "notes.n1", "alice", &v2, 0, T)), Err(ErreurFederee::NonDerivee(_))));
+        assert!(matches!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &v2, 0, T)),
+            Err(ErreurFederee::NonDerivee(_))
+        ));
         assert!(bloquer(p.attester(&km, "notes.n1", "alice", &v2, 1, T)).is_ok());
         // Pose sans paramètres (intention v1) ou sans identité : jamais publiable.
         let e = empreinte_contenu(TEXTE);
-        km.fixer("notes.n1", EtiquetteLue { parametres: None, ..lue("notes.n1", true, Some(e), Some(e)) });
+        km.fixer(
+            "notes.n1",
+            EtiquetteLue {
+                parametres: None,
+                ..lue("notes.n1", true, Some(e), Some(e))
+            },
+        );
         let octets = sceller_fiche(&base, &cle).unwrap();
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonPubliable));
-        km.fixer("notes.n1", EtiquetteLue { empreinte_donnee: None, ..lue("notes.n1", true, Some(e), Some(e)) });
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonPubliable));
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
+        km.fixer(
+            "notes.n1",
+            EtiquetteLue {
+                empreinte_donnee: None,
+                ..lue("notes.n1", true, Some(e), Some(e))
+            },
+        );
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
     }
 
     /// M1 : le service de publication revérifie version = dernière + 1.
@@ -615,8 +820,19 @@ mod tests {
         // Attestation obtenue en annonçant à tort « dernière = 2 » pour une v3.
         let v3 = sceller_fiche(&derivee(&cle, "notes.n1", 3), &cle).unwrap();
         let triche = bloquer(p.attester(&km, "notes.n1", "alice", &v3, 2, T)).unwrap();
-        assert_eq!(s.publier(v3, Publication::Originale(triche), T), Err(ErreurFederee::VersionObsolete));
-        let c = bloquer(p.attester(&km, "notes.n1", "alice", &v1, s.derniere_version(&fiche_derivee(&cle).id), T)).unwrap();
+        assert_eq!(
+            s.publier(v3, Publication::Originale(triche), T),
+            Err(ErreurFederee::VersionObsolete)
+        );
+        let c = bloquer(p.attester(
+            &km,
+            "notes.n1",
+            "alice",
+            &v1,
+            s.derniere_version(&fiche_derivee(&cle).id),
+            T,
+        ))
+        .unwrap();
         s.publier(v1, Publication::Originale(c), T).unwrap();
     }
 
@@ -647,9 +863,15 @@ mod tests {
         let n = MAX_ATTESTATIONS_PAR_PERIODE as u64 + 1;
         let o = sceller_fiche(&derivee(&cle, "notes.n1", n), &cle).unwrap();
         let c = bloquer(p.attester(&km, "notes.n1", "alice", &o, n - 1, T)).unwrap();
-        assert_eq!(s.controler(&o, &Publication::Originale(c), T).err(), Some(ErreurFederee::Quota));
+        assert_eq!(
+            s.controler(&o, &Publication::Originale(c), T).err(),
+            Some(ErreurFederee::Quota)
+        );
         let c = bloquer(p.attester(&km, "notes.n1", "alice", &o, n - 1, T)).unwrap();
-        assert_eq!(s.publier(o, Publication::Originale(c), T), Err(ErreurFederee::Quota));
+        assert_eq!(
+            s.publier(o, Publication::Originale(c), T),
+            Err(ErreurFederee::Quota)
+        );
         assert_eq!(s.derniere_version(&id), n - 1);
         // Autre donnée : plafond distinct.
         km.poser("notes.n4", TEXTE);
@@ -659,7 +881,14 @@ mod tests {
         // Après 24 h : de nouveau admise (Fiche redatée).
         let t2 = T + PERIODE_ATTESTATIONS_SECS + 1;
         assert!(!s.plafond_atteint(&id, t2));
-        let redatee = sceller_fiche(&Fiche { date: t2, ..derivee(&cle, "notes.n1", n) }, &cle).unwrap();
+        let redatee = sceller_fiche(
+            &Fiche {
+                date: t2,
+                ..derivee(&cle, "notes.n1", n)
+            },
+            &cle,
+        )
+        .unwrap();
         let c = bloquer(p.attester(&km, "notes.n1", "alice", &redatee, n - 1, t2)).unwrap();
         s.publier(redatee, Publication::Originale(c), t2).unwrap();
     }
@@ -673,13 +902,40 @@ mod tests {
         km.poser("notes.n1", TEXTE);
         let p = publieur();
         let octets = sceller_fiche(&fiche_derivee(&cle), &cle).unwrap();
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "bob", &octets, 0, T)), Err(ErreurFederee::NonPubliable));
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "bob", &octets, 0, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
         let e = empreinte_contenu(TEXTE);
-        km.fixer("notes.n1", EtiquetteLue { proprietaire: Some("bob".into()), ..lue("notes.n1", true, Some(e), Some(e)) });
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonPubliable));
-        km.fixer("notes.n1", EtiquetteLue { proprietaire: None, ..lue("notes.n1", true, Some(e), Some(e)) });
-        assert_eq!(bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)), Err(ErreurFederee::NonPubliable));
-        assert_eq!(EtiquetteLue::depuis_hex(false, true, None, None).avec_proprietaire(Some("alice")).proprietaire.as_deref(), Some("alice"));
+        km.fixer(
+            "notes.n1",
+            EtiquetteLue {
+                proprietaire: Some("bob".into()),
+                ..lue("notes.n1", true, Some(e), Some(e))
+            },
+        );
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
+        km.fixer(
+            "notes.n1",
+            EtiquetteLue {
+                proprietaire: None,
+                ..lue("notes.n1", true, Some(e), Some(e))
+            },
+        );
+        assert_eq!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &octets, 0, T)),
+            Err(ErreurFederee::NonPubliable)
+        );
+        assert_eq!(
+            EtiquetteLue::depuis_hex(false, true, None, None)
+                .avec_proprietaire(Some("alice"))
+                .proprietaire
+                .as_deref(),
+            Some("alice")
+        );
     }
 
     /// Restauration (redémarrage) : versions et plafond rechargés, la version
@@ -694,23 +950,54 @@ mod tests {
         let v1 = sceller_fiche(&derivee(&cle, "notes.n1", 1), &cle).unwrap();
         let v2 = sceller_fiche(&derivee(&cle, "notes.n1", 2), &cle).unwrap();
         let mut s = ServiceRequete::new(cog(&cle));
-        assert_eq!(p.restaurer(&mut s, v2.clone(), T, T), Err(ErreurFederee::VersionObsolete));
+        assert_eq!(
+            p.restaurer(&mut s, v2.clone(), T, T),
+            Err(ErreurFederee::VersionObsolete)
+        );
         p.restaurer(&mut s, v1.clone(), T, T).unwrap();
         p.restaurer(&mut s, v2, T, T).unwrap();
-        assert_eq!(p.restaurer(&mut s, v1.clone(), T, T), Err(ErreurFederee::VersionObsolete));
-        assert_eq!((s.derniere_version(&id), s.attestations_recentes(&id, T)), (2, 2));
+        assert_eq!(
+            p.restaurer(&mut s, v1.clone(), T, T),
+            Err(ErreurFederee::VersionObsolete)
+        );
+        assert_eq!(
+            (s.derniere_version(&id), s.attestations_recentes(&id, T)),
+            (2, 2)
+        );
         // La version 2, rejouée avec un autre contenu : refusée ; la 3 est exigée.
-        let autre_v2 = sceller_fiche(&Fiche { sources: vec!["Paris".into()], ..derivee(&cle, "notes.n1", 2) }, &cle).unwrap();
-        assert!(bloquer(p.attester(&km, "notes.n1", "alice", &autre_v2, s.derniere_version(&id), T)).is_err());
+        let autre_v2 = sceller_fiche(
+            &Fiche {
+                sources: vec!["Paris".into()],
+                ..derivee(&cle, "notes.n1", 2)
+            },
+            &cle,
+        )
+        .unwrap();
+        assert!(bloquer(p.attester(
+            &km,
+            "notes.n1",
+            "alice",
+            &autre_v2,
+            s.derniere_version(&id),
+            T
+        ))
+        .is_err());
         let c = bloquer(p.attester(&km, "notes.n1", "alice", &autre_v2, 1, T)).unwrap();
-        assert_eq!(s.publier(autre_v2, Publication::Originale(c), T), Err(ErreurFederee::VersionObsolete));
+        assert_eq!(
+            s.publier(autre_v2, Publication::Originale(c), T),
+            Err(ErreurFederee::VersionObsolete)
+        );
         let v3 = sceller_fiche(&derivee(&cle, "notes.n1", 3), &cle).unwrap();
-        let c = bloquer(p.attester(&km, "notes.n1", "alice", &v3, s.derniere_version(&id), T)).unwrap();
+        let c =
+            bloquer(p.attester(&km, "notes.n1", "alice", &v3, s.derniere_version(&id), T)).unwrap();
         s.publier(v3, Publication::Originale(c), T).unwrap();
         // Fiche d'un autre COG : jamais restaurée.
         let autre = CleSignature::generer();
         let etrangere = sceller_fiche(&derivee(&autre, "notes.n1", 1), &autre).unwrap();
-        assert_eq!(p.restaurer(&mut ServiceRequete::new(cog(&cle)), etrangere, T, T), Err(ErreurFederee::FicheNonLocale));
+        assert_eq!(
+            p.restaurer(&mut ServiceRequete::new(cog(&cle)), etrangere, T, T),
+            Err(ErreurFederee::FicheNonLocale)
+        );
     }
 
     /// Redémarrage après l'expiration de la délégation `fiches` : la Fiche
@@ -723,13 +1010,24 @@ mod tests {
         let identite_cog = CleSignature::generer();
         let fiches = CleSignature::generer();
         let id_cog = miyuracine::cog_id_depuis_cle(&identite_cog.cle_publique());
-        let d = miyusceau::DelegationCle::nouvelle(&id_cog, INDICE_FICHES, 0, fiches.cle_publique(), T - JOUR, T + 10 * JOUR)
-            .unwrap()
-            .sceller(&identite_cog)
-            .unwrap();
+        let d = miyusceau::DelegationCle::nouvelle(
+            &id_cog,
+            INDICE_FICHES,
+            0,
+            fiches.cle_publique(),
+            T - JOUR,
+            T + 10 * JOUR,
+        )
+        .unwrap()
+        .sceller(&identite_cog)
+        .unwrap();
         let s = SignataireFiches::deleguee(fiches, identite_cog.cle_publique(), d, T).unwrap();
-        let v1 = s.sceller(&derivee(&identite_cog, "notes.n1", 1), T).unwrap();
-        let v2 = s.sceller(&derivee(&identite_cog, "notes.n1", 2), T).unwrap();
+        let v1 = s
+            .sceller(&derivee(&identite_cog, "notes.n1", 1), T)
+            .unwrap();
+        let v2 = s
+            .sceller(&derivee(&identite_cog, "notes.n1", 2), T)
+            .unwrap();
         let apres = T + 200 * JOUR;
         assert!(verifier_fiche(&v1, apres).is_err());
         let p = publieur();
@@ -739,6 +1037,9 @@ mod tests {
         // Publication d'une version signée sous la délégation expirée : refusée (admission).
         let km = KindMotherFactice(Mutex::new(Vec::new()));
         km.poser("notes.n1", TEXTE);
-        assert!(matches!(bloquer(p.attester(&km, "notes.n1", "alice", &v2, 1, apres)), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            bloquer(p.attester(&km, "notes.n1", "alice", &v2, 1, apres)),
+            Err(ErreurFederee::Delegation(_))
+        ));
     }
 }

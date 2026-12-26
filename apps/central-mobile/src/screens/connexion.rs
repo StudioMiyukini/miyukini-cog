@@ -41,12 +41,16 @@ pub fn ConnexionScreen() -> Element {
     let mut status = use_signal(|| ConnexionStatus::Idle);
 
     let current_status = status.read().clone();
-    let is_loading = !matches!(current_status, ConnexionStatus::Idle | ConnexionStatus::Error(_));
+    let is_loading = !matches!(
+        current_status,
+        ConnexionStatus::Idle | ConnexionStatus::Error(_)
+    );
 
     let saved = state.read().saved_connection.clone();
-    let host_label = saved
-        .as_ref()
-        .map_or_else(|| "non configuré".to_string(), |s| format!("{}:{}", s.host, s.port));
+    let host_label = saved.as_ref().map_or_else(
+        || "non configuré".to_string(),
+        |s| format!("{}:{}", s.host, s.port),
+    );
 
     rsx! {
         div {

@@ -57,7 +57,10 @@ pub struct PuitsMemoire {
 impl PuitsMemoire {
     /// Signaux reçus.
     pub fn signaux(&self) -> Vec<SignalCanal> {
-        self.signaux.lock().unwrap_or_else(std::sync::PoisonError::into_inner).clone()
+        self.signaux
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .clone()
     }
 
     /// Vue WorrySentinel : détecteur dont le niveau est le maximum des signaux.
@@ -69,16 +72,20 @@ impl PuitsMemoire {
 impl PuitsSignaux for PuitsMemoire {
     fn signaler(&self, s: &SignalCanal) {
         PuitsJournal.signaler(s);
-        self.signaux.lock().unwrap_or_else(std::sync::PoisonError::into_inner).push(s.clone());
+        self.signaux
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .push(s.clone());
     }
 }
 
 fn niveau_motif(m: &Motif) -> ThreatLevel {
     match m {
         // Signature, rétrogradation, inclusion ou artefact altéré : tentative probable.
-        Motif::Signature(_) | Motif::Retrogradation { .. } | Motif::Inclusion(_) | Motif::ArtefactAltere => {
-            ThreatLevel::High
-        }
+        Motif::Signature(_)
+        | Motif::Retrogradation { .. }
+        | Motif::Inclusion(_)
+        | Motif::ArtefactAltere => ThreatLevel::High,
         Motif::Invalide(_) | Motif::Revoquee | Motif::Installateur(_) => ThreatLevel::Medium,
         Motif::ArtefactIndisponible(_) => ThreatLevel::Low,
     }
@@ -114,14 +121,18 @@ pub fn signal_evenement(e: &Evenement) -> Option<SignalCanal> {
 pub fn signal_erreur(e: &ErreurCanal) -> SignalCanal {
     let niveau = match e {
         ErreurCanal::Transport(_) => ThreatLevel::Low,
-        ErreurCanal::Registre(_) | ErreurCanal::Sceau(_) | ErreurCanal::Temps(_) | ErreurCanal::Revoquee => {
-            ThreatLevel::High
-        }
-        ErreurCanal::Configuration(_) | ErreurCanal::ReponseInvalide | ErreurCanal::TropDEntrees(_) => {
-            ThreatLevel::Medium
-        }
+        ErreurCanal::Registre(_)
+        | ErreurCanal::Sceau(_)
+        | ErreurCanal::Temps(_)
+        | ErreurCanal::Revoquee => ThreatLevel::High,
+        ErreurCanal::Configuration(_)
+        | ErreurCanal::ReponseInvalide
+        | ErreurCanal::TropDEntrees(_) => ThreatLevel::Medium,
     };
-    SignalCanal { niveau, motif: format!("relevé refusé : {e}") }
+    SignalCanal {
+        niveau,
+        motif: format!("relevé refusé : {e}"),
+    }
 }
 
 /// Journalise un événement et remonte son signal éventuel.
@@ -143,18 +154,40 @@ mod tests {
     fn refus_vers_niveaux_worrysentinel() {
         let puits = PuitsMemoire::default();
         for e in [
-            Evenement::Installee { composant: "a".into(), version: 2 },
-            Evenement::InstallationRefusee { composant: "a".into(), version: 2, motif: Motif::ArtefactAltere },
-            Evenement::QuarantaineAlteree { refuses: 1, illisible: false },
-            Evenement::AnnonceRefusee { index: 0, motif: Motif::ArtefactIndisponible(ErreurTransport::Absent) },
+            Evenement::Installee {
+                composant: "a".into(),
+                version: 2,
+            },
+            Evenement::InstallationRefusee {
+                composant: "a".into(),
+                version: 2,
+                motif: Motif::ArtefactAltere,
+            },
+            Evenement::QuarantaineAlteree {
+                refuses: 1,
+                illisible: false,
+            },
+            Evenement::AnnonceRefusee {
+                index: 0,
+                motif: Motif::ArtefactIndisponible(ErreurTransport::Absent),
+            },
         ] {
             remonter(&puits, &e);
         }
         let s = puits.signaux();
-        assert_eq!(s.iter().map(|s| s.niveau).collect::<Vec<_>>(), [ThreatLevel::High, ThreatLevel::High, ThreatLevel::Low]);
+        assert_eq!(
+            s.iter().map(|s| s.niveau).collect::<Vec<_>>(),
+            [ThreatLevel::High, ThreatLevel::High, ThreatLevel::Low]
+        );
         assert_eq!(puits.detecteur().max_signal(), ThreatLevel::High);
         let _ = puits.detecteur().detect();
-        assert_eq!(signal_erreur(&ErreurCanal::Transport(ErreurTransport::Absent)).niveau, ThreatLevel::Low);
-        assert_eq!(signal_erreur(&ErreurCanal::ReponseInvalide).niveau, ThreatLevel::Medium);
+        assert_eq!(
+            signal_erreur(&ErreurCanal::Transport(ErreurTransport::Absent)).niveau,
+            ThreatLevel::Low
+        );
+        assert_eq!(
+            signal_erreur(&ErreurCanal::ReponseInvalide).niveau,
+            ThreatLevel::Medium
+        );
     }
 }

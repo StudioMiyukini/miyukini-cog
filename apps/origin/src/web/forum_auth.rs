@@ -60,14 +60,14 @@
 
 use argon2::password_hash::{PasswordHash, PasswordVerifier};
 use miyauth::http::{
-    b64_encoder, verifier_requete_passeport, verifier_requete_signee, verifier_requete_visa, EntetesSignees,
-    MagasinDefis, MagasinDefisMemoire, RefusHttp, RegistreNonces, RequeteHttp, ENTETE_HORODATAGE, ENTETE_NONCE,
-    ENTETE_POP, ENTETE_SIGNATAIRE, ENTETE_SIGNATURE,
+    b64_encoder, verifier_requete_passeport, verifier_requete_signee, verifier_requete_visa,
+    EntetesSignees, MagasinDefis, MagasinDefisMemoire, RefusHttp, RegistreNonces, RequeteHttp,
+    ENTETE_HORODATAGE, ENTETE_NONCE, ENTETE_POP, ENTETE_SIGNATAIRE, ENTETE_SIGNATURE,
 };
 use miyauth::titres::DUREE_MAX_VISA_SECS;
 use miyauth::{
-    emettre_visa, AnnuaireEmetteurs, CibleRevocation, CogId, DemandeVisa, ErreurRevocation, IdentityRole,
-    PolitiqueIdentite, Portees, SourceRevocation,
+    emettre_visa, AnnuaireEmetteurs, CibleRevocation, CogId, DemandeVisa, ErreurRevocation,
+    IdentityRole, PolitiqueIdentite, Portees, SourceRevocation,
 };
 use miyusceau::{CleSignature, NiveauConfiance};
 use miyuwebway_participant::identite::cog_id_depuis_cle;
@@ -155,18 +155,30 @@ impl ParametresForum {
     /// Construit les paramètres depuis la configuration (charge ou crée la clé d'Origin).
     /// Toute entrée invalide est une erreur (fail-closed : pas d'entrée ignorée).
     /// `revocations` : suivi partagé des registres des COG reconnus.
-    pub fn depuis_config(config: &ForumConfig, revocations: Arc<RevocationsReconnues>) -> Result<Self, String> {
+    pub fn depuis_config(
+        config: &ForumConfig,
+        revocations: Arc<RevocationsReconnues>,
+    ) -> Result<Self, String> {
         let cle_hote = match config.cle_emission_path.as_deref() {
-            Some(chemin) => Some(CleSignature::depuis_graine(&charger_ou_creer_graine(Path::new(chemin))?)),
+            Some(chemin) => Some(CleSignature::depuis_graine(&charger_ou_creer_graine(
+                Path::new(chemin),
+            )?)),
             None => None,
         };
         let mut cogs_reconnus = Vec::new();
         for c in &config.cogs_reconnus {
-            let cog = CogId::new(c.cog_id.trim()).ok_or_else(|| format!("forum.cogs_reconnus : cog_id invalide « {} »", c.cog_id))?;
-            cogs_reconnus.push((cog, cle_hex(&c.cle_emission, "forum.cogs_reconnus.cle_emission")?));
+            let cog = CogId::new(c.cog_id.trim())
+                .ok_or_else(|| format!("forum.cogs_reconnus : cog_id invalide « {} »", c.cog_id))?;
+            cogs_reconnus.push((
+                cog,
+                cle_hex(&c.cle_emission, "forum.cogs_reconnus.cle_emission")?,
+            ));
         }
-        let sync_cles =
-            config.sync_cles.iter().map(|c| cle_hex(c, "forum.sync_cles")).collect::<Result<Vec<_>, _>>()?;
+        let sync_cles = config
+            .sync_cles
+            .iter()
+            .map(|c| cle_hex(c, "forum.sync_cles"))
+            .collect::<Result<Vec<_>, _>>()?;
         let cog_heritage = match config.cog_heritage.as_deref().map(str::trim) {
             Some(c) => Some(
                 CogId::new(c)
@@ -176,7 +188,14 @@ impl ParametresForum {
             ),
             None => None,
         };
-        Ok(Self { cle_hote, cogs_reconnus, sync_cles, password_login: config.password_login, cog_heritage, revocations })
+        Ok(Self {
+            cle_hote,
+            cogs_reconnus,
+            sync_cles,
+            password_login: config.password_login,
+            cog_heritage,
+            revocations,
+        })
     }
 }
 
@@ -184,7 +203,10 @@ impl ParametresForum {
 fn charger_ou_creer_graine(chemin: &Path) -> Result<[u8; 32], String> {
     if chemin.exists() {
         let octets = std::fs::read(chemin).map_err(|e| format!("clé forum : {e}"))?;
-        return octets.as_slice().try_into().map_err(|_| "clé forum : graine de 32 octets attendue".to_string());
+        return octets
+            .as_slice()
+            .try_into()
+            .map_err(|_| "clé forum : graine de 32 octets attendue".to_string());
     }
     if let Some(parent) = chemin.parent().filter(|p| !p.as_os_str().is_empty()) {
         std::fs::create_dir_all(parent).map_err(|e| format!("clé forum : {e}"))?;
@@ -197,9 +219,14 @@ fn charger_ou_creer_graine(chemin: &Path) -> Result<[u8; 32], String> {
         use std::os::unix::fs::OpenOptionsExt;
         options.mode(0o600);
     }
-    let mut fichier = options.open(chemin).map_err(|e| format!("clé forum : {e}"))?;
+    let mut fichier = options
+        .open(chemin)
+        .map_err(|e| format!("clé forum : {e}"))?;
     std::io::Write::write_all(&mut fichier, &graine).map_err(|e| format!("clé forum : {e}"))?;
-    info!("Clé de scellement des visas forum créée : {}", chemin.display());
+    info!(
+        "Clé de scellement des visas forum créée : {}",
+        chemin.display()
+    );
     Ok(graine)
 }
 
@@ -217,9 +244,18 @@ struct RevocationsOrigin {
 }
 
 impl SourceRevocation for RevocationsOrigin {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant: u64) -> Result<bool, ErreurRevocation> {
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant: u64,
+    ) -> Result<bool, ErreurRevocation> {
         if emetteur == &self.cog_local {
-            return Ok(self.locales.lock().unwrap_or_else(std::sync::PoisonError::into_inner).contains(cible));
+            return Ok(self
+                .locales
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .contains(cible));
         }
         // Liste absente (registre non déclaré ou jamais poussé) ou périmée : erreur ⇒ refus.
         self.reconnues.est_revoque(emetteur, cible, maintenant)
@@ -241,14 +277,17 @@ impl HoteForum {
         reconnus: &[(CogId, [u8; 32])],
         revocations: Arc<RevocationsReconnues>,
     ) -> Result<Self, String> {
-        let cog = CogId::new(&cog_id_depuis_cle(&cle.cle_publique())).ok_or("cog_id d'Origin invalide")?;
+        let cog = CogId::new(&cog_id_depuis_cle(&cle.cle_publique()))
+            .ok_or("cog_id d'Origin invalide")?;
         let mut annuaire = AnnuaireEmetteurs::new();
         annuaire
             .ajouter(cog.clone(), &cle.cle_publique(), NiveauConfiance::Souverain)
             .map_err(|e| format!("clé forum : {e}"))?;
         for (c, k) in reconnus {
             if c == &cog {
-                return Err("forum.cogs_reconnus : le cog_id d'Origin ne peut pas être « reconnu »".into());
+                return Err(
+                    "forum.cogs_reconnus : le cog_id d'Origin ne peut pas être « reconnu »".into(),
+                );
             }
             annuaire
                 .ajouter(c.clone(), k, NiveauConfiance::Reconnu)
@@ -257,12 +296,26 @@ impl HoteForum {
                 warn!("forum.cogs_reconnus ({c}) : registre non déclaré, ses passeports seront refusés");
             }
         }
-        let revocations = RevocationsOrigin { cog_local: cog.clone(), reconnues: revocations, locales: Mutex::new(HashSet::new()) };
-        Ok(Self { cog, cle, annuaire, revocations, defis: MagasinDefisMemoire::default() })
+        let revocations = RevocationsOrigin {
+            cog_local: cog.clone(),
+            reconnues: revocations,
+            locales: Mutex::new(HashSet::new()),
+        };
+        Ok(Self {
+            cog,
+            cle,
+            annuaire,
+            revocations,
+            defis: MagasinDefisMemoire::default(),
+        })
     }
 
     pub(crate) fn politique(&self) -> PolitiqueIdentite<'_> {
-        PolitiqueIdentite { cog_local: self.cog.clone(), annuaire: &self.annuaire, revocations: &self.revocations }
+        PolitiqueIdentite {
+            cog_local: self.cog.clone(),
+            annuaire: &self.annuaire,
+            revocations: &self.revocations,
+        }
     }
 }
 
@@ -308,10 +361,18 @@ impl ForumAuthStore {
         }
         let conn = rusqlite::Connection::open(path).map_err(|e| e.to_string())?;
         let hote = match parametres.cle_hote {
-            Some(cle) => Some(HoteForum::new(cle, &parametres.cogs_reconnus, parametres.revocations)?),
+            Some(cle) => Some(HoteForum::new(
+                cle,
+                &parametres.cogs_reconnus,
+                parametres.revocations,
+            )?),
             None => None,
         };
-        let sync_cles = parametres.sync_cles.iter().map(|k| (*k, cog_id_depuis_cle(k))).collect::<HashMap<_, _>>();
+        let sync_cles = parametres
+            .sync_cles
+            .iter()
+            .map(|k| (*k, cog_id_depuis_cle(k)))
+            .collect::<HashMap<_, _>>();
         let store = Self {
             conn: Mutex::new(conn),
             lock_state: Mutex::new(HashMap::new()),
@@ -322,7 +383,10 @@ impl ForumAuthStore {
             cog_heritage: parametres.cog_heritage,
         };
         if let Some(h) = &store.hote {
-            info!("Forum : connexion par passeport activée (Origin cog_id {})", h.cog);
+            info!(
+                "Forum : connexion par passeport activée (Origin cog_id {})",
+                h.cog
+            );
         } else {
             warn!("Forum : [forum] cle_emission_path absent, connexion par passeport désactivée");
         }
@@ -337,7 +401,10 @@ impl ForumAuthStore {
     }
 
     fn init_schema(&self) -> Result<(), String> {
-        let conn = self.conn.lock().map_err(|_| "store lock poisoned".to_string())?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "store lock poisoned".to_string())?;
         conn.execute_batch(
             "CREATE TABLE IF NOT EXISTS forum_profiles (
                 central_id TEXT PRIMARY KEY,
@@ -383,7 +450,11 @@ impl ForumAuthStore {
     #[cfg_attr(not(test), allow(dead_code))]
     pub fn bannir(&self, cible: CibleRevocation) -> bool {
         self.hote.as_ref().is_some_and(|h| {
-            h.revocations.locales.lock().unwrap_or_else(std::sync::PoisonError::into_inner).insert(cible)
+            h.revocations
+                .locales
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner)
+                .insert(cible)
         })
     }
 
@@ -401,28 +472,44 @@ impl ForumAuthStore {
             return false;
         }
         match PasswordHash::new(stored_hash) {
-            Ok(parsed) => argon2::Argon2::default().verify_password(password.as_bytes(), &parsed).is_ok(),
+            Ok(parsed) => argon2::Argon2::default()
+                .verify_password(password.as_bytes(), &parsed)
+                .is_ok(),
             Err(_) => false,
         }
     }
 
     fn is_account_locked(&self, central_id: &str) -> bool {
-        let lock = self.lock_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
-        lock.get(central_id).and_then(|s| s.locked_until).is_some_and(|until| epoch_secs() < until)
+        let lock = self
+            .lock_state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        lock.get(central_id)
+            .and_then(|s| s.locked_until)
+            .is_some_and(|until| epoch_secs() < until)
     }
 
     fn record_failed_attempt(&self, central_id: &str) {
-        let mut lock = self.lock_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut lock = self
+            .lock_state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let state = lock.entry(central_id.to_string()).or_default();
         state.failed_attempts += 1;
         if state.failed_attempts >= MAX_FAILED_ATTEMPTS {
             state.locked_until = Some(epoch_secs() + LOCKOUT_DURATION_SECS);
-            warn!("Account locked for central_id={} ({} failed attempts)", central_id, state.failed_attempts);
+            warn!(
+                "Account locked for central_id={} ({} failed attempts)",
+                central_id, state.failed_attempts
+            );
         }
     }
 
     fn clear_failed_attempts(&self, central_id: &str) {
-        self.lock_state.lock().unwrap_or_else(std::sync::PoisonError::into_inner).remove(central_id);
+        self.lock_state
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .remove(central_id);
     }
 
     /// Valide email + mot de passe (Argon2id) ; verrouillage de compte. Ne délivre
@@ -435,7 +522,10 @@ impl ForumAuthStore {
         if email.is_empty() || password.is_empty() {
             return Ok(None);
         }
-        let conn = self.conn.lock().map_err(|_| "store lock poisoned".to_string())?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "store lock poisoned".to_string())?;
         let row = conn.query_row(
             "SELECT central_id, email, pseudonyme, password_hash FROM forum_profiles WHERE email = ?1",
             rusqlite::params![email],
@@ -499,9 +589,14 @@ impl ForumAuthStore {
         if !Self::is_valid_argon2id_hash(password_hash) {
             return Err("password_hash doit être au format $argon2id$".to_string());
         }
-        let conn = self.conn.lock().map_err(|_| "store lock poisoned".to_string())?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| "store lock poisoned".to_string())?;
         let proprietaire = |sql: &str, valeur: &str| -> Result<Option<(String, String)>, String> {
-            match conn.query_row(sql, rusqlite::params![valeur], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))) {
+            match conn.query_row(sql, rusqlite::params![valeur], |r| {
+                Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?))
+            }) {
                 Ok(v) => Ok(Some(v)),
                 Err(rusqlite::Error::QueryReturnedNoRows) => Ok(None),
                 Err(e) => Err(e.to_string()),
@@ -510,14 +605,24 @@ impl ForumAuthStore {
         // Propriétaire effectif : le COG inscrit, ou pour un profil hérité le COG désigné.
         let heritage = self.cog_heritage.as_deref();
         let detenu_par = |cog: &str| -> bool {
-            if cog.is_empty() { heritage == Some(cog_id) } else { cog == cog_id }
+            if cog.is_empty() {
+                heritage == Some(cog_id)
+            } else {
+                cog == cog_id
+            }
         };
-        if let Some((_, cog)) = proprietaire("SELECT central_id, cog_id FROM forum_profiles WHERE central_id = ?1", central_id)? {
+        if let Some((_, cog)) = proprietaire(
+            "SELECT central_id, cog_id FROM forum_profiles WHERE central_id = ?1",
+            central_id,
+        )? {
             if !detenu_par(&cog) {
                 return Err("profil détenu par un autre COG (ou hérité non attribué)".to_string());
             }
         }
-        if let Some((autre_id, cog)) = proprietaire("SELECT central_id, cog_id FROM forum_profiles WHERE email = ?1", &email)? {
+        if let Some((autre_id, cog)) = proprietaire(
+            "SELECT central_id, cog_id FROM forum_profiles WHERE email = ?1",
+            &email,
+        )? {
             if autre_id != central_id || !detenu_par(&cog) {
                 return Err("courriel déjà utilisé par un autre profil".to_string());
             }
@@ -535,20 +640,31 @@ impl ForumAuthStore {
             rusqlite::params![central_id, email, password_hash, pseudonyme, now, cog_id],
         )
         .map_err(|e| e.to_string())?;
-        debug!("Forum profile synced: central_id={} cog_id={}", central_id, cog_id);
+        debug!(
+            "Forum profile synced: central_id={} cog_id={}",
+            central_id, cog_id
+        );
         Ok(())
     }
 
     /// Contrôle des en-têtes de sync **avant** lecture du corps : clé épinglée,
     /// horodatage, nonce non déjà vu. Rend le `cog_id` du signataire.
-    fn controler_entetes_sync(&self, headers: &[String], maintenant: u64) -> Result<(EntetesSignees, String), RefusHttp> {
+    fn controler_entetes_sync(
+        &self,
+        headers: &[String],
+        maintenant: u64,
+    ) -> Result<(EntetesSignees, String), RefusHttp> {
         let entetes = EntetesSignees::analyser(
             header_value(headers, ENTETE_SIGNATAIRE).as_deref(),
             header_value(headers, ENTETE_HORODATAGE).as_deref(),
             header_value(headers, ENTETE_NONCE).as_deref(),
             header_value(headers, ENTETE_SIGNATURE).as_deref(),
         )?;
-        let cog = self.sync_cles.get(&entetes.signataire).ok_or(RefusHttp::SignataireNonAutorise)?.clone();
+        let cog = self
+            .sync_cles
+            .get(&entetes.signataire)
+            .ok_or(RefusHttp::SignataireNonAutorise)?
+            .clone();
         entetes.controler_horodatage(maintenant, self.sync_nonces.fenetre())?;
         if self.sync_nonces.deja_vu(&entetes.kid(), &entetes.nonce) {
             return Err(RefusHttp::Rejeu);
@@ -584,15 +700,24 @@ pub struct SyncRequest {
 }
 
 fn chemin_sans_requete(path: &str) -> &str {
-    path.split_once('?').map_or(path, |(p, _)| p).trim_end_matches('/')
+    path.split_once('?')
+        .map_or(path, |(p, _)| p)
+        .trim_end_matches('/')
 }
 
 /// Contrôles effectués **avant** la lecture du corps (en-têtes seuls). `Some` = réponse
 /// de refus à renvoyer immédiatement.
-pub fn precontrole(path: &str, headers: &[String], store: &ForumAuthStore) -> Option<super::server::RouteResponse> {
+pub fn precontrole(
+    path: &str,
+    headers: &[String],
+    store: &ForumAuthStore,
+) -> Option<super::server::RouteResponse> {
     if chemin_sans_requete(path) == ROUTE_SYNC {
         if !store.sync_enabled() {
-            return Some(json_response(503, r#"{"ok":false,"error":"sync_disabled"}"#));
+            return Some(json_response(
+                503,
+                r#"{"ok":false,"error":"sync_disabled"}"#,
+            ));
         }
         if let Err(e) = store.controler_entetes_sync(headers, epoch_secs()) {
             warn!("Sync forum refusée avant lecture du corps : {}", e);
@@ -620,7 +745,12 @@ pub fn taille_max_corps(_path: &str) -> usize {
 }
 
 /// Traite une requête API auth (POST, corps déjà lu et borné).
-pub fn handle_api(path: &str, body: &[u8], headers: &[String], store: &ForumAuthStore) -> super::server::RouteResponse {
+pub fn handle_api(
+    path: &str,
+    body: &[u8],
+    headers: &[String],
+    store: &ForumAuthStore,
+) -> super::server::RouteResponse {
     let path_clean = chemin_sans_requete(path);
     if body.len() > taille_max_corps(path_clean) {
         return json_response(400, r#"{"ok":false,"error":"payload too large"}"#);
@@ -638,7 +768,10 @@ pub fn handle_api(path: &str, body: &[u8], headers: &[String], store: &ForumAuth
 }
 
 fn hote_ou_503(store: &ForumAuthStore) -> Result<&HoteForum, super::server::RouteResponse> {
-    store.hote.as_ref().ok_or_else(|| json_response(503, r#"{"ok":false,"error":"passport_login_disabled"}"#))
+    store
+        .hote
+        .as_ref()
+        .ok_or_else(|| json_response(503, r#"{"ok":false,"error":"passport_login_disabled"}"#))
 }
 
 fn route_defi(store: &ForumAuthStore, maintenant: u64) -> super::server::RouteResponse {
@@ -662,11 +795,29 @@ fn route_defi(store: &ForumAuthStore, maintenant: u64) -> super::server::RouteRe
     }
 }
 
-fn requete<'a>(chemin: &'a str, body: &'a [u8], autorisation: Option<&'a str>, pop: Option<&'a str>) -> RequeteHttp<'a> {
-    RequeteHttp { methode: "POST", chemin, corps: body, autorisation, pop, liaison: None }
+fn requete<'a>(
+    chemin: &'a str,
+    body: &'a [u8],
+    autorisation: Option<&'a str>,
+    pop: Option<&'a str>,
+) -> RequeteHttp<'a> {
+    RequeteHttp {
+        methode: "POST",
+        chemin,
+        corps: body,
+        autorisation,
+        pop,
+        liaison: None,
+    }
 }
 
-fn route_login(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[String], maintenant: u64) -> super::server::RouteResponse {
+fn route_login(
+    store: &ForumAuthStore,
+    chemin: &str,
+    body: &[u8],
+    headers: &[String],
+    maintenant: u64,
+) -> super::server::RouteResponse {
     let hote = match hote_ou_503(store) {
         Ok(h) => h,
         Err(r) => return r,
@@ -674,7 +825,13 @@ fn route_login(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[Str
     let autorisation = header_value(headers, "authorization");
     let pop = header_value(headers, ENTETE_POP);
     let req = requete(chemin, body, autorisation.as_deref(), pop.as_deref());
-    let possession = match verifier_requete_passeport(&req, AUDIENCE_FORUM, &hote.politique(), &hote.defis, maintenant) {
+    let possession = match verifier_requete_passeport(
+        &req,
+        AUDIENCE_FORUM,
+        &hote.politique(),
+        &hote.defis,
+        maintenant,
+    ) {
         Ok(p) => p,
         Err(e) => {
             warn!("Connexion forum refusée : {}", e);
@@ -686,19 +843,35 @@ fn route_login(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[Str
         warn!("Connexion forum refusée : passeport de plus de 15 min (révocation non vérifiable)");
         return json_response(401, r#"{"ok":false,"error":"passport_too_long"}"#);
     }
-    let portees = p.portees.as_slice().iter().filter(|x| x.starts_with(PREFIXE_PORTEE_FORUM)).cloned();
+    let portees = p
+        .portees
+        .as_slice()
+        .iter()
+        .filter(|x| x.starts_with(PREFIXE_PORTEE_FORUM))
+        .cloned();
     let Some(portees) = Portees::new(portees) else {
         return json_response(401, r#"{"ok":false,"error":"unauthorized"}"#);
     };
     let pas_avant = maintenant.max(p.pas_avant);
-    let pas_apres = maintenant.saturating_add(DUREE_MAX_VISA_SECS).min(p.pas_apres);
+    let pas_apres = maintenant
+        .saturating_add(DUREE_MAX_VISA_SECS)
+        .min(p.pas_apres);
     if pas_apres <= pas_avant {
         return json_response(401, r#"{"ok":false,"error":"unauthorized"}"#);
     }
-    let demande = DemandeVisa { audience: AUDIENCE_FORUM.to_string(), portees, pas_avant, pas_apres };
+    let demande = DemandeVisa {
+        audience: AUDIENCE_FORUM.to_string(),
+        portees,
+        pas_avant,
+        pas_apres,
+    };
     match emettre_visa(&hote.cog, &hote.cle, &possession, &demande) {
         Ok(visa) => {
-            let role = if p.emetteur_cog == hote.cog { IdentityRole::Citizen } else { IdentityRole::Visitor };
+            let role = if p.emetteur_cog == hote.cog {
+                IdentityRole::Citizen
+            } else {
+                IdentityRole::Visitor
+            };
             json_value(
                 200,
                 &serde_json::json!({
@@ -717,7 +890,13 @@ fn route_login(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[Str
     }
 }
 
-fn route_session(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[String], maintenant: u64) -> super::server::RouteResponse {
+fn route_session(
+    store: &ForumAuthStore,
+    chemin: &str,
+    body: &[u8],
+    headers: &[String],
+    maintenant: u64,
+) -> super::server::RouteResponse {
     let hote = match hote_ou_503(store) {
         Ok(h) => h,
         Err(r) => return r,
@@ -725,7 +904,13 @@ fn route_session(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[S
     let autorisation = header_value(headers, "authorization");
     let pop = header_value(headers, ENTETE_POP);
     let req = requete(chemin, body, autorisation.as_deref(), pop.as_deref());
-    match verifier_requete_visa(&req, AUDIENCE_FORUM, &hote.politique(), &hote.defis, maintenant) {
+    match verifier_requete_visa(
+        &req,
+        AUDIENCE_FORUM,
+        &hote.politique(),
+        &hote.defis,
+        maintenant,
+    ) {
         Ok(acces) => json_value(
             200,
             &serde_json::json!({
@@ -744,13 +929,30 @@ fn route_session(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[S
     }
 }
 
-fn route_sync(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[String], maintenant: u64) -> super::server::RouteResponse {
+fn route_sync(
+    store: &ForumAuthStore,
+    chemin: &str,
+    body: &[u8],
+    headers: &[String],
+    maintenant: u64,
+) -> super::server::RouteResponse {
     if !store.sync_enabled() {
         return json_response(503, r#"{"ok":false,"error":"sync_disabled"}"#);
     }
-    let verifie = store.controler_entetes_sync(headers, maintenant).and_then(|(entetes, cog)| {
-        verifier_requete_signee(&entetes, USAGE_SYNC, "POST", chemin, body, &store.sync_nonces, maintenant).map(|()| cog)
-    });
+    let verifie = store
+        .controler_entetes_sync(headers, maintenant)
+        .and_then(|(entetes, cog)| {
+            verifier_requete_signee(
+                &entetes,
+                USAGE_SYNC,
+                "POST",
+                chemin,
+                body,
+                &store.sync_nonces,
+                maintenant,
+            )
+            .map(|()| cog)
+        });
     let cog = match verifie {
         Ok(cog) => cog,
         Err(e) => {
@@ -761,7 +963,13 @@ fn route_sync(store: &ForumAuthStore, chemin: &str, body: &[u8], headers: &[Stri
     let Ok(req) = serde_json::from_slice::<SyncRequest>(body) else {
         return json_response(400, r#"{"ok":false,"error":"invalid json"}"#);
     };
-    match store.sync_profile(&cog, &req.central_id, &req.email, &req.password_hash, req.pseudonyme.as_deref()) {
+    match store.sync_profile(
+        &cog,
+        &req.central_id,
+        &req.email,
+        &req.password_hash,
+        req.pseudonyme.as_deref(),
+    ) {
         Ok(()) => json_response(200, r#"{"ok":true}"#),
         Err(e) => {
             warn!("Sync forum refusée ({}) : {}", cog, e);
@@ -826,7 +1034,9 @@ pub(crate) fn header_value(headers: &[String], name: &str) -> Option<String> {
 }
 
 fn epoch_secs() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 #[cfg(test)]
@@ -834,13 +1044,13 @@ fn epoch_secs() -> u64 {
 mod tests {
     use super::super::server::RouteResponse;
     use super::*;
+    use crate::web::revocations::banc::RegistreCog;
     use argon2::password_hash::{PasswordHasher, SaltString};
     use miyauth::http::{
         b64_decoder, formater_autorisation_passeport, formater_autorisation_visa, formater_pop,
         liaison_requete, signer_pop, signer_requete,
     };
     use miyauth::{emettre_passeport, DemandePasseport, SecretTitulaire};
-    use crate::web::revocations::banc::RegistreCog;
 
     /// COG d'origine d'un utilisateur (reconnu par Origin) et son appareil.
     struct Monde {
@@ -857,7 +1067,8 @@ mod tests {
 
     fn monde_avec(password_login: bool) -> Monde {
         let cle_h = CleSignature::generer();
-        let cog_h = CogId::new(&cog_id_depuis_cle(&CleSignature::generer().cle_publique())).unwrap();
+        let cog_h =
+            CogId::new(&cog_id_depuis_cle(&CleSignature::generer().cle_publique())).unwrap();
         let cle_sync = CleSignature::generer();
         let mut registre = RegistreCog::new(cog_h.clone());
         let revocations = Arc::new(RevocationsReconnues::new(&[registre.declaration()]).unwrap());
@@ -869,7 +1080,8 @@ mod tests {
             cog_heritage: None,
             revocations: Arc::clone(&revocations),
         };
-        let path = std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
         let store = ForumAuthStore::open(path, parametres).expect("store");
         registre.pousser(&revocations, epoch_secs()).unwrap();
         Monde {
@@ -930,14 +1142,25 @@ mod tests {
             assert!(status_of(&r).starts_with("200"));
             let j = json_of(&r);
             assert_eq!(j["cog_id"], self.cog_origin().as_str());
-            let defi: [u8; 32] = b64_decoder(j["defi"].as_str().unwrap()).unwrap().try_into().unwrap();
+            let defi: [u8; 32] = b64_decoder(j["defi"].as_str().unwrap())
+                .unwrap()
+                .try_into()
+                .unwrap();
             (j["defi_id"].as_str().unwrap().to_string(), defi)
         }
 
         fn pop(&self, chemin: &str, body: &[u8]) -> String {
             let (id, defi) = self.defi();
             let id: [u8; 16] = b64_decoder(&id).unwrap().try_into().unwrap();
-            formater_pop(&id, &signer_pop(&self.appareil, &defi, AUDIENCE_FORUM, &liaison_requete("POST", chemin, body)))
+            formater_pop(
+                &id,
+                &signer_pop(
+                    &self.appareil,
+                    &defi,
+                    AUDIENCE_FORUM,
+                    &liaison_requete("POST", chemin, body),
+                ),
+            )
         }
 
         fn login(&self, passeport: &[u8]) -> RouteResponse {
@@ -952,12 +1175,24 @@ mod tests {
         fn pousser_http(&mut self, depuis: u64) -> RouteResponse {
             let (tete, entrees) = self.registre.publier(depuis, epoch_secs());
             // Envoi signé (enveloppe) par la clé de journal du registre.
-            let corps = self.registre.corps_json(depuis, Some(&tete), &entrees, epoch_secs());
-            crate::web::revocations::route_synchro(&self.revocations, corps.as_bytes(), epoch_secs())
+            let corps = self
+                .registre
+                .corps_json(depuis, Some(&tete), &entrees, epoch_secs());
+            crate::web::revocations::route_synchro(
+                &self.revocations,
+                corps.as_bytes(),
+                epoch_secs(),
+            )
         }
 
         fn session(&self, visa: &[u8], passeport: &[u8], pop: &str) -> RouteResponse {
-            let h = vec![entete("Authorization", &formater_autorisation_visa(visa, passeport)), entete("X-Miyu-PoP", pop)];
+            let h = vec![
+                entete(
+                    "Authorization",
+                    &formater_autorisation_visa(visa, passeport),
+                ),
+                entete("X-Miyu-PoP", pop),
+            ];
             handle_api(ROUTE_SESSION, b"", &h, &self.store)
         }
     }
@@ -972,7 +1207,10 @@ mod tests {
         assert!(status_of(&r).starts_with("200"), "{}", status_of(&r));
         let j = json_of(&r);
         assert_eq!(j["role"], "visitor");
-        assert!(j["identite"].as_str().unwrap().starts_with(&format!("pw:{}:", m.cog_h)));
+        assert!(j["identite"]
+            .as_str()
+            .unwrap()
+            .starts_with(&format!("pw:{}:", m.cog_h)));
         let visa = b64_decoder(j["visa"].as_str().unwrap()).unwrap();
 
         let pop = m.pop(ROUTE_SESSION, b"");
@@ -992,7 +1230,10 @@ mod tests {
         let m = monde();
         let p = m.passeport(600, &m.cle_h);
         let visa = b64_decoder(json_of(&m.login(&p))["visa"].as_str().unwrap()).unwrap();
-        let h = vec![entete("Authorization", &formater_autorisation_visa(&visa, &p))];
+        let h = vec![entete(
+            "Authorization",
+            &formater_autorisation_visa(&visa, &p),
+        )];
         assert!(status_of(&handle_api(ROUTE_SESSION, b"", &h, &m.store)).starts_with("401"));
         // Preuve liée à la route de connexion, présentée à la vérification de session.
         let pop = m.pop(ROUTE_LOGIN, b"");
@@ -1006,7 +1247,9 @@ mod tests {
     fn passeport_forge_inconnu_ou_trop_long_refuse() {
         let m = monde();
         // Signé par une clé non épinglée.
-        assert!(status_of(&m.login(&m.passeport(600, &CleSignature::generer()))).starts_with("401"));
+        assert!(
+            status_of(&m.login(&m.passeport(600, &CleSignature::generer()))).starts_with("401")
+        );
         // Plus de 15 min : révocation non vérifiable → refus.
         assert!(status_of(&m.login(&m.passeport(3600, &m.cle_h))).starts_with("401"));
         // Octet modifié.
@@ -1015,14 +1258,25 @@ mod tests {
         p[n - 1] ^= 1;
         assert!(status_of(&m.login(&p)).starts_with("401"));
         // Sans PoP.
-        let h = vec![entete("Authorization", &formater_autorisation_passeport(&m.passeport(600, &m.cle_h)))];
+        let h = vec![entete(
+            "Authorization",
+            &formater_autorisation_passeport(&m.passeport(600, &m.cle_h)),
+        )];
         assert!(status_of(&handle_api(ROUTE_LOGIN, b"", &h, &m.store)).starts_with("401"));
         // PoP signée par une autre clé que celle de l'appareil.
         let (id, defi) = m.defi();
-        let sig = signer_pop(&CleSignature::generer(), &defi, AUDIENCE_FORUM, &liaison_requete("POST", ROUTE_LOGIN, b""));
+        let sig = signer_pop(
+            &CleSignature::generer(),
+            &defi,
+            AUDIENCE_FORUM,
+            &liaison_requete("POST", ROUTE_LOGIN, b""),
+        );
         let id: [u8; 16] = b64_decoder(&id).unwrap().try_into().unwrap();
         let h = vec![
-            entete("Authorization", &formater_autorisation_passeport(&m.passeport(600, &m.cle_h))),
+            entete(
+                "Authorization",
+                &formater_autorisation_passeport(&m.passeport(600, &m.cle_h)),
+            ),
             entete("X-Miyu-PoP", &formater_pop(&id, &sig)),
         ];
         assert!(status_of(&handle_api(ROUTE_LOGIN, b"", &h, &m.store)).starts_with("401"));
@@ -1031,7 +1285,9 @@ mod tests {
     #[test]
     fn appareil_banni_refuse() {
         let m = monde();
-        assert!(m.store.bannir(CibleRevocation::appareil(&m.appareil.cle_publique())));
+        assert!(m
+            .store
+            .bannir(CibleRevocation::appareil(&m.appareil.cle_publique())));
         assert!(status_of(&m.login(&m.passeport(600, &m.cle_h))).starts_with("401"));
     }
 
@@ -1045,12 +1301,20 @@ mod tests {
         let cible = CibleRevocation::appareil(&m.appareil.cle_publique());
         // Au-delà de 15 min sans tête nouvelle : liste périmée ⇒ refus (fail-closed).
         assert!(matches!(
-            politique_origin.revocations.est_revoque(&m.cog_h, &cible, maintenant + 15 * 60 + 5),
+            politique_origin
+                .revocations
+                .est_revoque(&m.cog_h, &cible, maintenant + 15 * 60 + 5),
             Err(ErreurRevocation::Perimee { .. })
         ));
         // COG reconnu dont le registre n'est pas déclaré : liste absente ⇒ refus.
-        let autre = CogId::new(&cog_id_depuis_cle(&CleSignature::generer().cle_publique())).unwrap();
-        assert_eq!(politique_origin.revocations.est_revoque(&autre, &cible, maintenant), Err(ErreurRevocation::ListeAbsente));
+        let autre =
+            CogId::new(&cog_id_depuis_cle(&CleSignature::generer().cle_publique())).unwrap();
+        assert_eq!(
+            politique_origin
+                .revocations
+                .est_revoque(&autre, &cible, maintenant),
+            Err(ErreurRevocation::ListeAbsente)
+        );
 
         // Révocation de l'appareil inscrite au registre de `h`, poussée par HTTP : refus.
         m.registre.revoquer(&cible, None, maintenant);
@@ -1065,14 +1329,21 @@ mod tests {
         assert_eq!(m.revocations.taille(&m.cog_h), Some(1));
 
         // La route de synchro n'est plus servie par le store du forum (indépendante).
-        assert!(status_of(&handle_api("/api/auth/revocations/sync", b"{}", &[], &m.store)).starts_with("404"));
+        assert!(status_of(&handle_api(
+            "/api/auth/revocations/sync",
+            b"{}",
+            &[],
+            &m.store
+        ))
+        .starts_with("404"));
         assert_eq!(taille_max_corps(ROUTE_LOGIN), TAILLE_MAX_CORPS_AUTH);
     }
 
     #[test]
     fn cog_reconnu_sans_liste_refuse() {
         let cle_h = CleSignature::generer();
-        let cog_h = CogId::new(&cog_id_depuis_cle(&CleSignature::generer().cle_publique())).unwrap();
+        let cog_h =
+            CogId::new(&cog_id_depuis_cle(&CleSignature::generer().cle_publique())).unwrap();
         let mut registre = RegistreCog::new(cog_h.clone());
         let revocations = Arc::new(RevocationsReconnues::new(&[registre.declaration()]).unwrap());
         let parametres = ParametresForum {
@@ -1081,7 +1352,8 @@ mod tests {
             revocations: Arc::clone(&revocations),
             ..Default::default()
         };
-        let path = std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
         let store = ForumAuthStore::open(path, parametres).unwrap();
         let mut m = Monde {
             store,
@@ -1114,10 +1386,14 @@ mod tests {
 
     #[test]
     fn connexion_par_passeport_desactivee_sans_cle() {
-        let path = std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
         let store = ForumAuthStore::open(path, ParametresForum::default()).unwrap();
         for route in [ROUTE_DEFI, ROUTE_LOGIN, ROUTE_SESSION, ROUTE_SYNC] {
-            assert!(status_of(&handle_api(route, b"", &[], &store)).starts_with("503"), "{route}");
+            assert!(
+                status_of(&handle_api(route, b"", &[], &store)).starts_with("503"),
+                "{route}"
+            );
         }
     }
 
@@ -1125,13 +1401,17 @@ mod tests {
 
     fn hash(pw: &str) -> String {
         argon2::Argon2::default()
-            .hash_password(pw.as_bytes(), &SaltString::generate(&mut rand::thread_rng()))
+            .hash_password(
+                pw.as_bytes(),
+                &SaltString::generate(&mut rand::thread_rng()),
+            )
             .unwrap()
             .to_string()
     }
 
     fn sync_body(central_id: &str, email: &str, hash: &str) -> String {
-        serde_json::json!({"central_id": central_id, "email": email, "password_hash": hash}).to_string()
+        serde_json::json!({"central_id": central_id, "email": email, "password_hash": hash})
+            .to_string()
     }
 
     fn signed(cle: &CleSignature, body: &str, ts: u64) -> Vec<String> {
@@ -1153,7 +1433,9 @@ mod tests {
         assert!(m.store.validate("a@b.c", "pw").unwrap().is_some());
         // Rejeu exact : refusé dès les en-têtes et à la vérification.
         assert!(precontrole(ROUTE_SYNC, &h, &m.store).is_some());
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401"));
+        assert!(
+            status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401")
+        );
     }
 
     #[test]
@@ -1161,29 +1443,44 @@ mod tests {
         let m = monde_avec(true);
         let body = sync_body("c1", "a@b.c", &hash("pw"));
         // Non signée.
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &[], &m.store)).starts_with("401"));
+        assert!(
+            status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &[], &m.store)).starts_with("401")
+        );
         assert!(precontrole(ROUTE_SYNC, &[], &m.store).is_some());
         // Corps altéré.
         let h = signed(&m.cle_sync, &body, epoch_secs());
         let altere = sync_body("c1", "evil@b.c", &hash("pw"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, altere.as_bytes(), &h, &m.store)).starts_with("401"));
+        assert!(
+            status_of(&handle_api(ROUTE_SYNC, altere.as_bytes(), &h, &m.store)).starts_with("401")
+        );
         // Périmée.
         let h = signed(&m.cle_sync, &body, epoch_secs() - 3600);
         assert!(precontrole(ROUTE_SYNC, &h, &m.store).is_some());
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401"));
+        assert!(
+            status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401")
+        );
         // cog_id inconnu (clé non épinglée).
         let h = signed(&CleSignature::generer(), &body, epoch_secs());
         assert!(precontrole(ROUTE_SYNC, &h, &m.store).is_some());
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401"));
+        assert!(
+            status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401")
+        );
         // Ancien schéma HMAC à secret partagé : refusé.
-        let h = vec![entete("X-Miyu-Timestamp", &epoch_secs().to_string()), entete("X-Miyu-Nonce", "nonce-abcdef01"), entete("X-Miyu-Signature", "00")];
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401"));
+        let h = vec![
+            entete("X-Miyu-Timestamp", &epoch_secs().to_string()),
+            entete("X-Miyu-Nonce", "nonce-abcdef01"),
+            entete("X-Miyu-Signature", "00"),
+        ];
+        assert!(
+            status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &h, &m.store)).starts_with("401")
+        );
         assert!(m.store.validate("a@b.c", "pw").unwrap().is_none());
     }
 
     #[test]
     fn sync_sans_cle_configuree_renvoie_503() {
-        let path = std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
         let store = ForumAuthStore::open(path, ParametresForum::default()).unwrap();
         assert!(status_of(&precontrole(ROUTE_SYNC, &[], &store).unwrap()).starts_with("503"));
     }
@@ -1193,18 +1490,41 @@ mod tests {
         let mut m = monde_avec(true);
         let autre = CleSignature::generer();
         // Second COG autorisé.
-        let path = std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
         m.store = ForumAuthStore::open(
             path,
-            ParametresForum { sync_cles: vec![m.cle_sync.cle_publique(), autre.cle_publique()], password_login: true, ..Default::default() },
+            ParametresForum {
+                sync_cles: vec![m.cle_sync.cle_publique(), autre.cle_publique()],
+                password_login: true,
+                ..Default::default()
+            },
         )
         .unwrap();
         let body = sync_body("c1", "a@b.c", &hash("pw"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &signed(&m.cle_sync, &body, epoch_secs()), &m.store)).starts_with("200"));
+        assert!(status_of(&handle_api(
+            ROUTE_SYNC,
+            body.as_bytes(),
+            &signed(&m.cle_sync, &body, epoch_secs()),
+            &m.store
+        ))
+        .starts_with("200"));
         let pirate = sync_body("c1", "a@b.c", &hash("pirate"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, pirate.as_bytes(), &signed(&autre, &pirate, epoch_secs()), &m.store)).starts_with("400"));
+        assert!(status_of(&handle_api(
+            ROUTE_SYNC,
+            pirate.as_bytes(),
+            &signed(&autre, &pirate, epoch_secs()),
+            &m.store
+        ))
+        .starts_with("400"));
         let pirate = sync_body("c2", "a@b.c", &hash("pirate"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, pirate.as_bytes(), &signed(&autre, &pirate, epoch_secs()), &m.store)).starts_with("400"));
+        assert!(status_of(&handle_api(
+            ROUTE_SYNC,
+            pirate.as_bytes(),
+            &signed(&autre, &pirate, epoch_secs()),
+            &m.store
+        ))
+        .starts_with("400"));
         assert!(m.store.validate("a@b.c", "pw").unwrap().is_some());
     }
 
@@ -1222,16 +1542,33 @@ mod tests {
         }
         // Sans `cog_heritage`, aucun COG ne peut réécrire le profil hérité ni prendre son courriel.
         let body = sync_body("h1", "h@b.c", &hash("pirate"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &signed(&m.cle_sync, &body, epoch_secs()), &m.store)).starts_with("400"));
+        assert!(status_of(&handle_api(
+            ROUTE_SYNC,
+            body.as_bytes(),
+            &signed(&m.cle_sync, &body, epoch_secs()),
+            &m.store
+        ))
+        .starts_with("400"));
         let body = sync_body("h2", "h@b.c", &hash("pirate"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &signed(&m.cle_sync, &body, epoch_secs()), &m.store)).starts_with("400"));
+        assert!(status_of(&handle_api(
+            ROUTE_SYNC,
+            body.as_bytes(),
+            &signed(&m.cle_sync, &body, epoch_secs()),
+            &m.store
+        ))
+        .starts_with("400"));
 
         // COG désigné : peut reprendre le profil hérité.
-        let path = std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("forum_auth_test_{}.db", uuid::Uuid::new_v4()));
         let designe = cog_id_depuis_cle(&m.cle_sync.cle_publique());
         let store = ForumAuthStore::open(
             path,
-            ParametresForum { sync_cles: vec![m.cle_sync.cle_publique()], cog_heritage: Some(designe), ..Default::default() },
+            ParametresForum {
+                sync_cles: vec![m.cle_sync.cle_publique()],
+                cog_heritage: Some(designe),
+                ..Default::default()
+            },
         )
         .unwrap();
         {
@@ -1244,7 +1581,13 @@ mod tests {
             .unwrap();
         }
         let body = sync_body("h1", "h@b.c", &hash("nouveau"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &signed(&m.cle_sync, &body, epoch_secs()), &store)).starts_with("200"));
+        assert!(status_of(&handle_api(
+            ROUTE_SYNC,
+            body.as_bytes(),
+            &signed(&m.cle_sync, &body, epoch_secs()),
+            &store
+        ))
+        .starts_with("200"));
     }
 
     #[test]
@@ -1252,9 +1595,16 @@ mod tests {
         let m = monde_avec(true);
         let legacy = hex::encode([1u8; 32]);
         let body = sync_body("c1", "a@b.c", &legacy);
-        let r = handle_api(ROUTE_SYNC, body.as_bytes(), &signed(&m.cle_sync, &body, epoch_secs()), &m.store);
+        let r = handle_api(
+            ROUTE_SYNC,
+            body.as_bytes(),
+            &signed(&m.cle_sync, &body, epoch_secs()),
+            &m.store,
+        );
         assert!(status_of(&r).starts_with("400"));
-        assert!(!ForumAuthStore::is_valid_argon2id_hash("$argon2i$v=19$m=1,t=1,p=1$YQ$YQ"));
+        assert!(!ForumAuthStore::is_valid_argon2id_hash(
+            "$argon2i$v=19$m=1,t=1,p=1$YQ$YQ"
+        ));
         assert!(!ForumAuthStore::verify_password("pw", &legacy));
     }
 
@@ -1265,8 +1615,19 @@ mod tests {
         assert!(!ForumConfig::default().password_login);
         let m = monde();
         let body = sync_body("c1", "a@b.c", &hash("pw"));
-        assert!(status_of(&handle_api(ROUTE_SYNC, body.as_bytes(), &signed(&m.cle_sync, &body, epoch_secs()), &m.store)).starts_with("200"));
-        let r = handle_api("/api/auth/forum/validate", br#"{"email":"a@b.c","password":"pw"}"#, &[], &m.store);
+        assert!(status_of(&handle_api(
+            ROUTE_SYNC,
+            body.as_bytes(),
+            &signed(&m.cle_sync, &body, epoch_secs()),
+            &m.store
+        ))
+        .starts_with("200"));
+        let r = handle_api(
+            "/api/auth/forum/validate",
+            br#"{"email":"a@b.c","password":"pw"}"#,
+            &[],
+            &m.store,
+        );
         assert!(status_of(&r).starts_with("403"));
         assert!(m.store.validate("a@b.c", "pw").unwrap().is_none());
     }
@@ -1275,18 +1636,38 @@ mod tests {
     fn mot_de_passe_active_explicitement_sans_jeton() {
         let m = monde_avec(true);
         let body = sync_body("c1", "a@b.c", &hash("pw"));
-        handle_api(ROUTE_SYNC, body.as_bytes(), &signed(&m.cle_sync, &body, epoch_secs()), &m.store);
-        let r = handle_api("/api/auth/forum/validate", br#"{"email":"a@b.c","password":"pw"}"#, &[], &m.store);
+        handle_api(
+            ROUTE_SYNC,
+            body.as_bytes(),
+            &signed(&m.cle_sync, &body, epoch_secs()),
+            &m.store,
+        );
+        let r = handle_api(
+            "/api/auth/forum/validate",
+            br#"{"email":"a@b.c","password":"pw"}"#,
+            &[],
+            &m.store,
+        );
         assert!(status_of(&r).starts_with("200"));
         assert!(json_of(&r).get("session_token").is_none());
-        let r = handle_api("/api/auth/forum/validate", br#"{"email":"a@b.c","password":"mauvais"}"#, &[], &m.store);
+        let r = handle_api(
+            "/api/auth/forum/validate",
+            br#"{"email":"a@b.c","password":"mauvais"}"#,
+            &[],
+            &m.store,
+        );
         assert!(status_of(&r).starts_with("401"));
     }
 
     #[test]
     fn security_info_retire_du_routage() {
         let m = monde();
-        let r = handle_api("/api/auth/security/info", br#"{"central_id":"c1"}"#, &[], &m.store);
+        let r = handle_api(
+            "/api/auth/security/info",
+            br#"{"central_id":"c1"}"#,
+            &[],
+            &m.store,
+        );
         assert!(status_of(&r).starts_with("404"));
     }
 
@@ -1299,7 +1680,10 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(&chemin).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                std::fs::metadata(&chemin).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
         }
         std::fs::write(&chemin, b"court").unwrap();
         assert!(charger_ou_creer_graine(&chemin).is_err());

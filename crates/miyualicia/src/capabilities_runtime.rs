@@ -50,7 +50,7 @@ use miyualicia_memory::{
 };
 use miyualicia_skills::{
     build_tool_response, capabilities_to_tools, resolve_tool_call, AliciaPolicy, ManifestWatcher,
-    ReloadReport, SkillRegistry, ServiceCapability, SkillsError, TickOutcome, ToolCall,
+    ReloadReport, ServiceCapability, SkillRegistry, SkillsError, TickOutcome, ToolCall,
     ToolDefinition,
 };
 
@@ -198,7 +198,10 @@ impl CapabilitiesRuntime {
         config: CapabilitiesRuntimeConfig,
         core_gate: Arc<dyn CoreGate + Send + Sync>,
     ) -> Result<Self, AliciaError> {
-        let memory = match (config.memory_kindmother.as_ref(), config.memory_db_path.as_ref()) {
+        let memory = match (
+            config.memory_kindmother.as_ref(),
+            config.memory_db_path.as_ref(),
+        ) {
             (Some(km), heritee) => {
                 let mut km = km.clone();
                 if km.base_heritee.is_none() {
@@ -212,8 +215,8 @@ impl CapabilitiesRuntime {
         let mut registry = SkillRegistry::new();
         if let Some(dir) = config.services_dir.as_ref() {
             if dir.exists() {
-                let (count, errors) = miyualicia_skills::discover_in_dir(dir, &mut registry)
-                    .map_err(skills_err)?;
+                let (count, errors) =
+                    miyualicia_skills::discover_in_dir(dir, &mut registry).map_err(skills_err)?;
                 if errors.is_empty() {
                     tracing::info!("{count} capability(ies) chargée(s) depuis {dir:?}");
                 } else {
@@ -326,7 +329,10 @@ impl CapabilitiesRuntime {
         service_id: impl Into<String>,
         client: Arc<dyn ServiceClient + Send + Sync>,
     ) {
-        self.service_clients.write().await.register(service_id, client);
+        self.service_clients
+            .write()
+            .await
+            .register(service_id, client);
     }
 
     /// Retourne la liste des `service_id` couverts par un client.
@@ -468,8 +474,7 @@ impl CapabilitiesRuntime {
         &self,
         persona: &str,
     ) -> Result<Vec<RepetitionPattern>, AliciaError> {
-        detect_repetitions(&self.memory, persona, &self.config.detector_options)
-            .map_err(memory_err)
+        detect_repetitions(&self.memory, persona, &self.config.detector_options).map_err(memory_err)
     }
 
     /// Transforme un pattern en `LearnedSkill` proposée (statut `Proposed`).
@@ -506,7 +511,10 @@ impl CapabilitiesRuntime {
             .await?
         {
             Decision::Executed(r) => Ok(QueuedDispatch::Executed(r)),
-            Decision::PendingConfirmation { qualified_id: qid, prompt } => {
+            Decision::PendingConfirmation {
+                qualified_id: qid,
+                prompt,
+            } => {
                 let pc = self
                     .memory
                     .enqueue_pending_confirmation(
@@ -615,9 +623,7 @@ impl CapabilitiesRuntime {
             .pending_confirmation(id)
             .map_err(memory_err)?
             .ok_or(AliciaError::PendingConfirmationNotFound(id))?;
-        self.memory
-            .mark_pending_cancelled(id)
-            .map_err(memory_err)?;
+        self.memory.mark_pending_cancelled(id).map_err(memory_err)?;
         self.dispatch_cancelled(&pc.qualified_id, &pc.params, &pc.persona, &pc.user_phrase)
     }
 
@@ -662,7 +668,12 @@ impl CapabilitiesRuntime {
         for call in tool_calls {
             let resolved = resolve_tool_call(call).map_err(skills_err)?;
             let decision = self
-                .dispatch_capability(&resolved.qualified_id, &resolved.params, persona, user_phrase)
+                .dispatch_capability(
+                    &resolved.qualified_id,
+                    &resolved.params,
+                    persona,
+                    user_phrase,
+                )
                 .await?;
             let (tool_message, pending_id) = match &decision {
                 Decision::Executed(result) => {
@@ -673,7 +684,10 @@ impl CapabilitiesRuntime {
                     });
                     (Some(build_tool_response(&call.id, &content)), None)
                 }
-                Decision::PendingConfirmation { qualified_id, prompt } => {
+                Decision::PendingConfirmation {
+                    qualified_id,
+                    prompt,
+                } => {
                     let pc = self
                         .memory
                         .enqueue_pending_confirmation(
@@ -767,8 +781,14 @@ mod tests {
             CapabilitiesRuntime::new_with_bypass_gate(CapabilitiesRuntimeConfig::default())
                 .await
                 .unwrap();
-        assert_eq!(runtime.list_tools().await, [] as [miyualicia_skills::ToolDefinition; 0]);
-        assert_eq!(runtime.registered_services().await, [] as [std::string::String; 0]);
+        assert_eq!(
+            runtime.list_tools().await,
+            [] as [miyualicia_skills::ToolDefinition; 0]
+        );
+        assert_eq!(
+            runtime.registered_services().await,
+            [] as [std::string::String; 0]
+        );
     }
 
     #[tokio::test]
@@ -790,7 +810,9 @@ mod tests {
             services_dir: Some(tmp.path().to_path_buf()),
             ..Default::default()
         };
-        let runtime = CapabilitiesRuntime::new_with_bypass_gate(cfg).await.unwrap();
+        let runtime = CapabilitiesRuntime::new_with_bypass_gate(cfg)
+            .await
+            .unwrap();
         let tools = runtime.list_tools().await;
         assert_eq!(tools.len(), 1);
         assert_eq!(tools[0].function.name, "jaykoa.list_today");
@@ -813,7 +835,9 @@ mod tests {
             services_dir: Some(tmp.path().to_path_buf()),
             ..Default::default()
         };
-        let runtime = CapabilitiesRuntime::new_with_bypass_gate(cfg).await.unwrap();
+        let runtime = CapabilitiesRuntime::new_with_bypass_gate(cfg)
+            .await
+            .unwrap();
         // 1er tick sur dossier vide → reload (vide) ou unchanged (selon état)
         let _ = runtime.tick_manifest_watcher().await.unwrap();
 
@@ -843,7 +867,9 @@ mod tests {
             .await
             .unwrap_err();
         match err {
-            AliciaError::InternalError(msg) => assert!(msg.contains("UnknownCapability") || msg.contains("inconnue")),
+            AliciaError::InternalError(msg) => {
+                assert!(msg.contains("UnknownCapability") || msg.contains("inconnue"))
+            }
             other => panic!("expected InternalError, got {other:?}"),
         }
     }

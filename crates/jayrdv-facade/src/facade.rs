@@ -55,23 +55,23 @@ use std::collections::BTreeMap;
 
 use jayrdv_traite::{CreneauDisponible, DemandeCreneaux, Motif, Reservation, Sortant};
 use miyauth::http::{
-    b64_decoder, b64_encoder, verifier_requete_visa_avec_delegations, MagasinDefis, MagasinDefisMemoire,
-    ENTETE_DELEGATIONS,
+    b64_decoder, b64_encoder, verifier_requete_visa_avec_delegations, MagasinDefis,
+    MagasinDefisMemoire, ENTETE_DELEGATIONS,
 };
 use miyauth::{
-    AnnuaireEmetteurs, CibleRevocation, CogId, ErreurRevocation, PolitiqueIdentite, RevocationsFederees,
-    SourceRevocation,
+    AnnuaireEmetteurs, CibleRevocation, CogId, ErreurRevocation, PolitiqueIdentite,
+    RevocationsFederees, SourceRevocation,
 };
 use miyuhybride::{
-    declaration_entrante, DbSecondaire, ErreurHybride, ErreurPortail, EtatVoie, FacadeJetable, GuichetFranche,
-    controler_fraicheur_revocations, portees_texte, DemandeVisaGuichet, GuichetVisasFranche, LancementFacade,
-    MessageTraite, MotifRefusVisa, QuotasService, RefusDecodage, ReponseVisas, RevocationsFacade, SessionsClients,
-    DELAI_INACTIVITE_DEFAUT_SECS,
+    controler_fraicheur_revocations, declaration_entrante, portees_texte, DbSecondaire,
+    DemandeVisaGuichet, ErreurHybride, ErreurPortail, EtatVoie, FacadeJetable, GuichetFranche,
+    GuichetVisasFranche, LancementFacade, MessageTraite, MotifRefusVisa, QuotasService,
+    RefusDecodage, ReponseVisas, RevocationsFacade, SessionsClients, DELAI_INACTIVITE_DEFAUT_SECS,
 };
 
 use crate::api::{
-    AccepteJson, CreneauJson, DefiJson, DemandeCreneauxJson, DemandeVisaJson, EnAttenteJson, ReponseHttp,
-    ReponseJson, RequeteHttp, ReservationJson, VisaJson, MAX_CORPS,
+    AccepteJson, CreneauJson, DefiJson, DemandeCreneauxJson, DemandeVisaJson, EnAttenteJson,
+    ReponseHttp, ReponseJson, RequeteHttp, ReservationJson, VisaJson, MAX_CORPS,
 };
 
 /// Portée exigée dans le visa (choix fail-closed : la doc gelée n'en définit pas pour JayRDV).
@@ -110,9 +110,17 @@ struct InstantaneBorne<'a> {
 }
 
 impl SourceRevocation for InstantaneBorne<'_> {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
-        let a_jour_au = self.liste.liste(emetteur).ok_or(ErreurRevocation::ListeAbsente)?.a_jour_au();
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
+        let a_jour_au = self
+            .liste
+            .liste(emetteur)
+            .ok_or(ErreurRevocation::ListeAbsente)?
+            .a_jour_au();
         // Contrôle de fraîcheur unique (miyuregistre) : 15 min au plus, quel que soit le réglage de la liste.
         controler_fraicheur_revocations(a_jour_au, maintenant_secs)?;
         self.liste.est_revoque(emetteur, cible, maintenant_secs)
@@ -184,11 +192,19 @@ impl FacadeJayRdv {
     /// Façade neuve dont les révocations sont **rafraîchies** par la zone COG
     /// (poignée `revocations`, A-007 : 15 min au plus) ; l'instantané de
     /// `config` est ignoré.
-    pub fn avec_revocations(lancement: LancementFacade, config: ConfigurationFacade, revocations: RevocationsFacade) -> Self {
+    pub fn avec_revocations(
+        lancement: LancementFacade,
+        config: ConfigurationFacade,
+        revocations: RevocationsFacade,
+    ) -> Self {
         Self::construire(lancement, config, Some(revocations))
     }
 
-    fn construire(lancement: LancementFacade, mut config: ConfigurationFacade, revocations: Option<RevocationsFacade>) -> Self {
+    fn construire(
+        lancement: LancementFacade,
+        mut config: ConfigurationFacade,
+        revocations: Option<RevocationsFacade>,
+    ) -> Self {
         // Racine du COG hôte connue : mode strict (seules les clés déléguées signent).
         if config.annuaire.racine_epinglee(&config.cog_local) {
             config.annuaire.exiger_delegations();
@@ -293,7 +309,14 @@ impl FacadeJayRdv {
 
     fn defi(&self, maintenant: u64) -> ReponseHttp {
         match self.defis.emettre(&self.audience, maintenant) {
-            Ok(d) => ReponseHttp::json(200, &DefiJson { id: d.id_b64(), defi: d.defi_b64(), expire_a: d.expire_a }),
+            Ok(d) => ReponseHttp::json(
+                200,
+                &DefiJson {
+                    id: d.id_b64(),
+                    defi: d.defi_b64(),
+                    expire_a: d.expire_a,
+                },
+            ),
             Err(e) => ReponseHttp::refus(e.statut(), "defi"),
         }
     }
@@ -313,14 +336,21 @@ impl FacadeJayRdv {
         match self.verifier_titres(r, maintenant) {
             Ok(cle) => {
                 self.sessions.fermer(&cle);
-                ReponseHttp { statut: 204, corps: Vec::new() }
+                ReponseHttp {
+                    statut: 204,
+                    corps: Vec::new(),
+                }
             }
             Err(refus) => refus,
         }
     }
 
     /// Visa + PoP pour l'audience du service, révocations fraîches ; rend la clé d'appareil.
-    fn verifier_titres(&mut self, r: &RequeteHttp, maintenant: u64) -> Result<[u8; 32], ReponseHttp> {
+    fn verifier_titres(
+        &mut self,
+        r: &RequeteHttp,
+        maintenant: u64,
+    ) -> Result<[u8; 32], ReponseHttp> {
         let requete = miyauth::http::RequeteHttp {
             methode: &r.methode,
             chemin: &r.chemin,
@@ -329,13 +359,18 @@ impl FacadeJayRdv {
             pop: r.entete("x-miyu-pop"),
             liaison: None,
         };
-        let instantane = InstantaneBorne { liste: &self.config.revocations };
+        let instantane = InstantaneBorne {
+            liste: &self.config.revocations,
+        };
         let revocations: &dyn SourceRevocation = match &self.revocations {
             Some(r) => r,
             None => &instantane,
         };
-        let politique =
-            PolitiqueIdentite { cog_local: self.config.cog_local.clone(), annuaire: &self.config.annuaire, revocations };
+        let politique = PolitiqueIdentite {
+            cog_local: self.config.cog_local.clone(),
+            annuaire: &self.config.annuaire,
+            revocations,
+        };
         let acces = verifier_requete_visa_avec_delegations(
             &requete,
             r.entete(ENTETE_DELEGATIONS),
@@ -372,9 +407,12 @@ impl FacadeJayRdv {
             Some(Some(d)) => Some(d),
             Some(None) => return ReponseHttp::refus(400, "corps"),
         };
-        let (Some(passeport), Some(cle), Some(defi), Some(preuve)) =
-            (b64_decoder(&c.passeport), b64_taille::<32>(&c.cle_appareil), b64_taille::<32>(&c.defi), b64_taille::<64>(&c.preuve))
-        else {
+        let (Some(passeport), Some(cle), Some(defi), Some(preuve)) = (
+            b64_decoder(&c.passeport),
+            b64_taille::<32>(&c.cle_appareil),
+            b64_taille::<32>(&c.defi),
+            b64_taille::<64>(&c.preuve),
+        ) else {
             return ReponseHttp::refus(400, "corps");
         };
         let demande = DemandeVisaGuichet {
@@ -390,15 +428,26 @@ impl FacadeJayRdv {
         };
         match guichet.deposer(&demande, maintenant) {
             Ok(empreinte) => {
-                if self.db.ecrire(T_VISAS_ATTENTE, &empreinte, Vec::new()).is_err() {
+                if self
+                    .db
+                    .ecrire(T_VISAS_ATTENTE, &empreinte, Vec::new())
+                    .is_err()
+                {
                     return ReponseHttp::refus(503, "db_secondaire_pleine");
                 }
-                ReponseHttp::json(202, &AccepteJson { demande: b64_encoder(&empreinte) })
+                ReponseHttp::json(
+                    202,
+                    &AccepteJson {
+                        demande: b64_encoder(&empreinte),
+                    },
+                )
             }
-            Err(ErreurHybride::Portail(ErreurPortail::FilePleine | ErreurPortail::DebitDepasse)) => {
-                ReponseHttp::refus(429, "contre_pression")
+            Err(ErreurHybride::Portail(
+                ErreurPortail::FilePleine | ErreurPortail::DebitDepasse,
+            )) => ReponseHttp::refus(429, "contre_pression"),
+            Err(ErreurHybride::Traite(_) | ErreurHybride::Decodage(_)) => {
+                ReponseHttp::refus(400, "traite")
             }
-            Err(ErreurHybride::Traite(_) | ErreurHybride::Decodage(_)) => ReponseHttp::refus(400, "traite"),
             Err(_) => ReponseHttp::refus(503, "guichet_visas"),
         }
     }
@@ -418,13 +467,18 @@ impl FacadeJayRdv {
             }
             let corps = match rep {
                 ReponseVisas::Emis(v) => {
-                    let j = VisaJson { visa: b64_encoder(&v.visa), delegation: b64_encoder(&v.delegation), pas_apres: v.pas_apres };
+                    let j = VisaJson {
+                        visa: b64_encoder(&v.visa),
+                        delegation: b64_encoder(&v.delegation),
+                        pas_apres: v.pas_apres,
+                    };
                     let mut o = vec![1u8];
                     o.extend(serde_json::to_vec(&j).unwrap_or_default());
                     o
                 }
                 ReponseVisas::Refuse(r) => {
-                    let motif = MotifRefusVisa::depuis_code(r.motif).unwrap_or(MotifRefusVisa::Indisponible);
+                    let motif = MotifRefusVisa::depuis_code(r.motif)
+                        .unwrap_or(MotifRefusVisa::Indisponible);
                     let mut o = vec![0u8];
                     o.extend_from_slice(format!("visa_{}", motif.texte()).as_bytes());
                     o
@@ -450,12 +504,20 @@ impl FacadeJayRdv {
             Some(o) => {
                 self.db.retirer(T_VISAS_ATTENTE, &demande);
                 match o.split_first() {
-                    Some((1, corps)) => ReponseHttp { statut: 200, corps: corps.to_vec() },
+                    Some((1, corps)) => ReponseHttp {
+                        statut: 200,
+                        corps: corps.to_vec(),
+                    },
                     Some((_, motif)) => ReponseHttp::refus(403, &String::from_utf8_lossy(motif)),
                     None => ReponseHttp::refus(503, "guichet_visas"),
                 }
             }
-            None => ReponseHttp::json(202, &EnAttenteJson { etat: "en_attente".into() }),
+            None => ReponseHttp::json(
+                202,
+                &EnAttenteJson {
+                    etat: "en_attente".into(),
+                },
+            ),
         }
     }
 
@@ -467,8 +529,18 @@ impl FacadeJayRdv {
         let Ok(corps) = serde_json::from_slice::<DemandeCreneauxJson>(&r.corps) else {
             return ReponseHttp::refus(400, "corps");
         };
-        let message = DemandeCreneaux { debut: corps.debut, fin: corps.fin, ressource: corps.ressource };
-        self.deposer(auteur, corps.sequence, corps.emise_le, &message, &corps.signature)
+        let message = DemandeCreneaux {
+            debut: corps.debut,
+            fin: corps.fin,
+            ressource: corps.ressource,
+        };
+        self.deposer(
+            auteur,
+            corps.sequence,
+            corps.emise_le,
+            &message,
+            &corps.signature,
+        )
     }
 
     fn reserver(&mut self, r: &RequeteHttp, maintenant: u64) -> ReponseHttp {
@@ -479,8 +551,19 @@ impl FacadeJayRdv {
         let Ok(corps) = serde_json::from_slice::<ReservationJson>(&r.corps) else {
             return ReponseHttp::refus(400, "corps");
         };
-        let message = Reservation { creneau: corps.creneau, nom: corps.nom, contact: corps.contact, note: corps.note };
-        self.deposer(auteur, corps.sequence, corps.emise_le, &message, &corps.signature)
+        let message = Reservation {
+            creneau: corps.creneau,
+            nom: corps.nom,
+            contact: corps.contact,
+            note: corps.note,
+        };
+        self.deposer(
+            auteur,
+            corps.sequence,
+            corps.emise_le,
+            &message,
+            &corps.signature,
+        )
     }
 
     /// Traduit en déclaration du traité, cosigne, dépose en quarantaine.
@@ -495,21 +578,38 @@ impl FacadeJayRdv {
         let Some(signature) = b64_taille::<64>(signature) else {
             return ReponseHttp::refus(400, "signature");
         };
-        if self.dernieres_sequences.get(&auteur).is_some_and(|s| sequence <= *s) {
+        if self
+            .dernieres_sequences
+            .get(&auteur)
+            .is_some_and(|s| sequence <= *s)
+        {
             return ReponseHttp::refus(409, "sequence");
         }
-        let Ok(d) =
-            declaration_entrante(self.guichet.service(), self.guichet.version_traite(), message, sequence, emise_le)
-        else {
+        let Ok(d) = declaration_entrante(
+            self.guichet.service(),
+            self.guichet.version_traite(),
+            message,
+            sequence,
+            emise_le,
+        ) else {
             return ReponseHttp::refus(400, "traite");
         };
         match self.guichet.deposer(&d, &(auteur, signature)) {
             Ok(demande) => {
                 self.dernieres_sequences.insert(auteur, sequence);
-                if self.db.ecrire(T_ATTENTE, &demande, auteur.to_vec()).is_err() {
+                if self
+                    .db
+                    .ecrire(T_ATTENTE, &demande, auteur.to_vec())
+                    .is_err()
+                {
                     return ReponseHttp::refus(503, "db_secondaire_pleine");
                 }
-                ReponseHttp::json(202, &AccepteJson { demande: b64_encoder(&demande) })
+                ReponseHttp::json(
+                    202,
+                    &AccepteJson {
+                        demande: b64_encoder(&demande),
+                    },
+                )
             }
             Err(e) => self.refus_portail(&e),
         }
@@ -530,9 +630,9 @@ impl FacadeJayRdv {
             ErreurHybride::Portail(ErreurPortail::FilePleine | ErreurPortail::DebitDepasse) => {
                 ReponseHttp::refus(429, "contre_pression")
             }
-            ErreurHybride::Portail(ErreurPortail::CleInvalide | ErreurPortail::AuteurNonEpingle) => {
-                ReponseHttp::refus(403, "auteur")
-            }
+            ErreurHybride::Portail(
+                ErreurPortail::CleInvalide | ErreurPortail::AuteurNonEpingle,
+            ) => ReponseHttp::refus(403, "auteur"),
             ErreurHybride::Decodage(RefusDecodage::Signature | RefusDecodage::Signataires) => {
                 ReponseHttp::refus(403, "signature")
             }
@@ -566,9 +666,23 @@ impl FacadeJayRdv {
             return; // Réponse orpheline (session précédente) : écartée.
         }
         let ecrit = match m {
-            Sortant::CreneauDisponible(CreneauDisponible { rang, creneau, debut, fin, .. }) => {
-                let c = CreneauJson { creneau, debut, fin };
-                self.db.ecrire(T_PARTIEL, &cle_partiel(&demande, rang), serde_json::to_vec(&c).unwrap_or_default())
+            Sortant::CreneauDisponible(CreneauDisponible {
+                rang,
+                creneau,
+                debut,
+                fin,
+                ..
+            }) => {
+                let c = CreneauJson {
+                    creneau,
+                    debut,
+                    fin,
+                };
+                self.db.ecrire(
+                    T_PARTIEL,
+                    &cle_partiel(&demande, rang),
+                    serde_json::to_vec(&c).unwrap_or_default(),
+                )
             }
             Sortant::FinCreneaux(f) => {
                 let partiels: Vec<(Vec<u8>, CreneauJson)> = self
@@ -585,7 +699,11 @@ impl FacadeJayRdv {
                 }
                 let creneaux: Vec<CreneauJson> = partiels.into_iter().map(|(_, c)| c).collect();
                 for c in &creneaux {
-                    let _ = self.db.ecrire(T_CRENEAUX, c.creneau.as_bytes(), serde_json::to_vec(c).unwrap_or_default());
+                    let _ = self.db.ecrire(
+                        T_CRENEAUX,
+                        c.creneau.as_bytes(),
+                        serde_json::to_vec(c).unwrap_or_default(),
+                    );
                 }
                 self.ecrire_reponse(&demande, &ReponseJson::Creneaux { creneaux })
             }
@@ -593,19 +711,34 @@ impl FacadeJayRdv {
                 self.db.retirer(T_CRENEAUX, c.creneau.as_bytes());
                 let reponse = ReponseJson::Confirmee {
                     rendez_vous: c.rendez_vous,
-                    creneau: CreneauJson { creneau: c.creneau, debut: c.debut, fin: c.fin },
+                    creneau: CreneauJson {
+                        creneau: c.creneau,
+                        debut: c.debut,
+                        fin: c.fin,
+                    },
                 };
                 self.ecrire_reponse(&demande, &reponse)
             }
-            Sortant::ReservationRefusee(r) => {
-                self.ecrire_reponse(&demande, &ReponseJson::Refusee { motif: motif_texte(r.motif).to_string() })
-            }
+            Sortant::ReservationRefusee(r) => self.ecrire_reponse(
+                &demande,
+                &ReponseJson::Refusee {
+                    motif: motif_texte(r.motif).to_string(),
+                },
+            ),
         };
         let _ = ecrit; // DB pleine : la réponse est perdue, le client redemande (rien d'autoritaire ici).
     }
 
-    fn ecrire_reponse(&mut self, demande: &[u8], reponse: &ReponseJson) -> Result<(), ErreurHybride> {
-        self.db.ecrire(T_REPONSES, demande, serde_json::to_vec(reponse).unwrap_or_default())
+    fn ecrire_reponse(
+        &mut self,
+        demande: &[u8],
+        reponse: &ReponseJson,
+    ) -> Result<(), ErreurHybride> {
+        self.db.ecrire(
+            T_REPONSES,
+            demande,
+            serde_json::to_vec(reponse).unwrap_or_default(),
+        )
     }
 
     fn reponse(&mut self, r: &RequeteHttp, demande_b64: &str, maintenant: u64) -> ReponseHttp {
@@ -629,7 +762,12 @@ impl FacadeJayRdv {
                 self.db.retirer(T_ATTENTE, &demande);
                 ReponseHttp { statut: 200, corps }
             }
-            None => ReponseHttp::json(202, &EnAttenteJson { etat: "en_attente".into() }),
+            None => ReponseHttp::json(
+                202,
+                &EnAttenteJson {
+                    etat: "en_attente".into(),
+                },
+            ),
         }
     }
 
@@ -638,8 +776,11 @@ impl FacadeJayRdv {
             return refus;
         }
         self.relever_publications();
-        let creneaux: Vec<CreneauJson> =
-            self.db.table(T_CRENEAUX).filter_map(|(_, v)| serde_json::from_slice(v).ok()).collect();
+        let creneaux: Vec<CreneauJson> = self
+            .db
+            .table(T_CRENEAUX)
+            .filter_map(|(_, v)| serde_json::from_slice(v).ok())
+            .collect();
         ReponseHttp::json(200, &ReponseJson::Creneaux { creneaux })
     }
 }

@@ -28,8 +28,7 @@ use chrono::Local;
 use kindmother::intent::MAX_INTENTS_PER_BATCH;
 use kindmother::{InstanceIdentity, InstanceType};
 use kindmother_client::{
-    ClientError, KindMotherClient, OperatorCredential, TypedSelect,
-    TypedWriteIntent,
+    ClientError, KindMotherClient, OperatorCredential, TypedSelect, TypedWriteIntent,
 };
 use serde_json::Value;
 use std::collections::HashMap;

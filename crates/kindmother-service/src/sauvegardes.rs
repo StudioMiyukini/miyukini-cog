@@ -66,8 +66,8 @@ use rusqlite::Connection;
 use sha2::{Digest, Sha256};
 
 use crate::audit::{empreinte_cle, IdentiteOubli, OubliRejouable};
-use crate::identite;
 use crate::errors::ServiceError;
+use crate::identite;
 use crate::typed::{table_schema, ObjectKind};
 
 /// Sous-répertoire des sauvegardes.
@@ -112,7 +112,9 @@ impl Default for RetentionSauvegardes {
 impl RetentionSauvegardes {
     /// 30 jours.
     pub const fn par_defaut() -> Self {
-        Self { jours: RETENTION_PAR_DEFAUT_JOURS }
+        Self {
+            jours: RETENTION_PAR_DEFAUT_JOURS,
+        }
     }
 
     /// Nombre de jours.
@@ -137,12 +139,17 @@ impl RetentionSauvegardes {
     /// Règle de configuration : absente ⇒ 30 ; `1..=30` ; au-delà seulement avec
     /// `au_dela == Some("1")` et jamais plus de [`RETENTION_MAX_JOURS`] ; tout le reste
     /// est refusé (fail-closed : une valeur mal écrite ne doit pas allonger la durée).
-    pub fn depuis_valeurs(jours: Option<&str>, au_dela: Option<&str>) -> Result<Self, ServiceError> {
+    pub fn depuis_valeurs(
+        jours: Option<&str>,
+        au_dela: Option<&str>,
+    ) -> Result<Self, ServiceError> {
         let Some(brut) = jours.map(str::trim).filter(|s| !s.is_empty()) else {
             return Ok(Self::par_defaut());
         };
         let jours: u32 = brut.parse().map_err(|_| {
-            ServiceError::Validation(format!("{ENV_RETENTION_JOURS}={brut:?}: whole number of days expected"))
+            ServiceError::Validation(format!(
+                "{ENV_RETENTION_JOURS}={brut:?}: whole number of days expected"
+            ))
         })?;
         if jours == 0 {
             return Err(ServiceError::Validation(format!(
@@ -176,7 +183,10 @@ pub(crate) struct NomSauvegarde {
 
 /// Nom de fichier d'une nouvelle sauvegarde.
 pub(crate) fn nom_sauvegarde(database: &str, version: u32, quand: DateTime<Utc>) -> String {
-    format!("{database}.v{version}-{}{BACKUP_SUFFIX}", quand.format(FORMAT_HORODATAGE))
+    format!(
+        "{database}.v{version}-{}{BACKUP_SUFFIX}",
+        quand.format(FORMAT_HORODATAGE)
+    )
 }
 
 /// Analyse `<base>.v<version>-<horodatage>.bak` (nom simple, sans chemin).
@@ -206,7 +216,11 @@ pub(crate) fn annexe(path: &Path, suffixe: &str) -> PathBuf {
 
 /// Fichiers d'une base ou d'une sauvegarde : principal, `-wal`, `-shm`.
 pub(crate) fn fichiers_de(path: &Path) -> [PathBuf; 3] {
-    [path.to_path_buf(), annexe(path, "-wal"), annexe(path, "-shm")]
+    [
+        path.to_path_buf(),
+        annexe(path, "-wal"),
+        annexe(path, "-shm"),
+    ]
 }
 
 /// Crée (si besoin) un dossier privé 0700.
@@ -216,8 +230,9 @@ pub(crate) fn dossier_prive(dir: &Path) -> Result<(), ServiceError> {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700))
-            .map_err(|e| ServiceError::Internal(format!("Cannot restrict {}: {e}", dir.display())))?;
+        std::fs::set_permissions(dir, std::fs::Permissions::from_mode(0o700)).map_err(|e| {
+            ServiceError::Internal(format!("Cannot restrict {}: {e}", dir.display()))
+        })?;
     }
     Ok(())
 }
@@ -245,7 +260,10 @@ pub(crate) fn sync_dossier(dir: &Path) -> Result<(), ServiceError> {
 /// fichiers) n'est couverte que par le chiffrement (A-020).
 pub(crate) fn effacer_fichier_sur(path: &Path) -> Result<bool, ServiceError> {
     let echec = |quoi: &str, e: std::io::Error| {
-        ServiceError::Internal(format!("Secure erase of {} failed ({quoi}): {e}", path.display()))
+        ServiceError::Internal(format!(
+            "Secure erase of {} failed ({quoi}): {e}",
+            path.display()
+        ))
     };
     let meta = match std::fs::symlink_metadata(path) {
         Ok(m) => m,
@@ -282,7 +300,9 @@ pub(crate) fn effacer_fichier_sur(path: &Path) -> Result<bool, ServiceError> {
     let mut reste = meta.len();
     while reste > 0 {
         let n = usize::try_from(reste.min(zeros.len() as u64)).unwrap_or(zeros.len());
-        fichier.write_all(&zeros[..n]).map_err(|e| echec("overwrite", e))?;
+        fichier
+            .write_all(&zeros[..n])
+            .map_err(|e| echec("overwrite", e))?;
         reste -= n as u64;
     }
     fichier.flush().map_err(|e| echec("flush", e))?;
@@ -314,7 +334,10 @@ pub(crate) fn empreinte_sauvegarde(path: &Path) -> Result<String, ServiceError> 
 
 /// Âge effectif d'une sauvegarde : le plus ancien de l'horodatage du nom et de la date
 /// de modification (un nom daté dans le futur ne la soustrait pas à la purge).
-pub(crate) fn date_effective(nom: Option<&NomSauvegarde>, modifie: Option<DateTime<Utc>>) -> Option<DateTime<Utc>> {
+pub(crate) fn date_effective(
+    nom: Option<&NomSauvegarde>,
+    modifie: Option<DateTime<Utc>>,
+) -> Option<DateTime<Utc>> {
     match (nom.map(|n| n.horodatage), modifie) {
         (Some(a), Some(b)) => Some(a.min(b)),
         (a, b) => a.or(b),
@@ -370,7 +393,12 @@ pub(crate) struct BilanRejeu {
 
 /// Nombre de lignes du détail d'une entrée `effacement` (`<n> rows; …`).
 pub(crate) fn lignes_du_detail(detail: &str) -> Option<u64> {
-    detail.split("; ").next()?.strip_suffix(" rows")?.parse().ok()
+    detail
+        .split("; ")
+        .next()?
+        .strip_suffix(" rows")?
+        .parse()
+        .ok()
 }
 
 /// Nombre maximal de colonnes de clé pour lesquelles les variantes de type
@@ -411,7 +439,11 @@ fn combinaisons(colonnes: &[String], valeurs: &[Value]) -> Vec<BTreeMap<String, 
     let mut out: Vec<BTreeMap<String, SqlValue>> = vec![BTreeMap::new()];
     let avec_variantes = colonnes.len() <= MAX_COLONNES_VARIANTES;
     for (colonne, valeur) in colonnes.iter().zip(valeurs) {
-        let choix = if avec_variantes { variantes(valeur) } else { vec![vers_sql(valeur)] };
+        let choix = if avec_variantes {
+            variantes(valeur)
+        } else {
+            vec![vers_sql(valeur)]
+        };
         let mut suivant = Vec::with_capacity(out.len() * choix.len());
         for partiel in &out {
             for c in &choix {
@@ -451,10 +483,16 @@ fn quote(ident: &str) -> String {
 fn nuplets(conn: &Connection, table: &str, colonnes: &[String]) -> Result<Vec<Vec<Value>>, String> {
     let liste: Vec<String> = colonnes.iter().map(|c| quote(c)).collect();
     let sql = format!("SELECT DISTINCT {} FROM {}", liste.join(", "), quote(table));
-    let mut stmt = conn.prepare(&sql).map_err(|e| format!("cannot scan {table}: {e}"))?;
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|e| format!("cannot scan {table}: {e}"))?;
     let n = colonnes.len();
     let lignes = stmt
-        .query_map([], |r| (0..n).map(|i| r.get::<_, Value>(i)).collect::<Result<Vec<_>, _>>())
+        .query_map([], |r| {
+            (0..n)
+                .map(|i| r.get::<_, Value>(i))
+                .collect::<Result<Vec<_>, _>>()
+        })
         .map_err(|e| format!("cannot scan {table}: {e}"))?;
     lignes
         .collect::<Result<Vec<_>, _>>()
@@ -482,12 +520,21 @@ fn appliquer(
         filtre.push(format!("{} IS ?{}", quote(colonne), params.len()));
     }
     let sql = match operation {
-        IntentOperation::Delete => format!("DELETE FROM {} WHERE {}", quote(table), filtre.join(" AND ")),
+        IntentOperation::Delete => format!(
+            "DELETE FROM {} WHERE {}",
+            quote(table),
+            filtre.join(" AND ")
+        ),
         IntentOperation::Update | IntentOperation::Upsert => {
             if sets.is_empty() {
                 return Ok(0);
             }
-            format!("UPDATE {} SET {} WHERE {}", quote(table), sets.join(", "), filtre.join(" AND "))
+            format!(
+                "UPDATE {} SET {} WHERE {}",
+                quote(table),
+                sets.join(", "),
+                filtre.join(" AND ")
+            )
         }
         IntentOperation::Insert => return Err("insert is never an erasure".to_string()),
     };
@@ -509,7 +556,10 @@ fn par_empreinte_de_cle(
 ) -> Result<(u64, usize), String> {
     let mut total = 0;
     let mut ensembles_touches = 0;
-    for ensemble in ensembles.iter().filter(|e| e.iter().all(|c| is_valid_identifier(c))) {
+    for ensemble in ensembles
+        .iter()
+        .filter(|e| e.iter().all(|c| is_valid_identifier(c)))
+    {
         let mut touche = false;
         for nuplet in nuplets(conn, table, ensemble)? {
             if combinaisons(ensemble, &nuplet).iter().any(correspond) {
@@ -537,12 +587,17 @@ fn par_empreinte_de_cle(
 ///   dans un seul jeu de colonnes, et lignes touchées égales à ce nombre (ou nombre nul).
 ///
 /// `Err` ⇒ oubli non rejouable : restauration refusée.
-pub(crate) fn rejouer(conn: &Connection, entree: &EntreeRejeu<'_>, preuve: PreuveCreation<'_>) -> Result<BilanRejeu, String> {
+pub(crate) fn rejouer(
+    conn: &Connection,
+    entree: &EntreeRejeu<'_>,
+    preuve: PreuveCreation<'_>,
+) -> Result<BilanRejeu, String> {
     let table = match &entree.oubli {
         ARejouer::Registre(o) => o.table.as_str(),
         ARejouer::Ancien { table, .. } => table,
     };
-    kindmother::intent::check_table_name(table).map_err(|e| format!("invalid table in journal: {e}"))?;
+    kindmother::intent::check_table_name(table)
+        .map_err(|e| format!("invalid table in journal: {e}"))?;
     let schema = table_schema(conn, table).map_err(|e| e.to_string())?;
     if schema.as_ref().is_some_and(|s| s.kind != ObjectKind::Table) {
         return Err(format!("{table} is not a table in the restored copy"));
@@ -552,10 +607,21 @@ pub(crate) fn rejouer(conn: &Connection, entree: &EntreeRejeu<'_>, preuve: Preuv
             if o.operation == IntentOperation::Insert || o.cle_colonnes.is_empty() {
                 return Err(format!("erasure on {table}: invalid registry entry"));
             }
-            let colonnes_id = o.identite.as_ref().map(|i| i.colonnes.as_slice()).unwrap_or_default();
-            for colonne in o.cle_colonnes.iter().chain(o.valeurs.keys()).chain(colonnes_id) {
+            let colonnes_id = o
+                .identite
+                .as_ref()
+                .map(|i| i.colonnes.as_slice())
+                .unwrap_or_default();
+            for colonne in o
+                .cle_colonnes
+                .iter()
+                .chain(o.valeurs.keys())
+                .chain(colonnes_id)
+            {
                 if !is_valid_identifier(colonne) {
-                    return Err(format!("erasure on {table}: invalid column name in registry"));
+                    return Err(format!(
+                        "erasure on {table}: invalid column name in registry"
+                    ));
                 }
             }
             let remplacement_present = schema
@@ -570,7 +636,11 @@ pub(crate) fn rejouer(conn: &Connection, entree: &EntreeRejeu<'_>, preuve: Preuv
                     let cle_presente = schema
                         .as_ref()
                         .is_some_and(|s| o.cle_colonnes.iter().all(|c| s.has_column(c)));
-                    let ensembles = if cle_presente { vec![o.cle_colonnes.clone()] } else { Vec::new() };
+                    let ensembles = if cle_presente {
+                        vec![o.cle_colonnes.clone()]
+                    } else {
+                        Vec::new()
+                    };
                     let attendu = o.cle_empreinte.as_str();
                     rejouer_sans_identite(
                         conn,
@@ -620,15 +690,24 @@ fn rejouer_identite(
     entree: &EntreeRejeu<'_>,
     preuve: PreuveCreation<'_>,
 ) -> Result<BilanRejeu, String> {
-    if id.colonnes.is_empty() || id.colonnes.len() != id.types.len() || id.identites.len() as u64 != id.lignes {
-        return Err(format!("erasure on {table}: inconsistent identity in registry"));
+    if id.colonnes.is_empty()
+        || id.colonnes.len() != id.types.len()
+        || id.identites.len() as u64 != id.lignes
+    {
+        return Err(format!(
+            "erasure on {table}: inconsistent identity in registry"
+        ));
     }
     // Le nombre de lignes du journal chaîné et celui du registre concordent (suppression
     // et caviardage par `UPDATE` touchent exactement les lignes identifiées).
-    if matches!(o.operation, IntentOperation::Delete | IntentOperation::Update)
-        && entree.lignes_journal.is_some_and(|n| n != id.lignes)
+    if matches!(
+        o.operation,
+        IntentOperation::Delete | IntentOperation::Update
+    ) && entree.lignes_journal.is_some_and(|n| n != id.lignes)
     {
-        return Err(format!("erasure on {table}: row count differs between journal and registry"));
+        return Err(format!(
+            "erasure on {table}: row count differs between journal and registry"
+        ));
     }
     let attendues: BTreeSet<&str> = id.identites.iter().map(String::as_str).collect();
     let mut trouvees: BTreeMap<String, Vec<Value>> = BTreeMap::new();
@@ -641,15 +720,20 @@ fn rejouer_identite(
                 if !attendues.contains(ligne.identite.as_str()) {
                     continue;
                 }
-                let valeurs = ligne
-                    .valeurs
-                    .ok_or_else(|| format!("erasure on {table}: key value not representable (invalid UTF-8)"))?;
+                let valeurs = ligne.valeurs.ok_or_else(|| {
+                    format!("erasure on {table}: key value not representable (invalid UTF-8)")
+                })?;
                 if trouvees.insert(ligne.identite, valeurs).is_some() {
-                    return Err(format!("erasure on {table}: identity matches several rows of the copy"));
+                    return Err(format!(
+                        "erasure on {table}: identity matches several rows of the copy"
+                    ));
                 }
             }
             let types = identite::types_declares(conn, table, &id.colonnes)?;
-            types.iter().zip(&id.types).all(|(t, attendu)| t.as_deref() == Some(attendu.as_str()))
+            types
+                .iter()
+                .zip(&id.types)
+                .all(|(t, attendu)| t.as_deref() == Some(attendu.as_str()))
         }
         Some(_) => false,
     };
@@ -674,7 +758,9 @@ fn rejouer_identite(
     for valeurs in trouvees.values() {
         let n = appliquer(conn, table, o.operation, &id.colonnes, valeurs, &o.valeurs)?;
         if n != 1 && !(o.valeurs.is_empty() && o.operation != IntentOperation::Delete) {
-            return Err(format!("erasure on {table}: identity replay touched {n} rows instead of 1"));
+            return Err(format!(
+                "erasure on {table}: identity replay touched {n} rows instead of 1"
+            ));
         }
         bilan.retrouvees += 1;
         bilan.lignes += n;
@@ -729,7 +815,12 @@ fn rejouer_sans_identite(
              (replay not provable)"
         ));
     }
-    Ok(BilanRejeu { lignes: n, retrouvees: n, posterieures: 0, filet: 0 })
+    Ok(BilanRejeu {
+        lignes: n,
+        retrouvees: n,
+        posterieures: 0,
+        filet: 0,
+    })
 }
 
 #[cfg(test)]
@@ -738,17 +829,42 @@ mod tests {
 
     #[test]
     fn retention_par_defaut_et_bornes() {
-        assert_eq!(RetentionSauvegardes::depuis_valeurs(None, None).expect("defaut").jours(), 30);
-        assert_eq!(RetentionSauvegardes::depuis_valeurs(Some(" "), None).expect("vide").jours(), 30);
-        assert_eq!(RetentionSauvegardes::depuis_valeurs(Some("7"), None).expect("7").jours(), 7);
-        assert_eq!(RetentionSauvegardes::depuis_valeurs(Some("30"), None).expect("30").jours(), 30);
+        assert_eq!(
+            RetentionSauvegardes::depuis_valeurs(None, None)
+                .expect("defaut")
+                .jours(),
+            30
+        );
+        assert_eq!(
+            RetentionSauvegardes::depuis_valeurs(Some(" "), None)
+                .expect("vide")
+                .jours(),
+            30
+        );
+        assert_eq!(
+            RetentionSauvegardes::depuis_valeurs(Some("7"), None)
+                .expect("7")
+                .jours(),
+            7
+        );
+        assert_eq!(
+            RetentionSauvegardes::depuis_valeurs(Some("30"), None)
+                .expect("30")
+                .jours(),
+            30
+        );
         assert!(RetentionSauvegardes::depuis_valeurs(Some("0"), None).is_err());
         assert!(RetentionSauvegardes::depuis_valeurs(Some("-1"), None).is_err());
         assert!(RetentionSauvegardes::depuis_valeurs(Some("trente"), None).is_err());
         // Au-delà de 30 jours : configuration explicite exigée.
         assert!(RetentionSauvegardes::depuis_valeurs(Some("31"), None).is_err());
         assert!(RetentionSauvegardes::depuis_valeurs(Some("31"), Some("oui")).is_err());
-        assert_eq!(RetentionSauvegardes::depuis_valeurs(Some("90"), Some("1")).expect("90").jours(), 90);
+        assert_eq!(
+            RetentionSauvegardes::depuis_valeurs(Some("90"), Some("1"))
+                .expect("90")
+                .jours(),
+            90
+        );
         assert!(RetentionSauvegardes::depuis_valeurs(Some("3651"), Some("1")).is_err());
     }
 
@@ -760,8 +876,17 @@ mod tests {
         assert_eq!(lu.database, "maia-memoire");
         assert_eq!(lu.version, 3);
         assert_eq!(lu.horodatage, quand);
-        assert!(analyser_nom("x.v1-20260101T000000.bak").is_some(), "sans fraction");
-        for faux in ["x.bak", "X.v1-20260101T000000.bak", "x.v1-hier.bak", "x.v1-20260101T000000", "../x.v1-20260101T000000.bak"] {
+        assert!(
+            analyser_nom("x.v1-20260101T000000.bak").is_some(),
+            "sans fraction"
+        );
+        for faux in [
+            "x.bak",
+            "X.v1-20260101T000000.bak",
+            "x.v1-hier.bak",
+            "x.v1-20260101T000000",
+            "../x.v1-20260101T000000.bak",
+        ] {
             assert!(analyser_nom(faux).is_none(), "{faux}");
         }
     }
@@ -771,8 +896,14 @@ mod tests {
         let nom = analyser_nom("x.v1-20260101T000000.bak").expect("nom");
         let futur = analyser_nom("x.v1-29990101T000000.bak").expect("nom");
         let maintenant = Utc::now();
-        assert_eq!(date_effective(Some(&nom), Some(maintenant)), Some(nom.horodatage));
-        assert_eq!(date_effective(Some(&futur), Some(maintenant)), Some(maintenant));
+        assert_eq!(
+            date_effective(Some(&nom), Some(maintenant)),
+            Some(nom.horodatage)
+        );
+        assert_eq!(
+            date_effective(Some(&futur), Some(maintenant)),
+            Some(maintenant)
+        );
         assert_eq!(date_effective(None, Some(maintenant)), Some(maintenant));
         assert_eq!(date_effective(None, None), None);
     }
@@ -798,14 +929,17 @@ mod tests {
 
     /// Oubli tel que l'écrit `submit_intents` : identité relue dans `live` avant l'effacement.
     fn oubli_identifie(live: &Connection, intent: &TypedWriteIntent) -> OubliRejouable {
-        let cols = identite::colonnes_identite(live, &intent.table).expect("schema").expect("identite");
+        let cols = identite::colonnes_identite(live, &intent.table)
+            .expect("schema")
+            .expect("identite");
         let mut p = Vec::new();
         let filtre = crate::typed::where_clause(&intent.key, &mut p);
-        let ids: BTreeSet<String> = identite::identites(live, &intent.table, &cols.colonnes, &filtre, &p)
-            .expect("identites")
-            .into_iter()
-            .map(|l| l.identite)
-            .collect();
+        let ids: BTreeSet<String> =
+            identite::identites(live, &intent.table, &cols.colonnes, &filtre, &p)
+                .expect("identites")
+                .into_iter()
+                .map(|l| l.identite)
+                .collect();
         OubliRejouable::depuis_intention(intent, "db").avec_identite(IdentiteOubli {
             colonnes: cols.colonnes,
             types: cols.types,
@@ -815,7 +949,11 @@ mod tests {
     }
 
     fn entree<'a>(oubli: &'a OubliRejouable, lignes: Option<u64>) -> EntreeRejeu<'a> {
-        EntreeRejeu { oubli: ARejouer::Registre(oubli), seq: 10, lignes_journal: lignes }
+        EntreeRejeu {
+            oubli: ARejouer::Registre(oubli),
+            seq: 10,
+            lignes_journal: lignes,
+        }
     }
 
     fn base(sql: &str) -> Connection {
@@ -825,7 +963,8 @@ mod tests {
     }
 
     fn compte(c: &Connection, table: &str) -> i64 {
-        c.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0)).expect("count")
+        c.query_row(&format!("SELECT count(*) FROM {table}"), [], |r| r.get(0))
+            .expect("count")
     }
 
     const NON: &dyn Fn(&str, &str, i64) -> Result<bool, String> = &|_, _, _| Ok(false);
@@ -845,11 +984,16 @@ mod tests {
         assert_eq!((b.retrouvees, b.posterieures, b.lignes), (1, 0, 1));
         assert_eq!(compte(&copie, "t"), 2);
         // Caviardage par identité.
-        let intent = TypedWriteIntent::update("t").key("id", "c").value("v", "[oublie]").erasure();
+        let intent = TypedWriteIntent::update("t")
+            .key("id", "c")
+            .value("v", "[oublie]")
+            .erasure();
         let oubli = oubli_identifie(&live, &intent);
         let b = rejouer(&copie, &entree(&oubli, Some(1)), NON).expect("caviardage");
         assert_eq!(b.retrouvees, 1);
-        let v: String = copie.query_row("SELECT v FROM t WHERE id = 'c'", [], |r| r.get(0)).expect("v");
+        let v: String = copie
+            .query_row("SELECT v FROM t WHERE id = 'c'", [], |r| r.get(0))
+            .expect("v");
         assert_eq!(v, "[oublie]");
         // Journal et registre en désaccord sur le nombre de lignes : refus.
         assert!(rejouer(&copie, &entree(&oubli, Some(2)), NON).is_err());
@@ -858,7 +1002,8 @@ mod tests {
     #[test]
     fn identite_absente_de_la_copie_refusee_sauf_preuve_de_posteriorite() {
         let live = base("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT); INSERT INTO t VALUES ('a', 'x'), ('n', 'neuf');");
-        let copie = base("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT); INSERT INTO t VALUES ('a', 'x');");
+        let copie =
+            base("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT); INSERT INTO t VALUES ('a', 'x');");
         let oubli = oubli_identifie(&live, &TypedWriteIntent::forget("t").key("id", "n"));
         // 0 ligne retrouvée n'est plus un succès.
         let err = rejouer(&copie, &entree(&oubli, Some(1)), NON).expect_err("refus");
@@ -870,13 +1015,21 @@ mod tests {
         // Copie dont la colonne d'identité a un autre type déclaré : l'absence peut n'être
         // qu'une différence de normalisation ⇒ refus même avec preuve.
         let autre = base("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT);");
-        assert!(rejouer(&autre, &entree(&oubli, Some(1)), OUI).expect_err("types").contains("differ"));
+        assert!(rejouer(&autre, &entree(&oubli, Some(1)), OUI)
+            .expect_err("types")
+            .contains("differ"));
         // Table absente : refus sans preuve, accepté avec.
         let vide = base("CREATE TABLE autre (x TEXT);");
         assert!(rejouer(&vide, &entree(&oubli, Some(1)), NON).is_err());
-        assert_eq!(rejouer(&vide, &entree(&oubli, Some(1)), OUI).expect("table absente").posterieures, 1);
+        assert_eq!(
+            rejouer(&vide, &entree(&oubli, Some(1)), OUI)
+                .expect("table absente")
+                .posterieures,
+            1
+        );
         // Erreur de la preuve : refus.
-        let echec: &dyn Fn(&str, &str, i64) -> Result<bool, String> = &|_, _, _| Err("registre altéré".into());
+        let echec: &dyn Fn(&str, &str, i64) -> Result<bool, String> =
+            &|_, _, _| Err("registre altéré".into());
         assert!(rejouer(&copie, &entree(&oubli, Some(1)), echec).is_err());
     }
 
@@ -894,7 +1047,8 @@ mod tests {
     fn filet_par_empreinte_de_cle() {
         // Oubli sans ligne au moment de l'oubli (0 identité) ; la copie porte encore la clé.
         let live = base("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT);");
-        let copie = base("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT); INSERT INTO t VALUES ('z', 'x');");
+        let copie =
+            base("CREATE TABLE t (id TEXT PRIMARY KEY, v TEXT); INSERT INTO t VALUES ('z', 'x');");
         let oubli = oubli_identifie(&live, &TypedWriteIntent::forget("t").key("id", "z"));
         let b = rejouer(&copie, &entree(&oubli, Some(0)), NON).expect("filet");
         assert_eq!((b.retrouvees, b.filet), (0, 1));
@@ -909,7 +1063,12 @@ mod tests {
         let c = base(schema);
         let intent = TypedWriteIntent::forget("t").key("id", "a");
         let v1 = OubliRejouable::depuis_intention(&intent, "db");
-        assert_eq!(rejouer(&c, &entree(&v1, Some(1)), OUI).expect("v1 exact").lignes, 1);
+        assert_eq!(
+            rejouer(&c, &entree(&v1, Some(1)), OUI)
+                .expect("v1 exact")
+                .lignes,
+            1
+        );
         // Plus rien à retrouver alors que le journal dit 1 ligne : refus (0 ≠ succès).
         assert!(rejouer(&c, &entree(&v1, Some(1)), OUI).is_err());
         // Nombre de lignes inconnu : refus.
@@ -922,28 +1081,66 @@ mod tests {
 
         // Entrée `Ancien` : empreinte des paramètres seulement.
         let c = base(schema);
-        let h = crate::audit::sha256_hex(&TypedWriteIntent::forget("t").key("id", "b").canonical_params());
-        let ancien = |lignes| EntreeRejeu { oubli: ARejouer::Ancien { table: "t", params_hash: &h }, seq: 3, lignes_journal: lignes };
+        let h = crate::audit::sha256_hex(
+            &TypedWriteIntent::forget("t")
+                .key("id", "b")
+                .canonical_params(),
+        );
+        let ancien = |lignes| EntreeRejeu {
+            oubli: ARejouer::Ancien {
+                table: "t",
+                params_hash: &h,
+            },
+            seq: 3,
+            lignes_journal: lignes,
+        };
         // (Un refus laisse l'appelant annuler sa transaction : copie neuve à chaque refus.)
-        assert!(rejouer(&base(schema), &ancien(None), OUI).is_err(), "nombre inconnu");
-        assert!(rejouer(&base(schema), &ancien(Some(2)), OUI).is_err(), "nombre différent");
+        assert!(
+            rejouer(&base(schema), &ancien(None), OUI).is_err(),
+            "nombre inconnu"
+        );
+        assert!(
+            rejouer(&base(schema), &ancien(Some(2)), OUI).is_err(),
+            "nombre différent"
+        );
         assert_eq!(rejouer(&c, &ancien(Some(1)), OUI).expect("exact").lignes, 1);
         assert_eq!(compte(&c, "t"), 1);
         // Jeu de colonnes non déterminable (clé de trois colonnes, hors recherche) : refus.
         let h3 = crate::audit::sha256_hex(
-            &TypedWriteIntent::forget("t").key("id", "a").key("n", 1_i64).key("v", "x").canonical_params(),
+            &TypedWriteIntent::forget("t")
+                .key("id", "a")
+                .key("n", 1_i64)
+                .key("v", "x")
+                .canonical_params(),
         );
-        let ambigu = EntreeRejeu { oubli: ARejouer::Ancien { table: "t", params_hash: &h3 }, seq: 3, lignes_journal: Some(1) };
-        assert!(rejouer(&base(schema), &ambigu, OUI).expect_err("ambigu").contains("not provable"));
+        let ambigu = EntreeRejeu {
+            oubli: ARejouer::Ancien {
+                table: "t",
+                params_hash: &h3,
+            },
+            seq: 3,
+            lignes_journal: Some(1),
+        };
+        assert!(rejouer(&base(schema), &ambigu, OUI)
+            .expect_err("ambigu")
+            .contains("not provable"));
         // Table absente : accepté seulement si l'oubli n'avait touché aucune ligne.
         let vide = base("CREATE TABLE autre (x TEXT);");
         assert!(rejouer(&vide, &ancien(Some(1)), OUI).is_err());
-        assert_eq!(rejouer(&vide, &ancien(Some(0)), OUI).expect("0 ligne").lignes, 0);
+        assert_eq!(
+            rejouer(&vide, &ancien(Some(0)), OUI)
+                .expect("0 ligne")
+                .lignes,
+            0
+        );
     }
 
     #[test]
     fn lignes_lues_dans_le_detail() {
-        assert_eq!(lignes_du_detail("3 rows; secure_delete=on; rejeu=ab"), Some(3));
+        assert_eq!(
+            lignes_du_detail("3 rows; secure_delete=on; rejeu=ab"),
+            Some(3)
+        );
         assert_eq!(lignes_du_detail("0 rows"), Some(0));
         assert_eq!(lignes_du_detail("altere"), None);
     }

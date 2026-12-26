@@ -72,13 +72,19 @@ impl RegistreMemoire {
 
     /// Copie des événements inscrits.
     pub fn evenements(&self) -> Vec<Evenement> {
-        self.evenements.lock().map(|e| e.clone()).unwrap_or_default()
+        self.evenements
+            .lock()
+            .map(|e| e.clone())
+            .unwrap_or_default()
     }
 }
 
 impl Inscription for RegistreMemoire {
     fn inscrire(&self, evenement: &Evenement) -> Result<(), ErreurInscription> {
-        self.evenements.lock().map_err(|_| ErreurInscription)?.push(evenement.clone());
+        self.evenements
+            .lock()
+            .map_err(|_| ErreurInscription)?
+            .push(evenement.clone());
         Ok(())
     }
 }

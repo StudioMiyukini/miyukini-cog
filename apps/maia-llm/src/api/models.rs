@@ -135,11 +135,9 @@ pub async fn load_handler(
         }))
         .into_response(),
         // EX-26 : modèle sans provenance signée vérifiée → refus explicite.
-        Ok(Err(e @ LlmError::ProvenanceRefusee(_))) => (
-            StatusCode::FORBIDDEN,
-            Json(json!({"error": e.to_string()})),
-        )
-            .into_response(),
+        Ok(Err(e @ LlmError::ProvenanceRefusee(_))) => {
+            (StatusCode::FORBIDDEN, Json(json!({"error": e.to_string()}))).into_response()
+        }
         Ok(Err(e)) => (
             StatusCode::INTERNAL_SERVER_ERROR,
             Json(json!({"error": e.to_string()})),
@@ -181,12 +179,10 @@ pub async fn hash_handler(
     };
 
     let path = model_entry.path.clone();
-    let result = tokio::task::spawn_blocking(move || {
-        crate::store::compute_sha256_and_cache(&path)
-    })
-    .await
-    .map_err(|e| format!("Task join : {e}"))
-    .and_then(|r| r.map_err(|e| e.to_string()));
+    let result = tokio::task::spawn_blocking(move || crate::store::compute_sha256_and_cache(&path))
+        .await
+        .map_err(|e| format!("Task join : {e}"))
+        .and_then(|r| r.map_err(|e| e.to_string()));
 
     match result {
         Ok(hash) => Json(json!({
@@ -195,10 +191,6 @@ pub async fn hash_handler(
             "sha256": hash,
         }))
         .into_response(),
-        Err(e) => (
-            StatusCode::INTERNAL_SERVER_ERROR,
-            Json(json!({"error": e})),
-        )
-            .into_response(),
+        Err(e) => (StatusCode::INTERNAL_SERVER_ERROR, Json(json!({"error": e}))).into_response(),
     }
 }

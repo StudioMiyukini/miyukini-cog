@@ -114,8 +114,16 @@ fn decoder_preuve(octets: &[u8]) -> Result<(u64, u64, Vec<Empreinte>), ErreurReg
     if octets.len() < 17 {
         return Err(ErreurRegistre::PreuveInvalide);
     }
-    let a = u64::from_be_bytes(octets[0..8].try_into().map_err(|_| ErreurRegistre::PreuveInvalide)?);
-    let b = u64::from_be_bytes(octets[8..16].try_into().map_err(|_| ErreurRegistre::PreuveInvalide)?);
+    let a = u64::from_be_bytes(
+        octets[0..8]
+            .try_into()
+            .map_err(|_| ErreurRegistre::PreuveInvalide)?,
+    );
+    let b = u64::from_be_bytes(
+        octets[8..16]
+            .try_into()
+            .map_err(|_| ErreurRegistre::PreuveInvalide)?,
+    );
     let nombre = usize::from(octets[16]);
     if nombre > MAX_CHEMIN || octets.len() != 17 + nombre * 32 {
         return Err(ErreurRegistre::PreuveInvalide);
@@ -165,13 +173,21 @@ impl PreuveInclusion {
         }
         let mut chemin = Vec::new();
         chemin_inclusion(index, feuilles, &mut chemin);
-        Some(Self { index: index as u64, taille: feuilles.len() as u64, chemin })
+        Some(Self {
+            index: index as u64,
+            taille: feuilles.len() as u64,
+            chemin,
+        })
     }
 
     /// Décodage strict (taille exacte, chemin ≤ [`MAX_CHEMIN`]).
     pub fn decoder(octets: &[u8]) -> Result<Self, ErreurRegistre> {
         let (index, taille, chemin) = decoder_preuve(octets)?;
-        Ok(Self { index, taille, chemin })
+        Ok(Self {
+            index,
+            taille,
+            chemin,
+        })
     }
 
     /// Encodage binaire (chemin d'au plus [`MAX_CHEMIN`] empreintes, sinon
@@ -233,13 +249,21 @@ impl PreuveCoherence {
         }
         let mut chemin = Vec::new();
         sous_preuve(ancienne_taille, feuilles, true, &mut chemin);
-        Some(Self { taille1: ancienne_taille as u64, taille2: feuilles.len() as u64, chemin })
+        Some(Self {
+            taille1: ancienne_taille as u64,
+            taille2: feuilles.len() as u64,
+            chemin,
+        })
     }
 
     /// Décodage strict (taille exacte, chemin ≤ [`MAX_CHEMIN`]).
     pub fn decoder(octets: &[u8]) -> Result<Self, ErreurRegistre> {
         let (taille1, taille2, chemin) = decoder_preuve(octets)?;
-        Ok(Self { taille1, taille2, chemin })
+        Ok(Self {
+            taille1,
+            taille2,
+            chemin,
+        })
     }
 
     /// Encodage binaire (chemin d'au plus [`MAX_CHEMIN`] empreintes, sinon
@@ -260,7 +284,11 @@ impl PreuveCoherence {
             return refus;
         }
         if self.taille1 == self.taille2 {
-            return if self.chemin.is_empty() && racine1 == racine2 { Ok(()) } else { refus };
+            return if self.chemin.is_empty() && racine1 == racine2 {
+                Ok(())
+            } else {
+                refus
+            };
         }
         if self.chemin.is_empty() {
             return refus;

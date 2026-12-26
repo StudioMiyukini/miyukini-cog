@@ -110,7 +110,9 @@ impl<W: std::io::Write> Base64Encoder<W> {
         for chunk in self.buf.chunks(3) {
             match chunk.len() {
                 3 => {
-                    let n = (u32::from(chunk[0]) << 16) | (u32::from(chunk[1]) << 8) | u32::from(chunk[2]);
+                    let n = (u32::from(chunk[0]) << 16)
+                        | (u32::from(chunk[1]) << 8)
+                        | u32::from(chunk[2]);
                     out.push(CHARS[((n >> 18) & 63) as usize]);
                     out.push(CHARS[((n >> 12) & 63) as usize]);
                     out.push(CHARS[((n >> 6) & 63) as usize]);

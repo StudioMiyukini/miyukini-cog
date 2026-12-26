@@ -43,20 +43,29 @@ pub fn resolve(
     }
     // Référence de session fournie par le client : jamais reprise telle quelle
     // (elle pourrait imiter un identifiant `pw:`), seulement son empreinte.
-    let opaque_id = artefacts.session_ref.as_deref().filter(|s| !s.is_empty()).map_or_else(
-        || format!("opaque:{}", UuidIdGenerator.generate()),
-        |s| {
-            use sha2::{Digest, Sha256};
-            format!("sess:{}", hex(&Sha256::digest(s.as_bytes())))
-        },
-    );
-    Ok(IdentityContext { role: IdentityRole::External, opaque_id })
+    let opaque_id = artefacts
+        .session_ref
+        .as_deref()
+        .filter(|s| !s.is_empty())
+        .map_or_else(
+            || format!("opaque:{}", UuidIdGenerator.generate()),
+            |s| {
+                use sha2::{Digest, Sha256};
+                format!("sess:{}", hex(&Sha256::digest(s.as_bytes())))
+            },
+        );
+    Ok(IdentityContext {
+        role: IdentityRole::External,
+        opaque_id,
+    })
 }
 
 fn hex(octets: &[u8]) -> String {
     use std::fmt::Write;
-    octets.iter().fold(String::with_capacity(octets.len() * 2), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    octets
+        .iter()
+        .fold(String::with_capacity(octets.len() * 2), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }

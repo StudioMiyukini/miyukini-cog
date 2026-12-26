@@ -150,18 +150,18 @@ fn validate_entry(d: &StoredDevice) -> Result<(), PairedStoreError> {
     if d.mode.len() > 32 || d.mode.chars().any(char::is_control) {
         return Err(PairedStoreError::Malformed("mode"));
     }
-    if d
-        .profile_id
-        .as_ref()
-        .is_some_and(|p| p.is_empty() || p.len() > MAX_DEVICE_ID_LEN || p.chars().any(char::is_control))
-    {
+    if d.profile_id.as_ref().is_some_and(|p| {
+        p.is_empty() || p.len() > MAX_DEVICE_ID_LEN || p.chars().any(char::is_control)
+    }) {
         return Err(PairedStoreError::Malformed("profile_id"));
     }
     // Clé valide (point ed25519 non faible) et forme canonique (minuscules).
     let key = parse_identity_key_hex(&d.e2e_identity_key)
         .map_err(|_| PairedStoreError::Malformed("e2e_identity_key"))?;
     if hex::encode(key) != d.e2e_identity_key {
-        return Err(PairedStoreError::Malformed("e2e_identity_key non canonique"));
+        return Err(PairedStoreError::Malformed(
+            "e2e_identity_key non canonique",
+        ));
     }
     Ok(())
 }
@@ -206,8 +206,9 @@ pub fn save_paired_devices(path: &Path, devices: &[PairedDevice]) -> Result<(), 
     OsRng.fill_bytes(&mut suffix);
     let tmp = dir.join(format!(".{file_name}.tmp-{}", hex::encode(suffix)));
 
-    let result = write_new_private_file(&tmp, &bytes)
-        .and_then(|()| std::fs::rename(&tmp, path).map_err(|e| PairedStoreError::Io(e.kind().to_string())));
+    let result = write_new_private_file(&tmp, &bytes).and_then(|()| {
+        std::fs::rename(&tmp, path).map_err(|e| PairedStoreError::Io(e.kind().to_string()))
+    });
     if result.is_err() {
         let _ = std::fs::remove_file(&tmp);
         return result;
@@ -324,9 +325,15 @@ mod tests {
             write_new_private_file(&p, content.as_bytes()).unwrap();
         };
         write("{ pas du json");
-        assert!(matches!(load_paired_devices(&p), Err(PairedStoreError::Malformed(_))));
+        assert!(matches!(
+            load_paired_devices(&p),
+            Err(PairedStoreError::Malformed(_))
+        ));
         write(r#"{"format_version":9,"devices":[]}"#);
-        assert_eq!(load_paired_devices(&p).unwrap_err(), PairedStoreError::UnsupportedVersion(9));
+        assert_eq!(
+            load_paired_devices(&p).unwrap_err(),
+            PairedStoreError::UnsupportedVersion(9)
+        );
         // Clé faible.
         let mut weak = [0u8; 32];
         weak[0] = 1;
@@ -334,16 +341,25 @@ mod tests {
             r#"{{"format_version":1,"devices":[{{"device_id":"d1","name":"x","e2e_identity_key":"{}","paired_at":1,"mode":"whitelist"}}]}}"#,
             hex::encode(weak)
         ));
-        assert!(matches!(load_paired_devices(&p), Err(PairedStoreError::Malformed(_))));
+        assert!(matches!(
+            load_paired_devices(&p),
+            Err(PairedStoreError::Malformed(_))
+        ));
         // Doublon de clé.
         let k = hex::encode(E2eIdentity::generate().public_key_bytes());
         write(&format!(
             r#"{{"format_version":1,"devices":[{{"device_id":"d1","name":"x","e2e_identity_key":"{k}","paired_at":1,"mode":"w"}},{{"device_id":"d2","name":"x","e2e_identity_key":"{k}","paired_at":1,"mode":"w"}}]}}"#
         ));
-        assert!(matches!(load_paired_devices(&p), Err(PairedStoreError::Malformed(_))));
+        assert!(matches!(
+            load_paired_devices(&p),
+            Err(PairedStoreError::Malformed(_))
+        ));
         // Champ inconnu.
         write(r#"{"format_version":1,"devices":[],"extra":1}"#);
-        assert!(matches!(load_paired_devices(&p), Err(PairedStoreError::Malformed(_))));
+        assert!(matches!(
+            load_paired_devices(&p),
+            Err(PairedStoreError::Malformed(_))
+        ));
     }
 
     #[cfg(unix)]
@@ -353,13 +369,19 @@ mod tests {
         let p = tmp_dir().join(DEFAULT_PAIRED_DEVICES_FILE);
         save_paired_devices(&p, &[device("dev-a")]).unwrap();
         std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o644)).unwrap();
-        assert_eq!(load_paired_devices(&p).unwrap_err(), PairedStoreError::InsecurePermissions);
+        assert_eq!(
+            load_paired_devices(&p).unwrap_err(),
+            PairedStoreError::InsecurePermissions
+        );
     }
 
     #[test]
     fn oversized_file_refused() {
         let p = tmp_dir().join(DEFAULT_PAIRED_DEVICES_FILE);
         write_new_private_file(&p, &vec![b' '; (MAX_STORE_FILE_LEN + 1) as usize]).unwrap();
-        assert_eq!(load_paired_devices(&p).unwrap_err(), PairedStoreError::TooLarge);
+        assert_eq!(
+            load_paired_devices(&p).unwrap_err(),
+            PairedStoreError::TooLarge
+        );
     }
 }

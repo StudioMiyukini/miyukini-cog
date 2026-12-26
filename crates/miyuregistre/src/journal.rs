@@ -16,8 +16,8 @@
 //! - Preuves d'inclusion et de cohérence pour toute taille déjà atteinte.
 
 use miyusceau::{
-    decoder_titre, hacher_feuille, racine, sceller_multi, CleSignature, Empreinte, PreuveCoherence, PreuveInclusion,
-    Sceau, TeteRegistre, Titre, TypeSceau,
+    decoder_titre, hacher_feuille, racine, sceller_multi, CleSignature, Empreinte, PreuveCoherence,
+    PreuveInclusion, Sceau, TeteRegistre, Titre, TypeSceau,
 };
 
 use crate::entree::EntreeRegistre;
@@ -78,7 +78,13 @@ impl<S: Stockage> Journal<S> {
                 return Err(ErreurJournal::StockageIncoherent);
             }
         }
-        Ok(Self { registre, entrees, tetes, feuilles, derniere })
+        Ok(Self {
+            registre,
+            entrees,
+            tetes,
+            feuilles,
+            derniere,
+        })
     }
 
     /// Identifiant du registre.
@@ -136,7 +142,9 @@ impl<S: Stockage> Journal<S> {
                 if emise_a < d.emise_a {
                     return Err(ErreurJournal::HorodatageEnRecul);
                 }
-                d.sequence.checked_add(1).ok_or(ErreurJournal::TailleHorsJournal)?
+                d.sequence
+                    .checked_add(1)
+                    .ok_or(ErreurJournal::TailleHorsJournal)?
             }
         };
         let tete = TeteRegistre {
@@ -165,18 +173,28 @@ impl<S: Stockage> Journal<S> {
 
     fn prefixe(&self, taille: u64) -> Result<&[Empreinte], ErreurJournal> {
         let n = usize::try_from(taille).map_err(|_| ErreurJournal::TailleHorsJournal)?;
-        self.feuilles.get(..n).ok_or(ErreurJournal::TailleHorsJournal)
+        self.feuilles
+            .get(..n)
+            .ok_or(ErreurJournal::TailleHorsJournal)
     }
 
     /// Preuve d'inclusion de l'entrée `index` dans l'arbre de taille `taille`.
-    pub fn preuve_inclusion(&self, index: u64, taille: u64) -> Result<PreuveInclusion, ErreurJournal> {
+    pub fn preuve_inclusion(
+        &self,
+        index: u64,
+        taille: u64,
+    ) -> Result<PreuveInclusion, ErreurJournal> {
         let feuilles = self.prefixe(taille)?;
         let i = usize::try_from(index).map_err(|_| ErreurJournal::TailleHorsJournal)?;
         PreuveInclusion::generer(feuilles, i).ok_or(ErreurJournal::TailleHorsJournal)
     }
 
     /// Preuve de cohérence entre les tailles `taille1` et `taille2`.
-    pub fn preuve_coherence(&self, taille1: u64, taille2: u64) -> Result<PreuveCoherence, ErreurJournal> {
+    pub fn preuve_coherence(
+        &self,
+        taille1: u64,
+        taille2: u64,
+    ) -> Result<PreuveCoherence, ErreurJournal> {
         let feuilles = self.prefixe(taille2)?;
         let t1 = usize::try_from(taille1).map_err(|_| ErreurJournal::TailleHorsJournal)?;
         PreuveCoherence::generer(feuilles, t1).ok_or(ErreurJournal::TailleHorsJournal)
@@ -192,7 +210,13 @@ mod tests {
 
     fn entree(n: u8) -> Vec<u8> {
         let cle = CleSignature::depuis_graine(&[9; 32]);
-        let e = EntreeRegistre { inscrite_a: u64::from(n), corps: Corps::Evenement { objet: "test".into(), empreinte: [n; 32] } };
+        let e = EntreeRegistre {
+            inscrite_a: u64::from(n),
+            corps: Corps::Evenement {
+                objet: "test".into(),
+                empreinte: [n; 32],
+            },
+        };
         sceller(&e, &cle).unwrap()
     }
 
@@ -200,35 +224,49 @@ mod tests {
     fn tetes_sequence_preuves_et_reouverture() {
         let journal_cle = CleSignature::generer();
         let mut ancres = AncresDeConfiance::new();
-        ancres.ajouter(&journal_cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
-        let mut j = Journal::ouvrir([1; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
+        ancres
+            .ajouter(&journal_cle.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
+        let mut j =
+            Journal::ouvrir([1; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
         j.ajouter(&entree(1)).unwrap();
         j.ajouter(&entree(2)).unwrap();
         let t0 = j.emettre_tete(&[&journal_cle], 1_000, 3_600).unwrap();
         j.ajouter(&entree(3)).unwrap();
         let t1 = j.emettre_tete(&[&journal_cle], 1_000, 3_600).unwrap();
-        let v0 = verifier_tete(&t0, &ancres, &PolitiqueTete::journal_cog(), &[1; 32], 1_000).unwrap();
-        let v1 = verifier_tete(&t1, &ancres, &PolitiqueTete::journal_cog(), &[1; 32], 1_000).unwrap();
+        let v0 =
+            verifier_tete(&t0, &ancres, &PolitiqueTete::journal_cog(), &[1; 32], 1_000).unwrap();
+        let v1 =
+            verifier_tete(&t1, &ancres, &PolitiqueTete::journal_cog(), &[1; 32], 1_000).unwrap();
         assert_eq!((v0.tete().sequence, v0.tete().taille), (0, 2));
         assert_eq!((v1.tete().sequence, v1.tete().taille), (1, 3));
         let p = j.preuve_inclusion(2, 3).unwrap();
-        p.verifier(&hacher_feuille(&entree(3)), &v1.tete().racine).unwrap();
+        p.verifier(&hacher_feuille(&entree(3)), &v1.tete().racine)
+            .unwrap();
         let c = j.preuve_coherence(2, 3).unwrap();
         c.verifier(&v0.tete().racine, &v1.tete().racine).unwrap();
-        assert!(matches!(j.emettre_tete(&[&journal_cle], 999, 3_600), Err(ErreurJournal::HorodatageEnRecul)));
-        assert!(matches!(j.preuve_inclusion(0, 4), Err(ErreurJournal::TailleHorsJournal)));
+        assert!(matches!(
+            j.emettre_tete(&[&journal_cle], 999, 3_600),
+            Err(ErreurJournal::HorodatageEnRecul)
+        ));
+        assert!(matches!(
+            j.preuve_inclusion(0, 4),
+            Err(ErreurJournal::TailleHorsJournal)
+        ));
 
         // Réouverture : séquence reprise depuis le stockage des têtes.
         let Journal { entrees, tetes, .. } = j;
         let mut j = Journal::ouvrir([1; 32], entrees, tetes).unwrap();
         let t2 = j.emettre_tete(&[&journal_cle], 1_001, 3_600).unwrap();
-        let v2 = verifier_tete(&t2, &ancres, &PolitiqueTete::journal_cog(), &[1; 32], 1_001).unwrap();
+        let v2 =
+            verifier_tete(&t2, &ancres, &PolitiqueTete::journal_cog(), &[1; 32], 1_001).unwrap();
         assert_eq!(v2.tete().sequence, 2);
     }
 
     #[test]
     fn entree_mal_formee_refusee() {
-        let mut j = Journal::ouvrir([1; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
+        let mut j =
+            Journal::ouvrir([1; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
         assert!(j.ajouter(b"pas un sceau").is_err());
         let mut e = entree(1);
         let n = e.len();
@@ -239,10 +277,14 @@ mod tests {
     #[test]
     fn reouverture_sur_autre_registre_refusee() {
         let cle = CleSignature::generer();
-        let mut j = Journal::ouvrir([1; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
+        let mut j =
+            Journal::ouvrir([1; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
         j.ajouter(&entree(1)).unwrap();
         j.emettre_tete(&[&cle], 10, 60).unwrap();
         let Journal { entrees, tetes, .. } = j;
-        assert!(matches!(Journal::ouvrir([2; 32], entrees, tetes), Err(ErreurJournal::StockageIncoherent)));
+        assert!(matches!(
+            Journal::ouvrir([2; 32], entrees, tetes),
+            Err(ErreurJournal::StockageIncoherent)
+        ));
     }
 }

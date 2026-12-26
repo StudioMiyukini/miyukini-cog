@@ -244,12 +244,20 @@ impl Reseau {
         match ip {
             IpAddr::V4(a) => {
                 let bits = u32::from(a);
-                let masque = if self.prefixe == 0 { 0 } else { u32::MAX << (32 - u32::from(self.prefixe)) };
+                let masque = if self.prefixe == 0 {
+                    0
+                } else {
+                    u32::MAX << (32 - u32::from(self.prefixe))
+                };
                 IpAddr::V4(Ipv4Addr::from(bits & masque))
             }
             IpAddr::V6(a) => {
                 let bits = u128::from(a);
-                let masque = if self.prefixe == 0 { 0 } else { u128::MAX << (128 - u32::from(self.prefixe)) };
+                let masque = if self.prefixe == 0 {
+                    0
+                } else {
+                    u128::MAX << (128 - u32::from(self.prefixe))
+                };
                 IpAddr::V6(Ipv6Addr::from(bits & masque))
             }
         }
@@ -258,7 +266,9 @@ impl Reseau {
     /// Vrai si `ip` appartient au réseau (même famille obligatoire).
     pub fn contient(&self, ip: IpAddr) -> bool {
         match (self.adresse, ip) {
-            (IpAddr::V4(_), IpAddr::V4(_)) | (IpAddr::V6(_), IpAddr::V6(_)) => self.masquer(ip) == self.adresse,
+            (IpAddr::V4(_), IpAddr::V4(_)) | (IpAddr::V6(_), IpAddr::V6(_)) => {
+                self.masquer(ip) == self.adresse
+            }
             _ => false,
         }
     }
@@ -349,7 +359,9 @@ mod tests {
         // Aucun couple zone COG ⇄ extérieur (INV-Z1), ni extérieur ⇄ extérieur (INV-Z3).
         for a in Zone::TOUTES {
             for b in Zone::TOUTES {
-                if (a == Zone::Cog && b.est_exterieure()) || (a.est_exterieure() && b.est_exterieure()) {
+                if (a == Zone::Cog && b.est_exterieure())
+                    || (a.est_exterieure() && b.est_exterieure())
+                {
                     assert!(Frontiere::TOUTES.iter().all(|f| !f.couple_admis(a, b)));
                 }
             }

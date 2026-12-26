@@ -143,7 +143,10 @@ fn launch_app(kind: DocKind) -> std::io::Result<()> {
     tracing::info!("Lancement de {}", kind.binary_name());
     let exe = std::env::current_exe()?;
     let dir = exe.parent().ok_or_else(|| {
-        std::io::Error::new(std::io::ErrorKind::NotFound, "répertoire du lanceur introuvable")
+        std::io::Error::new(
+            std::io::ErrorKind::NotFound,
+            "répertoire du lanceur introuvable",
+        )
     })?;
     let bin_path = kind
         .sibling_binary_path(dir)

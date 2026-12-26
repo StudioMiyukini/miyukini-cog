@@ -6,7 +6,10 @@
 
 #![allow(dead_code)]
 
-use borderguard::{sceller_arrete, verifier_arrete, Arrete, ArreteVerifie, Constitution, Flux, Frontiere, Protocole, Voie, Zone};
+use borderguard::{
+    sceller_arrete, verifier_arrete, Arrete, ArreteVerifie, Constitution, Flux, Frontiere,
+    Protocole, Voie, Zone,
+};
 use miyudouane::PlanReseau;
 use miyusceau::{AncresDeConfiance, CleSignature, NiveauConfiance};
 
@@ -28,7 +31,14 @@ pub fn plan() -> PlanReseau {
     .unwrap()
 }
 
-pub fn flux(voie: &str, source: Zone, destination: Zone, protocole: Protocole, port: u16, pairs: &[&str]) -> Flux {
+pub fn flux(
+    voie: &str,
+    source: Zone,
+    destination: Zone,
+    protocole: Protocole,
+    port: u16,
+    pairs: &[&str],
+) -> Flux {
     Flux {
         voie: voie.into(),
         source,
@@ -42,7 +52,10 @@ pub fn flux(voie: &str, source: Zone, destination: Zone, protocole: Protocole, p
 }
 
 pub fn voie(id: &str) -> Voie {
-    Voie { id: id.into(), service: id.into() }
+    Voie {
+        id: id.into(),
+        service: id.into(),
+    }
 }
 
 pub fn arrete(frontiere: Frontiere, numero: u64, voies: Vec<Voie>, flux: Vec<Flux>) -> Arrete {
@@ -65,7 +78,14 @@ pub fn arrete_portail(numero: u64) -> Arrete {
         numero,
         vec![voie("jayoffice"), voie("site")],
         vec![
-            flux("jayoffice", Zone::Cog, Zone::Franche, Protocole::Tcp, 7443, &[]),
+            flux(
+                "jayoffice",
+                Zone::Cog,
+                Zone::Franche,
+                Protocole::Tcp,
+                7443,
+                &[],
+            ),
             flux("site", Zone::Cog, Zone::Franche, Protocole::Tcp, 7080, &[]),
         ],
     )
@@ -77,8 +97,22 @@ pub fn arrete_externe(numero: u64) -> Arrete {
         numero,
         vec![voie("jayoffice"), voie("site")],
         vec![
-            flux("site", Zone::International, Zone::Franche, Protocole::Tcp, 443, &["203.0.113.0/24", "198.51.100.7/32"]),
-            flux("jayoffice", Zone::Federation, Zone::Franche, Protocole::Udp, 51820, &[]),
+            flux(
+                "site",
+                Zone::International,
+                Zone::Franche,
+                Protocole::Tcp,
+                443,
+                &["203.0.113.0/24", "198.51.100.7/32"],
+            ),
+            flux(
+                "jayoffice",
+                Zone::Federation,
+                Zone::Franche,
+                Protocole::Udp,
+                51820,
+                &[],
+            ),
         ],
     )
 }
@@ -88,7 +122,14 @@ pub fn arrete_local(numero: u64) -> Arrete {
         Frontiere::PortailLocal,
         numero,
         vec![voie("alicia")],
-        vec![flux("alicia", Zone::Cog, Zone::FrancheLocale, Protocole::Tcp, 1883, &[])],
+        vec![flux(
+            "alicia",
+            Zone::Cog,
+            Zone::FrancheLocale,
+            Protocole::Tcp,
+            1883,
+            &[],
+        )],
     )
 }
 
@@ -96,6 +137,8 @@ pub fn verifie(a: &Arrete) -> ArreteVerifie {
     let c = cle();
     let octets = sceller_arrete(a, &c, &Constitution::reference()).unwrap();
     let mut ancres = AncresDeConfiance::new();
-    ancres.ajouter(&c.cle_publique(), NiveauConfiance::Souverain).unwrap();
+    ancres
+        .ajouter(&c.cle_publique(), NiveauConfiance::Souverain)
+        .unwrap();
     verifier_arrete(&octets, &ancres, &Constitution::reference(), T0 + 1).unwrap()
 }

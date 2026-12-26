@@ -107,7 +107,10 @@ pub fn proxy_router(state: ProxyState) -> Router {
         // MAIA health endpoint — état complet pour TEAM et monitoring
         .route("/maia/health", get(crate::health::health_handler))
         // AI Act art. 50 : présentation publique de MAIA comme IA.
-        .route("/maia/presentation", get(crate::mention_ia::presentation_handler));
+        .route(
+            "/maia/presentation",
+            get(crate::mention_ia::presentation_handler),
+        );
 
     // Routes protégées (sécurité : origine IP + requête signée par un appelant épinglé)
     let protected_routes = Router::new()
@@ -402,8 +405,7 @@ async fn chat_with_agent(
     };
 
     // Vérifier la disponibilité LLM (native → upstream → fallback)
-    let availability = fallback::probe_availability(&state.inference)
-    .await;
+    let availability = fallback::probe_availability(&state.inference).await;
 
     if availability.is_degraded() {
         let fb = fallback::fallback_respond(&req.message);
@@ -497,19 +499,22 @@ async fn chat_with_agent(
                     .and_then(|c| c.as_str())
                     .unwrap_or("Pas de réponse");
 
-                Json(crate::mention_ia::marquer(serde_json::json!({
-                    "agent": agent.display_name,
-                    "agent_id": agent.id,
-                    "role": agent.role,
-                    "icon": agent.icon,
-                    "content": content,
-                    "model": resp.model,
-                    "backend": resp.backend,
-                    "availability": availability,
-                    "fallback": false,
-                    "tool_calls": [],
-                    "iterations": 1,
-                }), true))
+                Json(crate::mention_ia::marquer(
+                    serde_json::json!({
+                        "agent": agent.display_name,
+                        "agent_id": agent.id,
+                        "role": agent.role,
+                        "icon": agent.icon,
+                        "content": content,
+                        "model": resp.model,
+                        "backend": resp.backend,
+                        "availability": availability,
+                        "fallback": false,
+                        "tool_calls": [],
+                        "iterations": 1,
+                    }),
+                    true,
+                ))
                 .into_response()
             }
             Err(e) => {
@@ -866,8 +871,7 @@ async fn team_task(
 // ═══════════════════════════════════════════════════════════════════════
 
 async fn availability_handler(State(state): State<ProxyState>) -> impl IntoResponse {
-    let availability = fallback::probe_availability(&state.inference)
-    .await;
+    let availability = fallback::probe_availability(&state.inference).await;
     Json(serde_json::json!({
         "availability": availability,
         "label": availability.label(),
@@ -946,8 +950,7 @@ async fn inference_status(State(state): State<ProxyState>) -> impl IntoResponse 
     let active = state.inference.active_backend().await;
     let local_models = state.model_manager.scan_models();
 
-    let availability =
-        fallback::probe_availability(&state.inference).await;
+    let availability = fallback::probe_availability(&state.inference).await;
 
     Json(serde_json::json!({
         "availability": availability,

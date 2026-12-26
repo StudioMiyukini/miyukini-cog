@@ -110,9 +110,7 @@ pub fn validate_node_url(
 
 /// Hôte normalisé (minuscule, sans crochets IPv6).
 fn host_string(url: &Url) -> Option<String> {
-    url.host_str()
-        .filter(|h| !h.is_empty())
-        .map(normalize_host)
+    url.host_str().filter(|h| !h.is_empty()).map(normalize_host)
 }
 
 fn normalize_host(h: &str) -> String {
@@ -166,54 +164,123 @@ mod tests {
     #[test]
     fn test_airgap_ip_loopback_seulement() {
         // Décision 2026-10-24 : airgap autorise la machine locale, par IP uniquement.
-        assert!(is_allowed_destination("http://127.0.0.1:11434", IsolationPolicy::Airgap));
-        assert!(is_allowed_destination("http://[::1]:11434", IsolationPolicy::Airgap));
-        assert!(!is_allowed_destination("http://localhost:11434", IsolationPolicy::Airgap));
-        assert!(!is_allowed_destination("http://192.168.1.1:7800", IsolationPolicy::Airgap));
-        assert!(!is_allowed_destination("https://example.com", IsolationPolicy::Airgap));
-        assert!(!is_allowed_destination("http://127.0.0.1.evil.com", IsolationPolicy::Airgap));
+        assert!(is_allowed_destination(
+            "http://127.0.0.1:11434",
+            IsolationPolicy::Airgap
+        ));
+        assert!(is_allowed_destination(
+            "http://[::1]:11434",
+            IsolationPolicy::Airgap
+        ));
+        assert!(!is_allowed_destination(
+            "http://localhost:11434",
+            IsolationPolicy::Airgap
+        ));
+        assert!(!is_allowed_destination(
+            "http://192.168.1.1:7800",
+            IsolationPolicy::Airgap
+        ));
+        assert!(!is_allowed_destination(
+            "https://example.com",
+            IsolationPolicy::Airgap
+        ));
+        assert!(!is_allowed_destination(
+            "http://127.0.0.1.evil.com",
+            IsolationPolicy::Airgap
+        ));
     }
 
     #[test]
     fn test_internal_only_allows_private() {
-        assert!(is_allowed_destination("http://192.168.1.42:11434", IsolationPolicy::InternalOnly));
-        assert!(is_allowed_destination("http://localhost:7800", IsolationPolicy::InternalOnly));
-        assert!(is_allowed_destination("http://10.0.0.1:11434", IsolationPolicy::InternalOnly));
-        assert!(is_allowed_destination("http://[::1]:11434", IsolationPolicy::InternalOnly));
+        assert!(is_allowed_destination(
+            "http://192.168.1.42:11434",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(is_allowed_destination(
+            "http://localhost:7800",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(is_allowed_destination(
+            "http://10.0.0.1:11434",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(is_allowed_destination(
+            "http://[::1]:11434",
+            IsolationPolicy::InternalOnly
+        ));
     }
 
     #[test]
     fn test_internal_only_blocks_public() {
-        assert!(!is_allowed_destination("https://api.example.com", IsolationPolicy::InternalOnly));
-        assert!(!is_allowed_destination("https://openai.com/v1/chat", IsolationPolicy::InternalOnly));
+        assert!(!is_allowed_destination(
+            "https://api.example.com",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(!is_allowed_destination(
+            "https://openai.com/v1/chat",
+            IsolationPolicy::InternalOnly
+        ));
     }
 
     #[test]
     fn test_internal_only_blocks_substring_tricks() {
         // Anciennes failles : recherche de sous-chaîne « localhost » / « 127.0.0.1 »
-        assert!(!is_allowed_destination("http://localhost.evil.com/", IsolationPolicy::InternalOnly));
-        assert!(!is_allowed_destination("http://evil.com/?h=127.0.0.1", IsolationPolicy::InternalOnly));
-        assert!(!is_allowed_destination("http://127.0.0.1.evil.com/", IsolationPolicy::InternalOnly));
-        assert!(!is_allowed_destination("http://10.evil.com/", IsolationPolicy::InternalOnly));
-        assert!(!is_allowed_destination("pas une url", IsolationPolicy::InternalOnly));
+        assert!(!is_allowed_destination(
+            "http://localhost.evil.com/",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(!is_allowed_destination(
+            "http://evil.com/?h=127.0.0.1",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(!is_allowed_destination(
+            "http://127.0.0.1.evil.com/",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(!is_allowed_destination(
+            "http://10.evil.com/",
+            IsolationPolicy::InternalOnly
+        ));
+        assert!(!is_allowed_destination(
+            "pas une url",
+            IsolationPolicy::InternalOnly
+        ));
     }
 
     #[test]
     fn test_internal_only_172_boundaries() {
         // 172.16 → ok (début de la plage)
-        assert!(is_allowed_destination("http://172.16.0.1:8080", IsolationPolicy::InternalOnly));
+        assert!(is_allowed_destination(
+            "http://172.16.0.1:8080",
+            IsolationPolicy::InternalOnly
+        ));
         // 172.31 → ok (fin de la plage)
-        assert!(is_allowed_destination("http://172.31.255.1:8080", IsolationPolicy::InternalOnly));
+        assert!(is_allowed_destination(
+            "http://172.31.255.1:8080",
+            IsolationPolicy::InternalOnly
+        ));
         // 172.15 → hors plage (< 16)
-        assert!(!is_allowed_destination("http://172.15.0.1:8080", IsolationPolicy::InternalOnly));
+        assert!(!is_allowed_destination(
+            "http://172.15.0.1:8080",
+            IsolationPolicy::InternalOnly
+        ));
         // 172.32 → hors plage (> 31)
-        assert!(!is_allowed_destination("http://172.32.0.1:8080", IsolationPolicy::InternalOnly));
+        assert!(!is_allowed_destination(
+            "http://172.32.0.1:8080",
+            IsolationPolicy::InternalOnly
+        ));
     }
 
     #[test]
     fn test_unrestricted_allows_all() {
-        assert!(is_allowed_destination("https://example.com", IsolationPolicy::Unrestricted));
-        assert!(is_allowed_destination("http://192.168.1.1", IsolationPolicy::Unrestricted));
+        assert!(is_allowed_destination(
+            "https://example.com",
+            IsolationPolicy::Unrestricted
+        ));
+        assert!(is_allowed_destination(
+            "http://192.168.1.1",
+            IsolationPolicy::Unrestricted
+        ));
     }
 
     #[test]
@@ -232,7 +299,10 @@ mod tests {
             Err(NodeUrlError::HostNotAllowed)
         );
         let allow = vec!["192.168.1.42".to_string()];
-        assert_eq!(validate_node_url("http://192.168.1.42:11434", p, &allow), Ok(()));
+        assert_eq!(
+            validate_node_url("http://192.168.1.42:11434", p, &allow),
+            Ok(())
+        );
     }
 
     #[test]
@@ -240,7 +310,10 @@ mod tests {
         let p = IsolationPolicy::InternalOnly;
         let allow = vec!["169.254.169.254".to_string(), "example.com".to_string()];
         assert_eq!(validate_node_url("", p, &[]), Err(NodeUrlError::TooLong));
-        assert_eq!(validate_node_url("::::", p, &[]), Err(NodeUrlError::Invalid));
+        assert_eq!(
+            validate_node_url("::::", p, &[]),
+            Err(NodeUrlError::Invalid)
+        );
         assert_eq!(
             validate_node_url("file:///etc/passwd", p, &[]),
             Err(NodeUrlError::SchemeNotAllowed)

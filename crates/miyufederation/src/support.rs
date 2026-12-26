@@ -76,7 +76,10 @@ impl SupportMemoire {
 
     fn avec<T>(&self, f: impl FnOnce(&mut Memoire) -> T) -> T {
         // Un test qui panique en tenant le verrou ne doit pas masquer l'état.
-        let mut garde = self.interne.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut garde = self
+            .interne
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         f(&mut garde)
     }
 
@@ -163,7 +166,11 @@ pub fn de_hex(s: &str, max: usize) -> Option<Vec<u8>> {
         b'a'..=b'f' => Some(c - b'a' + 10),
         _ => None,
     };
-    b.as_chunks::<2>().0.iter().map(|[h, l]| Some((chiffre(*h)? << 4) | chiffre(*l)?)).collect()
+    b.as_chunks::<2>()
+        .0
+        .iter()
+        .map(|[h, l]| Some((chiffre(*h)? << 4) | chiffre(*l)?))
+        .collect()
 }
 
 /// Découpe un état en morceaux hexadécimaux et calcule son pointeur
@@ -190,7 +197,10 @@ pub fn decouper(octets: &[u8], generation: u64) -> Result<(Pointeur, Vec<String>
 /// `0..n` exactement (sans doublon), morceaux pleins sauf le dernier (non
 /// vide), taille totale, SHA-256. Bornes vérifiées **avant** allocation.
 /// Le contenu reste à revérifier (`MFED` : HMAC, titres signés).
-pub fn assembler_morceaux(pointeur: &Pointeur, morceaux: &[(u64, &str)]) -> Result<Vec<u8>, ErreurEtat> {
+pub fn assembler_morceaux(
+    pointeur: &Pointeur,
+    morceaux: &[(u64, &str)],
+) -> Result<Vec<u8>, ErreurEtat> {
     let n = pointeur.morceaux as usize;
     if n == 0 || n > MAX_MORCEAUX || pointeur.taille == 0 || pointeur.taille > TAILLE_MAX_FICHIER {
         return Err(ErreurEtat::Illisible("pointeur hors bornes"));
@@ -242,11 +252,22 @@ mod tests {
 
     #[test]
     fn decouper_puis_assembler() {
-        for taille in [1, 41, TAILLE_MORCEAU - 1, TAILLE_MORCEAU, TAILLE_MORCEAU + 1, 3 * TAILLE_MORCEAU + 7] {
+        for taille in [
+            1,
+            41,
+            TAILLE_MORCEAU - 1,
+            TAILLE_MORCEAU,
+            TAILLE_MORCEAU + 1,
+            3 * TAILLE_MORCEAU + 7,
+        ] {
             let o: Vec<u8> = (0..taille).map(|i| (i * 7 % 251) as u8).collect();
             let (p, m) = decouper(&o, 3).unwrap();
             assert_eq!(p.morceaux as usize, taille.div_ceil(TAILLE_MORCEAU));
-            let mut lus: Vec<(u64, &str)> = m.iter().enumerate().map(|(i, s)| (i as u64, s.as_str())).collect();
+            let mut lus: Vec<(u64, &str)> = m
+                .iter()
+                .enumerate()
+                .map(|(i, s)| (i as u64, s.as_str()))
+                .collect();
             lus.reverse();
             assert_eq!(assembler_morceaux(&p, &lus).unwrap(), o);
         }
@@ -256,7 +277,12 @@ mod tests {
     fn assemblage_incoherent_refuse() {
         let o: Vec<u8> = vec![7; 2 * TAILLE_MORCEAU + 3];
         let (p, m) = decouper(&o, 1).unwrap();
-        let lus = |m: &[String]| m.iter().enumerate().map(|(i, s)| (i as u64, s.clone())).collect::<Vec<_>>();
+        let lus = |m: &[String]| {
+            m.iter()
+                .enumerate()
+                .map(|(i, s)| (i as u64, s.clone()))
+                .collect::<Vec<_>>()
+        };
         let essai = |p: &Pointeur, l: &[(u64, String)]| {
             let l: Vec<(u64, &str)> = l.iter().map(|(r, s)| (*r, s.as_str())).collect();
             assembler_morceaux(p, &l)
@@ -274,11 +300,28 @@ mod tests {
         // Un octet altéré : empreinte fausse.
         let mut l = lus(&m);
         l[1].1.replace_range(0..2, "08");
-        assert!(matches!(essai(&p, &l), Err(ErreurEtat::Illisible("empreinte de l'état"))));
+        assert!(matches!(
+            essai(&p, &l),
+            Err(ErreurEtat::Illisible("empreinte de l'état"))
+        ));
         // Pointeur menteur (taille, nombre).
-        assert!(essai(&Pointeur { taille: p.taille + 1, ..p }, &lus(&m)).is_err());
+        assert!(essai(
+            &Pointeur {
+                taille: p.taille + 1,
+                ..p
+            },
+            &lus(&m)
+        )
+        .is_err());
         assert!(essai(&Pointeur { morceaux: 4, ..p }, &lus(&m)).is_err());
-        assert!(essai(&Pointeur { taille: TAILLE_MAX_FICHIER + 1, ..p }, &lus(&m)).is_err());
+        assert!(essai(
+            &Pointeur {
+                taille: TAILLE_MAX_FICHIER + 1,
+                ..p
+            },
+            &lus(&m)
+        )
+        .is_err());
         // Morceau intermédiaire court.
         let mut l = lus(&m);
         l[0].1.truncate(10);

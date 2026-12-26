@@ -47,11 +47,18 @@ pub struct EntreesDouane {
 pub fn entrees_douane(m: &ManifesteVerifie) -> Result<EntreesDouane, ErreurManifeste> {
     let id = m.service().as_str();
     if !identifiant_valide(id) {
-        return Err(ErreurManifeste::NonSpecifie("identifiant de service hors alphabet des arrêtés ([a-z0-9-], ≤ 32)"));
+        return Err(ErreurManifeste::NonSpecifie(
+            "identifiant de service hors alphabet des arrêtés ([a-z0-9-], ≤ 32)",
+        ));
     }
     let c = m.contrat();
-    let facade = c.facade.ok_or(ErreurManifeste::Classe("H0 : aucune façade, aucune entrée"))?;
-    let voie = Voie { id: id.to_string(), service: id.to_string() };
+    let facade = c
+        .facade
+        .ok_or(ErreurManifeste::Classe("H0 : aucune façade, aucune entrée"))?;
+    let voie = Voie {
+        id: id.to_string(),
+        service: id.to_string(),
+    };
     let flux = c
         .entrees
         .iter()
@@ -87,7 +94,10 @@ pub fn entrees_douane(m: &ManifesteVerifie) -> Result<EntreesDouane, ErreurManif
 
 /// Ajoute la sandbox Franche de la façade au plan réseau (texte généré par
 /// `miyudouane::zones`, jamais appliqué ici).
-pub fn ajouter_sandbox_facade(plan: &mut PlanReseau, entrees: &EntreesDouane) -> Result<(), ErreurPlan> {
+pub fn ajouter_sandbox_facade(
+    plan: &mut PlanReseau,
+    entrees: &EntreesDouane,
+) -> Result<(), ErreurPlan> {
     plan.ajouter_sandbox(Zone::Franche, &entrees.voie.service, entrees.ressources)?;
     plan.valider()
 }

@@ -45,9 +45,9 @@ use super::tunnel::{TunnelManager, TunnelMessage};
 use super::verification::Verifier;
 use crate::config::OriginConfig;
 use crate::protocol::{
-    Frame, MessageType, RegisterErrPayload, RegisterErrorCode, RegisterOkPayload,
-    RegisterPayload, ServiceBlockPayload, VerifyPhase, VerifyResult, VerifyResultPayload,
-    ED25519_SIGNATURE_SIZE, SESSION_ID_SIZE,
+    Frame, MessageType, RegisterErrPayload, RegisterErrorCode, RegisterOkPayload, RegisterPayload,
+    ServiceBlockPayload, VerifyPhase, VerifyResult, VerifyResultPayload, ED25519_SIGNATURE_SIZE,
+    SESSION_ID_SIZE,
 };
 
 /// Nombre maximal de requêtes injectées en attente (toutes sessions, C-13).
@@ -136,8 +136,7 @@ impl HttpInjector {
         if pending.par_id.len() >= MAX_INJECTIONS_EN_ATTENTE {
             return Err(RefusInjection::PlafondGlobal);
         }
-        if pending.par_session.get(&session_id).copied().unwrap_or(0)
-            >= MAX_INJECTIONS_PAR_SESSION
+        if pending.par_session.get(&session_id).copied().unwrap_or(0) >= MAX_INJECTIONS_PAR_SESSION
         {
             return Err(RefusInjection::PlafondSession);
         }
@@ -777,7 +776,10 @@ impl RelayServer {
             metrics.record_registration(false);
             rate_limiter.record_failed_registration(client_ip).await;
             session.write().await.close();
-            return Self::refus(RegisterErrorCode::AuthFailed, b"Signed identity proof required");
+            return Self::refus(
+                RegisterErrorCode::AuthFailed,
+                b"Signed identity proof required",
+            );
         };
         if let Err(e) = verifier_register(
             &cle,
@@ -845,7 +847,10 @@ impl RelayServer {
         // L'identité est prouvée : la nouvelle session remplace une éventuelle session
         // précédente du même COG (plus de blocage « CogIdConflict » par un usurpateur).
         if ctx.sessions.is_cog_registered(&cog_id).await {
-            info!("COG {} re-registered: new authenticated session replaces the old one", cog_id);
+            info!(
+                "COG {} re-registered: new authenticated session replaces the old one",
+                cog_id
+            );
         }
         ctx.sessions.register_cog(cog_id.clone(), session_id).await;
 
@@ -858,14 +863,23 @@ impl RelayServer {
         metrics.record_phase_a(phase_a == VerifyResult::Ok);
         if phase_a != VerifyResult::Ok {
             session.write().await.close();
-            return Self::refus(RegisterErrorCode::AuthFailed, b"Signed identity proof required");
+            return Self::refus(
+                RegisterErrorCode::AuthFailed,
+                b"Signed identity proof required",
+            );
         }
         session.write().await.complete_phase_a();
 
         if ctx.config.relay.strict_verification {
             // Mode strict : Phase C (santé déclarée de l'environnement) avant le permis.
-            let environment_health = session.read().await.environment_health.clone().unwrap_or_else(Bytes::new);
-            let phase_c_ok = ctx.verifier.verify_phase_c(&environment_health).await == VerifyResult::Ok;
+            let environment_health = session
+                .read()
+                .await
+                .environment_health
+                .clone()
+                .unwrap_or_else(Bytes::new);
+            let phase_c_ok =
+                ctx.verifier.verify_phase_c(&environment_health).await == VerifyResult::Ok;
             metrics.record_phase_c(phase_c_ok);
             if !phase_c_ok {
                 let mut s = session.write().await;
@@ -1172,7 +1186,13 @@ mod tests {
                 .expect("réponse");
             assert_eq!(code_refus(&r), Some(RegisterErrorCode::AuthFailed));
             assert_eq!(session.read().await.state, SessionState::Closed);
-            assert!(!serveur.ctx.sessions.is_cog_registered(&identite.cog_id()).await);
+            assert!(
+                !serveur
+                    .ctx
+                    .sessions
+                    .is_cog_registered(&identite.cog_id())
+                    .await
+            );
         }
     }
 
@@ -1216,15 +1236,27 @@ mod tests {
         // REGISTER portant le cog_id de la victime, signé par la clé de l'attaquant.
         let mut corps = BytesMut::from(&register_client(&victime.cog_id()).to_origin_bytes()[..]);
         corps.extend_from_slice(&attaquant.cle_publique());
-        let message = message_register(&defi, &victime.cog_id(), &serveur.ctx.identite_relay, &corps);
+        let message = message_register(
+            &defi,
+            &victime.cog_id(),
+            &serveur.ctx.identite_relay,
+            &corps,
+        );
         let _ = Sha256::digest(&message);
         let signature = attaquant.signer_register(&defi, &serveur.ctx.identite_relay, &corps);
         corps.extend_from_slice(&signature);
-        let r = RelayServer::handle_register(&corps.freeze(), &session, &serveur.ctx, adresse().ip())
-            .await
-            .expect("réponse");
+        let r =
+            RelayServer::handle_register(&corps.freeze(), &session, &serveur.ctx, adresse().ip())
+                .await
+                .expect("réponse");
         assert_eq!(code_refus(&r), Some(RegisterErrorCode::AuthFailed));
-        assert!(!serveur.ctx.sessions.is_cog_registered(&victime.cog_id()).await);
+        assert!(
+            !serveur
+                .ctx
+                .sessions
+                .is_cog_registered(&victime.cog_id())
+                .await
+        );
     }
 
     #[tokio::test]
@@ -1276,21 +1308,42 @@ mod tests {
         ck.extend_from_slice(&id_anonyme);
         ck.extend_from_slice(&(9u16).to_be_bytes());
         ck.extend_from_slice(b"cle-cores");
-        let r = RelayServer::handle_core_key(&ck.freeze(), &session_anonyme, &serveur.ctx, adresse().ip())
-            .await
-            .expect("réponse");
+        let r = RelayServer::handle_core_key(
+            &ck.freeze(),
+            &session_anonyme,
+            &serveur.ctx,
+            adresse().ip(),
+        )
+        .await
+        .expect("réponse");
         assert_eq!(code_refus(&r), Some(RegisterErrorCode::AuthFailed));
         assert!(session_anonyme.read().await.permis.is_none());
 
         // #17 : REGISTER signé → REGISTER_OK directement (Phase A = identité prouvée,
         // Phase C passée), sans aucune clé de Cores. Permis lié au cog_id prouvé.
         let (session, r) = enregistrer(&serveur, &identite).await;
-        assert_eq!(r.expect("réponse").header.message_type, MessageType::RegisterOk);
-        let permis_id = session.read().await.permis.clone().expect("permis").permis_id;
+        assert_eq!(
+            r.expect("réponse").header.message_type,
+            MessageType::RegisterOk
+        );
+        let permis_id = session
+            .read()
+            .await
+            .permis
+            .clone()
+            .expect("permis")
+            .permis_id;
         assert!(permis.is_valid_for(&permis_id, &identite.cog_id()).await);
-        assert!(!permis.is_valid_for(&permis_id, &IdentiteCog::generer().cog_id()).await);
+        assert!(
+            !permis
+                .is_valid_for(&permis_id, &IdentiteCog::generer().cog_id())
+                .await
+        );
         // Épinglé seulement à la délivrance du permis.
-        assert_eq!(identites.cle_epinglee(&identite.cog_id()).await, Some(identite.cle_publique()));
+        assert_eq!(
+            identites.cle_epinglee(&identite.cog_id()).await,
+            Some(identite.cle_publique())
+        );
 
         // Une ancienne clé de Cores envoyée après coup ne change rien (refus, permis conservé).
         let id = session.read().await.id;
@@ -1344,9 +1397,15 @@ mod tests {
         // Une autre clé est épinglée pour ce cog_id : REGISTER refusé, aucun permis.
         let (serveur, _, identites) = serveur(true);
         let identite = IdentiteCog::generer();
-        identites.epingler(&identite.cog_id(), &[0x22; 32]).await.expect("épinglage");
+        identites
+            .epingler(&identite.cog_id(), &[0x22; 32])
+            .await
+            .expect("épinglage");
         let (session, r) = enregistrer(&serveur, &identite).await;
-        assert_eq!(code_refus(&r.expect("réponse")), Some(RegisterErrorCode::AuthFailed));
+        assert_eq!(
+            code_refus(&r.expect("réponse")),
+            Some(RegisterErrorCode::AuthFailed)
+        );
         assert_eq!(session.read().await.state, SessionState::Closed);
         assert!(session.read().await.permis.is_none());
     }
@@ -1374,7 +1433,10 @@ mod tests {
 
         // Fermeture de la session : toutes ses attentes sont purgées, les demandeurs
         // voient le canal fermé immédiatement.
-        assert_eq!(inj.purger_session(&session).await, MAX_INJECTIONS_PAR_SESSION);
+        assert_eq!(
+            inj.purger_session(&session).await,
+            MAX_INJECTIONS_PAR_SESSION
+        );
         for (_, rx) in receveurs {
             assert!(rx.await.is_err());
         }
@@ -1389,8 +1451,17 @@ mod tests {
         let (serveur, permis, _) = serveur(false);
         let identite = IdentiteCog::generer();
         let (session, r) = enregistrer(&serveur, &identite).await;
-        assert_eq!(r.expect("réponse").header.message_type, MessageType::RegisterOk);
-        let permis_id = session.read().await.permis.clone().expect("permis").permis_id;
+        assert_eq!(
+            r.expect("réponse").header.message_type,
+            MessageType::RegisterOk
+        );
+        let permis_id = session
+            .read()
+            .await
+            .permis
+            .clone()
+            .expect("permis")
+            .permis_id;
         assert!(permis.is_valid_for(&permis_id, &identite.cog_id()).await);
     }
 
@@ -1439,7 +1510,8 @@ mod tests {
         );
         // Trame non encadrée : trafic de tunnel ordinaire.
         assert_eq!(
-            inj.complete(session, &Bytes::from_static(b"HTTP/1.1 200 OK")).await,
+            inj.complete(session, &Bytes::from_static(b"HTTP/1.1 200 OK"))
+                .await,
             RemiseInjection::NonInjection
         );
         // Réponse tronquée : jetée.
@@ -1456,10 +1528,17 @@ mod tests {
         let serveur = Arc::new(serveur);
         let identite = IdentiteCog::generer();
         let (session, r) = enregistrer(&serveur, &identite).await;
-        assert_eq!(r.expect("réponse").header.message_type, MessageType::RegisterOk);
+        assert_eq!(
+            r.expect("réponse").header.message_type,
+            MessageType::RegisterOk
+        );
         let session_id = session.read().await.id;
         let (tx, mut rx) = mpsc::channel::<TunnelMessage>(16);
-        serveur.ctx.tunnel_manager.register_outbound(session_id, tx).await;
+        serveur
+            .ctx
+            .tunnel_manager
+            .register_outbound(session_id, tx)
+            .await;
 
         // COG simulé : reçoit N requêtes puis répond dans l'ordre inverse, en renvoyant le chemin.
         let ctx = Arc::clone(&serveur.ctx);
@@ -1468,7 +1547,10 @@ mod tests {
             let mut recues = Vec::new();
             while recues.len() < N {
                 let msg = rx.recv().await.expect("requête");
-                let reste = msg.data.strip_prefix(MAGIC_REQUETE_INJECTEE.as_slice()).expect("cadre");
+                let reste = msg
+                    .data
+                    .strip_prefix(MAGIC_REQUETE_INJECTEE.as_slice())
+                    .expect("cadre");
                 let (id, requete) = reste.split_at(TAILLE_ID_REQUETE);
                 recues.push((id.to_vec(), requete.to_vec()));
             }

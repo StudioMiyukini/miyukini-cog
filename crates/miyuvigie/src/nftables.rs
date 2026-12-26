@@ -355,7 +355,8 @@ impl LecteurNftables {
         {
             return Err(M("nom d'hôte invalide"));
         }
-        let groupe = analyser_emetteur(jetons[2]).ok_or(M("émetteur différent de « nflog-<G>: »"))?;
+        let groupe =
+            analyser_emetteur(jetons[2]).ok_or(M("émetteur différent de « nflog-<G>: »"))?;
         let prefixe = analyser_prefixe(jetons[3])?;
 
         let champs = analyser_champs(&jetons[4..])?;
@@ -372,7 +373,9 @@ impl LecteurNftables {
         // `17`) suivi du marqueur `FRAG` ou `TRONQUE`, sans ports.
         let sans_ports = jetons[4..].iter().any(|j| matches!(*j, "FRAG" | "TRONQUE"));
         let protocole = match champs["PROTO"] {
-            "6" | "17" if !sans_ports => return Err(M("PROTO numérique TCP/UDP sans FRAG/TRONQUE")),
+            "6" | "17" if !sans_ports => {
+                return Err(M("PROTO numérique TCP/UDP sans FRAG/TRONQUE"))
+            }
             "TCP" | "6" => Protocole::Tcp,
             "UDP" | "17" => Protocole::Udp,
             "ICMP" | "ICMPv6" => Protocole::Icmp,
@@ -400,8 +403,12 @@ impl LecteurNftables {
             None
         };
 
-        let id = EvenementId::new(format!("nft-{}-{:016x}", jetons[0], fnv1a(ligne.as_bytes())))
-            .ok_or(M("identifiant d'événement"))?;
+        let id = EvenementId::new(format!(
+            "nft-{}-{:016x}",
+            jetons[0],
+            fnv1a(ligne.as_bytes())
+        ))
+        .ok_or(M("identifiant d'événement"))?;
         Ok(EvenementFlux {
             id,
             horodatage_ms,
@@ -429,7 +436,11 @@ impl LecteurNftables {
         use Rejet::Incoherente as I;
 
         // Recoupements avec les règles générées par la Douane.
-        let PrefixeDouane { lieu, chaine, motif } = prefixe;
+        let PrefixeDouane {
+            lieu,
+            chaine,
+            motif,
+        } = prefixe;
         if groupe != lieu.groupe_nflog() {
             return Err(I("groupe NFLOG ≠ groupe du lieu"));
         }
@@ -511,7 +522,11 @@ fn analyser_champs<'a>(jetons: &[&'a str]) -> Result<HashMap<&'a str, &'a str>, 
             Some((c, v)) => (c, Some(v)),
             None => (*j, None),
         };
-        if cle.is_empty() || !cle.bytes().all(|b| b.is_ascii_uppercase() || b.is_ascii_digit()) {
+        if cle.is_empty()
+            || !cle
+                .bytes()
+                .all(|b| b.is_ascii_uppercase() || b.is_ascii_digit())
+        {
             return Err(M("clé invalide"));
         }
         if !vus.insert(cle) {
@@ -611,7 +626,9 @@ mod tests {
             );
         }
         // Hors zone-cog/sortie : l'adresse décide toujours (pas de forçage).
-        let ResultatLigne::Evenement(e) = lecteur().analyser(LIGNE) else { panic!() };
+        let ResultatLigne::Evenement(e) = lecteur().analyser(LIGNE) else {
+            panic!()
+        };
         assert_eq!(e.zone_src, Zone::Cog);
     }
 
@@ -635,7 +652,10 @@ mod tests {
     #[test]
     fn sans_ports_frag_tronque() {
         let base = "1729760000.123456 hote nflog-110: MDOU|zone-cog|transit|SORTIE-COG| IN=sv0 OUT=z-pi SRC=10.77.0.10 DST=93.184.216.34 LEN=1480 TTL=64";
-        for (suffixe, proto) in [(" PROTO=6 FRAG", Protocole::Tcp), (" PROTO=17 TRONQUE", Protocole::Udp)] {
+        for (suffixe, proto) in [
+            (" PROTO=6 FRAG", Protocole::Tcp),
+            (" PROTO=17 TRONQUE", Protocole::Udp),
+        ] {
             let l = format!("{base}{suffixe}");
             let ResultatLigne::Evenement(e) = lecteur().analyser(&l) else {
                 panic!("refusée : {l} → {:?}", lecteur().analyser(&l));
@@ -643,9 +663,18 @@ mod tests {
             assert_eq!((e.protocole, e.port_dst), (Some(proto), None));
             assert_eq!(e.zone_src, Zone::Cog);
         }
-        for mauvais in [" PROTO=6", " PROTO=17", " PROTO=TCP FRAG", " PROTO=6 SPT=1 DPT=2 FRAG", " PROTO=1 TRONQUE"] {
+        for mauvais in [
+            " PROTO=6",
+            " PROTO=17",
+            " PROTO=TCP FRAG",
+            " PROTO=6 SPT=1 DPT=2 FRAG",
+            " PROTO=1 TRONQUE",
+        ] {
             let l = format!("{base}{mauvais}");
-            assert!(matches!(lecteur().analyser(&l), ResultatLigne::MalFormee(_)), "acceptée à tort : {l}");
+            assert!(
+                matches!(lecteur().analyser(&l), ResultatLigne::MalFormee(_)),
+                "acceptée à tort : {l}"
+            );
         }
     }
 

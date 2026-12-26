@@ -13,7 +13,6 @@
 //! P-Konta livre un `FakeJayKontaBackend` programmable pour les tests.
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaykonta-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -171,14 +170,13 @@ impl JayKontaClient {
 
     fn parse_amount(params: &Value) -> Result<f64, JayKontaError> {
         match params.get("amount") {
-            Some(Value::Number(n)) => n
-                .as_f64()
-                .filter(|v| v.is_finite() && *v > 0.0)
-                .ok_or_else(|| {
-                    JayKontaError::InvalidParam(format!(
-                        "amount doit être > 0, reçu {n}"
-                    ))
-                }),
+            Some(Value::Number(n)) => {
+                n.as_f64()
+                    .filter(|v| v.is_finite() && *v > 0.0)
+                    .ok_or_else(|| {
+                        JayKontaError::InvalidParam(format!("amount doit être > 0, reçu {n}"))
+                    })
+            }
             Some(other) => Err(JayKontaError::InvalidParam(format!(
                 "amount doit être un nombre, reçu {other}"
             ))),
@@ -208,9 +206,7 @@ impl JayKontaClient {
                 .filter(|v| *v > 0)
                 .and_then(|v| usize::try_from(v).ok())
                 .ok_or_else(|| {
-                    JayKontaError::InvalidParam(format!(
-                        "limit doit être un entier > 0, reçu {n}"
-                    ))
+                    JayKontaError::InvalidParam(format!("limit doit être un entier > 0, reçu {n}"))
                 }),
             Some(other) => Err(JayKontaError::InvalidParam(format!(
                 "limit doit être un entier, reçu {other}"
@@ -218,10 +214,7 @@ impl JayKontaClient {
         }
     }
 
-    async fn resolve_purse(
-        &self,
-        params: &Value,
-    ) -> Result<String, JayKontaError> {
+    async fn resolve_purse(&self, params: &Value) -> Result<String, JayKontaError> {
         match Self::parse_string_opt(params, "purse_id")? {
             Some(s) => Ok(s.to_string()),
             None => self.backend.default_purse_id().await,
@@ -340,9 +333,7 @@ impl ServiceClient for JayKontaClient {
             "add_movement" => self.handle_add_movement(params).await,
             "list_recent_movements" => self.handle_list_recent(params).await,
             "get_balance" => self.handle_balance(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent JayKonta non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent JayKonta non supporté : '{other}'")),
         }
     }
 }
@@ -385,12 +376,19 @@ impl FakeJayKontaBackend {
 
     /// Force toutes les méthodes à renvoyer une erreur backend.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Snapshot des mouvements actuellement en mémoire (utile en test).
     pub fn snapshot_movements(&self) -> Vec<MovementSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).movements.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .movements
+            .clone()
     }
 }
 

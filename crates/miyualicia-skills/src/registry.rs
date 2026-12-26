@@ -94,7 +94,8 @@ impl SkillRegistry {
     /// Retire toutes les skills d'un service donné — retourne le nombre retiré.
     pub fn remove_service(&mut self, service_id: &str) -> usize {
         let before = self.skills.len();
-        self.skills.retain(|_, s| s.capability.service_id != service_id);
+        self.skills
+            .retain(|_, s| s.capability.service_id != service_id);
         before - self.skills.len()
     }
 
@@ -159,10 +160,7 @@ impl SkillRegistry {
                     if example_words.is_empty() {
                         continue;
                     }
-                    let common = words
-                        .iter()
-                        .filter(|w| example_words.contains(w))
-                        .count();
+                    let common = words.iter().filter(|w| example_words.contains(w)).count();
                     let denom = words.len().max(example_words.len());
                     // Nombre de mots d'une phrase : très inférieur à 2^23, conversion exacte.
                     #[allow(clippy::cast_precision_loss)]
@@ -184,7 +182,11 @@ impl SkillRegistry {
             })
             .collect();
 
-        matches.sort_by(|a, b| b.score.partial_cmp(&a.score).unwrap_or(std::cmp::Ordering::Equal));
+        matches.sort_by(|a, b| {
+            b.score
+                .partial_cmp(&a.score)
+                .unwrap_or(std::cmp::Ordering::Equal)
+        });
         matches.truncate(top_k);
         matches
     }
@@ -215,7 +217,10 @@ mod tests {
 
     fn skill(service: &str, intent: &str, phrases: &[&str]) -> Skill {
         let mut params = BTreeMap::new();
-        params.insert("title".to_string(), ParamSchema::required_of(ParamType::String));
+        params.insert(
+            "title".to_string(),
+            ParamSchema::required_of(ParamType::String),
+        );
         Skill {
             capability: ServiceCapability {
                 service_id: service.to_string(),
@@ -245,7 +250,8 @@ mod tests {
     #[test]
     fn duplicate_register_fails() {
         let mut reg = SkillRegistry::new();
-        reg.register(skill("jaykoa", "schedule_event", &["x"])).unwrap();
+        reg.register(skill("jaykoa", "schedule_event", &["x"]))
+            .unwrap();
         let err = reg
             .register(skill("jaykoa", "schedule_event", &["y"]))
             .unwrap_err();
@@ -255,11 +261,16 @@ mod tests {
     #[test]
     fn upsert_replaces_silently() {
         let mut reg = SkillRegistry::new();
-        reg.register(skill("jaykoa", "schedule_event", &["a"])).unwrap();
-        reg.upsert(skill("jaykoa", "schedule_event", &["b"])).unwrap();
+        reg.register(skill("jaykoa", "schedule_event", &["a"]))
+            .unwrap();
+        reg.upsert(skill("jaykoa", "schedule_event", &["b"]))
+            .unwrap();
         assert_eq!(reg.len(), 1);
         assert_eq!(
-            reg.get("jaykoa.schedule_event").unwrap().capability.phrases_examples[0],
+            reg.get("jaykoa.schedule_event")
+                .unwrap()
+                .capability
+                .phrases_examples[0],
             "b"
         );
     }

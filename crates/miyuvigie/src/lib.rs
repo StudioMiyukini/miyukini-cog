@@ -32,7 +32,6 @@
 //! Aucune horloge n'est lue : le temps est fourni par la source ou l'appelant.
 
 #![forbid(unsafe_code)]
-
 // C-10 : aucun unwrap / expect / panic! / todo! / unimplemented! / unreachable! hors tests.
 #![cfg_attr(
     not(test),
@@ -59,7 +58,9 @@ pub use dedup::{Admission, Dedoublonneur};
 pub use evenement::{
     ErreurSource, EvenementFlux, Protocole, ReleveJournal, SourceEvenements, SourceJournal, Verdict,
 };
-pub use nftables::{Chaine, LecteurNftables, Lieu, MotifJournal, PrefixeDouane, ResultatLigne, MARQUEUR_PREFIXE};
+pub use nftables::{
+    Chaine, LecteurNftables, Lieu, MotifJournal, PrefixeDouane, ResultatLigne, MARQUEUR_PREFIXE,
+};
 pub use regles::{
     Condition, Declenchement, ErreurRegles, JeuRegles, Regle, VerificateurJeuRegles,
     REGLES_INTEGREES, REGLE_A005_LATERAL, REGLE_A005_NON_DECLARE, REGLE_ENTREE, REGLE_INDETERMINE,

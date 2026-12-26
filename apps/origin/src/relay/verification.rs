@@ -326,9 +326,7 @@ mod tests {
         assert_eq!(result, VerifyResult::Ok);
 
         // Test avec un mauvais bloc
-        let result = verifier
-            .verify_phase_b("jaykoa", 0, b"wrong-block")
-            .await;
+        let result = verifier.verify_phase_b("jaykoa", 0, b"wrong-block").await;
         assert_eq!(result, VerifyResult::Fail);
 
         // Test avec un service inconnu

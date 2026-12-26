@@ -1751,8 +1751,7 @@ impl MiyucloudDb {
     /// Return the blob hash associated with a file, if any.
     pub fn file_blob_hash(&self, file_id: &str) -> Result<Option<ContentHash>, MiyucloudError> {
         let conn = self.lock_conn()?;
-        let mut stmt =
-            conn.prepare("SELECT blob_hash FROM cloud_file_blobs WHERE file_id = ?1")?;
+        let mut stmt = conn.prepare("SELECT blob_hash FROM cloud_file_blobs WHERE file_id = ?1")?;
         let mut rows = stmt.query_map(params![file_id], |row| row.get::<_, String>(0))?;
         match rows.next() {
             Some(r) => {

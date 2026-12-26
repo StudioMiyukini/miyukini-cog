@@ -94,7 +94,8 @@ pub fn build_persona_context(
 
     let persona = store.persona(persona_id)?;
     let header_name = persona
-        .as_ref().map_or_else(|| persona_id.to_string(), |p| p.display_name.clone());
+        .as_ref()
+        .map_or_else(|| persona_id.to_string(), |p| p.display_name.clone());
 
     let _ = writeln!(out, "# Contexte Alicia — Persona « {header_name} »");
 
@@ -163,7 +164,11 @@ fn tronquer_au_budget(out: String, max_tokens: usize) -> String {
     while lignes.len() > 1 && borne_jetons(&lignes.join("\n")) > max_tokens {
         lignes.pop();
         // Pas de titre de section orphelin.
-        while lignes.len() > 1 && lignes.last().is_some_and(|l| l.is_empty() || l.starts_with("## ")) {
+        while lignes.len() > 1
+            && lignes
+                .last()
+                .is_some_and(|l| l.is_empty() || l.starts_with("## "))
+        {
             lignes.pop();
         }
     }
@@ -208,10 +213,18 @@ mod tests {
             "user".into(),
         ))
         .unwrap();
-        s.prefer(&Preference::new("voice".into(), "notify".into(), json!("desktop")))
-            .unwrap();
-        s.prefer(&Preference::new("global".into(), "lang".into(), json!("fr")))
-            .unwrap();
+        s.prefer(&Preference::new(
+            "voice".into(),
+            "notify".into(),
+            json!("desktop"),
+        ))
+        .unwrap();
+        s.prefer(&Preference::new(
+            "global".into(),
+            "lang".into(),
+            json!("fr"),
+        ))
+        .unwrap();
         s.record_episode(&Episode::new(
             "voice".into(),
             "jaykoa".into(),
@@ -300,8 +313,13 @@ mod tests {
     #[test]
     fn build_context_respecte_le_budget_de_jetons() {
         let s = store();
-        s.upsert_persona(&Persona::new("voice".into(), "Voix".into(), String::new(), true))
-            .unwrap();
+        s.upsert_persona(&Persona::new(
+            "voice".into(),
+            "Voix".into(),
+            String::new(),
+            true,
+        ))
+        .unwrap();
         for i in 0..10 {
             s.remember(&Fact::new(
                 "voice".into(),

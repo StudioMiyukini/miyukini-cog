@@ -347,7 +347,9 @@ fn render_post_content(text: &str) -> Element {
 
 #[component]
 fn ProfileView(store: StoreCtx) -> Element {
-    let profile = store.get_profile("me").unwrap_or_else(|| Profile::new("me".into(), "moi".into()));
+    let profile = store
+        .get_profile("me")
+        .unwrap_or_else(|| Profile::new("me".into(), "moi".into()));
     let posts = store.list_user_posts("me");
     let following = store.list_following("me").len();
     let followers = store.list_followers("me").len();

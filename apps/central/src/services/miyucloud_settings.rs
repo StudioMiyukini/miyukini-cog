@@ -240,7 +240,9 @@ fn miyucloud_config_path() -> PathBuf {
 }
 
 fn default_storage_path() -> PathBuf {
-    service_install_dir("miyucloud").join("data").join("storage")
+    service_install_dir("miyucloud")
+        .join("data")
+        .join("storage")
 }
 
 fn random_secret() -> String {
@@ -298,12 +300,19 @@ mod tests {
         assert_eq!(first, persisted);
         assert!(!first.cog_token.is_empty());
         assert!(!first.encryption_passphrase.is_empty());
-        assert_eq!(first.share_policy.default_permission, SharePermissionPreset::Read);
+        assert_eq!(
+            first.share_policy.default_permission,
+            SharePermissionPreset::Read
+        );
         assert_eq!(first.ssh.port, DEFAULT_SSH_PORT);
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            let mode = std::fs::metadata(&persisted_path).unwrap().permissions().mode() & 0o777;
+            let mode = std::fs::metadata(&persisted_path)
+                .unwrap()
+                .permissions()
+                .mode()
+                & 0o777;
             assert_eq!(mode, 0o600, "config MiyuCloud (jeton, phrase) en 0600");
         }
         let affichage = format!("{first:?}");

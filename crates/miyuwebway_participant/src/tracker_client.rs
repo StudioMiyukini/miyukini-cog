@@ -169,7 +169,10 @@ impl TrackerClient {
         }
 
         let mut config = self.config.write().await;
-        if !trackers.iter().any(|tracker| tracker == &config.tracker_address) {
+        if !trackers
+            .iter()
+            .any(|tracker| tracker == &config.tracker_address)
+        {
             info!(
                 "Configured tracker {} is not official, switching to {}",
                 config.tracker_address, trackers[0]
@@ -657,7 +660,10 @@ mod tests {
         let r = client
             .sceller(TrackerMessageType::Withdraw, br#"{"cog_id":"x"}"#.to_vec())
             .await;
-        assert!(matches!(r, Err(MiyuwebwayParticipantError::IdentiteAbsente)));
+        assert!(matches!(
+            r,
+            Err(MiyuwebwayParticipantError::IdentiteAbsente)
+        ));
     }
 
     #[tokio::test]

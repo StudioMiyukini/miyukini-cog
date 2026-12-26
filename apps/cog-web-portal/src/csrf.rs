@@ -104,7 +104,10 @@ mod tests {
     #[test]
     fn token_roundtrip() {
         let token = generate_csrf_token();
-        assert!(validate_csrf_token(&token), "token should be valid immediately");
+        assert!(
+            validate_csrf_token(&token),
+            "token should be valid immediately"
+        );
     }
 
     #[test]

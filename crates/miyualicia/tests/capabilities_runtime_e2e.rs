@@ -10,7 +10,8 @@ use serde_json::{json, Value};
 
 use borderguard::TrustLevel;
 use miyualicia::{
-    AliciaConfig, AliciaService, CapabilitiesRuntime, CapabilitiesRuntimeConfig, PendingExpiryConfig,
+    AliciaConfig, AliciaService, CapabilitiesRuntime, CapabilitiesRuntimeConfig,
+    PendingExpiryConfig,
 };
 use miyualicia_cores_gate::test_helpers::simple_gate;
 use miyualicia_dispatcher::{Decision, MockServiceClient, ServiceCallResult};
@@ -57,11 +58,7 @@ async fn enabling_capabilities_runtime_registers_clients_and_dispatches() {
         [("voice", TrustLevel::Trusted)],
     );
 
-    let runtime = Arc::new(
-        CapabilitiesRuntime::new(cfg, Arc::new(gate))
-            .await
-            .unwrap(),
-    );
+    let runtime = Arc::new(CapabilitiesRuntime::new(cfg, Arc::new(gate)).await.unwrap());
 
     // Mock service client pour `demo`
     let mock = MockServiceClient::new();
@@ -112,11 +109,7 @@ async fn capabilities_runtime_denied_for_low_trust_persona() {
         [("demo", TrustLevel::Trusted, true)],
         [("voice", TrustLevel::Verified)],
     );
-    let runtime = Arc::new(
-        CapabilitiesRuntime::new(cfg, Arc::new(gate))
-            .await
-            .unwrap(),
-    );
+    let runtime = Arc::new(CapabilitiesRuntime::new(cfg, Arc::new(gate)).await.unwrap());
     let mock = MockServiceClient::new();
     mock.expect("demo.ping", ServiceCallResult::ok(json!({})));
     runtime
@@ -138,7 +131,9 @@ async fn manifest_watcher_via_runtime_picks_up_added_service() {
         services_dir: Some(tmp.path().to_path_buf()),
         ..Default::default()
     };
-    let runtime = CapabilitiesRuntime::new_with_bypass_gate(cfg).await.unwrap();
+    let runtime = CapabilitiesRuntime::new_with_bypass_gate(cfg)
+        .await
+        .unwrap();
     // 1er tick sur dossier vide
     let _ = runtime.tick_manifest_watcher().await.unwrap();
 
@@ -166,8 +161,13 @@ async fn learned_skill_resolution_via_runtime() {
             .unwrap(),
     );
     let mem = runtime.memory();
-    mem.upsert_persona(&Persona::new("voice".into(), "Voix".into(), String::new(), true))
-        .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "voice".into(),
+        "Voix".into(),
+        String::new(),
+        true,
+    ))
+    .unwrap();
     let ls = mem
         .propose_learned_skill(
             "voice",
@@ -222,10 +222,15 @@ async fn dispatch_and_queue_executed_for_read_only_capability() {
         miyualicia::capabilities_runtime::QueuedDispatch::Executed(r) => {
             assert_eq!(r.service_result.data["pong"], true);
         }
-        miyualicia::capabilities_runtime::QueuedDispatch::Queued { .. } => panic!("expected Executed (read-only sans confirmation)"),
+        miyualicia::capabilities_runtime::QueuedDispatch::Queued { .. } => {
+            panic!("expected Executed (read-only sans confirmation)")
+        }
     }
     // Pas de pending posée
-    assert_eq!(runtime.list_pending_confirmations().await.unwrap(), [] as [miyualicia_memory::PendingConfirmation; 0]);
+    assert_eq!(
+        runtime.list_pending_confirmations().await.unwrap(),
+        [] as [miyualicia_memory::PendingConfirmation; 0]
+    );
 }
 
 #[tokio::test]
@@ -311,7 +316,10 @@ async fn confirm_queued_executes_and_resolves() {
         .unwrap(),
     );
     let mock = MockServiceClient::new();
-    mock.expect("demo.shout", ServiceCallResult::ok(json!({"shouted": true})));
+    mock.expect(
+        "demo.shout",
+        ServiceCallResult::ok(json!({"shouted": true})),
+    );
     runtime
         .register_service_client("demo", Arc::new(mock))
         .await;
@@ -328,12 +336,12 @@ async fn confirm_queued_executes_and_resolves() {
     assert_eq!(result.service_result.data["shouted"], true);
 
     // La pending est désormais Confirmed et n'apparaît plus dans la liste pending
-    assert_eq!(runtime.list_pending_confirmations().await.unwrap(), [] as [miyualicia_memory::PendingConfirmation; 0]);
-    let resolved = runtime.pending_confirmation(id).await.unwrap().unwrap();
     assert_eq!(
-        resolved.status,
-        miyualicia_memory::PendingStatus::Confirmed
+        runtime.list_pending_confirmations().await.unwrap(),
+        [] as [miyualicia_memory::PendingConfirmation; 0]
     );
+    let resolved = runtime.pending_confirmation(id).await.unwrap().unwrap();
+    assert_eq!(resolved.status, miyualicia_memory::PendingStatus::Confirmed);
     assert!(resolved.resolved_at.is_some());
 
     // Episode Ok dans l'audit
@@ -382,10 +390,7 @@ async fn cancel_queued_records_cancelled_episode_and_resolves() {
 
     // Pending Cancelled
     let resolved = runtime.pending_confirmation(id).await.unwrap().unwrap();
-    assert_eq!(
-        resolved.status,
-        miyualicia_memory::PendingStatus::Cancelled
-    );
+    assert_eq!(resolved.status, miyualicia_memory::PendingStatus::Cancelled);
 
     // Episode Cancelled dans l'audit
     let recent = runtime.memory().recent_episodes(10).unwrap();
@@ -582,9 +587,7 @@ impl miyualicia_dispatcher::ServiceClient for SlowCountingClient {
         &'life0 self,
         _qualified_id: &'life1 str,
         _params: &'life2 Value,
-    ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = ServiceCallResult> + Send + 'async_trait>,
-    >
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ServiceCallResult> + Send + 'async_trait>>
     where
         'life0: 'async_trait,
         'life1: 'async_trait,
@@ -645,19 +648,25 @@ async fn concurrent_double_confirm_executes_once() {
     let client = Arc::new(SlowCountingClient {
         calls: std::sync::atomic::AtomicUsize::new(0),
     });
-    runtime.register_service_client("demo", client.clone()).await;
+    runtime
+        .register_service_client("demo", client.clone())
+        .await;
 
     let id = queued_id(
         runtime
-        .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
-        .await
-        .unwrap(),
+            .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
+            .await
+            .unwrap(),
     );
 
     let (a, b) = tokio::join!(runtime.confirm_queued(id), runtime.confirm_queued(id));
     let oks = [a.is_ok(), b.is_ok()].iter().filter(|x| **x).count();
     assert_eq!(oks, 1, "une seule confirmation doit réussir");
-    let refusal = if a.is_err() { a.unwrap_err() } else { b.unwrap_err() };
+    let refusal = if a.is_err() {
+        a.unwrap_err()
+    } else {
+        b.unwrap_err()
+    };
     assert!(
         matches!(
             refusal,
@@ -681,9 +690,9 @@ async fn confirm_failure_marks_failed_and_is_not_retryable() {
     // Aucun ServiceClient enregistré pour `demo` : l'exécution échoue.
     let id = queued_id(
         runtime
-        .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
-        .await
-        .unwrap(),
+            .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
+            .await
+            .unwrap(),
     );
     assert!(runtime.confirm_queued(id).await.is_err());
     let pc = runtime.pending_confirmation(id).await.unwrap().unwrap();
@@ -705,9 +714,9 @@ async fn cancel_after_confirm_is_refused() {
         .await;
     let id = queued_id(
         runtime
-        .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
-        .await
-        .unwrap(),
+            .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
+            .await
+            .unwrap(),
     );
     runtime.confirm_queued(id).await.unwrap();
     assert!(runtime.cancel_queued(id).await.is_err());
@@ -732,7 +741,10 @@ async fn handle_tool_calls_queues_pending_confirmation() {
         }]
     });
     let calls = CapabilitiesRuntime::extract_tool_calls(&response).expect("calls");
-    let handled = runtime.handle_tool_calls(&calls, "voice", "crie").await.unwrap();
+    let handled = runtime
+        .handle_tool_calls(&calls, "voice", "crie")
+        .await
+        .unwrap();
     assert!(handled[0].tool_message.is_none());
     let pid = handled[0].pending_id.expect("pending mise en file");
     assert_eq!(mock.calls().len(), 0, "rien d'exécuté avant confirmation");
@@ -824,7 +836,8 @@ async fn fresh_executing_is_untouched_at_startup_and_not_reexecuted() {
     let id = crash_mid_execution(tmp.path(), &km).await;
 
     // Redémarrage avec le TTL par défaut (15 min) : rien n'expire encore.
-    let rt = runtime_with_shout_cfg(tmp.path(), Some(km.clone()), PendingExpiryConfig::default()).await;
+    let rt =
+        runtime_with_shout_cfg(tmp.path(), Some(km.clone()), PendingExpiryConfig::default()).await;
     let client = counting_client();
     rt.register_service_client("demo", client.clone()).await;
     let report = rt.sweep_expired_confirmations().unwrap();
@@ -894,7 +907,12 @@ async fn periodic_sweeper_expires_stuck_executing() {
     let mut statut = miyualicia_memory::PendingStatus::Executing;
     for _ in 0..50 {
         tokio::time::sleep(std::time::Duration::from_millis(10)).await;
-        statut = rt.memory().pending_confirmation(id).unwrap().unwrap().status;
+        statut = rt
+            .memory()
+            .pending_confirmation(id)
+            .unwrap()
+            .unwrap()
+            .status;
         if statut != miyualicia_memory::PendingStatus::Executing {
             break;
         }
@@ -908,7 +926,8 @@ fn pending_expiry_config_defaults_and_toml() {
     let d = PendingExpiryConfig::default();
     assert_eq!(d.executing_ttl_secs, 900);
     assert_eq!(d.pending_ttl_secs, 86_400);
-    let partiel: PendingExpiryConfig = serde_json::from_value(json!({"pending_ttl_secs": 3600})).unwrap();
+    let partiel: PendingExpiryConfig =
+        serde_json::from_value(json!({"pending_ttl_secs": 3600})).unwrap();
     assert_eq!(partiel.executing_ttl_secs, 900);
     assert_eq!(partiel.pending_ttl_secs, 3600);
 }

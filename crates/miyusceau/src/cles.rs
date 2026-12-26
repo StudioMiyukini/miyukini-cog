@@ -27,12 +27,16 @@ pub struct CleSignature {
 impl CleSignature {
     /// Génère une nouvelle clé à partir de l'aléa du système (OsRng).
     pub fn generer() -> Self {
-        Self { interne: SigningKey::generate(&mut OsRng) }
+        Self {
+            interne: SigningKey::generate(&mut OsRng),
+        }
     }
 
     /// Reconstruit une clé depuis sa graine de 32 octets.
     pub fn depuis_graine(graine: &[u8; 32]) -> Self {
-        Self { interne: SigningKey::from_bytes(graine) }
+        Self {
+            interne: SigningKey::from_bytes(graine),
+        }
     }
 
     /// Graine secrète (à chiffrer avant tout stockage).
@@ -67,8 +71,10 @@ impl std::fmt::Debug for CleSignature {
 
 pub(crate) fn hex(octets: &[u8]) -> String {
     use std::fmt::Write;
-    octets.iter().fold(String::with_capacity(octets.len() * 2), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    octets
+        .iter()
+        .fold(String::with_capacity(octets.len() * 2), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }

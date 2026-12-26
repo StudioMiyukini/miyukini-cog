@@ -8,13 +8,10 @@ use crate::state::{MipowerCtx, Notification, View};
 use dioxus::prelude::*;
 
 #[component]
-pub fn Settings(
-    mut view: Signal<View>,
-    mut notification: Signal<Option<Notification>>,
-) -> Element {
-    let mut ctx     = use_context::<MipowerCtx>();
+pub fn Settings(mut view: Signal<View>, mut notification: Signal<Option<Notification>>) -> Element {
+    let mut ctx = use_context::<MipowerCtx>();
     let mut mip_root_input = use_signal(|| ctx.mip_root.read().clone());
-    let mut status  = use_signal(|| String::new());
+    let mut status = use_signal(|| String::new());
 
     rsx! {
         div { class: "view-content",

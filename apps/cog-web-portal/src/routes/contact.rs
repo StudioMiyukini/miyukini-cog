@@ -6,17 +6,17 @@
 //! @layer app
 //! @human  Contact Portal — formulaire GET (avec token CSRF) et POST (validation CSRF + champs).
 
-use axum::Extension;
 use axum::extract::{Form, Path, State};
 use axum::http::StatusCode;
 use axum::response::{Html, IntoResponse, Redirect, Response};
+use axum::Extension;
 use serde::Deserialize;
 use tracing::warn;
 
-use crate::AppState;
 use crate::csrf::{generate_csrf_token, validate_csrf_token};
 use crate::security_headers::CspNonce;
 use crate::templates::render_contact_form;
+use crate::AppState;
 
 /// Handler GET /:service/contact — affiche le formulaire avec token CSRF.
 pub async fn contact_get(
@@ -24,7 +24,10 @@ pub async fn contact_get(
     Extension(CspNonce(nonce)): Extension<CspNonce>,
     Path(service_slug): Path<String>,
 ) -> Response {
-    let svc = state.services.iter().find(|s| s.service_slug() == service_slug);
+    let svc = state
+        .services
+        .iter()
+        .find(|s| s.service_slug() == service_slug);
     let Some(svc) = svc else {
         return StatusCode::NOT_FOUND.into_response();
     };
@@ -57,7 +60,10 @@ pub async fn contact_post(
     Path(service_slug): Path<String>,
     Form(form): Form<ContactForm>,
 ) -> Response {
-    let svc = state.services.iter().find(|s| s.service_slug() == service_slug);
+    let svc = state
+        .services
+        .iter()
+        .find(|s| s.service_slug() == service_slug);
     let Some(svc) = svc else {
         return StatusCode::NOT_FOUND.into_response();
     };

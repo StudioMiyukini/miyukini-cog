@@ -3,7 +3,6 @@
 //! Adaptateur entre Alicia et **Jay Slides** (présentations collaboratives).
 
 #![doc(html_root_url = "https://docs.miyukini.com/jayslides-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -79,10 +78,8 @@ pub enum JaySlidesError {
 #[allow(clippy::double_must_use)]
 pub trait JaySlidesBackend: Send + Sync {
     /// Crée une nouvelle présentation.
-    async fn create_presentation(
-        &self,
-        title: &str,
-    ) -> Result<PresentationSummary, JaySlidesError>;
+    async fn create_presentation(&self, title: &str)
+        -> Result<PresentationSummary, JaySlidesError>;
 
     /// Liste les présentations.
     async fn list_my_presentations(
@@ -239,9 +236,7 @@ impl ServiceClient for JaySlidesClient {
             "create_presentation" => self.handle_create(params).await,
             "list_my_presentations" => self.handle_list(params).await,
             "add_slide" => self.handle_add_slide(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent Jay Slides non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent Jay Slides non supporté : '{other}'")),
         }
     }
 }
@@ -274,12 +269,19 @@ impl FakeJaySlidesBackend {
 
     /// Force toutes les méthodes à renvoyer une erreur.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Snapshot des présentations.
     pub fn snapshot(&self) -> Vec<PresentationSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).presentations.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .presentations
+            .clone()
     }
 
     /// Slides d'une présentation.

@@ -78,8 +78,8 @@ pub fn parse_propfind(body: &[u8]) -> Result<PropfindRequest, DavError> {
     xml_security::validate_xml(body)?;
 
     // Simplified parsing - full implementation in E3
-    let body_str = std::str::from_utf8(body)
-        .map_err(|e| DavError::XmlParse(format!("Invalid UTF-8: {e}")))?;
+    let body_str =
+        std::str::from_utf8(body).map_err(|e| DavError::XmlParse(format!("Invalid UTF-8: {e}")))?;
 
     if body_str.contains("allprop") {
         Ok(PropfindRequest::AllProp)

@@ -47,10 +47,19 @@ const PORT_EXTERNE: u16 = 443;
 const PAIRS_INTERNATIONAL: &str = "203.0.113.0/24";
 
 fn voie(id: &str) -> Voie {
-    Voie { id: id.into(), service: id.into() }
+    Voie {
+        id: id.into(),
+        service: id.into(),
+    }
 }
 
-fn flux(voie: &str, source: Zone, destination: Zone, port: u16, pairs: &[&str]) -> Result<Flux, String> {
+fn flux(
+    voie: &str,
+    source: Zone,
+    destination: Zone,
+    port: u16,
+    pairs: &[&str],
+) -> Result<Flux, String> {
     let pairs = pairs
         .iter()
         .map(|p| p.parse().map_err(|()| format!("réseau invalide « {p} »")))
@@ -100,12 +109,18 @@ fn hex(octets: &[u8]) -> String {
 fn executer() -> Result<(), String> {
     let mut args = std::env::args().skip(1);
     let mut sortie: Option<PathBuf> = None;
-    let mut maintenant = SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs());
+    let mut maintenant = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
     while let Some(a) = args.next() {
         let mut valeur = || args.next().ok_or_else(|| format!("{a} : valeur attendue"));
         match a.as_str() {
             "--sortie" => sortie = Some(PathBuf::from(valeur()?)),
-            "--maintenant" => maintenant = valeur()?.parse().map_err(|_| "--maintenant : entier attendu")?,
+            "--maintenant" => {
+                maintenant = valeur()?
+                    .parse()
+                    .map_err(|_| "--maintenant : entier attendu")?
+            }
             autre => return Err(format!("option inconnue « {autre} »")),
         }
     }
@@ -128,22 +143,36 @@ fn executer() -> Result<(), String> {
             Frontiere::PortailLocal,
             maintenant,
             vec![voie("capteur")],
-            vec![flux("capteur", Zone::Cog, Zone::FrancheLocale, PORT_CAPTEUR, &[])?],
+            vec![flux(
+                "capteur",
+                Zone::Cog,
+                Zone::FrancheLocale,
+                PORT_CAPTEUR,
+                &[],
+            )?],
         ),
         arrete(
             Frontiere::Externe,
             maintenant,
             vec![voie("voie-a")],
-            vec![flux("voie-a", Zone::International, Zone::Franche, PORT_EXTERNE, &[PAIRS_INTERNATIONAL])?],
+            vec![flux(
+                "voie-a",
+                Zone::International,
+                Zone::Franche,
+                PORT_EXTERNE,
+                &[PAIRS_INTERNATIONAL],
+            )?],
         ),
     ];
     for a in &arretes {
-        let octets = sceller_arrete(a, &cle, &constitution).map_err(|e| format!("{} : {e}", a.frontiere))?;
+        let octets =
+            sceller_arrete(a, &cle, &constitution).map_err(|e| format!("{} : {e}", a.frontiere))?;
         let chemin = sortie.join(format!("{}.arrete", a.frontiere.nom()));
         std::fs::write(&chemin, octets).map_err(|e| format!("{}: {e}", chemin.display()))?;
     }
     let ancre = hex(&cle.cle_publique());
-    std::fs::write(sortie.join("ancre.hex"), format!("{ancre}\n")).map_err(|e| format!("ancre.hex : {e}"))?;
+    std::fs::write(sortie.join("ancre.hex"), format!("{ancre}\n"))
+        .map_err(|e| format!("ancre.hex : {e}"))?;
     println!("{ancre}");
     Ok(())
 }

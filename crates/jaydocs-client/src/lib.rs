@@ -3,7 +3,6 @@
 //! Adaptateur entre Alicia et **Jay Docs** (éditeur de documents collaboratif).
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaydocs-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -127,9 +126,7 @@ impl JayDocsClient {
                 .filter(|v| *v > 0)
                 .and_then(|v| usize::try_from(v).ok())
                 .ok_or_else(|| {
-                    JayDocsError::InvalidParam(format!(
-                        "{key} doit être > 0, reçu {n}"
-                    ))
+                    JayDocsError::InvalidParam(format!("{key} doit être > 0, reçu {n}"))
                 }),
             Some(other) => Err(JayDocsError::InvalidParam(format!(
                 "{key} doit être un entier, reçu {other}"
@@ -173,7 +170,11 @@ impl JayDocsClient {
             Ok(s) => s.map(ToString::to_string),
             Err(e) => return ServiceCallResult::fail(e.to_string()),
         };
-        match self.backend.list_my_documents(limit, search.as_deref()).await {
+        match self
+            .backend
+            .list_my_documents(limit, search.as_deref())
+            .await
+        {
             Ok(docs) => {
                 let count = docs.len();
                 ServiceCallResult {
@@ -200,7 +201,11 @@ impl JayDocsClient {
         if content.is_empty() {
             return ServiceCallResult::fail("content ne peut pas être vide");
         }
-        match self.backend.append_to_document(&document_id, &content).await {
+        match self
+            .backend
+            .append_to_document(&document_id, &content)
+            .await
+        {
             Ok(doc) => ServiceCallResult {
                 success: true,
                 data: json!({ "document": doc }),
@@ -233,9 +238,7 @@ impl ServiceClient for JayDocsClient {
             "create_document" => self.handle_create(params).await,
             "list_my_documents" => self.handle_list(params).await,
             "append_to_document" => self.handle_append(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent Jay Docs non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent Jay Docs non supporté : '{other}'")),
         }
     }
 }
@@ -267,17 +270,29 @@ impl FakeJayDocsBackend {
 
     /// Force toutes les méthodes à renvoyer une erreur.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Snapshot des documents.
     pub fn snapshot(&self) -> Vec<DocumentSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).documents.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .documents
+            .clone()
     }
 
     /// Lit le contenu interne d'un document (pour vérifier append).
     pub fn content_of(&self, id: &str) -> Option<String> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).contents.get(id).cloned()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contents
+            .get(id)
+            .cloned()
     }
 }
 
@@ -302,9 +317,7 @@ impl JayDocsBackend for FakeJayDocsBackend {
             updated_at: now,
         };
         state.documents.push(doc.clone());
-        state
-            .contents
-            .insert(id, content.unwrap_or("").to_string());
+        state.contents.insert(id, content.unwrap_or("").to_string());
         Ok(doc)
     }
 
@@ -346,10 +359,7 @@ impl JayDocsBackend for FakeJayDocsBackend {
         }
         let now = Utc::now().to_rfc3339();
         // Append to internal buffer
-        let entry = state
-            .contents
-            .entry(document_id.to_string())
-            .or_default();
+        let entry = state.contents.entry(document_id.to_string()).or_default();
         entry.push_str(content);
         // Update timestamp
         let doc = state

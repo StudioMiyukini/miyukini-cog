@@ -104,8 +104,12 @@ mod tests {
     #[tokio::test]
     async fn permis_expire_refuse() {
         let r = PermisRegistry::new();
-        r.register("p".into(), "c".into(), Utc::now() - chrono::Duration::seconds(1))
-            .await;
+        r.register(
+            "p".into(),
+            "c".into(),
+            Utc::now() - chrono::Duration::seconds(1),
+        )
+        .await;
         assert!(!r.is_valid_for("p", "c").await);
         assert_eq!(r.cleanup_expired().await, 1);
     }

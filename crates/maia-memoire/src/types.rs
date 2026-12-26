@@ -103,7 +103,10 @@ pub struct EmpreinteSource(String);
 impl EmpreinteSource {
     /// Valide une empreinte (64 caractères hexadécimaux minuscules).
     pub fn parse(s: &str) -> Result<Self, ErreurMemoire> {
-        if s.len() == 64 && s.bytes().all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b)) {
+        if s.len() == 64
+            && s.bytes()
+                .all(|b| b.is_ascii_digit() || (b'a'..=b'f').contains(&b))
+        {
             Ok(Self(s.to_string()))
         } else {
             Err(ErreurMemoire::EmpreinteInvalide)

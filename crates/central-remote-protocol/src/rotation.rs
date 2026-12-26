@@ -46,7 +46,12 @@ pub const TAILLE_MAX_TEXTE: usize = TAILLE_ROTATION.div_ceil(3) * 4;
 
 /// Octets signés par les deux clés ; `None` si `cog_id` n'a pas la forme
 /// attendue (26 caractères ASCII).
-pub fn message_rotation(cog_id: &str, ancienne: &[u8; 32], nouvelle: &[u8; 32], pas_apres: u64) -> Option<Vec<u8>> {
+pub fn message_rotation(
+    cog_id: &str,
+    ancienne: &[u8; 32],
+    nouvelle: &[u8; 32],
+    pas_apres: u64,
+) -> Option<Vec<u8>> {
     if cog_id.len() != TAILLE_COG_ID || !cog_id.is_ascii() {
         return None;
     }
@@ -100,7 +105,10 @@ mod tests {
     #[test]
     fn message_binds_every_field() {
         let base = message_rotation(COG, &[1; 32], &[2; 32], 9).unwrap();
-        assert_ne!(base, message_rotation("zbcdefghijklmnopqrstuvwxyz", &[1; 32], &[2; 32], 9).unwrap());
+        assert_ne!(
+            base,
+            message_rotation("zbcdefghijklmnopqrstuvwxyz", &[1; 32], &[2; 32], 9).unwrap()
+        );
         assert_ne!(base, message_rotation(COG, &[3; 32], &[2; 32], 9).unwrap());
         assert_ne!(base, message_rotation(COG, &[1; 32], &[3; 32], 9).unwrap());
         assert_ne!(base, message_rotation(COG, &[1; 32], &[2; 32], 10).unwrap());

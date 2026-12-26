@@ -85,11 +85,18 @@ fn transport(protocole: u8, t: &[u8]) -> Transport {
     let ports = || Some((u16_be(t, 0)?, u16_be(t, 2)?));
     match protocole {
         IPPROTO_TCP => match ports() {
-            Some((s, d)) => Transport::Tcp { port_source: s, port_destination: d, drapeaux: t.get(13).copied() },
+            Some((s, d)) => Transport::Tcp {
+                port_source: s,
+                port_destination: d,
+                drapeaux: t.get(13).copied(),
+            },
             None => Transport::Absent,
         },
         IPPROTO_UDP => match ports() {
-            Some((s, d)) => Transport::Udp { port_source: s, port_destination: d },
+            Some((s, d)) => Transport::Udp {
+                port_source: s,
+                port_destination: d,
+            },
             None => Transport::Absent,
         },
         IPPROTO_ICMP | IPPROTO_ICMPV6 => match (t.first(), t.get(1)) {
@@ -118,7 +125,11 @@ pub fn resumer_ipv4(o: &[u8]) -> Option<ResumeIp> {
     let protocole = o[9];
     let source = Ipv4Addr::new(o[12], o[13], o[14], o[15]);
     let destination = Ipv4Addr::new(o[16], o[17], o[18], o[19]);
-    let transport = if fragment == 0 { transport(protocole, &o[ihl..]) } else { Transport::Absent };
+    let transport = if fragment == 0 {
+        transport(protocole, &o[ihl..])
+    } else {
+        Transport::Absent
+    };
     Some(ResumeIp {
         source: IpAddr::V4(source),
         destination: IpAddr::V4(destination),
@@ -175,7 +186,8 @@ pub fn resumer_ipv6(o: &[u8]) -> Option<ResumeIp> {
         }
     }
     let transport = if initial && matches!(suivant, IPPROTO_TCP | IPPROTO_UDP | IPPROTO_ICMPV6) {
-        o.get(i..).map_or(Transport::Absent, |t| transport(suivant, t))
+        o.get(i..)
+            .map_or(Transport::Absent, |t| transport(suivant, t))
     } else {
         Transport::Absent
     };
@@ -213,19 +225,36 @@ pub(crate) mod tests {
         assert_eq!(r.ttl, 64);
         assert_eq!(
             r.transport,
-            Transport::Tcp { port_source: 40_000, port_destination: 9999, drapeaux: Some(0x02) }
+            Transport::Tcp {
+                port_source: 40_000,
+                port_destination: 9999,
+                drapeaux: Some(0x02)
+            }
         );
     }
 
     #[test]
     fn ipv4_tronque_ou_fragment() {
         let paquet = ipv4_tcp([10, 0, 0, 1], [10, 0, 0, 2], 80, 2);
-        assert_eq!(resumer_ipv4(&paquet[..22]).unwrap().transport, Transport::Absent);
+        assert_eq!(
+            resumer_ipv4(&paquet[..22]).unwrap().transport,
+            Transport::Absent
+        );
         let resume = resumer_ipv4(&paquet[..26]).unwrap();
-        assert_eq!(resume.transport, Transport::Tcp { port_source: 40_000, port_destination: 80, drapeaux: None });
+        assert_eq!(
+            resume.transport,
+            Transport::Tcp {
+                port_source: 40_000,
+                port_destination: 80,
+                drapeaux: None
+            }
+        );
         let mut fragment = paquet.clone();
         fragment[7] = 0x10; // décalage de fragment ≠ 0
-        assert_eq!(resumer_ipv4(&fragment).unwrap().transport, Transport::Absent);
+        assert_eq!(
+            resumer_ipv4(&fragment).unwrap().transport,
+            Transport::Absent
+        );
         assert!(resumer_ipv4(&paquet[..19]).is_none());
         let mut ihl = paquet.clone();
         ihl[0] = 0x44; // IHL 16 < 20
@@ -246,14 +275,29 @@ pub(crate) mod tests {
         let r = resumer_ipv6(&p).unwrap();
         assert_eq!(r.longueur, 56);
         assert_eq!(r.protocole, IPPROTO_UDP);
-        assert_eq!(r.transport, Transport::Udp { port_source: 5000, port_destination: 53 });
+        assert_eq!(
+            r.transport,
+            Transport::Udp {
+                port_source: 5000,
+                port_destination: 53
+            }
+        );
         // Extension annoncée mais tronquée.
         assert_eq!(resumer_ipv6(&p[..41]).unwrap().transport, Transport::Absent);
     }
 
     /// En-tête IPv6 + `n` options de destination (8 octets chacune) puis UDP.
     pub(crate) fn ipv6_extensions(n: usize) -> Vec<u8> {
-        let mut p = vec![0x60, 0, 0, 0, 0, 0, if n == 0 { IPPROTO_UDP } else { 60 }, 64];
+        let mut p = vec![
+            0x60,
+            0,
+            0,
+            0,
+            0,
+            0,
+            if n == 0 { IPPROTO_UDP } else { 60 },
+            64,
+        ];
         p.extend_from_slice(&[0xfd; 16]);
         p.extend_from_slice(&[0xfe; 16]);
         for k in 0..n {
@@ -275,7 +319,13 @@ pub(crate) mod tests {
         assert_eq!(r.protocole, 60, "dernier en-tête parcouru");
         assert!(!r.fragment_non_initial);
         let r = resumer_ipv6(&ipv6_extensions(2)).unwrap();
-        assert_eq!(r.transport, Transport::Udp { port_source: 5000, port_destination: 53 });
+        assert_eq!(
+            r.transport,
+            Transport::Udp {
+                port_source: 5000,
+                port_destination: 53
+            }
+        );
         // Fragment non initial : en-tête de fragment (44), décalage 8.
         let mut p = vec![0x60, 0, 0, 0, 0, 16, 44, 64];
         p.extend_from_slice(&[0xfd; 16]);
@@ -283,6 +333,9 @@ pub(crate) mod tests {
         p.extend_from_slice(&[IPPROTO_TCP, 0, 0, 8, 0, 0, 0, 1]);
         p.extend_from_slice(&[0; 8]);
         let r = resumer_ipv6(&p).unwrap();
-        assert_eq!((r.protocole, r.transport, r.fragment_non_initial), (IPPROTO_TCP, Transport::Absent, true));
+        assert_eq!(
+            (r.protocole, r.transport, r.fragment_non_initial),
+            (IPPROTO_TCP, Transport::Absent, true)
+        );
     }
 }

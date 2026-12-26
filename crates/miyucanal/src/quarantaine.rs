@@ -63,7 +63,9 @@ impl CleQuarantaine {
     pub fn deriver(secret_local: &[u8; 32]) -> Self {
         let mut mac = hmac_cle_32(secret_local);
         mac.update(ETIQUETTE);
-        Self { cle: mac.finalize().into_bytes().into() }
+        Self {
+            cle: mac.finalize().into_bytes().into(),
+        }
     }
 
     fn mac(&self) -> HmacSha256 {
@@ -139,7 +141,11 @@ fn calculer_mac(cle: &CleQuarantaine, registre: &[u8; 32], v: &VuePersistee) -> 
 /// Scelle l'état de quarantaine (au plus [`MAX_ENREGISTREMENTS_QUARANTAINE`]
 /// enregistrements ; au-delà, l'excédent n'est pas persisté et repartira pour
 /// une quarantaine complète).
-pub fn sceller_quarantaine(registre: &[u8; 32], vues: &[VuePersistee], cle: &CleQuarantaine) -> Vec<u8> {
+pub fn sceller_quarantaine(
+    registre: &[u8; 32],
+    vues: &[VuePersistee],
+    cle: &CleQuarantaine,
+) -> Vec<u8> {
     let vues = &vues[..vues.len().min(MAX_ENREGISTREMENTS_QUARANTAINE)];
     let mut s = Vec::with_capacity(TAILLE_ENTETE + TAILLE_ENREGISTREMENT * vues.len());
     s.extend_from_slice(MAGIC);
@@ -163,21 +169,44 @@ fn u64_be(octets: &[u8]) -> u64 {
 
 /// Lit un état de quarantaine (voir module : jamais d'erreur, tout refus
 /// relance la quarantaine des annonces concernées).
-pub fn ouvrir_quarantaine(octets: &[u8], registre: &[u8; 32], cle: &CleQuarantaine) -> EtatQuarantaine {
-    let illisible = EtatQuarantaine { illisible: true, ..EtatQuarantaine::default() };
-    if octets.len() < TAILLE_ENTETE || &octets[0..4] != MAGIC || octets[4] != VERSION || &octets[5..37] != registre {
+pub fn ouvrir_quarantaine(
+    octets: &[u8],
+    registre: &[u8; 32],
+    cle: &CleQuarantaine,
+) -> EtatQuarantaine {
+    let illisible = EtatQuarantaine {
+        illisible: true,
+        ..EtatQuarantaine::default()
+    };
+    if octets.len() < TAILLE_ENTETE
+        || &octets[0..4] != MAGIC
+        || octets[4] != VERSION
+        || &octets[5..37] != registre
+    {
         return illisible;
     }
     let n = u32::from_be_bytes([octets[37], octets[38], octets[39], octets[40]]) as usize;
-    if n > MAX_ENREGISTREMENTS_QUARANTAINE || octets.len() != TAILLE_ENTETE + n * TAILLE_ENREGISTREMENT {
+    if n > MAX_ENREGISTREMENTS_QUARANTAINE
+        || octets.len() != TAILLE_ENTETE + n * TAILLE_ENREGISTREMENT
+    {
         return illisible;
     }
     let mut etat = EtatQuarantaine::default();
-    for e in octets[TAILLE_ENTETE..].as_chunks::<TAILLE_ENREGISTREMENT>().0 {
+    for e in octets[TAILLE_ENTETE..]
+        .as_chunks::<TAILLE_ENREGISTREMENT>()
+        .0
+    {
         let mut identite = [0u8; 32];
         identite.copy_from_slice(&e[0..32]);
-        let v = VuePersistee { identite, index: u64_be(&e[32..40]), vue_le: u64_be(&e[40..48]) };
-        if calculer_mac(cle, registre, &v).verify_slice(&e[48..80]).is_err() {
+        let v = VuePersistee {
+            identite,
+            index: u64_be(&e[32..40]),
+            vue_le: u64_be(&e[40..48]),
+        };
+        if calculer_mac(cle, registre, &v)
+            .verify_slice(&e[48..80])
+            .is_err()
+        {
             etat.refuses += 1;
             continue;
         }
@@ -198,8 +227,16 @@ mod tests {
 
     fn vues() -> Vec<VuePersistee> {
         vec![
-            VuePersistee { identite: [1; 32], index: 0, vue_le: 1_000 },
-            VuePersistee { identite: [2; 32], index: 3, vue_le: 2_000 },
+            VuePersistee {
+                identite: [1; 32],
+                index: 0,
+                vue_le: 1_000,
+            },
+            VuePersistee {
+                identite: [2; 32],
+                index: 3,
+                vue_le: 2_000,
+            },
         ]
     }
 
@@ -260,8 +297,16 @@ mod tests {
     fn doublon_garde_la_vue_la_plus_tardive() {
         let cle = CleQuarantaine::deriver(&[9; 32]);
         let v = [
-            VuePersistee { identite: [1; 32], index: 0, vue_le: 5_000 },
-            VuePersistee { identite: [1; 32], index: 0, vue_le: 1_000 },
+            VuePersistee {
+                identite: [1; 32],
+                index: 0,
+                vue_le: 5_000,
+            },
+            VuePersistee {
+                identite: [1; 32],
+                index: 0,
+                vue_le: 1_000,
+            },
         ];
         let etat = ouvrir_quarantaine(&sceller_quarantaine(&REG, &v, &cle), &REG, &cle);
         assert_eq!(etat.vues[&[1; 32]].vue_le, 5_000);

@@ -44,7 +44,11 @@ pub struct Veille {
 impl Veille {
     /// Veille de délai `delai_ms` (au moins 1 ms).
     pub fn new(delai_ms: u64) -> Self {
-        Self { delai_ms: delai_ms.max(1), active_depuis_ms: None, dernier_paquet_ms: None }
+        Self {
+            delai_ms: delai_ms.max(1),
+            active_depuis_ms: None,
+            dernier_paquet_ms: None,
+        }
     }
 
     /// Délai de silence toléré.

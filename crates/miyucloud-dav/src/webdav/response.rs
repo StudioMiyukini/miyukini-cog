@@ -4,8 +4,8 @@
 //! @layer  core
 //! @human  miyucloud-dav — module « webdav response ».
 
-use quick_xml::Writer;
 use quick_xml::events::{BytesEnd, BytesStart, BytesText, Event};
+use quick_xml::Writer;
 use std::io::Cursor;
 
 /// A WebDAV property with namespace, name and value
@@ -29,9 +29,11 @@ pub fn build_multistatus(responses: &[PropfindResponse]) -> String {
     let mut writer = Writer::new(Cursor::new(Vec::new()));
 
     // XML declaration
-    let _ = writer.write_event(Event::Decl(
-        quick_xml::events::BytesDecl::new("1.0", Some("utf-8"), None),
-    ));
+    let _ = writer.write_event(Event::Decl(quick_xml::events::BytesDecl::new(
+        "1.0",
+        Some("utf-8"),
+        None,
+    )));
 
     // <D:multistatus>
     let mut ms = BytesStart::new("D:multistatus");

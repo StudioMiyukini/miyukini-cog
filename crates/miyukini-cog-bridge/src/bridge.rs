@@ -19,9 +19,8 @@ use std::sync::Arc;
 use tokio::sync::RwLock;
 
 use crate::e2e::{
-    E2eError, E2eHandshake, E2eIdentity, E2eRole, E2eSession, EncryptedMessage,
-    PendingHandshake, RequestBinding, E2E_SESSION_HEADER, MAX_HANDSHAKE_JSON_LEN,
-    MAX_MESSAGE_JSON_LEN,
+    E2eError, E2eHandshake, E2eIdentity, E2eRole, E2eSession, EncryptedMessage, PendingHandshake,
+    RequestBinding, E2E_SESSION_HEADER, MAX_HANDSHAKE_JSON_LEN, MAX_MESSAGE_JSON_LEN,
 };
 use crate::identite::{ClientAppareil, EntetesAuth};
 use crate::BridgeResult;
@@ -120,10 +119,17 @@ impl CogBridge {
         *self.status.write().await = BridgeStatus::Connecting;
 
         let result = match &self.mode {
-            ConnectionMode::Ssh { host, port, username, private_key_pem } => {
-                crate::ssh::connect(host, *port, username, private_key_pem).await
-            }
-            ConnectionMode::Whitelist { host, port, device_id } => match &self.appareil {
+            ConnectionMode::Ssh {
+                host,
+                port,
+                username,
+                private_key_pem,
+            } => crate::ssh::connect(host, *port, username, private_key_pem).await,
+            ConnectionMode::Whitelist {
+                host,
+                port,
+                device_id,
+            } => match &self.appareil {
                 Some(client) => crate::whitelist::connect(host, *port, device_id, client).await,
                 None => Err(E2eError::MissingIdentity.into()),
             },
@@ -270,7 +276,11 @@ impl CogBridge {
     /// Le message est lié à un identifiant de requête aléatoire, à la méthode
     /// et au point d'accès (AAD) ; l'identifiant de session est transmis dans
     /// l'en-tête [`E2E_SESSION_HEADER`].
-    pub async fn send_encrypted<T: Serialize>(&self, endpoint: &str, value: &T) -> BridgeResult<()> {
+    pub async fn send_encrypted<T: Serialize>(
+        &self,
+        endpoint: &str,
+        value: &T,
+    ) -> BridgeResult<()> {
         let session_guard = self.e2e_session.read().await;
         let session = session_guard
             .as_ref()
@@ -294,7 +304,8 @@ impl CogBridge {
 
         if !resp.status().is_success() {
             return Err(crate::BridgeError::NetworkError(format!(
-                "HTTP {}", resp.status()
+                "HTTP {}",
+                resp.status()
             )));
         }
 
@@ -330,7 +341,8 @@ impl CogBridge {
 
         if !resp.status().is_success() {
             return Err(crate::BridgeError::NetworkError(format!(
-                "HTTP {}", resp.status()
+                "HTTP {}",
+                resp.status()
             )));
         }
 

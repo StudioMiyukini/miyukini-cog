@@ -507,7 +507,10 @@ mod tests {
     fn souverainete_affiche_l_avertissement_et_l_etat_reel() {
         let page = souverainete_page();
         assert!(page.contains("pas un avis juridique"));
-        assert!(page.contains("st-no"), "les manques doivent rester visibles");
+        assert!(
+            page.contains("st-no"),
+            "les manques doivent rester visibles"
+        );
         assert!(!page.contains("€"));
     }
 }

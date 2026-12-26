@@ -36,7 +36,6 @@ pub enum FeedSort {
     Trending,
 }
 
-
 /// Pagination cursor (timestamp + id pour eviter les doublons).
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct FeedCursor {

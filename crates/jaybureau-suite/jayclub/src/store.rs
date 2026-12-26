@@ -45,7 +45,10 @@ impl JayClubStore {
     }
 
     pub fn get_profile(&self, user_id: &str) -> Option<Profile> {
-        self.profiles.read().ok().and_then(|p| p.get(user_id).cloned())
+        self.profiles
+            .read()
+            .ok()
+            .and_then(|p| p.get(user_id).cloned())
     }
 
     // ─── Posts ────────────────────────────────────────────────────────
@@ -146,44 +149,51 @@ impl JayClubStore {
 
     /// Liste tous les posts d'un user (chronologique inverse).
     pub fn list_user_posts(&self, user_id: &str) -> Vec<Post> {
-        let posts = self.posts.read().map(|p| {
-            let mut v: Vec<Post> = p
-                .values()
-                .filter(|p| p.author_id == user_id)
-                .cloned()
-                .collect();
-            v.sort_by_key(|p| std::cmp::Reverse(p.created_at));
-            v
-        }).unwrap_or_default();
+        let posts = self
+            .posts
+            .read()
+            .map(|p| {
+                let mut v: Vec<Post> = p
+                    .values()
+                    .filter(|p| p.author_id == user_id)
+                    .cloned()
+                    .collect();
+                v.sort_by_key(|p| std::cmp::Reverse(p.created_at));
+                v
+            })
+            .unwrap_or_default();
         posts
     }
 
     /// Feed = posts publics ou des personnes suivies.
     pub fn feed_for(&self, user_id: &str, limit: usize) -> Vec<Post> {
         let following = self.list_following(user_id);
-        let posts = self.posts.read().map(|p| {
-            let mut v: Vec<Post> = p
-                .values()
-                .filter(|post| {
-                    use crate::PostVisibility;
-                    match post.visibility {
-                        PostVisibility::Public => true,
-                        PostVisibility::Followers => {
-                            post.author_id == user_id
-                                || following.contains(&post.author_id)
+        let posts = self
+            .posts
+            .read()
+            .map(|p| {
+                let mut v: Vec<Post> = p
+                    .values()
+                    .filter(|post| {
+                        use crate::PostVisibility;
+                        match post.visibility {
+                            PostVisibility::Public => true,
+                            PostVisibility::Followers => {
+                                post.author_id == user_id || following.contains(&post.author_id)
+                            }
+                            PostVisibility::Friends | PostVisibility::Draft => {
+                                post.author_id == user_id
+                            }
+                            PostVisibility::Tribe { .. } => false,
                         }
-                        PostVisibility::Friends | PostVisibility::Draft => {
-                            post.author_id == user_id
-                        }
-                        PostVisibility::Tribe { .. } => false,
-                    }
-                })
-                .cloned()
-                .collect();
-            v.sort_by_key(|p| std::cmp::Reverse(p.created_at));
-            v.truncate(limit);
-            v
-        }).unwrap_or_default();
+                    })
+                    .cloned()
+                    .collect();
+                v.sort_by_key(|p| std::cmp::Reverse(p.created_at));
+                v.truncate(limit);
+                v
+            })
+            .unwrap_or_default();
         posts
     }
 
@@ -251,8 +261,7 @@ impl JayClubStore {
                 s.values()
                     .filter(|story| {
                         !story.is_expired()
-                            && (story.author_id == user_id
-                                || following.contains(&story.author_id))
+                            && (story.author_id == user_id || following.contains(&story.author_id))
                     })
                     .cloned()
                     .collect()
@@ -281,7 +290,9 @@ impl JayClubStore {
         }
         if let Ok(mut f) = self.follows.write() {
             // Eviter les doublons
-            if f.iter().any(|x| x.follower_id == follower_id && x.following_id == following_id) {
+            if f.iter()
+                .any(|x| x.follower_id == follower_id && x.following_id == following_id)
+            {
                 return;
             }
             f.push(Follow {
@@ -374,12 +385,10 @@ impl JayClubStore {
     }
 
     pub fn unread_count(&self, user_id: &str) -> usize {
-        self.notifications
-            .read()
-            .map_or(0, |n| {
-                n.get(user_id)
-                    .map_or(0, |v| v.iter().filter(|n| !n.read).count())
-            })
+        self.notifications.read().map_or(0, |n| {
+            n.get(user_id)
+                .map_or(0, |v| v.iter().filter(|n| !n.read).count())
+        })
     }
 }
 

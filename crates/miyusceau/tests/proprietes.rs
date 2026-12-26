@@ -109,13 +109,20 @@ fn exercer_decodeurs(octets: &[u8]) {
     let _ = decoder_titre::<TeteRegistre>(octets);
     let _ = PreuveInclusion::decoder(octets);
     let _ = PreuveCoherence::decoder(octets);
-    let _ = EtatRegistre::decoder(octets, &AncresDeConfiance::new(), &PolitiqueTete::journal_cog(), &REG);
+    let _ = EtatRegistre::decoder(
+        octets,
+        &AncresDeConfiance::new(),
+        &PolitiqueTete::journal_cog(),
+        &REG,
+    );
 }
 
 fn campagne(graine: u64, cles: &[&CleSignature]) {
     let mut ancres = AncresDeConfiance::new();
     for c in cles {
-        ancres.ajouter(&c.cle_publique(), NiveauConfiance::Souverain).unwrap();
+        ancres
+            .ajouter(&c.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
     }
     let original = sceller_multi(&tete(), cles).unwrap();
     let signes_original = Sceau::decoder(&original).unwrap().octets_signes();
@@ -139,10 +146,14 @@ fn campagne(graine: u64, cles: &[&CleSignature]) {
         );
         assert!(verifier_tete(&mute, &ancres, &politique_tous, &REG, T0).is_err());
         // Seuil 1 : acceptée seulement si les octets signés sont intacts.
-        let signes_intacts = Sceau::decoder(&mute).is_ok_and(|s| s.octets_signes() == signes_original);
+        let signes_intacts =
+            Sceau::decoder(&mute).is_ok_and(|s| s.octets_signes() == signes_original);
         match verifier_tete(&mute, &ancres, &politique_un, &REG, T0) {
             Ok(v) => {
-                assert!(signes_intacts, "octets signés modifiés mais acceptés : {mute:02x?}");
+                assert!(
+                    signes_intacts,
+                    "octets signés modifiés mais acceptés : {mute:02x?}"
+                );
                 assert_eq!(v.tete(), &tete());
             }
             Err(_) => refus += 1,
@@ -165,9 +176,13 @@ fn mutations_sceau_deux_signataires() {
 fn mutations_etat_et_preuves() {
     let c = cle(33);
     let mut ancres = AncresDeConfiance::new();
-    ancres.ajouter(&c.cle_publique(), NiveauConfiance::Souverain).unwrap();
+    ancres
+        .ajouter(&c.cle_publique(), NiveauConfiance::Souverain)
+        .unwrap();
     let pol = PolitiqueTete::journal_cog();
-    let etat = EtatRegistre::initial(verifier_tete(&sceller(&tete(), &c).unwrap(), &ancres, &pol, &REG, T0).unwrap());
+    let etat = EtatRegistre::initial(
+        verifier_tete(&sceller(&tete(), &c).unwrap(), &ancres, &pol, &REG, T0).unwrap(),
+    );
     let octets_etat = etat.encoder();
     let feuilles: Vec<Empreinte> = (0u8..5).map(|i| hacher_feuille(&[i])).collect();
     let inclusion_ref = PreuveInclusion::generer(&feuilles, 3).unwrap();

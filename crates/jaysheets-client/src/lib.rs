@@ -3,7 +3,6 @@
 //! Adaptateur entre Alicia et **Jay Sheets** (tableur collaboratif).
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaysheets-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -131,7 +130,9 @@ impl JaySheetsClient {
     fn validate_cell_ref(s: &str) -> Result<(), JaySheetsError> {
         let trimmed = s.trim();
         if trimmed.is_empty() {
-            return Err(JaySheetsError::InvalidParam("cell ne peut pas être vide".into()));
+            return Err(JaySheetsError::InvalidParam(
+                "cell ne peut pas être vide".into(),
+            ));
         }
         let mut letters = 0;
         let mut digits = 0;
@@ -250,9 +251,7 @@ impl ServiceClient for JaySheetsClient {
             "create_sheet" => self.handle_create(params).await,
             "list_my_sheets" => self.handle_list(params).await,
             "write_cell" => self.handle_write_cell(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent Jay Sheets non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent Jay Sheets non supporté : '{other}'")),
         }
     }
 }
@@ -284,12 +283,19 @@ impl FakeJaySheetsBackend {
 
     /// Force toutes les méthodes à renvoyer une erreur.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Snapshot des tableurs.
     pub fn snapshot(&self) -> Vec<SheetSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).sheets.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .sheets
+            .clone()
     }
 
     /// Lit la valeur d'une cellule (pour vérifier write_cell).

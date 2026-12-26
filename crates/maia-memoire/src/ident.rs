@@ -195,8 +195,16 @@ impl IdMemoire {
     }
 
     /// Identifiant `branche.<type><numero>`.
-    pub fn nouveau(branche: &Branche, type_unite: TypeUnite, numero: u32) -> Result<Self, ErreurMemoire> {
-        IdMemoire::parse(&format!("{}.{}{numero}", branche.as_str(), type_unite.lettre()))
+    pub fn nouveau(
+        branche: &Branche,
+        type_unite: TypeUnite,
+        numero: u32,
+    ) -> Result<Self, ErreurMemoire> {
+        IdMemoire::parse(&format!(
+            "{}.{}{numero}",
+            branche.as_str(),
+            type_unite.lettre()
+        ))
     }
 
     /// Texte de l'identifiant.
@@ -313,22 +321,42 @@ mod tests {
     #[test]
     fn refus() {
         for texte in [
-            "", "travail", "Travail.f1", "travail.f0", "travail.f01", "travail..f1",
-            "travail.x1", "1travail.f1", "travail.cog-x.f1", "a.b.c.d.e.f.f1",
-            "travail.f1.f2", "travail.f1234567", "travail. f1", "trävail.f1",
+            "",
+            "travail",
+            "Travail.f1",
+            "travail.f0",
+            "travail.f01",
+            "travail..f1",
+            "travail.x1",
+            "1travail.f1",
+            "travail.cog-x.f1",
+            "a.b.c.d.e.f.f1",
+            "travail.f1.f2",
+            "travail.f1234567",
+            "travail. f1",
+            "trävail.f1",
         ] {
             assert!(IdMemoire::parse(texte).is_err(), "{texte:?}");
         }
         assert!(Branche::parse("travail.f1").is_err());
         assert!(Branche::parse(&"a".repeat(33)).is_err());
-        assert!(matches!(Chemin::parse("travail.cog"), Ok(Chemin::Branche(_))));
-        assert!(matches!(Chemin::parse("travail.cog.k2"), Ok(Chemin::Note(_))));
+        assert!(matches!(
+            Chemin::parse("travail.cog"),
+            Ok(Chemin::Branche(_))
+        ));
+        assert!(matches!(
+            Chemin::parse("travail.cog.k2"),
+            Ok(Chemin::Note(_))
+        ));
     }
 
     #[test]
     fn serde_valide() {
         let id: IdMemoire = serde_json::from_str("\"travail.cog.f12\"").expect("ok");
-        assert_eq!(serde_json::to_string(&id).expect("ser"), "\"travail.cog.f12\"");
+        assert_eq!(
+            serde_json::to_string(&id).expect("ser"),
+            "\"travail.cog.f12\""
+        );
         assert!(serde_json::from_str::<IdMemoire>("\"travail.cog\"").is_err());
     }
 }

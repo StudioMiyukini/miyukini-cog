@@ -13,8 +13,8 @@ use crate::common::dav_error::DavError;
 use crate::common::dav_store::{DavResource, DavStore};
 use crate::common::path_validator;
 use crate::webdav::parser::{self, Depth};
-use crate::webdav::response::{self, PropfindResponse};
 use crate::webdav::properties;
+use crate::webdav::response::{self, PropfindResponse};
 
 const DAV_PREFIX: &str = "/dav";
 
@@ -61,11 +61,7 @@ pub async fn handle_propfind(
     let path = req.uri().path().to_string();
     let validated_path = path_validator::validate_dav_path(&path)?;
 
-    let depth = Depth::from_header(
-        req.headers()
-            .get("depth")
-            .and_then(|v| v.to_str().ok()),
-    );
+    let depth = Depth::from_header(req.headers().get("depth").and_then(|v| v.to_str().ok()));
 
     let body_bytes = axum::body::to_bytes(req.into_body(), 1_048_576)
         .await
@@ -108,10 +104,7 @@ pub async fn handle_propfind(
 
 /// Handle GET requests (file download)
 #[allow(clippy::unused_async)] // API homogène des handlers DAV, appelés avec `.await` par le routeur.
-pub async fn handle_get(
-    State(store): State<DavStore>,
-    req: Request,
-) -> Result<Response, DavError> {
+pub async fn handle_get(State(store): State<DavStore>, req: Request) -> Result<Response, DavError> {
     let path = req.uri().path().to_string();
     let validated_path = path_validator::validate_dav_path(&path)?;
     let (owner_id, relative_path) = extract_user_path(&validated_path)?;
@@ -132,17 +125,12 @@ pub async fn handle_get(
             )
                 .into_response())
         }
-        DavResource::Collection(_) | DavResource::Root { .. } => {
-            Err(DavError::MethodNotAllowed)
-        }
+        DavResource::Collection(_) | DavResource::Root { .. } => Err(DavError::MethodNotAllowed),
     }
 }
 
 /// Handle PUT requests (file upload)
-pub async fn handle_put(
-    State(store): State<DavStore>,
-    req: Request,
-) -> Result<Response, DavError> {
+pub async fn handle_put(State(store): State<DavStore>, req: Request) -> Result<Response, DavError> {
     let path = req.uri().path().to_string();
     let validated_path = path_validator::validate_dav_path(&path)?;
     let (owner_id, relative_path) = extract_user_path(&validated_path)?;
@@ -168,7 +156,9 @@ pub async fn handle_put(
         match store.resolve_path(owner_id, parent_path)? {
             DavResource::Collection(f) => Some(f.id),
             DavResource::Root { .. } => None,
-            DavResource::File(_) => return Err(DavError::Conflict("Parent is not a collection".into())),
+            DavResource::File(_) => {
+                return Err(DavError::Conflict("Parent is not a collection".into()))
+            }
         }
     };
 
@@ -181,12 +171,7 @@ pub async fn handle_put(
         store.delete_file(&existing_file.id)?;
     }
 
-    let _file = store.put_file(
-        owner_id,
-        parent_id.as_deref(),
-        filename,
-        &body_bytes,
-    )?;
+    let _file = store.put_file(owner_id, parent_id.as_deref(), filename, &body_bytes)?;
 
     let status = if is_update {
         StatusCode::NO_CONTENT
@@ -255,7 +240,9 @@ pub async fn handle_mkcol(
         match store.resolve_path(owner_id, parent_path)? {
             DavResource::Collection(f) => Some(f.id),
             DavResource::Root { .. } => None,
-            DavResource::File(_) => return Err(DavError::Conflict("Parent is not a collection".into())),
+            DavResource::File(_) => {
+                return Err(DavError::Conflict("Parent is not a collection".into()))
+            }
         }
     };
 
@@ -300,7 +287,11 @@ pub async fn handle_copy(
                 match store.resolve_path(owner_id, parent_path)? {
                     DavResource::Collection(f) => Some(f.id),
                     DavResource::Root { .. } => None,
-                    DavResource::File(_) => return Err(DavError::Conflict("Destination parent is not a collection".into())),
+                    DavResource::File(_) => {
+                        return Err(DavError::Conflict(
+                            "Destination parent is not a collection".into(),
+                        ))
+                    }
                 }
             };
 
@@ -345,7 +336,11 @@ pub async fn handle_move(
                 match store.resolve_path(owner_id, parent_path)? {
                     DavResource::Collection(f) => Some(f.id),
                     DavResource::Root { .. } => None,
-                    DavResource::File(_) => return Err(DavError::Conflict("Destination parent is not a collection".into())),
+                    DavResource::File(_) => {
+                        return Err(DavError::Conflict(
+                            "Destination parent is not a collection".into(),
+                        ))
+                    }
                 }
             };
 
@@ -362,7 +357,10 @@ pub async fn handle_options() -> Response {
     (
         StatusCode::OK,
         [
-            ("allow", "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, MKCOL, COPY, MOVE"),
+            (
+                "allow",
+                "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, PROPPATCH, MKCOL, COPY, MOVE",
+            ),
             ("dav", "1, 2"),
             ("ms-author-via", "DAV"),
         ],

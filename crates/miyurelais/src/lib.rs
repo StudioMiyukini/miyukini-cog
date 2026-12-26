@@ -57,8 +57,13 @@ pub mod socket;
 pub mod veille;
 
 pub use ligne::{convertir, meta_flux, Contexte, Conversion, RefusPaquet, PREFIXE_TEMOIN};
-pub use netlink::{decoder_datagramme, decoder_paquet, ErreurTrame, Message, PaquetNflog, ParametresInstance, TrameEssai};
-pub use relais::{ConfigRelais, ErreurConfig, ErreurTransport, Relais, Statistiques, Transport, TransportEssai};
+pub use netlink::{
+    decoder_datagramme, decoder_paquet, ErreurTrame, Message, PaquetNflog, ParametresInstance,
+    TrameEssai,
+};
+pub use relais::{
+    ConfigRelais, ErreurConfig, ErreurTransport, Relais, Statistiques, Transport, TransportEssai,
+};
 #[cfg(target_os = "linux")]
 pub use socket::{ErreurOuverture, SocketNflog, TamponReception};
 pub use veille::{EtatVeille, Veille};

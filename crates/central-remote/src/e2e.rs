@@ -63,8 +63,8 @@ pub fn load_or_create_cog_identity(path: &Path) -> Result<E2eIdentity, IdentityS
 }
 
 fn load_identity(path: &Path) -> Result<E2eIdentity, IdentityStoreError> {
-    let meta =
-        std::fs::symlink_metadata(path).map_err(|e| IdentityStoreError::Io(e.kind().to_string()))?;
+    let meta = std::fs::symlink_metadata(path)
+        .map_err(|e| IdentityStoreError::Io(e.kind().to_string()))?;
     if !meta.file_type().is_file() {
         return Err(IdentityStoreError::Malformed);
     }
@@ -90,7 +90,8 @@ fn load_identity(path: &Path) -> Result<E2eIdentity, IdentityStoreError> {
 
 fn create_identity(path: &Path) -> Result<E2eIdentity, IdentityStoreError> {
     if let Some(parent) = path.parent().filter(|p| !p.as_os_str().is_empty()) {
-        std::fs::create_dir_all(parent).map_err(|e| IdentityStoreError::Io(e.kind().to_string()))?;
+        std::fs::create_dir_all(parent)
+            .map_err(|e| IdentityStoreError::Io(e.kind().to_string()))?;
     }
     let identity = E2eIdentity::generate();
     let seed = identity.secret_bytes();
@@ -171,7 +172,9 @@ impl E2eSessionStore {
     /// appareil, purge les sessions expirées, évince la plus ancienne si plein.
     /// Retourne false si le verrou est empoisonné (session non enregistrée).
     pub fn insert(&self, device_id: &str, device_key_hex: &str, session: E2eSession) -> bool {
-        let Ok(mut map) = self.sessions.lock() else { return false };
+        let Ok(mut map) = self.sessions.lock() else {
+            return false;
+        };
         let now = Instant::now();
         let ttl = self.ttl;
         map.retain(|_, s| s.device_id != device_id && now.duration_since(s.created_at) < ttl);

@@ -43,8 +43,8 @@ pub async fn capture_speech() -> anyhow::Result<Vec<f32>> {
         }
     }
 
-    let ((_capture, mut handle), sample_rate) = capture_result
-        .ok_or_else(|| anyhow::anyhow!("aucun sample rate supporte : {last_err}"))?;
+    let ((_capture, mut handle), sample_rate) =
+        capture_result.ok_or_else(|| anyhow::anyhow!("aucun sample rate supporte : {last_err}"))?;
 
     let mut vad = VoiceActivityDetector::new();
     let mut recording = false;
@@ -177,7 +177,14 @@ pub fn external_voice_key() -> anyhow::Result<Arc<CleSignature>> {
 }
 
 /// Construit les routeurs STT/TTS proteges (seule `caller` est epinglee, origine locale stricte).
-fn mock_routers(caller: [u8; 32]) -> (axum::Router, axum::Router, miyustt::SttSecurity, miyutts::TtsSecurity) {
+fn mock_routers(
+    caller: [u8; 32],
+) -> (
+    axum::Router,
+    axum::Router,
+    miyustt::SttSecurity,
+    miyutts::TtsSecurity,
+) {
     let stt_security = miyustt::SttSecurity::avec_appelants([caller], true);
     let stt_router = miyustt::router_with_state(miyustt::SttState {
         security: stt_security.clone(),
@@ -215,7 +222,11 @@ pub async fn start_mock_servers_on(bind_addr: &str) -> anyhow::Result<MockServer
         let _ = axum::serve(tts_listener, tts_router).await;
     });
 
-    Ok(MockServers { stt_url, tts_url, key })
+    Ok(MockServers {
+        stt_url,
+        tts_url,
+        key,
+    })
 }
 
 /// Demarre les serveurs mock STT/TTS en loopback (defaut).
@@ -259,7 +270,11 @@ pub async fn call_stt(
     samples: &[f32],
 ) -> anyhow::Result<String> {
     let url = format!("{base_url}/api/stt");
-    println!("  [STT] {} samples ({:.1} KB)", samples.len(), samples.len() as f64 * 4.0 / 1024.0);
+    println!(
+        "  [STT] {} samples ({:.1} KB)",
+        samples.len(),
+        samples.len() as f64 * 4.0 / 1024.0
+    );
     let body = serde_json::json!({
         "samples": samples,
         "sample_rate": 16000,
@@ -376,10 +391,7 @@ pub async fn run_voice_mode(
     })
     .await?;
 
-    println!(
-        "=== Alicia MVP — Mode Voix [NLU: {}] ===",
-        rt.nlu.label()
-    );
+    println!("=== Alicia MVP — Mode Voix [NLU: {}] ===", rt.nlu.label());
     println!("  STT : {}", rt.stt_url);
     println!("  TTS : {}", rt.tts_url);
     println!("\nTape du texte ou 'mic' pour capturer. 'quit' pour quitter.\n");
@@ -415,11 +427,20 @@ pub async fn run_voice_mode(
                         samples.len() as f64 / 16_000.0
                     );
                     match call_stt(&rt.http, &rt.stt_url, rt.stt_key.as_deref(), &samples).await {
-                        Ok(t) => { println!("  [STT] \"{t}\""); t }
-                        Err(e) => { println!("  [STT] Erreur : {e:#}"); continue; }
+                        Ok(t) => {
+                            println!("  [STT] \"{t}\"");
+                            t
+                        }
+                        Err(e) => {
+                            println!("  [STT] Erreur : {e:#}");
+                            continue;
+                        }
                     }
                 }
-                Err(e) => { println!("  [Mic] Erreur : {e}"); continue; }
+                Err(e) => {
+                    println!("  [Mic] Erreur : {e}");
+                    continue;
+                }
             }
         } else {
             println!("  [STT] Simulation : \"{line}\"");
@@ -430,7 +451,13 @@ pub async fn run_voice_mode(
         // NLU
         let nlu_start = Instant::now();
         let (intent, raw_nlu) = rt.nlu.parse(&transcript).await;
-        println!("  [NLU-{}] {} → {:?} ({:?})", rt.nlu.label(), raw_nlu, intent, nlu_start.elapsed());
+        println!(
+            "  [NLU-{}] {} → {:?} ({:?})",
+            rt.nlu.label(),
+            raw_nlu,
+            intent,
+            nlu_start.elapsed()
+        );
 
         // Dispatch
         rt.dispatch(&intent, &transcript).await;
@@ -439,7 +466,10 @@ pub async fn run_voice_mode(
         let response_text = rt.nlu.generate_response(&intent, &transcript).await;
         println!("  [Alicia] \"{response_text}\"");
         match call_tts(&rt.http, &rt.tts_url, rt.tts_key.as_deref(), &response_text).await {
-            Ok(wav) => { println!("  [TTS] {} octets", wav.len()); play_wav(&wav); }
+            Ok(wav) => {
+                println!("  [TTS] {} octets", wav.len());
+                play_wav(&wav);
+            }
             Err(e) => println!("  [TTS] Erreur : {e}"),
         }
 
@@ -485,8 +515,12 @@ mod tests {
 
         // Cle non epinglee : refus.
         let other = CleSignature::generer();
-        assert!(call_stt(&client, &mock.stt_url, Some(&other), &[0.1]).await.is_err());
-        assert!(call_tts(&client, &mock.tts_url, Some(&other), "Bonjour").await.is_err());
+        assert!(call_stt(&client, &mock.stt_url, Some(&other), &[0.1])
+            .await
+            .is_err());
+        assert!(call_tts(&client, &mock.tts_url, Some(&other), "Bonjour")
+            .await
+            .is_err());
 
         // Cle epinglee : 200 via les clients de l'application (aller-retour).
         let transcript = call_stt(&client, &mock.stt_url, Some(&mock.key), &[0.1, -0.1])
@@ -497,7 +531,9 @@ mod tests {
             .await
             .unwrap();
         assert!(wav.len() > 44);
-        assert!(call_stt(&client, &mock.stt_url, None, &[0.1]).await.is_err());
+        assert!(call_stt(&client, &mock.stt_url, None, &[0.1])
+            .await
+            .is_err());
     }
 
     #[tokio::test]
@@ -532,11 +568,17 @@ mod tests {
         let body = serde_json::json!({
             "text": text, "voice": "", "format": "wav", "language": "fr"
         });
-        let resp = signed_post(&client, &format!("{}/api/tts", mock.tts_url), miyutts::USAGE, Some(&mock.key), &body)
-            .unwrap()
-            .send()
-            .await
-            .unwrap();
+        let resp = signed_post(
+            &client,
+            &format!("{}/api/tts", mock.tts_url),
+            miyutts::USAGE,
+            Some(&mock.key),
+            &body,
+        )
+        .unwrap()
+        .send()
+        .await
+        .unwrap();
         assert_eq!(resp.status(), reqwest::StatusCode::PAYLOAD_TOO_LARGE);
     }
 

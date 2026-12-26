@@ -1466,6 +1466,9 @@ mod tests_cdr {
     fn upload_sans_dossier_parent_est_un_refus_de_saisie() {
         let e = exiger_dossier_parent(None).expect_err("sans dossier parent");
         assert_eq!(e.kind, ErrorKind::InvalidInput);
-        assert_eq!(exiger_dossier_parent(Some("dossier-1")).expect("dossier"), "dossier-1");
+        assert_eq!(
+            exiger_dossier_parent(Some("dossier-1")).expect("dossier"),
+            "dossier-1"
+        );
     }
 }

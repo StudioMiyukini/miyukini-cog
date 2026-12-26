@@ -61,12 +61,19 @@ pub fn controler_fraicheur(a_jour_au: u64, maintenant: u64) -> Result<(), Erreur
     controler_fraicheur_max(a_jour_au, FRAICHEUR_REVOCATIONS_SECS, maintenant)
 }
 
-fn controler_fraicheur_max(a_jour_au: u64, fraicheur_max: u64, maintenant: u64) -> Result<(), ErreurRevocation> {
+fn controler_fraicheur_max(
+    a_jour_au: u64,
+    fraicheur_max: u64,
+    maintenant: u64,
+) -> Result<(), ErreurRevocation> {
     if a_jour_au > maintenant.saturating_add(TOLERANCE_HORLOGE_SECS) {
         return Err(ErreurRevocation::HorlogeIncoherente);
     }
     if a_jour_au.saturating_add(fraicheur_max.min(FRAICHEUR_REVOCATIONS_SECS)) < maintenant {
-        return Err(ErreurRevocation::Perimee { a_jour_au, maintenant });
+        return Err(ErreurRevocation::Perimee {
+            a_jour_au,
+            maintenant,
+        });
     }
     Ok(())
 }
@@ -81,7 +88,8 @@ pub(crate) fn revocations_des(
 ) -> Vec<CibleRevocation> {
     let mut nouvelles = Vec::new();
     for octets in entrees {
-        let Ok(verifie) = verifier_seuil::<EntreeRegistre>(octets, ancres, seuil, maintenant) else {
+        let Ok(verifie) = verifier_seuil::<EntreeRegistre>(octets, ancres, seuil, maintenant)
+        else {
             continue;
         };
         if let Corps::Revocation { cible, .. } = verifie.into_titre().corps {
@@ -159,7 +167,12 @@ impl RevocationsRegistre {
     /// Ajoute les révocations des entrées `lues..lues_apres` déjà vérifiées
     /// (miroir synchronisé sous une tête émise à `emise_a`). Rend le nombre
     /// de cibles nouvelles.
-    pub(crate) fn integrer(&mut self, nouvelles: Vec<CibleRevocation>, lues_apres: u64, emise_a: u64) -> usize {
+    pub(crate) fn integrer(
+        &mut self,
+        nouvelles: Vec<CibleRevocation>,
+        lues_apres: u64,
+        emise_a: u64,
+    ) -> usize {
         let avant = self.cibles.len();
         self.cibles.extend(nouvelles);
         self.lues = self.lues.max(lues_apres);
@@ -185,7 +198,11 @@ impl RevocationsRegistre {
     /// Relit les entrées nouvelles du miroir, sous une tête **fraîche**
     /// (politique du registre). Renvoie le nombre de révocations ajoutées.
     /// En cas d'erreur la liste est inchangée.
-    pub fn rafraichir<S: Stockage>(&mut self, miroir: &MiroirRegistre<S>, maintenant: u64) -> Result<usize, ErreurJournal> {
+    pub fn rafraichir<S: Stockage>(
+        &mut self,
+        miroir: &MiroirRegistre<S>,
+        maintenant: u64,
+    ) -> Result<usize, ErreurJournal> {
         let tete = miroir.suivi().tete_fraiche(maintenant)?;
         let (taille, emise_a) = (tete.taille, tete.emise_a);
         if taille < self.lues || miroir.taille() < taille {
@@ -201,8 +218,12 @@ impl RevocationsRegistre {
 }
 
 impl SourceRevocation for RevocationsRegistre {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
         if emetteur != &self.cog {
             return Err(ErreurRevocation::ListeAbsente);
         }
@@ -229,7 +250,13 @@ mod tests {
     }
 
     fn revocation(cible: Cible, cle: &CleSignature) -> Vec<u8> {
-        let e = EntreeRegistre { inscrite_a: T0, corps: Corps::Revocation { cible, motif: "perte".into() } };
+        let e = EntreeRegistre {
+            inscrite_a: T0,
+            corps: Corps::Revocation {
+                cible,
+                motif: "perte".into(),
+            },
+        };
         sceller(&e, cle).unwrap()
     }
 
@@ -244,10 +271,13 @@ mod tests {
         fn new() -> Self {
             let journal_cle = CleSignature::generer();
             let mut ancres = AncresDeConfiance::new();
-            ancres.ajouter(&journal_cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+            ancres
+                .ajouter(&journal_cle.cle_publique(), NiveauConfiance::Souverain)
+                .unwrap();
             let suivi = SuiviTetes::new(REG, ancres, PolitiqueTete::journal_cog());
             Self {
-                journal: Journal::ouvrir(REG, StockageMemoire::new(), StockageMemoire::new()).unwrap(),
+                journal: Journal::ouvrir(REG, StockageMemoire::new(), StockageMemoire::new())
+                    .unwrap(),
                 miroir: MiroirRegistre::ouvrir(suivi, StockageMemoire::new()).unwrap(),
                 horloge: HorlogeConfiance::new(),
                 journal_cle,
@@ -256,7 +286,8 @@ mod tests {
 
         fn ancres(&self) -> AncresDeConfiance {
             let mut a = AncresDeConfiance::new();
-            a.ajouter(&self.journal_cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+            a.ajouter(&self.journal_cle.cle_publique(), NiveauConfiance::Souverain)
+                .unwrap();
             a
         }
 
@@ -266,9 +297,14 @@ mod tests {
             for e in entrees {
                 self.journal.ajouter(e).unwrap();
             }
-            let tete = self.journal.emettre_tete(&[&self.journal_cle], t, 86_400).unwrap();
+            let tete = self
+                .journal
+                .emettre_tete(&[&self.journal_cle], t, 86_400)
+                .unwrap();
             let nouvelles = self.journal.entrees(m, u64::MAX).unwrap();
-            self.miroir.synchroniser(&tete, &nouvelles, &mut self.horloge, t).unwrap();
+            self.miroir
+                .synchroniser(&tete, &nouvelles, &mut self.horloge, t)
+                .unwrap();
         }
     }
 
@@ -292,18 +328,36 @@ mod tests {
         );
         let mut r = RevocationsRegistre::new(cog(), b.ancres(), 1);
         assert_eq!(r.rafraichir(&b.miroir, T0).unwrap(), 2);
-        assert_eq!(r.est_revoque(&cog(), &CibleRevocation::Cle(revoque), T0), Ok(true));
-        assert_eq!(r.est_revoque(&cog(), &CibleRevocation::Serie(serie), T0), Ok(true));
-        assert_eq!(r.est_revoque(&cog(), &CibleRevocation::Cle([7; 32]), T0), Ok(false));
-        assert_eq!(r.est_revoque(&cog(), &CibleRevocation::Serie([1; 16]), T0), Ok(false));
+        assert_eq!(
+            r.est_revoque(&cog(), &CibleRevocation::Cle(revoque), T0),
+            Ok(true)
+        );
+        assert_eq!(
+            r.est_revoque(&cog(), &CibleRevocation::Serie(serie), T0),
+            Ok(true)
+        );
+        assert_eq!(
+            r.est_revoque(&cog(), &CibleRevocation::Cle([7; 32]), T0),
+            Ok(false)
+        );
+        assert_eq!(
+            r.est_revoque(&cog(), &CibleRevocation::Serie([1; 16]), T0),
+            Ok(false)
+        );
         // Autre COG émetteur : aucune liste.
         let autre = CogId::new("zyxwvutsrqponmlkjihgfedcba").unwrap();
-        assert_eq!(r.est_revoque(&autre, &CibleRevocation::Cle(revoque), T0), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            r.est_revoque(&autre, &CibleRevocation::Cle(revoque), T0),
+            Err(ErreurRevocation::ListeAbsente)
+        );
 
         // Rafraîchissement incrémental : seule la nouvelle entrée est lue.
         b.publier(&[revocation(Cible::Cle([5; 32]), &b.journal_cle)], T0 + 60);
         assert_eq!(r.rafraichir(&b.miroir, T0 + 60).unwrap(), 1);
-        assert_eq!(r.est_revoque(&cog(), &CibleRevocation::Cle([5; 32]), T0 + 60), Ok(true));
+        assert_eq!(
+            r.est_revoque(&cog(), &CibleRevocation::Cle([5; 32]), T0 + 60),
+            Ok(true)
+        );
         assert_eq!(r.a_jour_au(), Some(T0 + 60));
     }
 
@@ -313,7 +367,10 @@ mod tests {
         let mut r = RevocationsRegistre::new(cog(), b.ancres(), 1);
         // Aucune tête : liste absente, rafraîchissement refusé.
         assert!(r.rafraichir(&b.miroir, T0).is_err());
-        assert_eq!(r.est_revoque(&cog(), &CibleRevocation::Cle([1; 32]), T0), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            r.est_revoque(&cog(), &CibleRevocation::Cle([1; 32]), T0),
+            Err(ErreurRevocation::ListeAbsente)
+        );
 
         b.publier(&[revocation(Cible::Cle([1; 32]), &b.journal_cle)], T0);
         r.rafraichir(&b.miroir, T0).unwrap();

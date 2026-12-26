@@ -15,14 +15,21 @@
 //! portail_essai lire     --publication D --service S      (vérifie chaque trame, affiche leur nombre)
 //! ```
 
-#![allow(clippy::print_stdout, clippy::print_stderr, clippy::many_single_char_names)]
+#![allow(
+    clippy::print_stdout,
+    clippy::print_stderr,
+    clippy::many_single_char_names
+)]
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use ed25519_dalek::SigningKey;
 use miyuportail::demon::nom_cle_publication;
-use miyuportail::files::{ecrire_descripteur, Admise, DescripteurVoie, File, Reponse, Role, SessionDecrite, EXT_ADMISE, EXT_MSCE, EXT_REPONSE};
+use miyuportail::files::{
+    ecrire_descripteur, Admise, DescripteurVoie, File, Reponse, Role, SessionDecrite, EXT_ADMISE,
+    EXT_MSCE, EXT_REPONSE,
+};
 use miyuportail::msce::{decoder_trame, sceller, Contexte};
 use miyuportail::*;
 use rand_core::{OsRng, RngCore};
@@ -37,12 +44,20 @@ fn traite() -> Traite {
             TypeDeclaration {
                 code: ENTRANT,
                 sens: Sens::Entrante,
-                champs: vec![ChampTraite { tag: 1, nature: NatureChamp::Entier, obligatoire: true }],
+                champs: vec![ChampTraite {
+                    tag: 1,
+                    nature: NatureChamp::Entier,
+                    obligatoire: true,
+                }],
             },
             TypeDeclaration {
                 code: SORTANT,
                 sens: Sens::Sortante,
-                champs: vec![ChampTraite { tag: 1, nature: NatureChamp::Texte { max: 128 }, obligatoire: true }],
+                champs: vec![ChampTraite {
+                    tag: 1,
+                    nature: NatureChamp::Texte { max: 128 },
+                    obligatoire: true,
+                }],
             },
         ],
     }
@@ -86,14 +101,30 @@ fn cles(chemin: &str, creer: bool) -> Result<Cles, String> {
     if let Ok(t) = std::fs::read_to_string(chemin) {
         let l: Vec<&str> = t.lines().collect();
         if l.len() == 4 {
-            return Ok(Cles { facade: unhex32(l[0])?, auteur: unhex32(l[1])?, session: unhex32(l[2])?, jetons: unhex32(l[3])? });
+            return Ok(Cles {
+                facade: unhex32(l[0])?,
+                auteur: unhex32(l[1])?,
+                session: unhex32(l[2])?,
+                jetons: unhex32(l[3])?,
+            });
         }
     }
     if !creer {
         return Err(format!("{chemin} : clés d'essai absentes"));
     }
-    let c = Cles { facade: alea(), auteur: alea(), session: alea(), jetons: alea() };
-    let texte = format!("{}\n{}\n{}\n{}\n", hex(&c.facade), hex(&c.auteur), hex(&c.session), hex(&c.jetons));
+    let c = Cles {
+        facade: alea(),
+        auteur: alea(),
+        session: alea(),
+        jetons: alea(),
+    };
+    let texte = format!(
+        "{}\n{}\n{}\n{}\n",
+        hex(&c.facade),
+        hex(&c.auteur),
+        hex(&c.session),
+        hex(&c.jetons)
+    );
     std::fs::write(chemin, texte).map_err(|e| e.to_string())?;
     Ok(c)
 }
@@ -102,14 +133,23 @@ fn args(v: &[String]) -> Result<BTreeMap<String, String>, String> {
     let mut m = BTreeMap::new();
     let mut it = v.iter();
     while let Some(k) = it.next() {
-        let k = k.strip_prefix("--").ok_or_else(|| format!("option attendue : {k}"))?;
-        m.insert(k.to_string(), it.next().ok_or_else(|| format!("valeur manquante : --{k}"))?.clone());
+        let k = k
+            .strip_prefix("--")
+            .ok_or_else(|| format!("option attendue : {k}"))?;
+        m.insert(
+            k.to_string(),
+            it.next()
+                .ok_or_else(|| format!("valeur manquante : --{k}"))?
+                .clone(),
+        );
     }
     Ok(m)
 }
 
 fn opt<'a>(m: &'a BTreeMap<String, String>, k: &str) -> Result<&'a str, String> {
-    m.get(k).map(String::as_str).ok_or_else(|| format!("--{k} requis"))
+    m.get(k)
+        .map(String::as_str)
+        .ok_or_else(|| format!("--{k} requis"))
 }
 
 fn service(m: &BTreeMap<String, String>) -> Result<IdService, String> {
@@ -125,7 +165,10 @@ fn cores(m: &BTreeMap<String, String>) -> Result<(), String> {
         "coupee" => EtatVoie::Coupee(MotifCoupure::Decision),
         x => return Err(format!("état inconnu : {x}")),
     };
-    let rotation: u64 = m.get("rotation").map_or(Ok(0), |r| r.parse()).map_err(|_| "rotation".to_string())?;
+    let rotation: u64 = m
+        .get("rotation")
+        .map_or(Ok(0), |r| r.parse())
+        .map_err(|_| "rotation".to_string())?;
     let contrat = ContratVoies {
         service: s,
         classe: ClasseExposition::H2,
@@ -153,14 +196,19 @@ fn cores(m: &BTreeMap<String, String>) -> Result<(), String> {
         contrat,
         etat,
         rotation,
-        session: active.then(|| SessionDecrite::Sortie { id: c.session, ancre_jetons: jetons.ancre() }),
+        session: active.then(|| SessionDecrite::Sortie {
+            id: c.session,
+            ancre_jetons: jetons.ancre(),
+        }),
     };
     let proprietaire = match (m.get("entree-uid"), m.get("entree-gid")) {
         (Some(u), Some(g)) => Some((u.parse().map_err(|_| "uid")?, g.parse().map_err(|_| "gid")?)),
         _ => None,
     };
-    ecrire_descripteur(&PathBuf::from(opt(m, "voies-entree")?), &e, proprietaire).map_err(|e| e.to_string())?;
-    ecrire_descripteur(&PathBuf::from(opt(m, "voies-sortie")?), &so, None).map_err(|e| e.to_string())?;
+    ecrire_descripteur(&PathBuf::from(opt(m, "voies-entree")?), &e, proprietaire)
+        .map_err(|e| e.to_string())?;
+    ecrire_descripteur(&PathBuf::from(opt(m, "voies-sortie")?), &so, None)
+        .map_err(|e| e.to_string())?;
     println!("descripteurs écrits ({etat:?})");
     Ok(())
 }
@@ -176,11 +224,23 @@ fn deposer(m: &BTreeMap<String, String>) -> Result<(), String> {
         type_code: ENTRANT,
         sequence,
         emise_le: 1_790_000_000,
-        champs: vec![Champ { tag: 1, valeur: Valeur::Entier(sequence) }],
+        champs: vec![Champ {
+            tag: 1,
+            valeur: Valeur::Entier(sequence),
+        }],
         signataires: Vec::new(),
     };
-    let t = sceller(&d, &[&SigningKey::from_bytes(&c.facade), &SigningKey::from_bytes(&c.auteur)]).map_err(|e| e.to_string())?;
-    let nom = File::new(opt(m, "depot")?).ecrire(&s, EXT_MSCE, &t).map_err(|e| e.to_string())?;
+    let t = sceller(
+        &d,
+        &[
+            &SigningKey::from_bytes(&c.facade),
+            &SigningKey::from_bytes(&c.auteur),
+        ],
+    )
+    .map_err(|e| e.to_string())?;
+    let nom = File::new(opt(m, "depot")?)
+        .ecrire(&s, EXT_MSCE, &t)
+        .map_err(|e| e.to_string())?;
     println!("{nom}");
     Ok(())
 }
@@ -191,7 +251,8 @@ fn relever(m: &BTreeMap<String, String>) -> Result<(), String> {
     let Some(e) = e.into_iter().find(|e| e.extension == EXT_ADMISE) else {
         return Err("aucune déclaration admise".into());
     };
-    let a = Admise::decoder(&f.lire(&e.nom, 1 << 22).map_err(|e| e.to_string())?).map_err(|e| e.to_string())?;
+    let a = Admise::decoder(&f.lire(&e.nom, 1 << 22).map_err(|e| e.to_string())?)
+        .map_err(|e| e.to_string())?;
     f.retirer(&e.nom).map_err(|e| e.to_string())?;
     std::fs::write(opt(m, "jeton")?, hex(a.jeton.octets())).map_err(|e| e.to_string())?;
     println!("{}", a.declaration.sequence);
@@ -201,8 +262,10 @@ fn relever(m: &BTreeMap<String, String>) -> Result<(), String> {
 fn repondre(m: &BTreeMap<String, String>) -> Result<(), String> {
     let t = std::fs::read_to_string(opt(m, "jeton")?).map_err(|e| e.to_string())?;
     let t = t.trim();
-    let octets: Vec<u8> =
-        (0..t.len() / 2).map(|i| u8::from_str_radix(&t[2 * i..2 * i + 2], 16)).collect::<Result<_, _>>().map_err(|e| e.to_string())?;
+    let octets: Vec<u8> = (0..t.len() / 2)
+        .map(|i| u8::from_str_radix(&t[2 * i..2 * i + 2], 16))
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
     let jeton = JetonReponse::decoder(&octets).map_err(|e| e.to_string())?;
     let s = jeton.service().clone();
     let message = Declaration {
@@ -212,27 +275,52 @@ fn repondre(m: &BTreeMap<String, String>) -> Result<(), String> {
         type_code: SORTANT,
         sequence: 0,
         emise_le: 0,
-        champs: vec![Champ { tag: 1, valeur: Valeur::Texte(opt(m, "texte")?.to_string()) }],
+        champs: vec![Champ {
+            tag: 1,
+            valeur: Valeur::Texte(opt(m, "texte")?.to_string()),
+        }],
         signataires: Vec::new(),
     };
-    let r = Reponse { jeton, messages: vec![message] }.encoder().map_err(|e| e.to_string())?;
-    println!("{}", File::new(opt(m, "reponses")?).ecrire(&s, EXT_REPONSE, &r).map_err(|e| e.to_string())?);
+    let r = Reponse {
+        jeton,
+        messages: vec![message],
+    }
+    .encoder()
+    .map_err(|e| e.to_string())?;
+    println!(
+        "{}",
+        File::new(opt(m, "reponses")?)
+            .ecrire(&s, EXT_REPONSE, &r)
+            .map_err(|e| e.to_string())?
+    );
     Ok(())
 }
 
 fn lire(m: &BTreeMap<String, String>) -> Result<(), String> {
     let s = service(m)?;
     let f = File::new(opt(m, "publication")?);
-    let cle = unhex32(&String::from_utf8_lossy(&f.lire(&nom_cle_publication(&s), 200).map_err(|e| e.to_string())?))?;
-    let ancres = Ancres { emetteur: cle, auteurs: Vec::new() };
+    let cle = unhex32(&String::from_utf8_lossy(
+        &f.lire(&nom_cle_publication(&s), 200)
+            .map_err(|e| e.to_string())?,
+    ))?;
+    let ancres = Ancres {
+        emetteur: cle,
+        auteurs: Vec::new(),
+    };
     let t = traite();
-    let ctx = Contexte { service: &s, sens: Sens::Sortante, traite: &t, ancres: &ancres };
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Sortante,
+        traite: &t,
+        ancres: &ancres,
+    };
     let mut n = 0;
     for e in f.elements(4096).map_err(|e| e.to_string())? {
         if e.extension != EXT_MSCE || e.service.as_ref() != Some(&s) {
             continue;
         }
-        let d = decoder_trame(&f.lire(&e.nom, 1 << 20).map_err(|e| e.to_string())?, &ctx).map_err(|x| format!("{}: {x}", e.nom))?;
+        let d = decoder_trame(&f.lire(&e.nom, 1 << 20).map_err(|e| e.to_string())?, &ctx)
+            .map_err(|x| format!("{}: {x}", e.nom))?;
         f.retirer(&e.nom).map_err(|e| e.to_string())?;
         eprintln!("publication {} vérifiée : {:?}", d.sequence, d.champs);
         n += 1;

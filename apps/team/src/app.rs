@@ -121,7 +121,12 @@ mod tests {
     }
 
     /// Requête éventuellement signée par `cle` pour `usage`.
-    fn req(method: Method, uri: &str, body: &str, cle: Option<(&CleSignature, &str)>) -> Request<Body> {
+    fn req(
+        method: Method,
+        uri: &str,
+        body: &str,
+        cle: Option<(&CleSignature, &str)>,
+    ) -> Request<Body> {
         let mut b = Request::builder()
             .method(method.clone())
             .uri(uri)
@@ -156,14 +161,23 @@ mod tests {
     }
 
     fn register_req(maia_url: &str, cle: Option<&CleSignature>) -> Request<Body> {
-        req(Method::POST, "/team/register", &register_body("node-1", maia_url), cle.map(|c| (c, USAGE_NOEUD)))
+        req(
+            Method::POST,
+            "/team/register",
+            &register_body("node-1", maia_url),
+            cle.map(|c| (c, USAGE_NOEUD)),
+        )
     }
 
     #[tokio::test]
     async fn non_signe_401() {
         let app = build_router(secured());
         for uri in ["/api/status", "/api/nodes", "/team/nodes", "/api/sequences"] {
-            let resp = app.clone().oneshot(req(Method::GET, uri, "", None)).await.unwrap();
+            let resp = app
+                .clone()
+                .oneshot(req(Method::GET, uri, "", None))
+                .await
+                .unwrap();
             assert_eq!(resp.status(), StatusCode::UNAUTHORIZED, "{uri}");
         }
         let resp = app
@@ -178,7 +192,10 @@ mod tests {
             .header(header::AUTHORIZATION, "Bearer test-secret-0123456789")
             .body(Body::empty())
             .unwrap();
-        assert_eq!(app.oneshot(r).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.oneshot(r).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
     }
 
     #[tokio::test]
@@ -186,12 +203,26 @@ mod tests {
         let app = build_router(secured());
         let intrus = CleSignature::generer();
         let r = req(Method::GET, "/api/status", "", Some((&intrus, USAGE_API)));
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Clé de nœud sur une route cliente, et inversement.
-        let r = req(Method::GET, "/api/status", "", Some((&cle_noeud(), USAGE_API)));
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        let r = req(
+            Method::GET,
+            "/api/status",
+            "",
+            Some((&cle_noeud(), USAGE_API)),
+        );
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         let r = register_req("http://127.0.0.1:11434", Some(&cle_client()));
-        assert_eq!(app.oneshot(r).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.oneshot(r).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
     }
 
     #[tokio::test]
@@ -200,16 +231,30 @@ mod tests {
         let corps = register_body("node-1", "http://127.0.0.1:11434");
         let signe = register_req("http://127.0.0.1:11434", Some(&cle_noeud()));
         let entetes = signe.headers().clone();
-        assert_eq!(app.clone().oneshot(signe).await.unwrap().status(), StatusCode::OK);
+        assert_eq!(
+            app.clone().oneshot(signe).await.unwrap().status(),
+            StatusCode::OK
+        );
         // Rejeu.
         let mut rejeu = req(Method::POST, "/team/register", &corps, None);
         rejeu.headers_mut().extend(entetes);
-        assert_eq!(app.clone().oneshot(rejeu).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(rejeu).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Corps altéré.
         let signe = register_req("http://127.0.0.1:11434", Some(&cle_noeud()));
-        let mut altere = req(Method::POST, "/team/register", &corps.replace("node-1", "node-2"), None);
+        let mut altere = req(
+            Method::POST,
+            "/team/register",
+            &corps.replace("node-1", "node-2"),
+            None,
+        );
         altere.headers_mut().extend(signe.headers().clone());
-        assert_eq!(app.clone().oneshot(altere).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(altere).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Horodatage périmé.
         let vieux = miyauth::http::signer_requete(
             &cle_client(),
@@ -223,13 +268,20 @@ mod tests {
         for (n, v) in vieux.en_entetes() {
             r.headers_mut().insert(n, v.parse().unwrap());
         }
-        assert_eq!(app.oneshot(r).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.oneshot(r).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
     }
 
     #[tokio::test]
     async fn signe_200() {
         let app = build_router(secured());
-        let resp = app.clone().oneshot(get_client("/api/status")).await.unwrap();
+        let resp = app
+            .clone()
+            .oneshot(get_client("/api/status"))
+            .await
+            .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
         let resp = app
             .oneshot(register_req("http://127.0.0.1:11434", Some(&cle_noeud())))
@@ -250,27 +302,65 @@ mod tests {
         });
         let app = build_router(state);
         let r = register_req("http://127.0.0.1:11434", Some(&cle_noeud()));
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::OK);
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::OK
+        );
         // Même identifiant, autre clé épinglée : 409.
         let r = register_req("http://127.0.0.1:11434", Some(&autre));
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::CONFLICT);
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::CONFLICT
+        );
         // Heartbeat / retrait par l'autre clé : refusés.
         let hb = json!({"id": "node-1"}).to_string();
-        let r = req(Method::POST, "/team/heartbeat", &hb, Some((&autre, USAGE_NOEUD)));
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::NOT_FOUND);
-        let r = req(Method::DELETE, "/team/nodes/node-1", "", Some((&autre, USAGE_NOEUD)));
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::NOT_FOUND);
+        let r = req(
+            Method::POST,
+            "/team/heartbeat",
+            &hb,
+            Some((&autre, USAGE_NOEUD)),
+        );
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::NOT_FOUND
+        );
+        let r = req(
+            Method::DELETE,
+            "/team/nodes/node-1",
+            "",
+            Some((&autre, USAGE_NOEUD)),
+        );
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::NOT_FOUND
+        );
         // Par sa clé : acceptés.
-        let r = req(Method::POST, "/team/heartbeat", &hb, Some((&cle_noeud(), USAGE_NOEUD)));
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::OK);
-        let r = req(Method::DELETE, "/team/nodes/node-1", "", Some((&cle_noeud(), USAGE_NOEUD)));
+        let r = req(
+            Method::POST,
+            "/team/heartbeat",
+            &hb,
+            Some((&cle_noeud(), USAGE_NOEUD)),
+        );
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::OK
+        );
+        let r = req(
+            Method::DELETE,
+            "/team/nodes/node-1",
+            "",
+            Some((&cle_noeud(), USAGE_NOEUD)),
+        );
         assert_eq!(app.oneshot(r).await.unwrap().status(), StatusCode::OK);
     }
 
     #[tokio::test]
     async fn sante_publique_sans_signature() {
         let app = build_router(secured());
-        let resp = app.oneshot(req(Method::GET, "/team/health", "", None)).await.unwrap();
+        let resp = app
+            .oneshot(req(Method::GET, "/team/health", "", None))
+            .await
+            .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
     }
 
@@ -306,7 +396,10 @@ mod tests {
         });
         let app = build_router(state);
         let resp = app
-            .oneshot(register_req("http://192.168.1.42:11434", Some(&cle_noeud())))
+            .oneshot(register_req(
+                "http://192.168.1.42:11434",
+                Some(&cle_noeud()),
+            ))
             .await
             .unwrap();
         assert_eq!(resp.status(), StatusCode::OK);
@@ -339,7 +432,9 @@ mod tests {
             .await
             .unwrap();
         assert_eq!(
-            resp.headers().get(header::ACCESS_CONTROL_ALLOW_ORIGIN).unwrap(),
+            resp.headers()
+                .get(header::ACCESS_CONTROL_ALLOW_ORIGIN)
+                .unwrap(),
             "http://localhost:3000"
         );
     }
@@ -363,7 +458,12 @@ mod tests {
     async fn corps_trop_gros_refuse() {
         let app = build_router(secured());
         let big = format!("{{\"id\":\"{}\"}}", "a".repeat(MAX_NODE_BODY_BYTES + 1));
-        let r = req(Method::POST, "/team/heartbeat", &big, Some((&cle_noeud(), USAGE_NOEUD)));
+        let r = req(
+            Method::POST,
+            "/team/heartbeat",
+            &big,
+            Some((&cle_noeud(), USAGE_NOEUD)),
+        );
         let resp = app.oneshot(r).await.unwrap();
         assert_eq!(resp.status(), StatusCode::PAYLOAD_TOO_LARGE);
     }
@@ -374,12 +474,23 @@ mod tests {
         // Host local et une requête signée.
         let app = build_router(state_with(TeamConfig::default()));
         let mut r = get_client("/api/status");
-        r.headers_mut().insert(header::HOST, "127.0.0.1:7800".parse().unwrap());
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::SERVICE_UNAVAILABLE);
+        r.headers_mut()
+            .insert(header::HOST, "127.0.0.1:7800".parse().unwrap());
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
         let mut r = req(Method::GET, "/api/status", "", None);
-        r.headers_mut().insert(header::HOST, "127.0.0.1:7800".parse().unwrap());
-        assert_eq!(app.clone().oneshot(r).await.unwrap().status(), StatusCode::SERVICE_UNAVAILABLE);
+        r.headers_mut()
+            .insert(header::HOST, "127.0.0.1:7800".parse().unwrap());
+        assert_eq!(
+            app.clone().oneshot(r).await.unwrap().status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
         let r = register_req("http://127.0.0.1:11434", Some(&cle_noeud()));
-        assert_eq!(app.oneshot(r).await.unwrap().status(), StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(
+            app.oneshot(r).await.unwrap().status(),
+            StatusCode::SERVICE_UNAVAILABLE
+        );
     }
 }

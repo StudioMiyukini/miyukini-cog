@@ -144,7 +144,11 @@ async fn token_personas_come_from_config() {
     assert_eq!(body["personas"], json!([]));
     assert_eq!(body["all_personas"], json!(false));
     let tok = body["access_token"].as_str().unwrap();
-    assert!(!miyualicia_api::auth::verify_token(tok, SECRET).unwrap().all_personas);
+    assert!(
+        !miyualicia_api::auth::verify_token(tok, SECRET)
+            .unwrap()
+            .all_personas
+    );
 }
 
 #[cfg(feature = "jeton-secret-client")]
@@ -189,7 +193,11 @@ async fn read_only_token_forbidden_on_write_and_admin_routes() {
         "/api/v1/alicia/capabilities/persona/x/activate",
         "/api/v1/alicia/devices/00000000-0000-0000-0000-000000000000/command",
     ] {
-        let b = if uri.ends_with("/command") { json!({"action":"on"}) } else { body.clone() };
+        let b = if uri.ends_with("/command") {
+            json!({"action":"on"})
+        } else {
+            body.clone()
+        };
         let (st, _, _) = call(router(ApiConfig::default()), post_with(&tok, uri, b)).await;
         assert_eq!(st, StatusCode::FORBIDDEN, "{uri}");
     }
@@ -228,7 +236,10 @@ async fn cors_only_explicit_origin() {
             .unwrap()
     };
     let (_, _, h) = call(router(cfg.clone()), mk("https://ok.example")).await;
-    assert_eq!(h.get("access-control-allow-origin").unwrap(), "https://ok.example");
+    assert_eq!(
+        h.get("access-control-allow-origin").unwrap(),
+        "https://ok.example"
+    );
     let (_, _, h) = call(router(cfg), mk("https://evil.example")).await;
     assert!(h.get("access-control-allow-origin").is_none());
 }

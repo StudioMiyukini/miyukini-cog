@@ -18,7 +18,12 @@ fn store() -> MemoryStore {
 }
 
 fn fait(contenu: &str) -> Fact {
-    Fact::new("voice".into(), "cat:mochi".into(), contenu.into(), "user".into())
+    Fact::new(
+        "voice".into(),
+        "cat:mochi".into(),
+        contenu.into(),
+        "user".into(),
+    )
 }
 
 #[test]
@@ -95,7 +100,10 @@ fn oubli_laisse_une_pierre_tombale_sans_contenu() {
 
     // Second oubli : rien à faire, pierre tombale inchangée.
     assert_eq!(s.forget(f.id, "user", "encore").unwrap(), 0);
-    assert_eq!(s.fact_tombstone(f.id).unwrap().expect("tombe").reason, "demande explicite");
+    assert_eq!(
+        s.fact_tombstone(f.id).unwrap().expect("tombe").reason,
+        "demande explicite"
+    );
 }
 
 #[test]
@@ -127,4 +135,3 @@ fn oubli_d_un_fait_inconnu_ne_cree_rien() {
     assert_eq!(s.forget(id, "user", "test").unwrap(), 0);
     assert!(s.fact_tombstone(id).unwrap().is_none());
 }
-

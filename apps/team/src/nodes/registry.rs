@@ -137,8 +137,13 @@ impl NodeRegistry {
     /// Enregistre un nouveau nœud (ou met à jour si déjà présent).
     pub fn register(&self, info: NodeInfo) {
         let id = info.id.clone();
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
-        let entry = nodes.entry(id).or_insert_with(|| NodeEntry::new(info.clone()));
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
+        let entry = nodes
+            .entry(id)
+            .or_insert_with(|| NodeEntry::new(info.clone()));
         entry.info = info;
         entry.last_seen = Instant::now();
         entry.status = NodeStatus::Online;
@@ -153,14 +158,21 @@ impl NodeRegistry {
         max_nodes: usize,
         signataire: [u8; 32],
     ) -> Result<(), RefusEnregistrement> {
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match nodes.get(&info.id) {
-            Some(e) if e.signataire != Some(signataire) => return Err(RefusEnregistrement::AutreSignataire),
+            Some(e) if e.signataire != Some(signataire) => {
+                return Err(RefusEnregistrement::AutreSignataire)
+            }
             None if nodes.len() >= max_nodes => return Err(RefusEnregistrement::Plein),
             _ => {}
         }
         let id = info.id.clone();
-        let entry = nodes.entry(id).or_insert_with(|| NodeEntry::new(info.clone()));
+        let entry = nodes
+            .entry(id)
+            .or_insert_with(|| NodeEntry::new(info.clone()));
         entry.info = info;
         entry.signataire = Some(signataire);
         entry.last_seen = Instant::now();
@@ -178,7 +190,10 @@ impl NodeRegistry {
         model_active: Option<String>,
         persona: Option<String>,
     ) -> bool {
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match nodes.get_mut(id) {
             Some(entry) if entry.signataire == Some(signataire) => {
                 entry.update_health(health);
@@ -193,7 +208,10 @@ impl NodeRegistry {
     /// Retrait d'un nœud au nom de `signataire`. `false` si le nœud est inconnu
     /// ou lié à une autre clé.
     pub fn unregister_signed(&self, id: &str, signataire: [u8; 32]) -> bool {
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match nodes.get_mut(id) {
             Some(entry) if entry.signataire == Some(signataire) => {
                 entry.mark_offline();
@@ -204,8 +222,17 @@ impl NodeRegistry {
     }
 
     /// Met à jour le dernier heartbeat + health d'un nœud.
-    pub fn heartbeat(&self, id: &str, health: NodeHealth, model_active: Option<String>, persona: Option<String>) {
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+    pub fn heartbeat(
+        &self,
+        id: &str,
+        health: NodeHealth,
+        model_active: Option<String>,
+        persona: Option<String>,
+    ) {
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(entry) = nodes.get_mut(id) {
             entry.update_health(health);
             entry.info.model_active = model_active;
@@ -215,7 +242,10 @@ impl NodeRegistry {
 
     /// Marque un nœud comme offline (désenregistrement propre).
     pub fn unregister(&self, id: &str) {
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if let Some(entry) = nodes.get_mut(id) {
             entry.mark_offline();
         }
@@ -223,7 +253,10 @@ impl NodeRegistry {
 
     /// Marque les nœuds stale (pas vu depuis > threshold).
     pub fn mark_stale_nodes(&self, stale_threshold: Duration) {
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         for entry in nodes.values_mut() {
             if entry.status == NodeStatus::Online && entry.age() > stale_threshold {
                 entry.mark_stale();
@@ -244,18 +277,30 @@ impl NodeRegistry {
 
     /// Retourne tous les nœuds (tous statuts).
     pub fn all_nodes(&self) -> Vec<NodeEntry> {
-        self.nodes.read().unwrap_or_else(std::sync::PoisonError::into_inner).values().cloned().collect()
+        self.nodes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .values()
+            .cloned()
+            .collect()
     }
 
     /// Retourne un nœud par ID.
     pub fn get(&self, id: &str) -> Option<NodeEntry> {
-        self.nodes.read().unwrap_or_else(std::sync::PoisonError::into_inner).get(id).cloned()
+        self.nodes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .get(id)
+            .cloned()
     }
 
     /// Supprime les nœuds stale/offline non vus depuis > reap_threshold.
     /// Retourne le nombre de nœuds supprimés.
     pub fn reap_dead_nodes(&self, reap_threshold: Duration) -> usize {
-        let mut nodes = self.nodes.write().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut nodes = self
+            .nodes
+            .write()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let before = nodes.len();
         nodes.retain(|_, entry| {
             if entry.status == NodeStatus::Online {
@@ -279,7 +324,10 @@ impl NodeRegistry {
 
     /// Nombre total de nœuds dans le registre.
     pub fn total_count(&self) -> usize {
-        self.nodes.read().unwrap_or_else(std::sync::PoisonError::into_inner).len()
+        self.nodes
+            .read()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 }
 
@@ -359,10 +407,16 @@ mod tests {
         let (a, b) = ([1_u8; 32], [2_u8; 32]);
         assert_eq!(registry.register_signed(make_node("1"), 1, a), Ok(()));
         // Registre plein : nouveau nœud refusé
-        assert_eq!(registry.register_signed(make_node("2"), 1, a), Err(RefusEnregistrement::Plein));
+        assert_eq!(
+            registry.register_signed(make_node("2"), 1, a),
+            Err(RefusEnregistrement::Plein)
+        );
         // Mise à jour par la même clé : acceptée ; par une autre : refusée
         assert_eq!(registry.register_signed(make_node("1"), 1, a), Ok(()));
-        assert_eq!(registry.register_signed(make_node("1"), 1, b), Err(RefusEnregistrement::AutreSignataire));
+        assert_eq!(
+            registry.register_signed(make_node("1"), 1, b),
+            Err(RefusEnregistrement::AutreSignataire)
+        );
         assert_eq!(registry.total_count(), 1);
         let health = || NodeHealth {
             model: None,

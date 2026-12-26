@@ -7,10 +7,11 @@
 
 use ed25519_dalek::{Signer, SigningKey};
 use miyauth::{
-    emettre_passeport, emettre_visa, identifiant_pairwise, identity_resolve, prouver_possession, verifier_passeport,
-    verifier_visa, AnnuaireEmetteurs, CibleRevocation, CogId, DemandePasseport, DemandeVisa, ErreurRevocation,
-    GovernedContext, IdentityArtefacts, IdentityRole, ListeRevocation, Portees, PolitiqueIdentite,
-    PossessionProuvee, RefusIdentite, RevocationsFederees, SecretTitulaire,
+    emettre_passeport, emettre_visa, identifiant_pairwise, identity_resolve, prouver_possession,
+    verifier_passeport, verifier_visa, AnnuaireEmetteurs, CibleRevocation, CogId, DemandePasseport,
+    DemandeVisa, ErreurRevocation, GovernedContext, IdentityArtefacts, IdentityRole,
+    ListeRevocation, PolitiqueIdentite, Portees, PossessionProuvee, RefusIdentite,
+    RevocationsFederees, SecretTitulaire,
 };
 use miyusceau::{CleSignature, ErreurSceau, NiveauConfiance};
 
@@ -40,10 +41,16 @@ impl Monde {
         let (h, v) = (cog('h'), cog('v'));
         let (cle_h, cle_v) = (CleSignature::generer(), CleSignature::generer());
         let mut annuaire_v = AnnuaireEmetteurs::new();
-        annuaire_v.ajouter(h.clone(), &cle_h.cle_publique(), NiveauConfiance::Reconnu).unwrap();
-        annuaire_v.ajouter(v.clone(), &cle_v.cle_publique(), NiveauConfiance::Souverain).unwrap();
+        annuaire_v
+            .ajouter(h.clone(), &cle_h.cle_publique(), NiveauConfiance::Reconnu)
+            .unwrap();
+        annuaire_v
+            .ajouter(v.clone(), &cle_v.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
         let mut annuaire_h = AnnuaireEmetteurs::new();
-        annuaire_h.ajouter(h.clone(), &cle_h.cle_publique(), NiveauConfiance::Souverain).unwrap();
+        annuaire_h
+            .ajouter(h.clone(), &cle_h.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
         let mut revocations = RevocationsFederees::new();
         revocations.inserer(ListeRevocation::new(h.clone(), T0, 900));
         revocations.inserer(ListeRevocation::new(v.clone(), T0, 900));
@@ -61,11 +68,19 @@ impl Monde {
     }
 
     fn politique_v(&self) -> PolitiqueIdentite<'_> {
-        PolitiqueIdentite { cog_local: self.v.clone(), annuaire: &self.annuaire_v, revocations: &self.revocations }
+        PolitiqueIdentite {
+            cog_local: self.v.clone(),
+            annuaire: &self.annuaire_v,
+            revocations: &self.revocations,
+        }
     }
 
     fn politique_h(&self) -> PolitiqueIdentite<'_> {
-        PolitiqueIdentite { cog_local: self.h.clone(), annuaire: &self.annuaire_h, revocations: &self.revocations }
+        PolitiqueIdentite {
+            cog_local: self.h.clone(),
+            annuaire: &self.annuaire_h,
+            revocations: &self.revocations,
+        }
     }
 
     fn passeport_pour(&self, destination: &CogId, pas_avant: u64, pas_apres: u64) -> Vec<u8> {
@@ -86,7 +101,8 @@ impl Monde {
 
     fn signer_pop(&self, defi: &[u8; 32], audience: &str, liaison: &[u8; 32]) -> [u8; 64] {
         let sk = SigningKey::from_bytes(&self.appareil.graine());
-        sk.sign(&miyauth::message_possession(defi, audience, liaison)).to_bytes()
+        sk.sign(&miyauth::message_possession(defi, audience, liaison))
+            .to_bytes()
     }
 
     fn possession(&self, politique: &PolitiqueIdentite<'_>, passeport: &[u8]) -> PossessionProuvee {
@@ -184,9 +200,15 @@ fn mauth_pv_010_expire_et_pas_encore_valide() {
     let m = Monde::new();
     let pol = m.politique_v();
     let p = m.passeport_pour(&m.v, T0 + 1_000, T0 + 2_000);
-    assert_eq!(verifier_passeport(&p, &pol, T0).unwrap_err(), RefusIdentite::Sceau(ErreurSceau::PasEncoreValide));
+    assert_eq!(
+        verifier_passeport(&p, &pol, T0).unwrap_err(),
+        RefusIdentite::Sceau(ErreurSceau::PasEncoreValide)
+    );
     let p = m.passeport_pour(&m.v, T0 - 2_000, T0 - 1_000);
-    assert_eq!(verifier_passeport(&p, &pol, T0).unwrap_err(), RefusIdentite::Sceau(ErreurSceau::Expire));
+    assert_eq!(
+        verifier_passeport(&p, &pol, T0).unwrap_err(),
+        RefusIdentite::Sceau(ErreurSceau::Expire)
+    );
     // Dans la tolérance d'horloge (≤ 120 s) : accepté.
     let p = m.passeport_pour(&m.v, T0 + 100, T0 + 2_000);
     assert!(verifier_passeport(&p, &pol, T0).is_ok());
@@ -196,7 +218,11 @@ fn mauth_pv_010_expire_et_pas_encore_valide() {
     let mut revs = RevocationsFederees::new();
     revs.inserer(ListeRevocation::new(m.h.clone(), T0 + 1_000, 900));
     revs.inserer(ListeRevocation::new(m.v.clone(), T0 + 1_000, 900));
-    let pol2 = PolitiqueIdentite { cog_local: m.v.clone(), annuaire: &m.annuaire_v, revocations: &revs };
+    let pol2 = PolitiqueIdentite {
+        cog_local: m.v.clone(),
+        annuaire: &m.annuaire_v,
+        revocations: &revs,
+    };
     assert_eq!(
         verifier_visa(&visa, &p, AUDIENCE, &pol2, T0 + 1_000).unwrap_err(),
         RefusIdentite::Sceau(ErreurSceau::Expire)
@@ -219,17 +245,26 @@ fn mauth_pv_011_durees_maximales() {
         pas_avant: T0,
         pas_apres: T0 + 31 * JOUR,
     };
-    assert!(matches!(emettre_passeport(&m.h, &m.cle_h, &demande), Err(RefusIdentite::Sceau(_))));
+    assert!(matches!(
+        emettre_passeport(&m.h, &m.cle_h, &demande),
+        Err(RefusIdentite::Sceau(_))
+    ));
 
     let p = m.passeport_pour(&m.v, T0 - 60, T0 + 300);
     let pp = m.possession(&m.politique_v(), &p);
     let mut d = m.demande_visa();
     d.pas_apres = T0 + 16 * 60;
     d.pas_avant = T0;
-    assert_eq!(emettre_visa(&m.v, &m.cle_v, &pp, &d).unwrap_err(), RefusIdentite::FenetreHorsPasseport);
+    assert_eq!(
+        emettre_visa(&m.v, &m.cle_v, &pp, &d).unwrap_err(),
+        RefusIdentite::FenetreHorsPasseport
+    );
     let p = m.passeport();
     let pp = m.possession(&m.politique_v(), &p);
-    assert!(matches!(emettre_visa(&m.v, &m.cle_v, &pp, &d), Err(RefusIdentite::Sceau(_))));
+    assert!(matches!(
+        emettre_visa(&m.v, &m.cle_v, &pp, &d),
+        Err(RefusIdentite::Sceau(_))
+    ));
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -248,21 +283,56 @@ fn mauth_pv_020_mauvaise_ancre() {
 
     // Annuaire sans la clé de h.
     let mut sans_h = AnnuaireEmetteurs::new();
-    sans_h.ajouter(m.v.clone(), &m.cle_v.cle_publique(), NiveauConfiance::Souverain).unwrap();
-    let pol = PolitiqueIdentite { cog_local: m.v.clone(), annuaire: &sans_h, revocations: &m.revocations };
-    assert_eq!(verifier_passeport(&p, &pol, T0).unwrap_err(), RefusIdentite::Sceau(ErreurSceau::SignataireInconnu));
+    sans_h
+        .ajouter(
+            m.v.clone(),
+            &m.cle_v.cle_publique(),
+            NiveauConfiance::Souverain,
+        )
+        .unwrap();
+    let pol = PolitiqueIdentite {
+        cog_local: m.v.clone(),
+        annuaire: &sans_h,
+        revocations: &m.revocations,
+    };
+    assert_eq!(
+        verifier_passeport(&p, &pol, T0).unwrap_err(),
+        RefusIdentite::Sceau(ErreurSceau::SignataireInconnu)
+    );
 
     // Clé de h épinglée sous le cog_id d'un autre COG.
     let mut usurpe = AnnuaireEmetteurs::new();
-    usurpe.ajouter(cog('x'), &m.cle_h.cle_publique(), NiveauConfiance::Reconnu).unwrap();
-    let pol = PolitiqueIdentite { cog_local: m.v.clone(), annuaire: &usurpe, revocations: &m.revocations };
-    assert_eq!(verifier_passeport(&p, &pol, T0).unwrap_err(), RefusIdentite::EmetteurIncoherent);
+    usurpe
+        .ajouter(cog('x'), &m.cle_h.cle_publique(), NiveauConfiance::Reconnu)
+        .unwrap();
+    let pol = PolitiqueIdentite {
+        cog_local: m.v.clone(),
+        annuaire: &usurpe,
+        revocations: &m.revocations,
+    };
+    assert_eq!(
+        verifier_passeport(&p, &pol, T0).unwrap_err(),
+        RefusIdentite::EmetteurIncoherent
+    );
 
     // COG étranger épinglé comme souverain : configuration incohérente, refus.
     let mut niveau = AnnuaireEmetteurs::new();
-    niveau.ajouter(m.h.clone(), &m.cle_h.cle_publique(), NiveauConfiance::Souverain).unwrap();
-    let pol = PolitiqueIdentite { cog_local: m.v.clone(), annuaire: &niveau, revocations: &m.revocations };
-    assert_eq!(verifier_passeport(&p, &pol, T0).unwrap_err(), RefusIdentite::NiveauIncoherent);
+    niveau
+        .ajouter(
+            m.h.clone(),
+            &m.cle_h.cle_publique(),
+            NiveauConfiance::Souverain,
+        )
+        .unwrap();
+    let pol = PolitiqueIdentite {
+        cog_local: m.v.clone(),
+        annuaire: &niveau,
+        revocations: &m.revocations,
+    };
+    assert_eq!(
+        verifier_passeport(&p, &pol, T0).unwrap_err(),
+        RefusIdentite::NiveauIncoherent
+    );
 
     // Passeport scellé par une clé non déclarée dans `emetteur_kid` (clé de v se faisant passer pour h).
     let faux = {
@@ -276,7 +346,10 @@ fn mauth_pv_020_mauvaise_ancre() {
         };
         emettre_passeport(&m.h, &m.cle_v, &demande).unwrap()
     };
-    assert_eq!(verifier_passeport(&faux, &m.politique_v(), T0).unwrap_err(), RefusIdentite::EmetteurIncoherent);
+    assert_eq!(
+        verifier_passeport(&faux, &m.politique_v(), T0).unwrap_err(),
+        RefusIdentite::EmetteurIncoherent
+    );
 }
 
 /// @id MAUTH_PV_021
@@ -290,7 +363,10 @@ fn mauth_pv_021_visa_etranger() {
     let p = m.passeport();
     let pp = m.possession(&m.politique_v(), &p);
     let visa = emettre_visa(&m.v, &m.cle_h, &pp, &m.demande_visa()).unwrap();
-    assert_eq!(verifier_visa(&visa, &p, AUDIENCE, &m.politique_v(), T0).unwrap_err(), RefusIdentite::VisaEtranger);
+    assert_eq!(
+        verifier_visa(&visa, &p, AUDIENCE, &m.politique_v(), T0).unwrap_err(),
+        RefusIdentite::VisaEtranger
+    );
 }
 
 // ═══════════════════════════════════════════════════════════════════════════
@@ -330,7 +406,9 @@ fn mauth_pv_031_audience_et_possession() {
     let pv = verifier_passeport(&p, &m.politique_v(), T0).unwrap();
     let voleur = SigningKey::from_bytes(&CleSignature::generer().graine());
     let (defi, liaison) = ([5u8; 32], [6u8; 32]);
-    let sig = voleur.sign(&miyauth::message_possession(&defi, "visa", &liaison)).to_bytes();
+    let sig = voleur
+        .sign(&miyauth::message_possession(&defi, "visa", &liaison))
+        .to_bytes();
     assert_eq!(
         prouver_possession(pv, &defi, "visa", &liaison, &sig).unwrap_err(),
         RefusIdentite::PossessionInvalide
@@ -362,7 +440,8 @@ fn mauth_pv_040_pairwise() {
     let p_v2 = verifier_passeport(&m.passeport(), &m.politique_v(), T0).unwrap();
     assert_eq!(p_v1.passeport().sujet, p_v2.passeport().sujet);
     assert_ne!(p_v1.passeport().serie, p_v2.passeport().serie);
-    let p_h = verifier_passeport(&m.passeport_pour(&m.h, T0, T0 + JOUR), &m.politique_h(), T0).unwrap();
+    let p_h =
+        verifier_passeport(&m.passeport_pour(&m.h, T0, T0 + JOUR), &m.politique_h(), T0).unwrap();
     assert_ne!(p_v1.passeport().sujet, p_h.passeport().sujet);
 }
 
@@ -394,7 +473,10 @@ fn mauth_pv_050_appareil_revoque() {
     let (p, visa) = m.acces();
     let cible = CibleRevocation::appareil(&m.appareil.cle_publique());
     m.revocations.liste_mut(&m.h).unwrap().revoquer(cible);
-    assert_eq!(verifier_visa(&visa, &p, AUDIENCE, &m.politique_v(), T0).unwrap_err(), RefusIdentite::Revoque(cible));
+    assert_eq!(
+        verifier_visa(&visa, &p, AUDIENCE, &m.politique_v(), T0).unwrap_err(),
+        RefusIdentite::Revoque(cible)
+    );
 
     // Bannissement local par le COG hôte.
     let mut m = Monde::new();
@@ -420,15 +502,27 @@ fn cible_appareil(m: &Monde) -> CibleRevocation {
 fn mauth_pv_051_serie_et_cle_emission_revoquees() {
     let mut m = Monde::new();
     let (p, visa) = m.acces();
-    let serie_p = verifier_passeport(&p, &m.politique_v(), T0).unwrap().passeport().serie;
-    let serie_v = verifier_visa(&visa, &p, AUDIENCE, &m.politique_v(), T0).unwrap().visa().serie;
+    let serie_p = verifier_passeport(&p, &m.politique_v(), T0)
+        .unwrap()
+        .passeport()
+        .serie;
+    let serie_v = verifier_visa(&visa, &p, AUDIENCE, &m.politique_v(), T0)
+        .unwrap()
+        .visa()
+        .serie;
 
-    m.revocations.liste_mut(&m.v).unwrap().revoquer(CibleRevocation::Serie(serie_v));
+    m.revocations
+        .liste_mut(&m.v)
+        .unwrap()
+        .revoquer(CibleRevocation::Serie(serie_v));
     assert_eq!(
         verifier_visa(&visa, &p, AUDIENCE, &m.politique_v(), T0).unwrap_err(),
         RefusIdentite::Revoque(CibleRevocation::Serie(serie_v))
     );
-    m.revocations.liste_mut(&m.h).unwrap().revoquer(CibleRevocation::Serie(serie_p));
+    m.revocations
+        .liste_mut(&m.h)
+        .unwrap()
+        .revoquer(CibleRevocation::Serie(serie_p));
     assert_eq!(
         verifier_passeport(&p, &m.politique_v(), T0).unwrap_err(),
         RefusIdentite::Revoque(CibleRevocation::Serie(serie_p))
@@ -437,7 +531,10 @@ fn mauth_pv_051_serie_et_cle_emission_revoquees() {
     let mut m = Monde::new();
     let p = m.passeport();
     let kid_h = m.cle_h.kid();
-    m.revocations.liste_mut(&m.h).unwrap().revoquer(CibleRevocation::Cle(kid_h));
+    m.revocations
+        .liste_mut(&m.h)
+        .unwrap()
+        .revoquer(CibleRevocation::Cle(kid_h));
     assert_eq!(
         verifier_passeport(&p, &m.politique_v(), T0).unwrap_err(),
         RefusIdentite::Revoque(CibleRevocation::Cle(kid_h))
@@ -456,24 +553,48 @@ fn mauth_pv_052_liste_perimee_ou_absente() {
 
     // Périmée : à jour au T0, fraîcheur 900 s, vérification à T0 + 901.
     let r = verifier_passeport(&p, &m.politique_v(), T0 + 901).unwrap_err();
-    assert_eq!(r, RefusIdentite::Revocation(ErreurRevocation::Perimee { a_jour_au: T0, maintenant: T0 + 901 }));
+    assert_eq!(
+        r,
+        RefusIdentite::Revocation(ErreurRevocation::Perimee {
+            a_jour_au: T0,
+            maintenant: T0 + 901
+        })
+    );
 
     // Absente pour le COG émetteur.
     let mut seule_v = RevocationsFederees::new();
     seule_v.inserer(ListeRevocation::new(m.v.clone(), T0, 900));
-    let pol = PolitiqueIdentite { cog_local: m.v.clone(), annuaire: &m.annuaire_v, revocations: &seule_v };
-    assert_eq!(verifier_passeport(&p, &pol, T0).unwrap_err(), RefusIdentite::Revocation(ErreurRevocation::ListeAbsente));
+    let pol = PolitiqueIdentite {
+        cog_local: m.v.clone(),
+        annuaire: &m.annuaire_v,
+        revocations: &seule_v,
+    };
+    assert_eq!(
+        verifier_passeport(&p, &pol, T0).unwrap_err(),
+        RefusIdentite::Revocation(ErreurRevocation::ListeAbsente)
+    );
 
     // Une liste unique d'un autre COG ne répond pas pour h.
     let liste_v = ListeRevocation::new(m.v.clone(), T0, 900);
-    let pol = PolitiqueIdentite { cog_local: m.v.clone(), annuaire: &m.annuaire_v, revocations: &liste_v };
-    assert_eq!(verifier_passeport(&p, &pol, T0).unwrap_err(), RefusIdentite::Revocation(ErreurRevocation::ListeAbsente));
+    let pol = PolitiqueIdentite {
+        cog_local: m.v.clone(),
+        annuaire: &m.annuaire_v,
+        revocations: &liste_v,
+    };
+    assert_eq!(
+        verifier_passeport(&p, &pol, T0).unwrap_err(),
+        RefusIdentite::Revocation(ErreurRevocation::ListeAbsente)
+    );
 
     // Datée dans le futur (horloge locale en retard ou liste falsifiée).
     let mut futur = RevocationsFederees::new();
     futur.inserer(ListeRevocation::new(m.h.clone(), T0 + 3_600, 900));
     futur.inserer(ListeRevocation::new(m.v.clone(), T0, 900));
-    let pol = PolitiqueIdentite { cog_local: m.v.clone(), annuaire: &m.annuaire_v, revocations: &futur };
+    let pol = PolitiqueIdentite {
+        cog_local: m.v.clone(),
+        annuaire: &m.annuaire_v,
+        revocations: &futur,
+    };
     assert_eq!(
         verifier_passeport(&p, &pol, T0).unwrap_err(),
         RefusIdentite::Revocation(ErreurRevocation::HorlogeIncoherente)
@@ -502,12 +623,18 @@ fn mauth_pv_060_octets_alteres() {
     for i in 0..p.len() {
         let mut x = p.clone();
         x[i] ^= 0x01;
-        assert!(verifier_visa(&visa, &x, AUDIENCE, &pol, T0).is_err(), "passeport octet {i}");
+        assert!(
+            verifier_visa(&visa, &x, AUDIENCE, &pol, T0).is_err(),
+            "passeport octet {i}"
+        );
     }
     for i in 0..visa.len() {
         let mut x = visa.clone();
         x[i] ^= 0x01;
-        assert!(verifier_visa(&x, &p, AUDIENCE, &pol, T0).is_err(), "visa octet {i}");
+        assert!(
+            verifier_visa(&x, &p, AUDIENCE, &pol, T0).is_err(),
+            "visa octet {i}"
+        );
     }
     assert!(verifier_visa(&visa[..visa.len() - 1], &p, AUDIENCE, &pol, T0).is_err());
     let mut long = p.clone();
@@ -516,7 +643,10 @@ fn mauth_pv_060_octets_alteres() {
     // Passeport présenté comme visa (séparation de domaine par type).
     assert_eq!(
         verifier_visa(&p, &p, AUDIENCE, &pol, T0).unwrap_err(),
-        RefusIdentite::Sceau(ErreurSceau::TypeInattendu { attendu: 0x02, trouve: 0x01 })
+        RefusIdentite::Sceau(ErreurSceau::TypeInattendu {
+            attendu: 0x02,
+            trouve: 0x01
+        })
     );
 }
 

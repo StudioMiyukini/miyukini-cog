@@ -219,16 +219,17 @@ impl RelayClient {
         let domain = rustls_pki_types::ServerName::try_from(self.config.tls_domain.clone())
             .map_err(|_| MiyuwebwayParticipantError::InvalidDomain)?;
 
-        let mut tls_stream = tokio::time::timeout(connect_timeout, connector.connect(domain, stream))
-            .await
-            .map_err(|_| {
-                error!("TLS handshake to Relay timed out");
-                MiyuwebwayParticipantError::Timeout
-            })?
-            .map_err(|e| {
-                error!("TLS handshake failed: {}", e);
-                MiyuwebwayParticipantError::TlsError(e.to_string())
-            })?;
+        let mut tls_stream =
+            tokio::time::timeout(connect_timeout, connector.connect(domain, stream))
+                .await
+                .map_err(|_| {
+                    error!("TLS handshake to Relay timed out");
+                    MiyuwebwayParticipantError::Timeout
+                })?
+                .map_err(|e| {
+                    error!("TLS handshake failed: {}", e);
+                    MiyuwebwayParticipantError::TlsError(e.to_string())
+                })?;
 
         info!("TLS connection established");
 
@@ -439,7 +440,8 @@ async fn run_relay_listener(
                 while let Some(frame) = RelayFrame::parse(&mut buffer) {
                     match frame.header.message_type {
                         RelayMessageType::Data => {
-                            let Some((id_requete, requete)) = decoder_requete_injectee(&frame.payload)
+                            let Some((id_requete, requete)) =
+                                decoder_requete_injectee(&frame.payload)
                             else {
                                 warn!("Relay listener: DATA sans identifiant de requête, ignorée");
                                 continue;
@@ -449,17 +451,17 @@ async fn run_relay_listener(
                                 requete.len(),
                                 home_http_bind
                             );
-                            let reponse = match forward_http_to_local(&home_http_bind, requete).await
-                            {
-                                Ok(response) => response,
-                                Err(e) => {
-                                    warn!("Relay listener: HTTP forward failed: {}", e);
-                                    // Réponse 502 pour que Origin puisse répondre au visiteur
-                                    Bytes::from_static(
+                            let reponse =
+                                match forward_http_to_local(&home_http_bind, requete).await {
+                                    Ok(response) => response,
+                                    Err(e) => {
+                                        warn!("Relay listener: HTTP forward failed: {}", e);
+                                        // Réponse 502 pour que Origin puisse répondre au visiteur
+                                        Bytes::from_static(
                                         b"HTTP/1.1 502 Bad Gateway\r\nContent-Length: 0\r\n\r\n",
                                     )
-                                }
-                            };
+                                    }
+                                };
                             let response_frame = RelayFrame::new(
                                 RelayMessageType::Data,
                                 encoder_reponse_injectee(&id_requete, &reponse),
@@ -603,8 +605,13 @@ mod tests {
             relay_address: "127.0.0.1:1".to_string(),
             ..RelayClientConfig::default()
         });
-        let r = client.connect_and_register("victime", "1.0.0", vec![]).await;
-        assert!(matches!(r, Err(MiyuwebwayParticipantError::IdentiteAbsente)));
+        let r = client
+            .connect_and_register("victime", "1.0.0", vec![])
+            .await;
+        assert!(matches!(
+            r,
+            Err(MiyuwebwayParticipantError::IdentiteAbsente)
+        ));
     }
 
     #[tokio::test]
@@ -615,8 +622,13 @@ mod tests {
             identite: Some(identite),
             ..RelayClientConfig::default()
         });
-        let r = client.connect_and_register("victime", "1.0.0", vec![]).await;
-        assert!(matches!(r, Err(MiyuwebwayParticipantError::CogIdNonLie { .. })));
+        let r = client
+            .connect_and_register("victime", "1.0.0", vec![])
+            .await;
+        assert!(matches!(
+            r,
+            Err(MiyuwebwayParticipantError::CogIdNonLie { .. })
+        ));
     }
 
     #[test]

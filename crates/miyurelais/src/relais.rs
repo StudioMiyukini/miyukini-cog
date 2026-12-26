@@ -55,7 +55,10 @@ use std::fmt;
 
 use miyuvigie::{CapteurId, ErreurSource, ReleveJournal, SourceJournal};
 
-use crate::ligne::{convertir, hote_valide, interfaces, meta_flux, nom_interface_valide, Contexte, Conversion, ECART_HORODATAGE_MAX_US};
+use crate::ligne::{
+    convertir, hote_valide, interfaces, meta_flux, nom_interface_valide, Contexte, Conversion,
+    ECART_HORODATAGE_MAX_US,
+};
 use crate::netlink::{decoder_datagramme, Message, PaquetNflog};
 use crate::veille::{EtatVeille, Veille};
 
@@ -86,7 +89,9 @@ impl fmt::Display for ErreurTransport {
         match self {
             Self::Debordement => f.write_str("ENOBUFS : file netlink débordée, paquets perdus"),
             Self::Tronque(n) => write!(f, "datagramme de {n} octets tronqué"),
-            Self::EmetteurNonNoyau(pid) => write!(f, "datagramme d'un émetteur autre que le noyau (pid {pid})"),
+            Self::EmetteurNonNoyau(pid) => {
+                write!(f, "datagramme d'un émetteur autre que le noyau (pid {pid})")
+            }
             Self::Io(e) => write!(f, "socket : {e}"),
         }
     }
@@ -250,14 +255,21 @@ impl<T: Transport> Relais<T> {
     /// Métadonnées de flux accumulées depuis le dernier appel (IPS :
     /// `moteur.traiter(&mut relais.prendre_meta_flux().into_iter())`).
     pub fn prendre_meta_flux(&mut self) -> Vec<miyudouane::MetaFlux> {
-        self.meta.as_mut().map(|f| f.drain(..).collect()).unwrap_or_default()
+        self.meta
+            .as_mut()
+            .map(|f| f.drain(..).collect())
+            .unwrap_or_default()
     }
 
     fn horodatage(&mut self, noyau_us: Option<u64>, maintenant_us: u64) -> u64 {
         let t = noyau_us
             .filter(|k| k.abs_diff(maintenant_us) <= ECART_HORODATAGE_MAX_US)
             .unwrap_or(maintenant_us);
-        let t = if t <= self.dernier_us { self.dernier_us.saturating_add(1) } else { t };
+        let t = if t <= self.dernier_us {
+            self.dernier_us.saturating_add(1)
+        } else {
+            t
+        };
         self.dernier_us = t;
         t
     }
@@ -274,7 +286,13 @@ impl<T: Transport> Relais<T> {
     }
 
     /// Traite un paquet ; `Some(ligne)` à rendre.
-    fn traiter(&mut self, p: &PaquetNflog, maintenant_us: u64, releve: &mut ReleveJournal, pertes: &mut u64) {
+    fn traiter(
+        &mut self,
+        p: &PaquetNflog,
+        maintenant_us: u64,
+        releve: &mut ReleveJournal,
+        pertes: &mut u64,
+    ) {
         // Index résolus en noms d'abord (au plus près de la réception).
         let (index_entree, index_sortie) = interfaces(p);
         let entree = self.nom(index_entree);
@@ -295,7 +313,12 @@ impl<T: Transport> Relais<T> {
             }
         }
         let horodatage_us = self.horodatage(p.horodatage_us, maintenant_us);
-        let ctx = Contexte { hote: &self.config.hote, horodatage_us, entree: &entree, sortie: &sortie };
+        let ctx = Contexte {
+            hote: &self.config.hote,
+            horodatage_us,
+            entree: &entree,
+            sortie: &sortie,
+        };
         match convertir(p, &ctx) {
             Ok(Conversion::Ligne(l)) => {
                 self.stats.lignes += 1;
@@ -338,7 +361,10 @@ impl<T: Transport> Relais<T> {
                     continue;
                 }
                 Err(e) => {
-                    if matches!(e, ErreurTransport::Debordement | ErreurTransport::Tronque(_)) {
+                    if matches!(
+                        e,
+                        ErreurTransport::Debordement | ErreurTransport::Tronque(_)
+                    ) {
                         self.stats.debordements += 1;
                     }
                     echec.get_or_insert_with(|| e.to_string());
@@ -376,7 +402,9 @@ impl<T: Transport> Relais<T> {
         self.tampon = tampon;
         if pertes > 0 {
             self.stats.pertes += pertes;
-            echec.get_or_insert_with(|| format!("{pertes} paquet(s) NFLOG perdu(s) (trou de séquence)"));
+            echec.get_or_insert_with(|| {
+                format!("{pertes} paquet(s) NFLOG perdu(s) (trou de séquence)")
+            });
         }
         let maintenant_ms = (self.horloge_us)() / 1000;
         if let EtatVeille::Muette { silence_ms } = self.veille.etat(maintenant_ms) {

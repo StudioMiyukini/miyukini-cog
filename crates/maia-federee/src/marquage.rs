@@ -73,7 +73,12 @@ impl<T> Etranger<T> {
 
     /// Sort la valeur de la marque pour l'effet `effet`, décrit exactement par
     /// `description`, si l'utilisateur l'a validé (voir [`autoriser`]).
-    pub fn valider(self, effet: Effet, description: &str, validation: &ValidationUtilisateur) -> Result<T, ErreurFederee> {
+    pub fn valider(
+        self,
+        effet: Effet,
+        description: &str,
+        validation: &ValidationUtilisateur,
+    ) -> Result<T, ErreurFederee> {
         autoriser(Provenance::Etranger, effet, Some(validation), description)?;
         Ok(self.0)
     }
@@ -136,20 +141,32 @@ pub struct ValidationUtilisateur {
 
 impl ValidationUtilisateur {
     pub(crate) fn construire(tamr: bool, confirmation: &str, description: &str) -> Self {
-        Self { confirmation: confirmation.to_string(), empreinte: Sha256::digest(description.as_bytes()).into(), tamr }
+        Self {
+            confirmation: confirmation.to_string(),
+            empreinte: Sha256::digest(description.as_bytes()).into(),
+            tamr,
+        }
     }
 
     /// À construire **uniquement** par le chemin de confirmation humaine
     /// (étape séparée qui a affiché `description` à l'utilisateur), détenteur
     /// de l'[`AutoriteConfirmation`].
-    pub fn nouvelle(_autorite: &AutoriteConfirmation, confirmation: &str, description: &str) -> Self {
+    pub fn nouvelle(
+        _autorite: &AutoriteConfirmation,
+        confirmation: &str,
+        description: &str,
+    ) -> Self {
         Self::construire(false, confirmation, description)
     }
 
     /// Validation de l'utilisateur **confirmée par TAMR** (décision StrongFather
     /// `APPROVAL`) : à construire uniquement par le chemin TAMR (A-009),
     /// détenteur de l'[`AutoriteConfirmation`].
-    pub fn confirmee_par_tamr(_autorite: &AutoriteConfirmation, confirmation: &str, description: &str) -> Self {
+    pub fn confirmee_par_tamr(
+        _autorite: &AutoriteConfirmation,
+        confirmation: &str,
+        description: &str,
+    ) -> Self {
         Self::construire(true, confirmation, description)
     }
 
@@ -185,8 +202,12 @@ pub fn autoriser(
             Some(v) if v.par_tamr() && v.couvre(description) => Ok(()),
             _ => Err(ErreurFederee::ValidationRequise),
         },
-        Effet::Regle => Err(ErreurFederee::Interdit("Règle issue d'une donnée étrangère")),
-        Effet::Apprentissage => Err(ErreurFederee::Interdit("apprentissage sur une donnée étrangère")),
+        Effet::Regle => Err(ErreurFederee::Interdit(
+            "Règle issue d'une donnée étrangère",
+        )),
+        Effet::Apprentissage => Err(ErreurFederee::Interdit(
+            "apprentissage sur une donnée étrangère",
+        )),
         Effet::Action | Effet::MemoireLongue => match validation {
             Some(v) if v.couvre(description) => Ok(()),
             _ => Err(ErreurFederee::ValidationRequise),
@@ -211,16 +232,30 @@ mod tests {
     fn local_autorise_etranger_garde() {
         assert!(autoriser(Provenance::Utilisateur, Effet::Publication, None, "x").is_ok());
         for effet in [Effet::Action, Effet::MemoireLongue] {
-            assert_eq!(autoriser(Provenance::Etranger, effet, None, "x"), Err(ErreurFederee::ValidationRequise));
+            assert_eq!(
+                autoriser(Provenance::Etranger, effet, None, "x"),
+                Err(ErreurFederee::ValidationRequise)
+            );
         }
     }
 
     #[test]
     fn validation_liee_a_l_action_exacte() {
         let v = ValidationUtilisateur::construire(false, "c1", "file_ops {\"action\":\"write\"}");
-        assert!(autoriser(Provenance::Etranger, Effet::Action, Some(&v), "file_ops {\"action\":\"write\"}").is_ok());
+        assert!(autoriser(
+            Provenance::Etranger,
+            Effet::Action,
+            Some(&v),
+            "file_ops {\"action\":\"write\"}"
+        )
+        .is_ok());
         assert_eq!(
-            autoriser(Provenance::Etranger, Effet::Action, Some(&v), "shell_exec {}"),
+            autoriser(
+                Provenance::Etranger,
+                Effet::Action,
+                Some(&v),
+                "shell_exec {}"
+            ),
             Err(ErreurFederee::ValidationRequise)
         );
     }
@@ -229,17 +264,50 @@ mod tests {
     fn publication_sous_tamr_seulement() {
         let simple = ValidationUtilisateur::construire(false, "c1", "republier x");
         let tamr = ValidationUtilisateur::construire(true, "c1", "republier x");
-        assert_eq!(autoriser(Provenance::Etranger, Effet::Publication, None, "republier x"), Err(ErreurFederee::ValidationRequise));
-        assert_eq!(autoriser(Provenance::Etranger, Effet::Publication, Some(&simple), "republier x"), Err(ErreurFederee::ValidationRequise));
-        assert_eq!(autoriser(Provenance::Etranger, Effet::Publication, Some(&tamr), "republier y"), Err(ErreurFederee::ValidationRequise));
-        assert!(autoriser(Provenance::Etranger, Effet::Publication, Some(&tamr), "republier x").is_ok());
+        assert_eq!(
+            autoriser(
+                Provenance::Etranger,
+                Effet::Publication,
+                None,
+                "republier x"
+            ),
+            Err(ErreurFederee::ValidationRequise)
+        );
+        assert_eq!(
+            autoriser(
+                Provenance::Etranger,
+                Effet::Publication,
+                Some(&simple),
+                "republier x"
+            ),
+            Err(ErreurFederee::ValidationRequise)
+        );
+        assert_eq!(
+            autoriser(
+                Provenance::Etranger,
+                Effet::Publication,
+                Some(&tamr),
+                "republier y"
+            ),
+            Err(ErreurFederee::ValidationRequise)
+        );
+        assert!(autoriser(
+            Provenance::Etranger,
+            Effet::Publication,
+            Some(&tamr),
+            "republier x"
+        )
+        .is_ok());
     }
 
     #[test]
     fn regle_apprentissage_toujours_interdits() {
         let v = ValidationUtilisateur::construire(true, "c1", "d");
         for effet in [Effet::Regle, Effet::Apprentissage] {
-            assert!(matches!(autoriser(Provenance::Etranger, effet, Some(&v), "d"), Err(ErreurFederee::Interdit(_))));
+            assert!(matches!(
+                autoriser(Provenance::Etranger, effet, Some(&v), "d"),
+                Err(ErreurFederee::Interdit(_))
+            ));
         }
     }
 
@@ -247,7 +315,24 @@ mod tests {
     fn marque_propagee() {
         let e = Etranger::marquer("Paris".to_string()).map(|s| s.len());
         assert_eq!(e.provenance(), Provenance::Etranger);
-        assert_eq!(e.clone().valider(Effet::MemoireLongue, "m", &ValidationUtilisateur::construire(false, "c", "autre")).unwrap_err(), ErreurFederee::ValidationRequise);
-        assert_eq!(e.valider(Effet::MemoireLongue, "m", &ValidationUtilisateur::construire(false, "c", "m")).unwrap(), 5);
+        assert_eq!(
+            e.clone()
+                .valider(
+                    Effet::MemoireLongue,
+                    "m",
+                    &ValidationUtilisateur::construire(false, "c", "autre")
+                )
+                .unwrap_err(),
+            ErreurFederee::ValidationRequise
+        );
+        assert_eq!(
+            e.valider(
+                Effet::MemoireLongue,
+                "m",
+                &ValidationUtilisateur::construire(false, "c", "m")
+            )
+            .unwrap(),
+            5
+        );
     }
 }

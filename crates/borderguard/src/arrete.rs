@@ -57,7 +57,8 @@
 use std::fmt;
 
 use miyusceau::{
-    AncresDeConfiance, CleSignature, EcrivainTlv, ErreurSceau, Kid, LecteurTlv, NiveauConfiance, Titre, TypeSceau,
+    AncresDeConfiance, CleSignature, EcrivainTlv, ErreurSceau, Kid, LecteurTlv, NiveauConfiance,
+    Titre, TypeSceau,
 };
 use sha2::{Digest, Sha256};
 
@@ -213,7 +214,9 @@ pub fn identifiant_valide(id: &str) -> bool {
         && id.len() <= LONGUEUR_MAX_ID
         && !id.starts_with('-')
         && !id.ends_with('-')
-        && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 fn texte_valide(t: &str, max: usize) -> bool {
@@ -222,7 +225,11 @@ fn texte_valide(t: &str, max: usize) -> bool {
 
 // ---------------------------------------------------------------- encodage
 
-fn encoder_liste(tag: u8, entrees: Vec<Vec<u8>>, ecrivain: &mut EcrivainTlv) -> Result<(), ErreurSceau> {
+fn encoder_liste(
+    tag: u8,
+    entrees: Vec<Vec<u8>>,
+    ecrivain: &mut EcrivainTlv,
+) -> Result<(), ErreurSceau> {
     let mut entrees = entrees;
     entrees.sort();
     if entrees.windows(2).any(|w| w[0] == w[1]) {
@@ -343,7 +350,10 @@ fn decoder_flux(octets: &[u8]) -> Result<Flux, ErreurSceau> {
         .ok_or(ErreurSceau::ValeurInvalide(TAG_F_DESTINATION))?;
     let protocole = Protocole::depuis_code(un_octet(l.exiger(TAG_F_PROTOCOLE)?, TAG_F_PROTOCOLE)?)
         .ok_or(ErreurSceau::ValeurInvalide(TAG_F_PROTOCOLE))?;
-    let port: [u8; 2] = l.exiger(TAG_F_PORT)?.try_into().map_err(|_| ErreurSceau::ValeurInvalide(TAG_F_PORT))?;
+    let port: [u8; 2] = l
+        .exiger(TAG_F_PORT)?
+        .try_into()
+        .map_err(|_| ErreurSceau::ValeurInvalide(TAG_F_PORT))?;
     let mut brut = l.exiger(TAG_F_PAIRS)?;
     let mut pairs = Vec::new();
     let mut precedent: Option<Vec<u8>> = None;
@@ -357,8 +367,14 @@ fn decoder_flux(octets: &[u8]) -> Result<Flux, ErreurSceau> {
         pairs.push(r);
         brut = reste;
     }
-    let debit: [u8; 4] = l.exiger(TAG_F_DEBIT)?.try_into().map_err(|_| ErreurSceau::ValeurInvalide(TAG_F_DEBIT))?;
-    let taille: [u8; 2] = l.exiger(TAG_F_TAILLE)?.try_into().map_err(|_| ErreurSceau::ValeurInvalide(TAG_F_TAILLE))?;
+    let debit: [u8; 4] = l
+        .exiger(TAG_F_DEBIT)?
+        .try_into()
+        .map_err(|_| ErreurSceau::ValeurInvalide(TAG_F_DEBIT))?;
+    let taille: [u8; 2] = l
+        .exiger(TAG_F_TAILLE)?
+        .try_into()
+        .map_err(|_| ErreurSceau::ValeurInvalide(TAG_F_TAILLE))?;
     l.terminer()?;
     let f = Flux {
         voie,
@@ -423,9 +439,17 @@ impl Titre for Arrete {
             .u64(TAG_PAS_APRES, self.pas_apres)?
             .texte(TAG_EMETTEUR, &self.emetteur)?
             .texte(TAG_MOTIF, &self.motif)?;
-        let voies = self.voies.iter().map(encoder_voie).collect::<Result<Vec<_>, _>>()?;
+        let voies = self
+            .voies
+            .iter()
+            .map(encoder_voie)
+            .collect::<Result<Vec<_>, _>>()?;
         encoder_liste(TAG_VOIES, voies, ecrivain)?;
-        let flux = self.flux.iter().map(encoder_flux).collect::<Result<Vec<_>, _>>()?;
+        let flux = self
+            .flux
+            .iter()
+            .map(encoder_flux)
+            .collect::<Result<Vec<_>, _>>()?;
         encoder_liste(TAG_FLUX, flux, ecrivain)?;
         Ok(())
     }
@@ -437,8 +461,9 @@ impl Titre for Arrete {
         if lecteur.exiger_u64(TAG_FORMAT)? != FORMAT_ARRETE {
             return Err(ErreurSceau::ValeurInvalide(TAG_FORMAT));
         }
-        let frontiere = Frontiere::depuis_code(un_octet(lecteur.exiger(TAG_FRONTIERE)?, TAG_FRONTIERE)?)
-            .ok_or(ErreurSceau::ValeurInvalide(TAG_FRONTIERE))?;
+        let frontiere =
+            Frontiere::depuis_code(un_octet(lecteur.exiger(TAG_FRONTIERE)?, TAG_FRONTIERE)?)
+                .ok_or(ErreurSceau::ValeurInvalide(TAG_FRONTIERE))?;
         let numero = lecteur.exiger_u64(TAG_NUMERO)?;
         let emis_le = lecteur.exiger_u64(TAG_EMIS_LE)?;
         let pas_avant = lecteur.exiger_u64(TAG_PAS_AVANT)?;
@@ -453,7 +478,17 @@ impl Titre for Arrete {
             .into_iter()
             .map(decoder_flux)
             .collect::<Result<Vec<_>, _>>()?;
-        let a = Self { frontiere, numero, emis_le, pas_avant, pas_apres, emetteur, motif, voies, flux };
+        let a = Self {
+            frontiere,
+            numero,
+            emis_le,
+            pas_avant,
+            pas_apres,
+            emetteur,
+            motif,
+            voies,
+            flux,
+        };
         controler_entete(&a)?;
         Ok(a)
     }
@@ -480,7 +515,10 @@ pub struct Constitution {
 impl Constitution {
     /// Plafonds de référence (100 Mio/s par flux, [`MAX_FLUX`] flux).
     pub const fn reference() -> Self {
-        Self { plafond_debit_kio_s: 102_400, plafond_flux: MAX_FLUX }
+        Self {
+            plafond_debit_kio_s: 102_400,
+            plafond_flux: MAX_FLUX,
+        }
     }
 
     /// Contrôle un arrêté (déjà bien formé) contre la constitution.
@@ -491,25 +529,40 @@ impl Constitution {
     /// - plafonds de débit et de nombre de flux.
     pub fn controler(&self, a: &Arrete) -> Result<(), ErreurArrete> {
         if a.flux.len() > self.plafond_flux {
-            return Err(ErreurArrete::PlafondDepasse(format!("{} flux", a.flux.len())));
+            return Err(ErreurArrete::PlafondDepasse(format!(
+                "{} flux",
+                a.flux.len()
+            )));
         }
         for f in &a.flux {
             let lieu = format!("voie {} ({} → {})", f.voie, f.source, f.destination);
             if !a.frontiere.couple_admis(f.source, f.destination) {
-                return Err(ErreurArrete::HorsConstitution(format!("{lieu} sur la frontière {}", a.frontiere)));
+                return Err(ErreurArrete::HorsConstitution(format!(
+                    "{lieu} sur la frontière {}",
+                    a.frontiere
+                )));
             }
-            let exterieure = [f.source, f.destination].into_iter().find(|z| z.est_exterieure());
+            let exterieure = [f.source, f.destination]
+                .into_iter()
+                .find(|z| z.est_exterieure());
             match exterieure {
                 Some(Zone::International | Zone::Origin) if f.pairs.is_empty() => {
-                    return Err(ErreurArrete::HorsConstitution(format!("{lieu} : liste blanche obligatoire")));
+                    return Err(ErreurArrete::HorsConstitution(format!(
+                        "{lieu} : liste blanche obligatoire"
+                    )));
                 }
                 None if !f.pairs.is_empty() => {
-                    return Err(ErreurArrete::HorsConstitution(format!("{lieu} : pairs sans extrémité extérieure")));
+                    return Err(ErreurArrete::HorsConstitution(format!(
+                        "{lieu} : pairs sans extrémité extérieure"
+                    )));
                 }
                 _ => {}
             }
             if f.debit_max_kio_s > self.plafond_debit_kio_s {
-                return Err(ErreurArrete::PlafondDepasse(format!("{lieu} : {} Kio/s", f.debit_max_kio_s)));
+                return Err(ErreurArrete::PlafondDepasse(format!(
+                    "{lieu} : {} Kio/s",
+                    f.debit_max_kio_s
+                )));
             }
         }
         Ok(())
@@ -546,10 +599,12 @@ impl ArreteVerifie {
     /// Empreinte en hexadécimal.
     pub fn empreinte_hex(&self) -> String {
         use std::fmt::Write as _;
-        self.empreinte.iter().fold(String::with_capacity(64), |mut s, b| {
-            let _ = write!(s, "{b:02x}");
-            s
-        })
+        self.empreinte
+            .iter()
+            .fold(String::with_capacity(64), |mut s, b| {
+                let _ = write!(s, "{b:02x}");
+                s
+            })
     }
 
     /// Vrai si l'arrêté est dans sa fenêtre de validité à `maintenant_secs`
@@ -560,7 +615,11 @@ impl ArreteVerifie {
 }
 
 /// Scelle un arrêté avec la clé d'usage « arrêtés » (contrôle la constitution avant).
-pub fn sceller_arrete(arrete: &Arrete, cle: &CleSignature, constitution: &Constitution) -> Result<Vec<u8>, ErreurArrete> {
+pub fn sceller_arrete(
+    arrete: &Arrete,
+    cle: &CleSignature,
+    constitution: &Constitution,
+) -> Result<Vec<u8>, ErreurArrete> {
     constitution.controler(arrete)?;
     Ok(miyusceau::sceller(arrete, cle)?)
 }
@@ -581,5 +640,9 @@ pub fn verifier_arrete(
     let signataire = *verifie.signataire();
     let arrete = verifie.into_titre();
     constitution.controler(&arrete)?;
-    Ok(ArreteVerifie { arrete, signataire, empreinte: Sha256::digest(octets).into() })
+    Ok(ArreteVerifie {
+        arrete,
+        signataire,
+        empreinte: Sha256::digest(octets).into(),
+    })
 }

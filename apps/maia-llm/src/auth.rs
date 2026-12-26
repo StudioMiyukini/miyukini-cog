@@ -53,7 +53,10 @@ pub struct Gardes {
 impl Gardes {
     /// Gardes à partir des clés publiques déjà analysées.
     pub fn new(inference: Vec<[u8; 32]>, modeles: Vec<[u8; 32]>) -> Self {
-        Self { inference: Arc::new(GardeSignee::new(inference)), modeles: Arc::new(GardeSignee::new(modeles)) }
+        Self {
+            inference: Arc::new(GardeSignee::new(inference)),
+            modeles: Arc::new(GardeSignee::new(modeles)),
+        }
     }
 
     fn pour(&self, chemin: &str) -> (&GardeSignee, &'static str) {
@@ -66,14 +69,21 @@ impl Gardes {
 }
 
 fn refus(statut: StatusCode, motif: &str) -> Response {
-    (statut, Json(json!({"error": {"message": motif, "type": "auth_error"}}))).into_response()
+    (
+        statut,
+        Json(json!({"error": {"message": motif, "type": "auth_error"}})),
+    )
+        .into_response()
 }
 
 /// Middleware axum : requête signée par un appelant épinglé pour la famille de la route.
 pub async fn auth_middleware(State(gardes): State<Gardes>, req: Request, next: Next) -> Response {
     let (garde, usage) = gardes.pour(req.uri().path());
     if !garde.est_configuree() {
-        return refus(StatusCode::SERVICE_UNAVAILABLE, "aucun appelant épinglé pour cette route");
+        return refus(
+            StatusCode::SERVICE_UNAVAILABLE,
+            "aucun appelant épinglé pour cette route",
+        );
     }
     let maintenant = maintenant_unix();
     let h = req.headers();
@@ -86,17 +96,36 @@ pub async fn auth_middleware(State(gardes): State<Gardes>, req: Request, next: N
         maintenant,
     ) {
         Ok(e) => e,
-        Err(r) => return refus(StatusCode::from_u16(r.statut()).unwrap_or(StatusCode::UNAUTHORIZED), "Unauthorized"),
+        Err(r) => {
+            return refus(
+                StatusCode::from_u16(r.statut()).unwrap_or(StatusCode::UNAUTHORIZED),
+                "Unauthorized",
+            )
+        }
     };
     let (parts, corps) = req.into_parts();
     let Ok(corps) = axum::body::to_bytes(corps, MAX_CORPS_SIGNE).await else {
         return refus(StatusCode::PAYLOAD_TOO_LARGE, "corps trop volumineux");
     };
-    let chemin = parts.uri.path_and_query().map_or_else(|| parts.uri.path(), |pq| pq.as_str());
-    if let Err(r) = garde.verifier(&entetes, usage, parts.method.as_str(), chemin, &corps, maintenant) {
-        return refus(StatusCode::from_u16(r.statut()).unwrap_or(StatusCode::UNAUTHORIZED), "Unauthorized");
+    let chemin = parts
+        .uri
+        .path_and_query()
+        .map_or_else(|| parts.uri.path(), |pq| pq.as_str());
+    if let Err(r) = garde.verifier(
+        &entetes,
+        usage,
+        parts.method.as_str(),
+        chemin,
+        &corps,
+        maintenant,
+    ) {
+        return refus(
+            StatusCode::from_u16(r.statut()).unwrap_or(StatusCode::UNAUTHORIZED),
+            "Unauthorized",
+        );
     }
-    next.run(Request::from_parts(parts, Body::from(corps))).await
+    next.run(Request::from_parts(parts, Body::from(corps)))
+        .await
 }
 
 #[cfg(test)]
@@ -109,13 +138,21 @@ mod tests {
 
     fn app(gardes: Gardes) -> Router {
         Router::new()
-            .route("/v1/chat/completions", post(|corps: String| async move { corps }))
+            .route(
+                "/v1/chat/completions",
+                post(|corps: String| async move { corps }),
+            )
             .route("/maia/llm/models", get(|| async { "modeles" }))
             .route_layer(middleware::from_fn_with_state(gardes, auth_middleware))
             .route("/maia/llm/health", get(|| async { "ok" }))
     }
 
-    fn requete(methode: &str, chemin: &str, corps: &str, cle: Option<(&CleSignature, &str)>) -> Request {
+    fn requete(
+        methode: &str,
+        chemin: &str,
+        corps: &str,
+        cle: Option<(&CleSignature, &str)>,
+    ) -> Request {
         let mut b = Request::builder().method(methode).uri(chemin);
         if let Some((cle, usage)) = cle {
             for (n, v) in entetes_signees(cle, usage, methode, chemin, corps.as_bytes()) {
@@ -132,8 +169,16 @@ mod tests {
     #[tokio::test]
     async fn signee_par_cle_epinglee_acceptee() {
         let cle = CleSignature::generer();
-        let a = app(Gardes::new(vec![cle.cle_publique()], vec![cle.cle_publique()]));
-        let r = requete("POST", "/v1/chat/completions", "{}", Some((&cle, USAGE_INFERENCE)));
+        let a = app(Gardes::new(
+            vec![cle.cle_publique()],
+            vec![cle.cle_publique()],
+        ));
+        let r = requete(
+            "POST",
+            "/v1/chat/completions",
+            "{}",
+            Some((&cle, USAGE_INFERENCE)),
+        );
         assert_eq!(statut(&a, r).await, StatusCode::OK);
         let r = requete("GET", "/maia/llm/models", "", Some((&cle, USAGE_MODELES)));
         assert_eq!(statut(&a, r).await, StatusCode::OK);
@@ -143,12 +188,25 @@ mod tests {
     async fn refus_non_signee_inconnue_mauvaise_famille() {
         let cle = CleSignature::generer();
         let a = app(Gardes::new(vec![cle.cle_publique()], vec![]));
-        assert_eq!(statut(&a, requete("POST", "/v1/chat/completions", "{}", None)).await, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            statut(&a, requete("POST", "/v1/chat/completions", "{}", None)).await,
+            StatusCode::UNAUTHORIZED
+        );
         let autre = CleSignature::generer();
-        let r = requete("POST", "/v1/chat/completions", "{}", Some((&autre, USAGE_INFERENCE)));
+        let r = requete(
+            "POST",
+            "/v1/chat/completions",
+            "{}",
+            Some((&autre, USAGE_INFERENCE)),
+        );
         assert_eq!(statut(&a, r).await, StatusCode::UNAUTHORIZED);
         // Usage d'une autre famille : signature invalide.
-        let r = requete("POST", "/v1/chat/completions", "{}", Some((&cle, USAGE_MODELES)));
+        let r = requete(
+            "POST",
+            "/v1/chat/completions",
+            "{}",
+            Some((&cle, USAGE_MODELES)),
+        );
         assert_eq!(statut(&a, r).await, StatusCode::UNAUTHORIZED);
         // Famille sans clé épinglée : 503, jamais de passage.
         let r = requete("GET", "/maia/llm/models", "", Some((&cle, USAGE_MODELES)));
@@ -159,10 +217,21 @@ mod tests {
     async fn aucune_cle_configuree_refus_sauf_sante() {
         let a = app(Gardes::new(vec![], vec![]));
         let cle = CleSignature::generer();
-        let r = requete("POST", "/v1/chat/completions", "{}", Some((&cle, USAGE_INFERENCE)));
+        let r = requete(
+            "POST",
+            "/v1/chat/completions",
+            "{}",
+            Some((&cle, USAGE_INFERENCE)),
+        );
         assert_eq!(statut(&a, r).await, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(statut(&a, requete("POST", "/v1/chat/completions", "{}", None)).await, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(statut(&a, requete("GET", "/maia/llm/health", "", None)).await, StatusCode::OK);
+        assert_eq!(
+            statut(&a, requete("POST", "/v1/chat/completions", "{}", None)).await,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        assert_eq!(
+            statut(&a, requete("GET", "/maia/llm/health", "", None)).await,
+            StatusCode::OK
+        );
     }
 
     #[tokio::test]
@@ -171,23 +240,40 @@ mod tests {
         let a = app(Gardes::new(vec![cle.cle_publique()], vec![]));
         let entetes = entetes_signees(&cle, USAGE_INFERENCE, "POST", "/v1/chat/completions", b"{}");
         let construire = |corps: &str| {
-            let mut b = Request::builder().method("POST").uri("/v1/chat/completions");
+            let mut b = Request::builder()
+                .method("POST")
+                .uri("/v1/chat/completions");
             for (n, v) in &entetes {
                 b = b.header(*n, v.clone());
             }
             b.body(Body::from(corps.to_string())).unwrap()
         };
         // Corps altéré : refus, et le nonce n'est pas consommé.
-        assert_eq!(statut(&a, construire("{\"x\":1}")).await, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            statut(&a, construire("{\"x\":1}")).await,
+            StatusCode::UNAUTHORIZED
+        );
         assert_eq!(statut(&a, construire("{}")).await, StatusCode::OK);
         // Rejeu.
         assert_eq!(statut(&a, construire("{}")).await, StatusCode::UNAUTHORIZED);
         // Horodatage périmé.
-        let vieux = miyauth::http::signer_requete(&cle, USAGE_INFERENCE, "POST", "/v1/chat/completions", b"{}", maintenant_unix() - 600);
-        let mut b = Request::builder().method("POST").uri("/v1/chat/completions");
+        let vieux = miyauth::http::signer_requete(
+            &cle,
+            USAGE_INFERENCE,
+            "POST",
+            "/v1/chat/completions",
+            b"{}",
+            maintenant_unix() - 600,
+        );
+        let mut b = Request::builder()
+            .method("POST")
+            .uri("/v1/chat/completions");
         for (n, v) in vieux.en_entetes() {
             b = b.header(n, v);
         }
-        assert_eq!(statut(&a, b.body(Body::from("{}")).unwrap()).await, StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            statut(&a, b.body(Body::from("{}")).unwrap()).await,
+            StatusCode::UNAUTHORIZED
+        );
     }
 }

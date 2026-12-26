@@ -100,8 +100,7 @@ pub async fn llm_chat(
     }
 
     // Disponibilité
-    let availability = fallback::probe_availability(&state.inference)
-    .await;
+    let availability = fallback::probe_availability(&state.inference).await;
     if availability.is_degraded() {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -130,13 +129,16 @@ pub async fn llm_chat(
                 .and_then(|c| c.as_str())
                 .unwrap_or("");
 
-            Json(crate::mention_ia::marquer(serde_json::json!({
-                "content": content,
-                "model": resp.model,
-                "backend": resp.backend,
-                "usage": resp.usage,
-                "availability": availability,
-            }), true))
+            Json(crate::mention_ia::marquer(
+                serde_json::json!({
+                    "content": content,
+                    "model": resp.model,
+                    "backend": resp.backend,
+                    "usage": resp.usage,
+                    "availability": availability,
+                }),
+                true,
+            ))
             .into_response()
         }
         Err(e) => (
@@ -165,8 +167,7 @@ pub async fn llm_complete(
     }
 
     // Disponibilité
-    let availability = fallback::probe_availability(&state.inference)
-    .await;
+    let availability = fallback::probe_availability(&state.inference).await;
     if availability.is_degraded() {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -199,13 +200,16 @@ pub async fn llm_complete(
                 .and_then(|c| c.as_str())
                 .unwrap_or("");
 
-            Json(crate::mention_ia::marquer(serde_json::json!({
-                "text": text,
-                "model": resp.model,
-                "backend": resp.backend,
-                "usage": resp.usage,
-                "availability": availability,
-            }), true))
+            Json(crate::mention_ia::marquer(
+                serde_json::json!({
+                    "text": text,
+                    "model": resp.model,
+                    "backend": resp.backend,
+                    "usage": resp.usage,
+                    "availability": availability,
+                }),
+                true,
+            ))
             .into_response()
         }
         Err(e) => (
@@ -287,8 +291,7 @@ pub async fn llm_models(State(state): State<ProxyState>) -> impl IntoResponse {
 /// GET /v1/llm/status — État complet (disponibilité, backends, modèles).
 pub async fn llm_status(State(state): State<ProxyState>) -> impl IntoResponse {
     let native_loaded = state.inference.native.is_loaded();
-    let availability =
-        fallback::probe_availability(&state.inference).await;
+    let availability = fallback::probe_availability(&state.inference).await;
 
     let upstream_ids: Vec<String> = fetch_upstream_model_ids(&state).await;
     let local_models = state.model_manager.scan_models();

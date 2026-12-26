@@ -68,14 +68,17 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use ed25519_dalek::SigningKey;
-use miyuportail::{ClasseExposition, ContratVoies, Declaration, EtatVoie, IdService, PortailInterne, Traite};
+use miyuportail::{
+    ClasseExposition, ContratVoies, Declaration, EtatVoie, IdService, PortailInterne, Traite,
+};
 use miyusceau::CleSignature;
 use rand_core::OsRng;
 use sha2::{Digest, Sha256};
 
 use crate::erreurs::{ErreurHybride, ErreurTraite};
 use crate::guichets::{
-    declaration_entrante, signer_auteur, AuteursSession, EmpreinteDemande, GuichetFranche, GuichetMoteur,
+    declaration_entrante, signer_auteur, AuteursSession, EmpreinteDemande, GuichetFranche,
+    GuichetMoteur,
 };
 use crate::message::MessageTraite;
 
@@ -223,7 +226,11 @@ impl MotifRefusVisa {
 pub fn traite_visas() -> Traite {
     crate::message::traite(
         VERSION_TRAITE_VISAS,
-        vec![DemandeVisaGuichet::type_declaration(), VisaEmis::type_declaration(), VisaRefuse::type_declaration()],
+        vec![
+            DemandeVisaGuichet::type_declaration(),
+            VisaEmis::type_declaration(),
+            VisaRefuse::type_declaration(),
+        ],
     )
 }
 
@@ -315,7 +322,9 @@ pub struct VoieVisas {
 
 impl std::fmt::Debug for VoieVisas {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("VoieVisas").field("service", &self.service).finish_non_exhaustive()
+        f.debug_struct("VoieVisas")
+            .field("service", &self.service)
+            .finish_non_exhaustive()
     }
 }
 
@@ -326,7 +335,12 @@ impl VoieVisas {
         let service = contrat.service.clone();
         let traite = contrat.traite.clone();
         portail.declarer(contrat)?;
-        Ok(Self { portail, service, traite, epoque: Arc::new(AtomicU64::new(0)) })
+        Ok(Self {
+            portail,
+            service,
+            traite,
+            epoque: Arc::new(AtomicU64::new(0)),
+        })
     }
 
     /// Active l'exposition (décision explicite).
@@ -345,11 +359,25 @@ impl VoieVisas {
         let cle_session = SigningKey::generate(&mut OsRng);
         let auteur = CleSignature::generer();
         let pk = auteur.cle_publique();
-        self.portail.ouvrir_session(&self.service, cle_session.verifying_key().to_bytes(), vec![pk])?;
+        self.portail.ouvrir_session(
+            &self.service,
+            cle_session.verifying_key().to_bytes(),
+            vec![pk],
+        )?;
         self.epoque.fetch_add(1, Ordering::SeqCst);
         let auteurs: AuteursSession = Arc::new(RwLock::new(vec![pk]));
-        let guichet = GuichetFranche::new(Arc::clone(&self.portail), self.service.clone(), self.traite.clone(), cle_session, auteurs)?;
-        Ok(GuichetVisasFranche { guichet, auteur, sequence: AtomicU64::new(0) })
+        let guichet = GuichetFranche::new(
+            Arc::clone(&self.portail),
+            self.service.clone(),
+            self.traite.clone(),
+            cle_session,
+            auteurs,
+        )?;
+        Ok(GuichetVisasFranche {
+            guichet,
+            auteur,
+            sequence: AtomicU64::new(0),
+        })
     }
 
     /// Ferme la session (réponses en attente périmées).
@@ -360,7 +388,11 @@ impl VoieVisas {
 
     /// Guichet du moteur (zone COG) de la voie.
     pub fn guichet_moteur(&self) -> GuichetMoteur {
-        GuichetMoteur::new(Arc::clone(&self.portail), self.service.clone(), Arc::clone(&self.epoque))
+        GuichetMoteur::new(
+            Arc::clone(&self.portail),
+            self.service.clone(),
+            Arc::clone(&self.epoque),
+        )
     }
 }
 
@@ -376,15 +408,30 @@ pub struct GuichetVisasFranche {
 
 impl std::fmt::Debug for GuichetVisasFranche {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("GuichetVisasFranche").field("service", self.guichet.service()).finish_non_exhaustive()
+        f.debug_struct("GuichetVisasFranche")
+            .field("service", self.guichet.service())
+            .finish_non_exhaustive()
     }
 }
 
 impl GuichetVisasFranche {
     /// Dépose une demande (déclaration `emise_le`) ; rend l'empreinte de la trame.
-    pub fn deposer(&self, demande: &DemandeVisaGuichet, emise_le: u64) -> Result<EmpreinteDemande, ErreurHybride> {
-        let sequence = self.sequence.fetch_add(1, Ordering::SeqCst).saturating_add(1);
-        let d = declaration_entrante(self.guichet.service(), self.guichet.version_traite(), demande, sequence, emise_le)?;
+    pub fn deposer(
+        &self,
+        demande: &DemandeVisaGuichet,
+        emise_le: u64,
+    ) -> Result<EmpreinteDemande, ErreurHybride> {
+        let sequence = self
+            .sequence
+            .fetch_add(1, Ordering::SeqCst)
+            .saturating_add(1);
+        let d = declaration_entrante(
+            self.guichet.service(),
+            self.guichet.version_traite(),
+            demande,
+            sequence,
+            emise_le,
+        )?;
         let signature = signer_auteur(&self.auteur, &d)?;
         self.guichet.deposer(&d, &signature)
     }
@@ -423,14 +470,15 @@ mod emission {
 
     use miyauth::http::{RefusHttp, RegistreNonces};
     use miyauth::{
-        emettre_visa, passeport::kid_appareil, prouver_possession, verifier_passeport, AnnuaireEmetteurs, CibleRevocation,
-        CogId, DemandeVisa, PolitiqueIdentite, Portees, RefusIdentite, SourceRevocation, INDICE_USAGE_VISAS,
+        emettre_visa, passeport::kid_appareil, prouver_possession, verifier_passeport,
+        AnnuaireEmetteurs, CibleRevocation, CogId, DemandeVisa, PolitiqueIdentite, Portees,
+        RefusIdentite, SourceRevocation, INDICE_USAGE_VISAS,
     };
     use miyusceau::CleSignature;
 
     use super::{
-        liaison_demande_visa, DemandeVisaGuichet, MotifRefusVisa, VisaEmis, VisaRefuse, DUREE_MAX_VISA_SECS,
-        FENETRE_DEMANDE_SECS,
+        liaison_demande_visa, DemandeVisaGuichet, MotifRefusVisa, VisaEmis, VisaRefuse,
+        DUREE_MAX_VISA_SECS, FENETRE_DEMANDE_SECS,
     };
     use crate::erreurs::ErreurHybride;
     use crate::guichets::{GuichetMoteur, MessageSortant};
@@ -478,7 +526,9 @@ mod emission {
 
     impl std::fmt::Debug for GuichetVisas {
         fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-            f.debug_struct("GuichetVisas").field("cog_local", &self.cog_local).finish_non_exhaustive()
+            f.debug_struct("GuichetVisas")
+                .field("cog_local", &self.cog_local)
+                .finish_non_exhaustive()
         }
     }
 
@@ -528,23 +578,38 @@ mod emission {
             nonces: RegistreNonces,
             maintenant: u64,
         ) -> Result<Self, RefusIdentite> {
-            let ConfigGuichetVisas { cog_local, annuaire, cle_visas, delegation_visas, audiences } = config;
+            let ConfigGuichetVisas {
+                cog_local,
+                annuaire,
+                cle_visas,
+                delegation_visas,
+                audiences,
+            } = config;
             if !annuaire.racine_epinglee(&cog_local) {
                 return Err(RefusIdentite::RacineIncoherente);
             }
             let mut annuaire = annuaire.avec_delegations(&[&delegation_visas], maintenant)?;
-            let (cog, d) = annuaire.delegation(&cle_visas.kid()).ok_or(RefusIdentite::SansDelegation)?;
+            let (cog, d) = annuaire
+                .delegation(&cle_visas.kid())
+                .ok_or(RefusIdentite::SansDelegation)?;
             if cog != &cog_local {
                 return Err(RefusIdentite::DelegationIncoherente);
             }
             if d.indice() != INDICE_USAGE_VISAS {
-                return Err(RefusIdentite::UsageIncorrect { attendu: INDICE_USAGE_VISAS, delegue: d.indice() });
+                return Err(RefusIdentite::UsageIncorrect {
+                    attendu: INDICE_USAGE_VISAS,
+                    delegue: d.indice(),
+                });
             }
             let fin_delegation = d.pas_apres();
             if !annuaire.a_des_ancres_directes() {
                 annuaire.exiger_delegations();
             }
-            if audiences.is_empty() || !audiences.iter().all(|a| miyauth::titres::audience_valide(a)) {
+            if audiences.is_empty()
+                || !audiences
+                    .iter()
+                    .all(|a| miyauth::titres::audience_valide(a))
+            {
                 return Err(RefusIdentite::ParametreInvalide("audiences"));
             }
             Ok(Self {
@@ -566,17 +631,31 @@ mod emission {
 
         /// Traite une déclaration admise : rend la réponse à publier (jamais d'erreur :
         /// tout refus devient un [`VisaRefuse`]).
-        pub fn traiter_declaration(&self, d: &Declaration, demande: &[u8; 32], maintenant: u64) -> MessageSortant {
+        pub fn traiter_declaration(
+            &self,
+            d: &Declaration,
+            demande: &[u8; 32],
+            maintenant: u64,
+        ) -> MessageSortant {
             let sortant = match self.emettre(d, demande, maintenant) {
                 Ok(v) => MessageSortant::de(&v),
-                Err(motif) => MessageSortant::de(&VisaRefuse { demande: demande.to_vec(), motif: motif as u64 }),
+                Err(motif) => MessageSortant::de(&VisaRefuse {
+                    demande: demande.to_vec(),
+                    motif: motif as u64,
+                }),
             };
             // Les deux messages sont sortants : `de` ne peut pas échouer ; repli défensif.
             sortant.unwrap_or_else(|_| MessageSortant::refus_interne(demande))
         }
 
-        fn emettre(&self, d: &Declaration, demande: &[u8; 32], maintenant: u64) -> Result<VisaEmis, MotifRefusVisa> {
-            let m = DemandeVisaGuichet::depuis_declaration(d).map_err(|_| MotifRefusVisa::Invalide)?;
+        fn emettre(
+            &self,
+            d: &Declaration,
+            demande: &[u8; 32],
+            maintenant: u64,
+        ) -> Result<VisaEmis, MotifRefusVisa> {
+            let m =
+                DemandeVisaGuichet::depuis_declaration(d).map_err(|_| MotifRefusVisa::Invalide)?;
             if maintenant.abs_diff(m.emise_le) > FENETRE_DEMANDE_SECS {
                 return Err(MotifRefusVisa::Perimee);
             }
@@ -586,42 +665,78 @@ mod emission {
             if !self.audiences.contains(&m.audience) {
                 return Err(MotifRefusVisa::AudienceRefusee);
             }
-            let cle_appareil: [u8; 32] = m.cle_appareil.as_slice().try_into().map_err(|_| MotifRefusVisa::Invalide)?;
-            let defi: [u8; 32] = m.defi.as_slice().try_into().map_err(|_| MotifRefusVisa::Invalide)?;
-            let preuve: [u8; 64] = m.preuve.as_slice().try_into().map_err(|_| MotifRefusVisa::Invalide)?;
+            let cle_appareil: [u8; 32] = m
+                .cle_appareil
+                .as_slice()
+                .try_into()
+                .map_err(|_| MotifRefusVisa::Invalide)?;
+            let defi: [u8; 32] = m
+                .defi
+                .as_slice()
+                .try_into()
+                .map_err(|_| MotifRefusVisa::Invalide)?;
+            let preuve: [u8; 64] = m
+                .preuve
+                .as_slice()
+                .try_into()
+                .map_err(|_| MotifRefusVisa::Invalide)?;
             let portees = Portees::new(m.portees.split('\n')).ok_or(MotifRefusVisa::Invalide)?;
             if portees.as_slice().join("\n") != m.portees {
                 return Err(MotifRefusVisa::Invalide);
             }
             let presentees: Vec<&[u8]> = m.delegation_passeport.iter().map(Vec::as_slice).collect();
-            let annuaire =
-                self.annuaire.avec_delegations(&presentees, maintenant).map_err(|_| MotifRefusVisa::Delegation)?;
-            let politique =
-                PolitiqueIdentite { cog_local: self.cog_local.clone(), annuaire: &annuaire, revocations: &self.revocations };
-            let pv = verifier_passeport(&m.passeport, &politique, maintenant).map_err(|r| match r {
-                // Signataire inconnu d'un COG à racine épinglée : délégation `emission` absente ou refusée.
-                RefusIdentite::Sceau(_) if sans_delegation(&annuaire, &m.passeport) => MotifRefusVisa::Delegation,
-                r => motif_identite(&r),
-            })?;
+            let annuaire = self
+                .annuaire
+                .avec_delegations(&presentees, maintenant)
+                .map_err(|_| MotifRefusVisa::Delegation)?;
+            let politique = PolitiqueIdentite {
+                cog_local: self.cog_local.clone(),
+                annuaire: &annuaire,
+                revocations: &self.revocations,
+            };
+            let pv =
+                verifier_passeport(&m.passeport, &politique, maintenant).map_err(|r| match r {
+                    // Signataire inconnu d'un COG à racine épinglée : délégation `emission` absente ou refusée.
+                    RefusIdentite::Sceau(_) if sans_delegation(&annuaire, &m.passeport) => {
+                        MotifRefusVisa::Delegation
+                    }
+                    r => motif_identite(&r),
+                })?;
             if pv.passeport().cle_appareil != cle_appareil {
                 return Err(MotifRefusVisa::Possession);
             }
-            let liaison = liaison_demande_visa(&m.passeport, &cle_appareil, &m.audience, &m.portees, m.duree_secs, m.emise_le);
-            let possession =
-                prouver_possession(pv, &defi, &m.audience, &liaison, &preuve).map_err(|r| motif_identite(&r))?;
-            match self.revocations.est_revoque(&self.cog_local, &CibleRevocation::Cle(self.cle_visas.kid()), maintenant) {
+            let liaison = liaison_demande_visa(
+                &m.passeport,
+                &cle_appareil,
+                &m.audience,
+                &m.portees,
+                m.duree_secs,
+                m.emise_le,
+            );
+            let possession = prouver_possession(pv, &defi, &m.audience, &liaison, &preuve)
+                .map_err(|r| motif_identite(&r))?;
+            match self.revocations.est_revoque(
+                &self.cog_local,
+                &CibleRevocation::Cle(self.cle_visas.kid()),
+                maintenant,
+            ) {
                 Ok(false) => {}
                 Ok(true) => return Err(MotifRefusVisa::Revoque),
                 Err(_) => return Err(MotifRefusVisa::RevocationsIndisponibles),
             }
             // Usage unique du défi, tenu en zone COG (persistant), après toutes les vérifications.
-            self.nonces.consommer(kid_appareil(&cle_appareil), &defi, maintenant).map_err(|e| match e {
-                RefusHttp::Rejeu => MotifRefusVisa::Rejeu,
-                _ => MotifRefusVisa::Indisponible,
-            })?;
+            self.nonces
+                .consommer(kid_appareil(&cle_appareil), &defi, maintenant)
+                .map_err(|e| match e {
+                    RefusHttp::Rejeu => MotifRefusVisa::Rejeu,
+                    _ => MotifRefusVisa::Indisponible,
+                })?;
             let p = possession.passeport().passeport();
             let pas_avant = maintenant.max(p.pas_avant);
-            let pas_apres = maintenant.saturating_add(m.duree_secs).min(p.pas_apres).min(self.fin_delegation);
+            let pas_apres = maintenant
+                .saturating_add(m.duree_secs)
+                .min(p.pas_apres)
+                .min(self.fin_delegation);
             if pas_apres <= pas_avant || maintenant >= self.fin_delegation {
                 return Err(MotifRefusVisa::Delegation);
             }
@@ -629,14 +744,29 @@ mod emission {
                 &self.cog_local,
                 &self.cle_visas,
                 &possession,
-                &DemandeVisa { audience: m.audience.clone(), portees, pas_avant, pas_apres },
+                &DemandeVisa {
+                    audience: m.audience.clone(),
+                    portees,
+                    pas_avant,
+                    pas_apres,
+                },
             )
             .map_err(|r| motif_identite(&r))?;
-            Ok(VisaEmis { demande: demande.to_vec(), visa, delegation: self.delegation_visas.clone(), pas_apres })
+            Ok(VisaEmis {
+                demande: demande.to_vec(),
+                visa,
+                delegation: self.delegation_visas.clone(),
+                pas_apres,
+            })
         }
 
         /// Relève jusqu'à `max` demandes admises et répond à chacune (jeton à usage unique).
-        pub fn traiter(&self, moteur: &GuichetMoteur, max: usize, maintenant: u64) -> Result<BilanGuichet, ErreurHybride> {
+        pub fn traiter(
+            &self,
+            moteur: &GuichetMoteur,
+            max: usize,
+            maintenant: u64,
+        ) -> Result<BilanGuichet, ErreurHybride> {
             let mut b = BilanGuichet::default();
             for r in moteur.relever(max)? {
                 let Ok(admise) = r else {
@@ -688,11 +818,23 @@ mod tests {
         let d = demande();
         let mut champs = d.en_champs();
         assert_eq!(DemandeVisaGuichet::depuis_champs(&champs).unwrap(), d);
-        champs.push(Champ { tag: 10, valeur: Valeur::Entier(1) });
-        assert_eq!(DemandeVisaGuichet::depuis_champs(&champs), Err(ErreurTraite::ChampInconnu(10)));
+        champs.push(Champ {
+            tag: 10,
+            valeur: Valeur::Entier(1),
+        });
+        assert_eq!(
+            DemandeVisaGuichet::depuis_champs(&champs),
+            Err(ErreurTraite::ChampInconnu(10))
+        );
         let sans_preuve: Vec<Champ> = d.en_champs().into_iter().filter(|c| c.tag != 9).collect();
-        assert_eq!(DemandeVisaGuichet::depuis_champs(&sans_preuve), Err(ErreurTraite::ChampAbsent(9)));
-        let r = VisaRefuse { demande: vec![0; 32], motif: MotifRefusVisa::Rejeu as u64 };
+        assert_eq!(
+            DemandeVisaGuichet::depuis_champs(&sans_preuve),
+            Err(ErreurTraite::ChampAbsent(9))
+        );
+        let r = VisaRefuse {
+            demande: vec![0; 32],
+            motif: MotifRefusVisa::Rejeu as u64,
+        };
         assert_eq!(VisaRefuse::depuis_champs(&r.en_champs()).unwrap(), r);
         assert_eq!(MotifRefusVisa::depuis_code(11), Some(MotifRefusVisa::Rejeu));
         assert_eq!(MotifRefusVisa::depuis_code(99), None);
@@ -701,11 +843,29 @@ mod tests {
     #[test]
     fn liaison_couvre_tout_le_contenu() {
         let base = liaison_demande_visa(b"p", &[1; 32], "jayrdv", "a", 900, 5);
-        assert_ne!(base, liaison_demande_visa(b"q", &[1; 32], "jayrdv", "a", 900, 5));
-        assert_ne!(base, liaison_demande_visa(b"p", &[2; 32], "jayrdv", "a", 900, 5));
-        assert_ne!(base, liaison_demande_visa(b"p", &[1; 32], "jaykoa", "a", 900, 5));
-        assert_ne!(base, liaison_demande_visa(b"p", &[1; 32], "jayrdv", "b", 900, 5));
-        assert_ne!(base, liaison_demande_visa(b"p", &[1; 32], "jayrdv", "a", 901, 5));
-        assert_ne!(base, liaison_demande_visa(b"p", &[1; 32], "jayrdv", "a", 900, 6));
+        assert_ne!(
+            base,
+            liaison_demande_visa(b"q", &[1; 32], "jayrdv", "a", 900, 5)
+        );
+        assert_ne!(
+            base,
+            liaison_demande_visa(b"p", &[2; 32], "jayrdv", "a", 900, 5)
+        );
+        assert_ne!(
+            base,
+            liaison_demande_visa(b"p", &[1; 32], "jaykoa", "a", 900, 5)
+        );
+        assert_ne!(
+            base,
+            liaison_demande_visa(b"p", &[1; 32], "jayrdv", "b", 900, 5)
+        );
+        assert_ne!(
+            base,
+            liaison_demande_visa(b"p", &[1; 32], "jayrdv", "a", 901, 5)
+        );
+        assert_ne!(
+            base,
+            liaison_demande_visa(b"p", &[1; 32], "jayrdv", "a", 900, 6)
+        );
     }
 }

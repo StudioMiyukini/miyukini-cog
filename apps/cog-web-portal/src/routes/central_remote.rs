@@ -21,7 +21,8 @@ use crate::templates::render_error;
 use crate::AppState;
 
 /// Message affiché à la place du pilotage par navigateur.
-pub const MESSAGE_PILOTAGE_RETIRE: &str = "Le pilotage de Central depuis le navigateur est retiré : \
+pub const MESSAGE_PILOTAGE_RETIRE: &str =
+    "Le pilotage de Central depuis le navigateur est retiré : \
      CentralRemote n'accepte plus que des appareils appairés (passeport d'appareil). \
      Utilisez Central Mobile, appairé depuis Central Desktop.";
 

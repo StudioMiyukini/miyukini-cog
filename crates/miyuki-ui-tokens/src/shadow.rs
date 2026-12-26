@@ -87,7 +87,6 @@ impl ShadowScale {
             xl: Shadow::new(0.0, 16.0, 48.0, 0.0, Rgba::with_alpha(0, 0, 0, 153)),
         }
     }
-
 }
 
 #[cfg(test)]

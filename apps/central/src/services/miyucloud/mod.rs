@@ -586,9 +586,21 @@ fn ServerToggle(state: Signal<MiyuCloudState>) -> Element {
     let app_state = use_app_state();
 
     let is_running = service_manager.is_running("miyucloud");
-    let dot_color = if is_running { c.accent_green } else { c.text_muted };
-    let label = if is_running { "Serveur actif" } else { "Serveur eteint" };
-    let btn_bg = if is_running { c.accent_green } else { c.bg_hover };
+    let dot_color = if is_running {
+        c.accent_green
+    } else {
+        c.text_muted
+    };
+    let label = if is_running {
+        "Serveur actif"
+    } else {
+        "Serveur eteint"
+    };
+    let btn_bg = if is_running {
+        c.accent_green
+    } else {
+        c.bg_hover
+    };
 
     rsx! {
         button {
@@ -824,4 +836,3 @@ fn trigger_rename(
         }
     });
 }
-

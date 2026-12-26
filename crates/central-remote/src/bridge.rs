@@ -105,20 +105,17 @@ impl RemoteBridge {
 
     /// Retourne le snapshot courant.
     pub fn current_snapshot(&self) -> RemoteSnapshot {
-        self.inner
-            .snapshot
-            .lock()
-            .map_or_else(
-                |_| RemoteSnapshot {
-                    user_display_name: String::new(),
-                    main_tab: "Salon".into(),
-                    open_tabs: Vec::new(),
-                    active_tab_index: 0,
-                    services: Vec::new(),
-                    theme: "Gaming".into(),
-                },
-                |s| s.clone(),
-            )
+        self.inner.snapshot.lock().map_or_else(
+            |_| RemoteSnapshot {
+                user_display_name: String::new(),
+                main_tab: "Salon".into(),
+                open_tabs: Vec::new(),
+                active_tab_index: 0,
+                services: Vec::new(),
+                theme: "Gaming".into(),
+            },
+            |s| s.clone(),
+        )
     }
 
     /// Souscrit au canal d'événements.

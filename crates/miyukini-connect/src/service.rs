@@ -21,8 +21,8 @@ use crate::audit::AuditChain;
 use crate::errors::ConnectError;
 use crate::policy::PolicyEngine;
 use crate::types::{
-    AuthMethod, AuthSession, AuthVerifyRequest, AuthorizeHint, BootstrapResponse, OriginProbeResult,
-    OriginProbeStatus, PermissionTier, RuntimeState,
+    AuthMethod, AuthSession, AuthVerifyRequest, AuthorizeHint, BootstrapResponse,
+    OriginProbeResult, OriginProbeStatus, PermissionTier, RuntimeState,
 };
 
 #[derive(Debug, Clone)]
@@ -175,7 +175,8 @@ impl ConnectService {
     }
 
     pub fn origin_ping(&mut self, probe: OriginProbeResult) {
-        self.origin_capabilities_cache.clone_from(&probe.capabilities);
+        self.origin_capabilities_cache
+            .clone_from(&probe.capabilities);
         self.runtime_state = match probe.status {
             OriginProbeStatus::Ok => RuntimeState::OnlineFull,
             OriginProbeStatus::Degraded => RuntimeState::OnlineDegraded,
@@ -344,7 +345,10 @@ impl ConnectService {
             .filter(|session| !self.is_session_expired(session))
     }
 
-    pub fn session_introspect(&self, session_id: &Uuid) -> Result<Option<AuthSession>, ConnectError> {
+    pub fn session_introspect(
+        &self,
+        session_id: &Uuid,
+    ) -> Result<Option<AuthSession>, ConnectError> {
         Ok(self
             .sessions
             .get(session_id)
@@ -451,8 +455,13 @@ impl ConnectService {
             .map(|method| PolicyEngine::max_aal_for_method(*method))
             .max()
             .unwrap_or(1);
-        let integrity_fingerprint =
-            compute_integrity_fingerprint(session_id, subject_id, aal, runtime_state, auth_time_unix);
+        let integrity_fingerprint = compute_integrity_fingerprint(
+            session_id,
+            subject_id,
+            aal,
+            runtime_state,
+            auth_time_unix,
+        );
         Ok(AuthSession {
             session_id,
             subject_id: subject_id.to_string(),

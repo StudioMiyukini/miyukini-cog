@@ -50,9 +50,7 @@ impl EnvironmentStateService {
 
     /// Vérifie la présence d'un fichier (artefact).
     async fn has_artifact(path: &PathBuf) -> bool {
-        fs::metadata(path)
-            .await
-            .is_ok_and(|m| m.is_file())
+        fs::metadata(path).await.is_ok_and(|m| m.is_file())
     }
 
     /// Vérifie l'intégrité EIP (stub : présence = valide pour implémentation minimale).
@@ -228,6 +226,9 @@ mod tests {
         std::fs::write(d.join("admin_registry.json"), [0xff, 0xfe, 0xfd]).unwrap();
         let svc = EnvironmentStateService::new(d);
         assert!(svc.detect().await.is_err());
-        assert_eq!(svc.detect_or_compromised().await, EnvironmentState::Compromis);
+        assert_eq!(
+            svc.detect_or_compromised().await,
+            EnvironmentState::Compromis
+        );
     }
 }

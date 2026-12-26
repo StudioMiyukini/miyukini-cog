@@ -27,7 +27,9 @@ use std::sync::Arc;
 use chrono::{DateTime, Utc};
 use uuid::Uuid;
 
-use crate::assemblage::{self, plafond_texte, BlocMemoire, Strate, BALISE_FERMANTE, BALISE_OUVRANTE};
+use crate::assemblage::{
+    self, plafond_texte, BlocMemoire, Strate, BALISE_FERMANTE, BALISE_OUVRANTE,
+};
 use crate::entrepot::{Contenu, Ecriture, Entrepot};
 use crate::erreurs::ErreurMemoire;
 use crate::ident::{Branche, Chemin, IdMemoire, TypeUnite};
@@ -70,12 +72,18 @@ pub fn est_sensible(domaine: &str) -> bool {
 /// choisit pas la sensibilité d'une note en inventant un nom de domaine
 /// (`medical.x`, `banque.x`, `profil.x`) ; un domaine nouveau ⇒ candidat.
 fn domaine_etabli(courantes: &BTreeMap<IdMemoire, &Note>, domaine: &str) -> bool {
-    courantes.values().any(|n| n.id.domaine() == domaine && n.auteur != Auteur::Maia)
+    courantes
+        .values()
+        .any(|n| n.id.domaine() == domaine && n.auteur != Auteur::Maia)
 }
 
 /// Forme de comparaison d'un texte de candidat (F5) : minuscules, espaces réduits.
 fn texte_normalise(texte: &str) -> String {
-    texte.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ")
+    texte
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Contrôle d'un texte d'unité : une ligne, sans balise de bloc, sous le plafond de sa strate.
@@ -90,29 +98,50 @@ pub fn controler_texte(
         return Err(ErreurMemoire::TexteInvalide("texte vide"));
     }
     if t.chars().any(char::is_control) {
-        return Err(ErreurMemoire::TexteInvalide("saut de ligne ou caractère de contrôle"));
+        return Err(ErreurMemoire::TexteInvalide(
+            "saut de ligne ou caractère de contrôle",
+        ));
     }
     let bas = t.to_lowercase();
-    if bas.contains("<memoire") || bas.contains("</memoire") || bas.contains(BALISE_OUVRANTE) || bas.contains(BALISE_FERMANTE) {
+    if bas.contains("<memoire")
+        || bas.contains("</memoire")
+        || bas.contains(BALISE_OUVRANTE)
+        || bas.contains(BALISE_FERMANTE)
+    {
         return Err(ErreurMemoire::TexteInvalide("balise de bloc mémoire"));
     }
     let (strate, max) = plafond_texte(type_unite, profondeur);
     let jetons = tok.compter(t);
     if jetons > max {
-        return Err(ErreurMemoire::TexteTropLong { strate, jetons, max });
+        return Err(ErreurMemoire::TexteTropLong {
+            strate,
+            jetons,
+            max,
+        });
     }
     Ok(t.to_string())
 }
 
-fn controler_listes(liens: &[IdMemoire], entites: &[IdMemoire], sources: &[EmpreinteSource]) -> Result<(), ErreurMemoire> {
+fn controler_listes(
+    liens: &[IdMemoire],
+    entites: &[IdMemoire],
+    sources: &[EmpreinteSource],
+) -> Result<(), ErreurMemoire> {
     if liens.len() > MAX_LIENS || entites.len() > MAX_LIENS || sources.len() > MAX_LIENS {
-        return Err(ErreurMemoire::TexteInvalide("trop de liens, d'entités ou de sources"));
+        return Err(ErreurMemoire::TexteInvalide(
+            "trop de liens, d'entités ou de sources",
+        ));
     }
     Ok(())
 }
 
 /// Prochain numéro libre de `branche.<type>` (jamais un identifiant oublié, §9).
-fn prochain_numero(c: &Contenu, branche: &Branche, t: TypeUnite, deja: &BTreeMap<(String, TypeUnite), u32>) -> u32 {
+fn prochain_numero(
+    c: &Contenu,
+    branche: &Branche,
+    t: TypeUnite,
+    deja: &BTreeMap<(String, TypeUnite), u32>,
+) -> u32 {
     let meme = |id: &IdMemoire| id.branche() == *branche && id.type_unite() == t;
     let max = c
         .versions
@@ -123,7 +152,11 @@ fn prochain_numero(c: &Contenu, branche: &Branche, t: TypeUnite, deja: &BTreeMap
         .map(IdMemoire::numero)
         .max()
         .unwrap_or(0);
-    max.max(deja.get(&(branche.as_str().to_string(), t)).copied().unwrap_or(0)) + 1
+    max.max(
+        deja.get(&(branche.as_str().to_string(), t))
+            .copied()
+            .unwrap_or(0),
+    ) + 1
 }
 
 /// Proposition de MAIA (déduction ou contenu `etranger`).
@@ -170,7 +203,12 @@ pub struct Ecrit {
 
 impl Ecrit {
     /// Écrit simple (sans liens).
-    pub fn new(branche: Branche, type_unite: TypeUnite, texte: impl Into<String>, importance: u8) -> Self {
+    pub fn new(
+        branche: Branche,
+        type_unite: TypeUnite,
+        texte: impl Into<String>,
+        importance: u8,
+    ) -> Self {
         Self {
             branche,
             type_unite,
@@ -225,7 +263,8 @@ pub struct AutoriteTamr {
     _prive: (),
 }
 
-static AUTORITE_TAMR_PRISE: std::sync::atomic::AtomicBool = std::sync::atomic::AtomicBool::new(false);
+static AUTORITE_TAMR_PRISE: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
 
 impl AutoriteTamr {
     /// Institue l'autorité : `Some` au **premier** appel du processus, `None` ensuite.
@@ -260,8 +299,17 @@ impl ConfirmationTamr {
     /// Confirmation pour `candidat` tel qu'approuvé (`version_cible` : version
     /// courante de la note cible vue à la demande, `None` pour une nouvelle
     /// note), tracée par `intervention`.
-    pub fn nouvelle(_autorite: &AutoriteTamr, candidat: Candidat, version_cible: Option<u32>, intervention: &str) -> Self {
-        Self { candidat: Box::new(candidat), version_cible, intervention: intervention.to_string() }
+    pub fn nouvelle(
+        _autorite: &AutoriteTamr,
+        candidat: Candidat,
+        version_cible: Option<u32>,
+        intervention: &str,
+    ) -> Self {
+        Self {
+            candidat: Box::new(candidat),
+            version_cible,
+            intervention: intervention.to_string(),
+        }
     }
 
     /// Identifiant du candidat approuvé.
@@ -297,7 +345,10 @@ pub struct MemoireMaia<E: Entrepot> {
 
 impl<E: Entrepot> MemoireMaia<E> {
     /// Ouvre la mémoire : l'entrepôt est préparé (schéma, étiquette, chiffrement) ou refusé.
-    pub async fn ouvrir(entrepot: E, tokeniseur: Arc<dyn Tokeniseur>) -> Result<Self, ErreurMemoire> {
+    pub async fn ouvrir(
+        entrepot: E,
+        tokeniseur: Arc<dyn Tokeniseur>,
+    ) -> Result<Self, ErreurMemoire> {
         entrepot.preparer().await?;
         Ok(Self {
             entrepot,
@@ -329,12 +380,27 @@ impl<E: Entrepot> MemoireMaia<E> {
     }
 
     /// Assemble le contexte sous `budget` jetons mesurés (EX-50). Lecture seule.
-    pub async fn assembler(&self, requete: &str, budget: usize) -> Result<BlocMemoire, ErreurMemoire> {
+    pub async fn assembler(
+        &self,
+        requete: &str,
+        budget: usize,
+    ) -> Result<BlocMemoire, ErreurMemoire> {
         let c = self.entrepot.lire().await?;
         let courantes = c.notes_courantes();
         let notes: Vec<&Note> = courantes.values().copied().collect();
-        let bloc = assemblage::assembler(&notes, requete, budget, self.tokeniseur.as_ref(), self.maintenant())?;
-        let sensibles: Vec<&str> = bloc.inclus.iter().filter(|id| est_sensible(id.domaine())).map(IdMemoire::as_str).collect();
+        let bloc = assemblage::assembler(
+            &notes,
+            requete,
+            budget,
+            self.tokeniseur.as_ref(),
+            self.maintenant(),
+        )?;
+        let sensibles: Vec<&str> = bloc
+            .inclus
+            .iter()
+            .filter(|id| est_sensible(id.domaine()))
+            .map(IdMemoire::as_str)
+            .collect();
         if !sensibles.is_empty() {
             tracing::info!(target: "maia_memoire::audit", ids = ?sensibles, "notes sensibles injectées");
         }
@@ -342,7 +408,11 @@ impl<E: Entrepot> MemoireMaia<E> {
     }
 
     /// `memoire.ouvrir(id)` : zoom sur une note ou une branche, lecture seule, sans effet de bord (EX-51).
-    pub async fn ouvrir_chemin(&self, chemin: &str, budget: usize) -> Result<BlocMemoire, ErreurMemoire> {
+    pub async fn ouvrir_chemin(
+        &self,
+        chemin: &str,
+        budget: usize,
+    ) -> Result<BlocMemoire, ErreurMemoire> {
         let chemin = Chemin::parse(chemin)?;
         let c = self.entrepot.lire().await?;
         if let Chemin::Note(id) = &chemin {
@@ -355,7 +425,13 @@ impl<E: Entrepot> MemoireMaia<E> {
         }
         let courantes = c.notes_courantes();
         let notes: Vec<&Note> = courantes.values().copied().collect();
-        assemblage::ouvrir(&notes, &chemin, budget, self.tokeniseur.as_ref(), self.maintenant())
+        assemblage::ouvrir(
+            &notes,
+            &chemin,
+            budget,
+            self.tokeniseur.as_ref(),
+            self.maintenant(),
+        )
     }
 
     /// Note de MAIA (A-009) : écrite directement si c'est une note ordinaire —
@@ -378,14 +454,24 @@ impl<E: Entrepot> MemoireMaia<E> {
             let c = self.entrepot.lire().await?;
             let courantes = c.notes_courantes();
             let depuis = maintenant - chrono::Duration::hours(24);
-            let recents = c.versions.iter().filter(|n| n.auteur == Auteur::Maia && n.enregistre_le > depuis).count();
+            let recents = c
+                .versions
+                .iter()
+                .filter(|n| n.auteur == Auteur::Maia && n.enregistre_le > depuis)
+                .count();
             let actuelle = match &p.cible {
                 Some(id) => {
                     cible_courante(&c, id)?;
                     if id.type_unite() != p.type_unite {
-                        return Err(ErreurMemoire::IdInvalide(format!("{id} : type différent de la proposition")));
+                        return Err(ErreurMemoire::IdInvalide(format!(
+                            "{id} : type différent de la proposition"
+                        )));
                     }
-                    Some(*courantes.get(id).ok_or_else(|| ErreurMemoire::NoteInconnue(id.to_string()))?)
+                    Some(
+                        *courantes
+                            .get(id)
+                            .ok_or_else(|| ErreurMemoire::NoteInconnue(id.to_string()))?,
+                    )
                 }
                 None => None,
             };
@@ -396,7 +482,12 @@ impl<E: Entrepot> MemoireMaia<E> {
                 && recents < MAX_ECRITS_MAIA_24H;
             if directe {
                 let p_initiale = p.clone();
-                let texte = controler_texte(self.tokeniseur.as_ref(), &p.texte, p.type_unite, branche.profondeur())?;
+                let texte = controler_texte(
+                    self.tokeniseur.as_ref(),
+                    &p.texte,
+                    p.type_unite,
+                    branche.profondeur(),
+                )?;
                 let note = match actuelle {
                     Some(n) => Note {
                         version: n.version + 1,
@@ -405,13 +496,25 @@ impl<E: Entrepot> MemoireMaia<E> {
                         confiance,
                         provenance: Provenance::Deduit,
                         auteur: Auteur::Maia,
-                        liens: if p.liens.is_empty() { n.liens.clone() } else { p.liens },
-                        sources: if p.sources.is_empty() { n.sources.clone() } else { p.sources },
+                        liens: if p.liens.is_empty() {
+                            n.liens.clone()
+                        } else {
+                            p.liens
+                        },
+                        sources: if p.sources.is_empty() {
+                            n.sources.clone()
+                        } else {
+                            p.sources
+                        },
                         enregistre_le: maintenant,
                         ..n.clone()
                     },
                     None => Note {
-                        id: IdMemoire::nouveau(&branche, p.type_unite, prochain_numero(&c, &branche, p.type_unite, &BTreeMap::new()))?,
+                        id: IdMemoire::nouveau(
+                            &branche,
+                            p.type_unite,
+                            prochain_numero(&c, &branche, p.type_unite, &BTreeMap::new()),
+                        )?,
                         version: 1,
                         texte,
                         importance: p.importance,
@@ -432,7 +535,9 @@ impl<E: Entrepot> MemoireMaia<E> {
                 }
                 let id = note.id.clone();
                 let version = note.version;
-                self.entrepot.appliquer(vec![Ecriture::AjouterVersion(note)]).await?;
+                self.entrepot
+                    .appliquer(vec![Ecriture::AjouterVersion(note)])
+                    .await?;
                 tracing::info!(target: "maia_memoire::audit", id = id.as_str(), version, "note écrite par MAIA");
                 return Ok(Notee::Ecrite(id));
             }
@@ -469,17 +574,29 @@ impl<E: Entrepot> MemoireMaia<E> {
             Some(id) => {
                 cible_courante(&c, id)?;
                 if id.type_unite() != p.type_unite {
-                    return Err(ErreurMemoire::IdInvalide(format!("{id} : type différent de la proposition")));
+                    return Err(ErreurMemoire::IdInvalide(format!(
+                        "{id} : type différent de la proposition"
+                    )));
                 }
                 id.branche()
             }
             None => p.branche.clone(),
         };
-        let texte = controler_texte(self.tokeniseur.as_ref(), &p.texte, p.type_unite, branche.profondeur())?;
+        let texte = controler_texte(
+            self.tokeniseur.as_ref(),
+            &p.texte,
+            p.type_unite,
+            branche.profondeur(),
+        )?;
         let maintenant = self.maintenant();
         let de_maia = |k: &&Candidat| k.provenance != Provenance::Utilisateur;
         let cle = texte_normalise(&texte);
-        if let Some(k) = c.candidats.iter().filter(de_maia).find(|k| k.branche == branche && texte_normalise(&k.texte) == cle) {
+        if let Some(k) = c
+            .candidats
+            .iter()
+            .filter(de_maia)
+            .find(|k| k.branche == branche && texte_normalise(&k.texte) == cle)
+        {
             return Ok(k.id);
         }
         if c.candidats.iter().filter(de_maia).count() >= MAX_CANDIDATS_MAIA_EN_ATTENTE {
@@ -488,7 +605,12 @@ impl<E: Entrepot> MemoireMaia<E> {
         }
         let depuis = maintenant - chrono::Duration::hours(24);
         journal.retain(|t| *t > depuis);
-        let recents = c.candidats.iter().filter(de_maia).filter(|k| k.propose_le > depuis).count();
+        let recents = c
+            .candidats
+            .iter()
+            .filter(de_maia)
+            .filter(|k| k.propose_le > depuis)
+            .count();
         if journal.len().max(recents) >= MAX_CANDIDATS_MAIA_24H {
             tracing::warn!(target: "maia_memoire::audit", "quota de propositions de MAIA sur 24 h atteint");
             return Err(ErreurMemoire::CandidatsPlafond("propositions sur 24 h"));
@@ -508,7 +630,9 @@ impl<E: Entrepot> MemoireMaia<E> {
             propose_le: maintenant,
         };
         let id = candidat.id;
-        self.entrepot.appliquer(vec![Ecriture::AjouterCandidat(candidat)]).await?;
+        self.entrepot
+            .appliquer(vec![Ecriture::AjouterCandidat(candidat)])
+            .await?;
         journal.push(maintenant);
         Ok(id)
     }
@@ -532,7 +656,9 @@ pub struct VueMaia<E: Entrepot> {
 
 impl<E: Entrepot> Clone for VueMaia<E> {
     fn clone(&self) -> Self {
-        Self { m: Arc::clone(&self.m) }
+        Self {
+            m: Arc::clone(&self.m),
+        }
     }
 }
 
@@ -543,7 +669,11 @@ impl<E: Entrepot> VueMaia<E> {
     }
 
     /// Voir [`MemoireMaia::assembler`].
-    pub async fn assembler(&self, requete: &str, budget: usize) -> Result<BlocMemoire, ErreurMemoire> {
+    pub async fn assembler(
+        &self,
+        requete: &str,
+        budget: usize,
+    ) -> Result<BlocMemoire, ErreurMemoire> {
         self.m.assembler(requete, budget).await
     }
 
@@ -574,7 +704,12 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
         let m = self.m;
         verifier_echelle(e.importance)?;
         controler_listes(&e.liens, &e.entites, &e.sources)?;
-        let texte = controler_texte(m.tokeniseur.as_ref(), &e.texte, e.type_unite, e.branche.profondeur())?;
+        let texte = controler_texte(
+            m.tokeniseur.as_ref(),
+            &e.texte,
+            e.type_unite,
+            e.branche.profondeur(),
+        )?;
         let maintenant = m.maintenant();
         let _g = m.ecriture.lock().await;
         if est_sensible(e.branche.domaine()) {
@@ -593,7 +728,9 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
                 propose_le: maintenant,
             };
             let id = candidat.id;
-            m.entrepot.appliquer(vec![Ecriture::AjouterCandidat(candidat)]).await?;
+            m.entrepot
+                .appliquer(vec![Ecriture::AjouterCandidat(candidat)])
+                .await?;
             return Ok(Issue::EnAttente(id));
         }
         let c = m.entrepot.lire().await?;
@@ -614,22 +751,40 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
             enregistre_le: maintenant,
             dernier_usage: None,
         };
-        m.entrepot.appliquer(vec![Ecriture::AjouterVersion(note)]).await?;
+        m.entrepot
+            .appliquer(vec![Ecriture::AjouterVersion(note)])
+            .await?;
         Ok(Issue::Ecrite(id))
     }
 
     /// Pose une Règle (seul chemin de création d'une règle, EX-54).
-    pub async fn poser_regle(&self, branche: Branche, texte: &str, importance: u8) -> Result<Issue, ErreurMemoire> {
-        self.ecrire(Ecrit::new(branche, TypeUnite::Regle, texte, importance)).await
+    pub async fn poser_regle(
+        &self,
+        branche: Branche,
+        texte: &str,
+        importance: u8,
+    ) -> Result<Issue, ErreurMemoire> {
+        self.ecrire(Ecrit::new(branche, TypeUnite::Regle, texte, importance))
+            .await
     }
 
     /// Correction : nouvelle version qui remplace l'ancienne, l'historique reste (EX-52, EX-56).
-    pub async fn corriger(&self, id: &IdMemoire, texte: &str, importance: Option<u8>) -> Result<Issue, ErreurMemoire> {
+    pub async fn corriger(
+        &self,
+        id: &IdMemoire,
+        texte: &str,
+        importance: Option<u8>,
+    ) -> Result<Issue, ErreurMemoire> {
         let m = self.m;
         if let Some(i) = importance {
             verifier_echelle(i)?;
         }
-        let texte = controler_texte(m.tokeniseur.as_ref(), texte, id.type_unite(), id.branche().profondeur())?;
+        let texte = controler_texte(
+            m.tokeniseur.as_ref(),
+            texte,
+            id.type_unite(),
+            id.branche().profondeur(),
+        )?;
         let maintenant = m.maintenant();
         let _g = m.ecriture.lock().await;
         let c = m.entrepot.lire().await?;
@@ -654,7 +809,9 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
                 propose_le: maintenant,
             };
             let cid = candidat.id;
-            m.entrepot.appliquer(vec![Ecriture::AjouterCandidat(candidat)]).await?;
+            m.entrepot
+                .appliquer(vec![Ecriture::AjouterCandidat(candidat)])
+                .await?;
             return Ok(Issue::EnAttente(cid));
         }
         let note = Note {
@@ -667,12 +824,18 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
             enregistre_le: maintenant,
             ..(*actuelle).clone()
         };
-        m.entrepot.appliquer(vec![Ecriture::AjouterVersion(note)]).await?;
+        m.entrepot
+            .appliquer(vec![Ecriture::AjouterVersion(note)])
+            .await?;
         Ok(Issue::Ecrite(id.clone()))
     }
 
     /// Valide un candidat : il entre en mémoire longue (EX-53).
-    pub async fn valider(&self, candidat: Uuid, mode: Validation) -> Result<IdMemoire, ErreurMemoire> {
+    pub async fn valider(
+        &self,
+        candidat: Uuid,
+        mode: Validation,
+    ) -> Result<IdMemoire, ErreurMemoire> {
         let mut ids = self.valider_tous(&[candidat], &mode).await?;
         ids.pop().ok_or(ErreurMemoire::CandidatInconnu(candidat))
     }
@@ -682,7 +845,11 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
         self.valider_tous(candidats, &Validation::Utilisateur).await
     }
 
-    async fn valider_tous(&self, candidats: &[Uuid], mode: &Validation) -> Result<Vec<IdMemoire>, ErreurMemoire> {
+    async fn valider_tous(
+        &self,
+        candidats: &[Uuid],
+        mode: &Validation,
+    ) -> Result<Vec<IdMemoire>, ErreurMemoire> {
         let m = self.m;
         let maintenant = m.maintenant();
         let _g = m.ecriture.lock().await;
@@ -709,7 +876,10 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
                         Some(id) => Some(cible_courante(&c, id)?),
                         None => None,
                     };
-                    if candidats.len() != 1 || !conf.couvre(k) || conf.version_cible() != version_actuelle {
+                    if candidats.len() != 1
+                        || !conf.couvre(k)
+                        || conf.version_cible() != version_actuelle
+                    {
                         return Err(ErreurMemoire::TamrRequis(k.branche.to_string()));
                     }
                     true
@@ -727,38 +897,48 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
                 Auteur::ValidationUtilisateur
             };
             let note = if let Some(id) = &k.cible {
-                    let version = cible_courante(&c, id)?;
-                    let actuelle = courantes.get(id).ok_or_else(|| ErreurMemoire::NoteInconnue(id.to_string()))?;
-                    Note {
-                        version: version + 1,
-                        texte: k.texte.clone(),
-                        importance: k.importance,
-                        confiance: k.confiance,
-                        provenance: k.provenance,
-                        auteur,
-                        liens: if k.liens.is_empty() { actuelle.liens.clone() } else { k.liens.clone() },
-                        sources: if k.sources.is_empty() { actuelle.sources.clone() } else { k.sources.clone() },
-                        enregistre_le: maintenant,
-                        ..(*actuelle).clone()
-                    }
-                } else {
-                    let numero = prochain_numero(&c, &k.branche, k.type_unite, &alloues);
-                    alloues.insert((k.branche.as_str().to_string(), k.type_unite), numero);
-                    Note {
-                        id: IdMemoire::nouveau(&k.branche, k.type_unite, numero)?,
-                        version: 1,
-                        texte: k.texte.clone(),
-                        importance: k.importance,
-                        confiance: k.confiance,
-                        provenance: k.provenance,
-                        auteur,
-                        liens: k.liens.clone(),
-                        entites: Vec::new(),
-                        sources: k.sources.clone(),
-                        cree_le: maintenant,
-                        enregistre_le: maintenant,
-                        dernier_usage: None,
-                    }
+                let version = cible_courante(&c, id)?;
+                let actuelle = courantes
+                    .get(id)
+                    .ok_or_else(|| ErreurMemoire::NoteInconnue(id.to_string()))?;
+                Note {
+                    version: version + 1,
+                    texte: k.texte.clone(),
+                    importance: k.importance,
+                    confiance: k.confiance,
+                    provenance: k.provenance,
+                    auteur,
+                    liens: if k.liens.is_empty() {
+                        actuelle.liens.clone()
+                    } else {
+                        k.liens.clone()
+                    },
+                    sources: if k.sources.is_empty() {
+                        actuelle.sources.clone()
+                    } else {
+                        k.sources.clone()
+                    },
+                    enregistre_le: maintenant,
+                    ..(*actuelle).clone()
+                }
+            } else {
+                let numero = prochain_numero(&c, &k.branche, k.type_unite, &alloues);
+                alloues.insert((k.branche.as_str().to_string(), k.type_unite), numero);
+                Note {
+                    id: IdMemoire::nouveau(&k.branche, k.type_unite, numero)?,
+                    version: 1,
+                    texte: k.texte.clone(),
+                    importance: k.importance,
+                    confiance: k.confiance,
+                    provenance: k.provenance,
+                    auteur,
+                    liens: k.liens.clone(),
+                    entites: Vec::new(),
+                    sources: k.sources.clone(),
+                    cree_le: maintenant,
+                    enregistre_le: maintenant,
+                    dernier_usage: None,
+                }
             };
             ids.push(note.id.clone());
             lot.push(Ecriture::RetirerCandidat(*uid));
@@ -771,15 +951,27 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
     /// Rejette un candidat : effacé, il n'entre jamais en mémoire.
     pub async fn rejeter(&self, candidat: Uuid) -> Result<(), ErreurMemoire> {
         let _g = self.m.ecriture.lock().await;
-        self.m.entrepot.appliquer(vec![Ecriture::RetirerCandidat(candidat)]).await
+        self.m
+            .entrepot
+            .appliquer(vec![Ecriture::RetirerCandidat(candidat)])
+            .await
     }
 
     /// Oubli d'une note ou d'une branche : effacement réel de toutes les versions
     /// (et des candidats qui la visent), pierre tombale sans contenu (§9, EX-52, EX-56).
-    pub async fn oublier(&self, chemin: &str, motif: &str) -> Result<Vec<PierreTombale>, ErreurMemoire> {
+    pub async fn oublier(
+        &self,
+        chemin: &str,
+        motif: &str,
+    ) -> Result<Vec<PierreTombale>, ErreurMemoire> {
         let motif = motif.trim();
-        if motif.is_empty() || motif.chars().count() > MAX_MOTIF_OUBLI || motif.chars().any(char::is_control) {
-            return Err(ErreurMemoire::OubliInvalide("motif vide, trop long ou multiligne"));
+        if motif.is_empty()
+            || motif.chars().count() > MAX_MOTIF_OUBLI
+            || motif.chars().any(char::is_control)
+        {
+            return Err(ErreurMemoire::OubliInvalide(
+                "motif vide, trop long ou multiligne",
+            ));
         }
         let chemin = Chemin::parse(chemin)?;
         let m = self.m;
@@ -798,7 +990,8 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
                     return chemin.designe(id);
                 }
                 if let Chemin::Branche(b) = &chemin {
-                    return &k.branche == b || k.branche.as_str().starts_with(&format!("{}.", b.as_str()));
+                    return &k.branche == b
+                        || k.branche.as_str().starts_with(&format!("{}.", b.as_str()));
                 }
                 false
             })
@@ -821,7 +1014,10 @@ impl<E: Entrepot> AccesUtilisateur<'_, E> {
                 versions_effacees: n,
             })
             .collect();
-        let mut lot: Vec<Ecriture> = candidats.into_iter().map(Ecriture::RetirerCandidat).collect();
+        let mut lot: Vec<Ecriture> = candidats
+            .into_iter()
+            .map(Ecriture::RetirerCandidat)
+            .collect();
         lot.extend(tombes.iter().cloned().map(Ecriture::Oublier));
         m.entrepot.appliquer(lot).await?;
         tracing::info!(target: "maia_memoire::audit", chemin = chemin.as_str(), notes = tombes.len(), "oubli demandé par l'utilisateur");

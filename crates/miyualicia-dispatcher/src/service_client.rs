@@ -114,7 +114,10 @@ impl MockServiceClient {
 
     /// Récupère la liste des appels reçus.
     pub fn calls(&self) -> Vec<(String, Value)> {
-        self.calls.lock().unwrap_or_else(PoisonError::into_inner).clone()
+        self.calls
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .clone()
     }
 }
 
@@ -143,10 +146,7 @@ impl ServiceClient for MockServiceClient {
 /// stable que le dispatcher peut consommer.
 #[derive(Default)]
 pub struct ServiceClientRouter {
-    clients: std::collections::HashMap<
-        String,
-        std::sync::Arc<dyn ServiceClient + Send + Sync>,
-    >,
+    clients: std::collections::HashMap<String, std::sync::Arc<dyn ServiceClient + Send + Sync>>,
 }
 
 impl ServiceClientRouter {
@@ -185,9 +185,7 @@ impl ServiceClientRouter {
 impl ServiceClient for ServiceClientRouter {
     async fn call(&self, qualified_id: &str, params: &serde_json::Value) -> ServiceCallResult {
         let Some((service_id, _)) = qualified_id.split_once('.') else {
-            return ServiceCallResult::fail(format!(
-                "qualified_id sans point : '{qualified_id}'"
-            ));
+            return ServiceCallResult::fail(format!("qualified_id sans point : '{qualified_id}'"));
         };
         match self.clients.get(service_id) {
             Some(client) => client.call(qualified_id, params).await,
@@ -214,8 +212,13 @@ mod tests {
     #[tokio::test]
     async fn mock_returns_programmed_response() {
         let m = MockServiceClient::new();
-        m.expect("jaykoa.schedule_event", ServiceCallResult::ok(json!({"id": "evt_1"})));
-        let r = m.call("jaykoa.schedule_event", &json!({"title": "x"})).await;
+        m.expect(
+            "jaykoa.schedule_event",
+            ServiceCallResult::ok(json!({"id": "evt_1"})),
+        );
+        let r = m
+            .call("jaykoa.schedule_event", &json!({"title": "x"}))
+            .await;
         assert!(r.success);
         assert_eq!(r.data["id"], "evt_1");
     }
@@ -238,7 +241,10 @@ mod tests {
     #[tokio::test]
     async fn router_routes_qualified_id_to_correct_client() {
         let jaykoa = MockServiceClient::new();
-        jaykoa.expect("jaykoa.next_event", ServiceCallResult::ok(json!({"k": "koa"})));
+        jaykoa.expect(
+            "jaykoa.next_event",
+            ServiceCallResult::ok(json!({"k": "koa"})),
+        );
         let jaykonta = MockServiceClient::new();
         jaykonta.expect(
             "jaykonta.add_expense",

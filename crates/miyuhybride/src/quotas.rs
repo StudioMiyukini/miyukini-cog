@@ -82,7 +82,11 @@ pub struct Quota {
 
 impl Quota {
     fn new(ressource: Ressource, limite: u64) -> Arc<Self> {
-        Arc::new(Self { ressource, limite, utilise: AtomicU64::new(0) })
+        Arc::new(Self {
+            ressource,
+            limite,
+            utilise: AtomicU64::new(0),
+        })
     }
 
     /// Ressource comptée.
@@ -112,8 +116,14 @@ impl Quota {
         }
         let mut u = self.utilise.load(Ordering::Acquire);
         loop {
-            let total = u.checked_add(n).filter(|t| *t <= self.limite).ok_or(ErreurHybride::QuotaDepasse(self.ressource))?;
-            match self.utilise.compare_exchange_weak(u, total, Ordering::AcqRel, Ordering::Acquire) {
+            let total = u
+                .checked_add(n)
+                .filter(|t| *t <= self.limite)
+                .ok_or(ErreurHybride::QuotaDepasse(self.ressource))?;
+            match self
+                .utilise
+                .compare_exchange_weak(u, total, Ordering::AcqRel, Ordering::Acquire)
+            {
                 Ok(_) => return Ok(()),
                 Err(vu) => u = vu,
             }
@@ -127,7 +137,12 @@ impl Quota {
         }
         let mut u = self.utilise.load(Ordering::Acquire);
         loop {
-            match self.utilise.compare_exchange_weak(u, u.saturating_sub(n), Ordering::AcqRel, Ordering::Acquire) {
+            match self.utilise.compare_exchange_weak(
+                u,
+                u.saturating_sub(n),
+                Ordering::AcqRel,
+                Ordering::Acquire,
+            ) {
                 Ok(_) => return,
                 Err(vu) => u = vu,
             }
@@ -205,7 +220,10 @@ impl QuotasService {
     /// Quotas déclarés par les ressources du contrat (disque en Mio).
     pub fn depuis(r: &Ressources) -> Self {
         Self {
-            disque: Quota::new(Ressource::Disque, u64::from(r.disque_mio).saturating_mul(MIO)),
+            disque: Quota::new(
+                Ressource::Disque,
+                u64::from(r.disque_mio).saturating_mul(MIO),
+            ),
             sessions: Quota::new(Ressource::Sessions, u64::from(r.sessions_max)),
             taches: Quota::new(Ressource::Taches, u64::from(r.taches_max)),
         }
@@ -229,19 +247,26 @@ impl QuotasService {
     /// Réserve `octets` de disque avant écriture.
     pub fn reserver_disque(&self, octets: u64) -> Result<ReservationDisque, ErreurHybride> {
         self.disque.prendre(octets)?;
-        Ok(ReservationDisque { quota: Arc::clone(&self.disque), octets })
+        Ok(ReservationDisque {
+            quota: Arc::clone(&self.disque),
+            octets,
+        })
     }
 
     /// Ouvre une session (refus au-delà de `sessions_max`).
     pub fn ouvrir_session(&self) -> Result<JetonSession, ErreurHybride> {
         self.sessions.prendre(1)?;
-        Ok(JetonSession { quota: Arc::clone(&self.sessions) })
+        Ok(JetonSession {
+            quota: Arc::clone(&self.sessions),
+        })
     }
 
     /// Démarre une tâche (refus au-delà de `taches_max`).
     pub fn lancer_tache(&self) -> Result<JetonTache, ErreurHybride> {
         self.taches.prendre(1)?;
-        Ok(JetonTache { quota: Arc::clone(&self.taches) })
+        Ok(JetonTache {
+            quota: Arc::clone(&self.taches),
+        })
     }
 }
 
@@ -268,7 +293,11 @@ pub struct SessionsClients<K: Ord> {
 impl<K: Ord + Clone> SessionsClients<K> {
     /// Aucune session ; `delai_inactivite_secs` ≥ 1.
     pub fn new(quotas: QuotasService, delai_inactivite_secs: u64) -> Self {
-        Self { quotas, delai_inactivite_secs: delai_inactivite_secs.max(1), sessions: BTreeMap::new() }
+        Self {
+            quotas,
+            delai_inactivite_secs: delai_inactivite_secs.max(1),
+            sessions: BTreeMap::new(),
+        }
     }
 
     /// Délai d'inactivité.
@@ -277,14 +306,17 @@ impl<K: Ord + Clone> SessionsClients<K> {
     }
 
     fn inactive(&self, s: &SessionOuverte, maintenant: u64) -> bool {
-        maintenant > s.derniere_activite.saturating_add(self.delai_inactivite_secs)
+        maintenant
+            > s.derniere_activite
+                .saturating_add(self.delai_inactivite_secs)
     }
 
     /// Libère les sessions inactives ; rend leur nombre.
     pub fn expirer(&mut self, maintenant: u64) -> usize {
         let avant = self.sessions.len();
         let delai = self.delai_inactivite_secs;
-        self.sessions.retain(|_, s| maintenant <= s.derniere_activite.saturating_add(delai));
+        self.sessions
+            .retain(|_, s| maintenant <= s.derniere_activite.saturating_add(delai));
         avant - self.sessions.len()
     }
 
@@ -296,13 +328,21 @@ impl<K: Ord + Clone> SessionsClients<K> {
             return Ok(());
         }
         let jeton = self.quotas.ouvrir_session()?;
-        self.sessions.insert(cle.clone(), SessionOuverte { _jeton: jeton, derniere_activite: maintenant });
+        self.sessions.insert(
+            cle.clone(),
+            SessionOuverte {
+                _jeton: jeton,
+                derniere_activite: maintenant,
+            },
+        );
         Ok(())
     }
 
     /// Vrai si `cle` a une session active à `maintenant`.
     pub fn est_ouverte(&self, cle: &K, maintenant: u64) -> bool {
-        self.sessions.get(cle).is_some_and(|s| !self.inactive(s, maintenant))
+        self.sessions
+            .get(cle)
+            .is_some_and(|s| !self.inactive(s, maintenant))
     }
 
     /// Fin explicite de la session de `cle`.
@@ -337,7 +377,13 @@ mod tests {
     use super::*;
 
     fn ressources(disque_mio: u32, sessions_max: u32, taches_max: u32) -> Ressources {
-        Ressources { cpu_pourcent: 10, memoire_mio: 64, disque_mio, taches_max, sessions_max }
+        Ressources {
+            cpu_pourcent: 10,
+            memoire_mio: 64,
+            disque_mio,
+            taches_max,
+            sessions_max,
+        }
     }
 
     #[test]
@@ -346,19 +392,28 @@ mod tests {
         assert_eq!(q.disque().limite(), MIO);
         let a = q.ouvrir_session().unwrap();
         let b = q.ouvrir_session().unwrap();
-        assert_eq!(q.ouvrir_session().unwrap_err(), ErreurHybride::QuotaDepasse(Ressource::Sessions));
+        assert_eq!(
+            q.ouvrir_session().unwrap_err(),
+            ErreurHybride::QuotaDepasse(Ressource::Sessions)
+        );
         drop(a);
         let _c = q.ouvrir_session().unwrap();
         drop(b);
         assert_eq!(q.sessions().utilise(), 1);
 
         let t = q.lancer_tache().unwrap();
-        assert_eq!(q.lancer_tache().unwrap_err(), ErreurHybride::QuotaDepasse(Ressource::Taches));
+        assert_eq!(
+            q.lancer_tache().unwrap_err(),
+            ErreurHybride::QuotaDepasse(Ressource::Taches)
+        );
         drop(t);
         assert!(q.lancer_tache().is_ok());
 
         let mut r = q.reserver_disque(MIO - 10).unwrap();
-        assert_eq!(r.agrandir(11), Err(ErreurHybride::QuotaDepasse(Ressource::Disque)));
+        assert_eq!(
+            r.agrandir(11),
+            Err(ErreurHybride::QuotaDepasse(Ressource::Disque))
+        );
         assert_eq!(r.octets(), MIO - 10, "refus : rien n'est pris");
         r.agrandir(10).unwrap();
         assert!(q.reserver_disque(1).is_err());
@@ -375,7 +430,10 @@ mod tests {
         let mut s = SessionsClients::new(q.clone(), 60);
         s.toucher(&1u8, 100).unwrap();
         s.toucher(&2u8, 100).unwrap();
-        assert_eq!(s.toucher(&3u8, 120), Err(ErreurHybride::QuotaDepasse(Ressource::Sessions)));
+        assert_eq!(
+            s.toucher(&3u8, 120),
+            Err(ErreurHybride::QuotaDepasse(Ressource::Sessions))
+        );
         // Activité de 1 : prolongée ; 2 inactive au-delà de 60 s.
         s.toucher(&1u8, 150).unwrap();
         assert!(s.est_ouverte(&2u8, 160));

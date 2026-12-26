@@ -96,7 +96,8 @@ struct Etape {
 /// du schéma (jamais de `DROP TABLE` sur une table de données).
 const ETAPES: &[Etape] = &[Etape {
     de: 1,
-    description: "v1 → v2 : tables manquantes (dont transactions récurrentes), vues et déclencheurs",
+    description:
+        "v1 → v2 : tables manquantes (dont transactions récurrentes), vues et déclencheurs",
     appliquer: etape_v1_vers_v2,
 }];
 
@@ -177,7 +178,9 @@ pub fn migrer(
     let sauvegarde = if vierge {
         None
     } else {
-        chemin.map(|c| sauvegarder(c, version_initiale)).transpose()?
+        chemin
+            .map(|c| sauvegarder(c, version_initiale))
+            .transpose()?
     };
 
     let tx = conn.transaction()?;
@@ -214,9 +217,10 @@ fn tracing_migration(description: &str) {
 /// Copie le fichier de base avant migration. Le nom porte la version de départ
 /// et un horodatage ; un fichier existant n'est jamais écrasé.
 fn sauvegarder(chemin: &Path, version: i32) -> Result<PathBuf, ErreurMigration> {
-    let nom = chemin
-        .file_name()
-        .map_or_else(|| "jaykonta.db".to_string(), |n| n.to_string_lossy().into_owned());
+    let nom = chemin.file_name().map_or_else(
+        || "jaykonta.db".to_string(),
+        |n| n.to_string_lossy().into_owned(),
+    );
     let horodatage = chrono::Utc::now().format("%Y%m%dT%H%M%S%.3fZ");
     let mut cible = chemin.with_file_name(format!("{nom}.v{version}-{horodatage}.bak"));
     let mut n = 1u32;
@@ -224,7 +228,10 @@ fn sauvegarder(chemin: &Path, version: i32) -> Result<PathBuf, ErreurMigration> 
         cible = chemin.with_file_name(format!("{nom}.v{version}-{horodatage}-{n}.bak"));
         n += 1;
     }
-    let erreur = |source| ErreurMigration::Sauvegarde { chemin: cible.clone(), source };
+    let erreur = |source| ErreurMigration::Sauvegarde {
+        chemin: cible.clone(),
+        source,
+    };
     std::fs::copy(chemin, &cible).map_err(erreur)?;
     std::fs::File::open(&cible)
         .and_then(|f| f.sync_all())
@@ -233,7 +240,9 @@ fn sauvegarder(chemin: &Path, version: i32) -> Result<PathBuf, ErreurMigration> 
 }
 
 /// Tables et colonnes d'une connexion (hors objets internes SQLite).
-fn tables_et_colonnes(conn: &Connection) -> Result<Vec<(String, BTreeSet<String>)>, ErreurMigration> {
+fn tables_et_colonnes(
+    conn: &Connection,
+) -> Result<Vec<(String, BTreeSet<String>)>, ErreurMigration> {
     let tables: Vec<String> = {
         let mut stmt = conn.prepare(
             "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
@@ -262,7 +271,9 @@ fn verifier_schema(conn: &Connection) -> Result<(), ErreurMigration> {
     let present = tables_et_colonnes(conn)?;
     for (table, colonnes) in attendu {
         let Some((_, cols)) = present.iter().find(|(t, _)| *t == table) else {
-            return Err(ErreurMigration::SchemaNonConforme(format!("table {table} absente")));
+            return Err(ErreurMigration::SchemaNonConforme(format!(
+                "table {table} absente"
+            )));
         };
         let manquantes: Vec<&String> = colonnes.difference(cols).collect();
         if !manquantes.is_empty() {
@@ -337,14 +348,20 @@ END;";
 
         // Données conservées.
         let montant: f64 = c
-            .query_row("SELECT amount FROM movements WHERE id = 'm1'", [], |r| r.get(0))
+            .query_row("SELECT amount FROM movements WHERE id = 'm1'", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert!((montant + 42.5).abs() < f64::EPSILON);
-        let audits: i64 = c.query_row("SELECT COUNT(*) FROM audit", [], |r| r.get(0)).unwrap();
+        let audits: i64 = c
+            .query_row("SELECT COUNT(*) FROM audit", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(audits, 1);
         // Table ajoutée par l'étape.
         let rec: i64 = c
-            .query_row("SELECT COUNT(*) FROM recurring_transactions", [], |r| r.get(0))
+            .query_row("SELECT COUNT(*) FROM recurring_transactions", [], |r| {
+                r.get(0)
+            })
             .unwrap();
         assert_eq!(rec, 0);
         assert_eq!(lire_version(&c).unwrap(), VERSION_SCHEMA);
@@ -375,7 +392,9 @@ END;";
         let r = migrer(&mut c, Some(&chemin)).unwrap();
         assert_eq!(r.version_initiale, 0);
         assert!(r.sauvegarde.is_some());
-        let n: i64 = c.query_row("SELECT COUNT(*) FROM audit_log", [], |r| r.get(0)).unwrap();
+        let n: i64 = c
+            .query_row("SELECT COUNT(*) FROM audit_log", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(n, 1, "table héritée conservée");
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -391,7 +410,11 @@ END;";
         let err = migrer(&mut c, Some(&chemin)).unwrap_err();
         assert!(matches!(err, ErreurMigration::VersionIlisible(_)), "{err}");
         drop(c);
-        assert_eq!(std::fs::read(&chemin).unwrap(), contenu, "base non modifiée");
+        assert_eq!(
+            std::fs::read(&chemin).unwrap(),
+            contenu,
+            "base non modifiée"
+        );
         let baks = std::fs::read_dir(&d).unwrap().count();
         assert_eq!(baks, 1, "aucune sauvegarde ni fichier annexe");
         let _ = std::fs::remove_dir_all(&d);
@@ -411,7 +434,10 @@ END;";
         let err = migrer(&mut c, Some(&chemin)).unwrap_err();
         assert!(matches!(
             err,
-            ErreurMigration::BasePlusRecente { trouvee: 99, supportee: VERSION_SCHEMA }
+            ErreurMigration::BasePlusRecente {
+                trouvee: 99,
+                supportee: VERSION_SCHEMA
+            }
         ));
         drop(c);
         assert_eq!(std::fs::read(&chemin).unwrap(), avant);
@@ -435,11 +461,16 @@ END;";
         }
         let mut c = Connection::open(&chemin).unwrap();
         let err = migrer(&mut c, Some(&chemin)).unwrap_err();
-        assert!(matches!(err, ErreurMigration::SchemaNonConforme(_)), "{err}");
+        assert!(
+            matches!(err, ErreurMigration::SchemaNonConforme(_)),
+            "{err}"
+        );
         // Transaction annulée : version et tables inchangées, données présentes.
         assert_eq!(lire_version(&c).unwrap(), 1);
         assert_eq!(nombre_tables(&c).unwrap(), 1);
-        let n: i64 = c.query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get(0)).unwrap();
+        let n: i64 = c
+            .query_row("SELECT COUNT(*) FROM accounts", [], |r| r.get(0))
+            .unwrap();
         assert_eq!(n, 1);
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -459,7 +490,13 @@ END;";
         assert_eq!(db.audit_count().unwrap(), 1);
         let baks = std::fs::read_dir(&d)
             .unwrap()
-            .filter(|e| e.as_ref().unwrap().file_name().to_string_lossy().ends_with(".bak"))
+            .filter(|e| {
+                e.as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .ends_with(".bak")
+            })
             .count();
         assert_eq!(baks, 1);
         let _ = std::fs::remove_dir_all(&d);
@@ -480,7 +517,10 @@ END;";
     #[test]
     fn etapes_contigues_jusqu_a_la_version_courante() {
         for v in 1..VERSION_SCHEMA {
-            assert!(ETAPES.iter().any(|e| e.de == v), "étape manquante depuis v{v}");
+            assert!(
+                ETAPES.iter().any(|e| e.de == v),
+                "étape manquante depuis v{v}"
+            );
         }
     }
 }

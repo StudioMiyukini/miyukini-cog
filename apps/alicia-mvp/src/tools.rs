@@ -364,11 +364,7 @@ pub fn tool_definitions(ctx: &ToolContext) -> serde_json::Value {
 }
 
 /// Execute un outil et retourne le resultat texte.
-pub async fn execute_tool(
-    ctx: &ToolContext,
-    name: &str,
-    args_str: &str,
-) -> String {
+pub async fn execute_tool(ctx: &ToolContext, name: &str, args_str: &str) -> String {
     let args: serde_json::Value =
         serde_json::from_str(args_str).unwrap_or_else(|_| serde_json::json!({}));
 
@@ -404,7 +400,9 @@ pub async fn execute_tool(
 fn resolve_safe_path(workspace: &Path, relative: &str) -> anyhow::Result<PathBuf> {
     let clean = relative.replace('\\', "/");
     let path = workspace.join(&clean);
-    let canonical_workspace = workspace.canonicalize().unwrap_or_else(|_| workspace.to_path_buf());
+    let canonical_workspace = workspace
+        .canonicalize()
+        .unwrap_or_else(|_| workspace.to_path_buf());
 
     // Verification anti-traversal
     let canonical = if path.exists() {
@@ -417,7 +415,9 @@ fn resolve_safe_path(workspace: &Path, relative: &str) -> anyhow::Result<PathBuf
                 p.join(path.file_name().unwrap_or_default())
             } else {
                 // S-07: bail au lieu de fallback non-canonicalise
-                anyhow::bail!("Acces refuse: le dossier parent n'existe pas et ne peut pas etre verifie");
+                anyhow::bail!(
+                    "Acces refuse: le dossier parent n'existe pas et ne peut pas etre verifie"
+                );
             }
         } else {
             anyhow::bail!("Acces refuse: chemin invalide");
@@ -444,7 +444,9 @@ fn resolve_safe_path(workspace: &Path, relative: &str) -> anyhow::Result<PathBuf
     if let Some(ext) = canonical.extension().and_then(|e| e.to_str()) {
         match ext {
             "md" | "txt" | "json" | "toml" | "yaml" | "yml" | "csv" | "log" => {}
-            _ => anyhow::bail!("Extension '.{ext}' non autorisee (md, txt, json, toml, yaml, csv, log)"),
+            _ => anyhow::bail!(
+                "Extension '.{ext}' non autorisee (md, txt, json, toml, yaml, csv, log)"
+            ),
         }
     }
 
@@ -462,7 +464,11 @@ async fn tool_read_file(ctx: &ToolContext, args: &serde_json::Value) -> String {
             Ok(content) => {
                 let lines = content.lines().count();
                 let truncated = if content.len() > 4000 {
-                    format!("{}...\n[tronque, {} caracteres au total]", &content[..4000], content.len())
+                    format!(
+                        "{}...\n[tronque, {} caracteres au total]",
+                        &content[..4000],
+                        content.len()
+                    )
                 } else {
                     content
                 };
@@ -524,8 +530,16 @@ async fn tool_write_file(ctx: &ToolContext, args: &serde_json::Value) -> String 
             match result {
                 Ok(()) => {
                     let mode = if append { "append" } else { "write" };
-                    println!("  [Tool:write_file] {} ({}, {} octets)", path_str, mode, content.len());
-                    format!("OK: fichier '{path_str}' ecrit ({} octets, mode: {mode})", content.len())
+                    println!(
+                        "  [Tool:write_file] {} ({}, {} octets)",
+                        path_str,
+                        mode,
+                        content.len()
+                    );
+                    format!(
+                        "OK: fichier '{path_str}' ecrit ({} octets, mode: {mode})",
+                        content.len()
+                    )
                 }
                 Err(e) => format!("Erreur ecriture: {e}"),
             }
@@ -548,7 +562,10 @@ async fn tool_list_files(ctx: &ToolContext, args: &serde_json::Value) -> String 
 
     // Verifier qu'on est dans le workspace
     if let Ok(canon) = dir.canonicalize() {
-        let ws_canon = ctx.workspace.canonicalize().unwrap_or_else(|_| ctx.workspace.clone());
+        let ws_canon = ctx
+            .workspace
+            .canonicalize()
+            .unwrap_or_else(|_| ctx.workspace.clone());
         if !canon.starts_with(&ws_canon) {
             return "Acces refuse".to_string();
         }
@@ -576,8 +593,16 @@ async fn tool_list_files(ctx: &ToolContext, args: &serde_json::Value) -> String 
     }
 
     entries.sort();
-    println!("  [Tool:list_files] {} ({} entrees)", path_str, entries.len());
-    format!("Contenu de '{}':\n{}", if path_str.is_empty() { "." } else { path_str }, entries.join("\n"))
+    println!(
+        "  [Tool:list_files] {} ({} entrees)",
+        path_str,
+        entries.len()
+    );
+    format!(
+        "Contenu de '{}':\n{}",
+        if path_str.is_empty() { "." } else { path_str },
+        entries.join("\n")
+    )
 }
 
 // ---------------------------------------------------------------------------
@@ -586,7 +611,12 @@ async fn tool_list_files(ctx: &ToolContext, args: &serde_json::Value) -> String 
 
 /// Keywords SQL dangereux bloques dans les requetes.
 const BLOCKED_SQL_KEYWORDS: &[&str] = &[
-    "PRAGMA", "ATTACH", "DETACH", "LOAD_EXTENSION", "VACUUM", "REINDEX",
+    "PRAGMA",
+    "ATTACH",
+    "DETACH",
+    "LOAD_EXTENSION",
+    "VACUUM",
+    "REINDEX",
 ];
 
 /// Valide qu'une requete SQL ne contient pas de patterns dangereux.
@@ -600,7 +630,9 @@ fn validate_sql_safety(sql: &str) -> Result<(), String> {
     let upper = sql.to_uppercase();
     for keyword in BLOCKED_SQL_KEYWORDS {
         if upper.contains(keyword) {
-            return Err(format!("Erreur: mot-cle '{keyword}' non autorise dans les requetes."));
+            return Err(format!(
+                "Erreur: mot-cle '{keyword}' non autorise dans les requetes."
+            ));
         }
     }
     Ok(())
@@ -672,7 +704,10 @@ async fn tool_query_db(ctx: &ToolContext, args: &serde_json::Value) -> String {
     .await
     {
         Ok(Ok(result)) => {
-            println!("  [Tool:query_db] {}", sql.chars().take(60).collect::<String>());
+            println!(
+                "  [Tool:query_db] {}",
+                sql.chars().take(60).collect::<String>()
+            );
             result
         }
         Ok(Err(e)) => format!("Erreur SQL: {e}"),
@@ -688,7 +723,10 @@ async fn tool_execute_db(ctx: &ToolContext, args: &serde_json::Value) -> String 
 
     // S-02: Allowlist — seuls INSERT/UPDATE/DELETE autorises
     let sql_upper = sql.trim().to_uppercase();
-    if !(sql_upper.starts_with("INSERT") || sql_upper.starts_with("UPDATE") || sql_upper.starts_with("DELETE")) {
+    if !(sql_upper.starts_with("INSERT")
+        || sql_upper.starts_with("UPDATE")
+        || sql_upper.starts_with("DELETE"))
+    {
         return "Erreur: seuls INSERT, UPDATE, DELETE sont autorises via execute_db.".to_string();
     }
 
@@ -707,7 +745,11 @@ async fn tool_execute_db(ctx: &ToolContext, args: &serde_json::Value) -> String 
     .await
     {
         Ok(Ok(affected)) => {
-            println!("  [Tool:execute_db] {} ({} lignes)", sql.chars().take(60).collect::<String>(), affected);
+            println!(
+                "  [Tool:execute_db] {} ({} lignes)",
+                sql.chars().take(60).collect::<String>(),
+                affected
+            );
             format!("OK: {affected} ligne(s) affectee(s)")
         }
         Ok(Err(e)) => format!("Erreur SQL: {e}"),
@@ -735,7 +777,11 @@ async fn tool_update_system_prompt(ctx: &ToolContext, args: &serde_json::Value) 
     }
 
     if prompt.len() > MAX_PROMPT_SIZE {
-        return format!("Erreur: prompt trop long ({} caracteres, max {})", prompt.len(), MAX_PROMPT_SIZE);
+        return format!(
+            "Erreur: prompt trop long ({} caracteres, max {})",
+            prompt.len(),
+            MAX_PROMPT_SIZE
+        );
     }
 
     let mut current = ctx.system_prompt.write().await;
@@ -773,27 +819,25 @@ async fn tool_search_web(ctx: &ToolContext, args: &serde_json::Value) -> String 
         .send()
         .await
     {
-        Ok(resp) if resp.status().is_success() => {
-            match resp.json::<serde_json::Value>().await {
-                Ok(json) => {
-                    let mut text = String::new();
-                    if let Some(results) = json["results"].as_array() {
-                        for (i, r) in results.iter().enumerate() {
-                            let title = r["title"].as_str().unwrap_or("");
-                            let snippet = r["snippet"].as_str().unwrap_or("");
-                            let url = r["url"].as_str().unwrap_or("");
-                            text.push_str(&format!("{}. {} — {}\n   {}\n", i + 1, title, snippet, url));
-                        }
+        Ok(resp) if resp.status().is_success() => match resp.json::<serde_json::Value>().await {
+            Ok(json) => {
+                let mut text = String::new();
+                if let Some(results) = json["results"].as_array() {
+                    for (i, r) in results.iter().enumerate() {
+                        let title = r["title"].as_str().unwrap_or("");
+                        let snippet = r["snippet"].as_str().unwrap_or("");
+                        let url = r["url"].as_str().unwrap_or("");
+                        text.push_str(&format!("{}. {} — {}\n   {}\n", i + 1, title, snippet, url));
                     }
-                    if text.is_empty() {
-                        text = "Aucun resultat trouve.".to_string();
-                    }
-                    println!("  [Tool:search_web] '{}'", query);
-                    text
                 }
-                Err(e) => format!("Erreur parsing: {e}"),
+                if text.is_empty() {
+                    text = "Aucun resultat trouve.".to_string();
+                }
+                println!("  [Tool:search_web] '{}'", query);
+                text
             }
-        }
+            Err(e) => format!("Erreur parsing: {e}"),
+        },
         Ok(resp) => format!("Search HTTP {}", resp.status()),
         Err(e) => format!("Erreur recherche: {e}"),
     }
@@ -811,7 +855,8 @@ async fn tool_list_skills(ctx: &ToolContext) -> String {
     let store = store.read().await;
     let skills = store.list();
     if skills.is_empty() {
-        return "Aucun skill disponible. Cree des fichiers .md dans le dossier skills/.".to_string();
+        return "Aucun skill disponible. Cree des fichiers .md dans le dossier skills/."
+            .to_string();
     }
 
     let mut text = format!("{} skill(s) disponible(s):\n", skills.len());
@@ -856,7 +901,10 @@ async fn tool_load_skill(ctx: &ToolContext, args: &serde_json::Value) -> String 
         }
         None => {
             let available: Vec<&str> = store.list().iter().map(|(n, _)| *n).collect();
-            format!("Skill '{name}' non trouve. Disponibles: {}", available.join(", "))
+            format!(
+                "Skill '{name}' non trouve. Disponibles: {}",
+                available.join(", ")
+            )
         }
     }
 }
@@ -894,7 +942,9 @@ async fn tool_schedule_task(ctx: &ToolContext, args: &serde_json::Value) -> Stri
     }
 
     match scheduler.add_task(task_type, schedule, action) {
-        Ok(id) => format!("OK: tache planifiee (id: {id}, type: {task_type}, schedule: {schedule})"),
+        Ok(id) => {
+            format!("OK: tache planifiee (id: {id}, type: {task_type}, schedule: {schedule})")
+        }
         Err(e) => format!("Erreur: {e}"),
     }
 }
@@ -991,7 +1041,10 @@ async fn tool_call_mcp_tool(ctx: &ToolContext, args: &serde_json::Value) -> Stri
 
     let server = args["server"].as_str().unwrap_or("");
     let tool = args["tool"].as_str().unwrap_or("");
-    let tool_args = args.get("arguments").cloned().unwrap_or(serde_json::json!({}));
+    let tool_args = args
+        .get("arguments")
+        .cloned()
+        .unwrap_or(serde_json::json!({}));
 
     if server.is_empty() || tool.is_empty() {
         return "Erreur: parametres 'server' et 'tool' requis".to_string();

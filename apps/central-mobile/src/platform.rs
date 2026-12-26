@@ -57,9 +57,16 @@ pub fn get_device_id() -> String {
     if let Some(parent) = path.parent() {
         let _ = std::fs::create_dir_all(parent);
     }
-    let _ = std::fs::write(&path, serde_json::to_string_pretty(&identity).unwrap_or_default());
+    let _ = std::fs::write(
+        &path,
+        serde_json::to_string_pretty(&identity).unwrap_or_default(),
+    );
 
-    tracing::info!("Device ID généré : {}...{}", &identity.device_id[..8], &identity.device_id[56..]);
+    tracing::info!(
+        "Device ID généré : {}...{}",
+        &identity.device_id[..8],
+        &identity.device_id[56..]
+    );
     identity.device_id
 }
 
@@ -352,7 +359,10 @@ mod tests {
     fn e2e_identity_created_0600_and_reloaded() {
         let dir = std::env::temp_dir().join(format!("central-mobile-{}", uuid::Uuid::new_v4()));
         let path = dir.join("e2e_identity.key");
-        assert!(load_e2e_identity_at(&path).is_err(), "pas de génération implicite");
+        assert!(
+            load_e2e_identity_at(&path).is_err(),
+            "pas de génération implicite"
+        );
         let a = load_or_create_e2e_identity_at(&path).unwrap();
         let b = load_e2e_identity_at(&path).unwrap();
         assert_eq!(a.public_key_bytes(), b.public_key_bytes());

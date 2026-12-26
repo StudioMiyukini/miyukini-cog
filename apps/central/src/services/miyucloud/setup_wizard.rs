@@ -33,8 +33,7 @@ pub fn FirstLaunchSetupWizard(
     let mut quota_gb = use_signal(|| quota_bytes_to_gb_string(initial.quota_bytes));
 
     let mut public_links_enabled = use_signal(|| initial.share_policy.public_links_enabled);
-    let mut internal_sharing_enabled =
-        use_signal(|| initial.share_policy.internal_sharing_enabled);
+    let mut internal_sharing_enabled = use_signal(|| initial.share_policy.internal_sharing_enabled);
     let mut default_permission = use_signal(|| initial.share_policy.default_permission);
 
     let mut ssh_enabled = use_signal(|| initial.ssh.enabled);
@@ -117,8 +116,7 @@ pub fn FirstLaunchSetupWizard(
                     writer.setup_wizard_open = false;
                     writer.storage_path = config.storage_path.clone();
                     writer.public_share_links_enabled = config.share_policy.public_links_enabled;
-                    writer.internal_sharing_enabled =
-                        config.share_policy.internal_sharing_enabled;
+                    writer.internal_sharing_enabled = config.share_policy.internal_sharing_enabled;
                     writer.default_share_permission =
                         preset_to_permission_level(config.share_policy.default_permission);
                     writer.ssh_enabled = config.ssh.enabled;

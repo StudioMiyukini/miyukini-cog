@@ -57,15 +57,29 @@ impl SplitMix {
 }
 
 fn tete_aleatoire(g: &mut SplitMix) -> TeteRegistre {
-    let taille = if g.sous(3) == 0 { 0 } else { g.u64_borne(&[0, 1, u64::MAX]) };
-    let racine = if g.sous(2) == 0 { racine_vide() } else { g.b32() };
+    let taille = if g.sous(3) == 0 {
+        0
+    } else {
+        g.u64_borne(&[0, 1, u64::MAX])
+    };
+    let racine = if g.sous(2) == 0 {
+        racine_vide()
+    } else {
+        g.b32()
+    };
     TeteRegistre {
         registre: g.b32(),
         taille,
         racine,
         sequence: g.u64_borne(&[0, u64::MAX]),
         emise_a: g.u64_borne(&[0, T0, u64::MAX]),
-        validite_max_secs: g.u64_borne(&[0, 1, AGE_MAX_TETE_DEFAUT_SECS, AGE_MAX_TETE_PLAFOND_SECS, u64::MAX]),
+        validite_max_secs: g.u64_borne(&[
+            0,
+            1,
+            AGE_MAX_TETE_DEFAUT_SECS,
+            AGE_MAX_TETE_PLAFOND_SECS,
+            u64::MAX,
+        ]),
     }
 }
 
@@ -92,14 +106,22 @@ fn tete_registre_aller_retour() {
     let mut g = SplitMix(0xa11e_0001);
     let cle = CleSignature::depuis_graine(&[41; 32]);
     let mut ancres = AncresDeConfiance::new();
-    ancres.ajouter(&cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+    ancres
+        .ajouter(&cle.cle_publique(), NiveauConfiance::Souverain)
+        .unwrap();
     let (mut acceptees, mut refusees) = (0usize, 0usize);
     for _ in 0..ITERATIONS {
         let t = tete_aleatoire(&mut g);
         let mut e = EcrivainTlv::new();
         let encodage = t.encoder(&mut e).map(|()| e.finir());
-        let construite =
-            TeteRegistre::nouvelle(t.registre, t.taille, t.racine, t.sequence, t.emise_a, t.validite_max_secs);
+        let construite = TeteRegistre::nouvelle(
+            t.registre,
+            t.taille,
+            t.racine,
+            t.sequence,
+            t.emise_a,
+            t.validite_max_secs,
+        );
         // Le constructeur et l'encodeur appliquent exactement les mêmes invariants.
         assert_eq!(construite.as_ref().err(), encodage.as_ref().err(), "{t:?}");
         assert_eq!(t.valider().err().as_ref(), encodage.as_ref().err());
@@ -116,14 +138,24 @@ fn tete_registre_aller_retour() {
             Err(erreur) => {
                 refusees += 1;
                 assert_eq!(sceller(&t, &cle).unwrap_err(), erreur);
-                assert_eq!(decoder_titre::<TeteRegistre>(&charge_tete_brute(&t)).unwrap_err(), erreur);
+                assert_eq!(
+                    decoder_titre::<TeteRegistre>(&charge_tete_brute(&t)).unwrap_err(),
+                    erreur
+                );
             }
         }
     }
-    assert!(acceptees > ITERATIONS / 10 && refusees > ITERATIONS / 10, "{acceptees} / {refusees}");
+    assert!(
+        acceptees > ITERATIONS / 10 && refusees > ITERATIONS / 10,
+        "{acceptees} / {refusees}"
+    );
 }
 
-const ALGORITHMES: [Algorithme; 3] = [Algorithme::Ed25519, Algorithme::MlDsa65, Algorithme::HybrideEd25519MlDsa65];
+const ALGORITHMES: [Algorithme; 3] = [
+    Algorithme::Ed25519,
+    Algorithme::MlDsa65,
+    Algorithme::HybrideEd25519MlDsa65,
+];
 
 fn sceau_aleatoire(g: &mut SplitMix) -> Sceau {
     let algorithme = ALGORITHMES[g.sous(3)];
@@ -133,7 +165,11 @@ fn sceau_aleatoire(g: &mut SplitMix) -> Sceau {
         _ => g.sous(200),
     };
     let charge = (0..taille_charge).map(|_| g.suivant() as u8).collect();
-    let nombre = if g.sous(6) == 0 { [0, MAX_SIGNATURES + 1][g.sous(2)] } else { 1 + g.sous(3) };
+    let nombre = if g.sous(6) == 0 {
+        [0, MAX_SIGNATURES + 1][g.sous(2)]
+    } else {
+        1 + g.sous(3)
+    };
     let mut kids: Vec<Kid> = (0..nombre).map(|_| g.b32()).collect();
     if g.sous(3) != 0 {
         kids.sort_unstable();
@@ -144,13 +180,34 @@ fn sceau_aleatoire(g: &mut SplitMix) -> Sceau {
     let signatures = kids
         .into_iter()
         .map(|kid| {
-            let alg = if g.sous(10) == 0 { ALGORITHMES[g.sous(3)] } else { algorithme };
-            let longueur = if g.sous(10) == 0 { g.sous(100) } else { alg.taille_signature() };
-            SignatureSceau { kid, algorithme: alg, octets: (0..longueur).map(|_| g.suivant() as u8).collect() }
+            let alg = if g.sous(10) == 0 {
+                ALGORITHMES[g.sous(3)]
+            } else {
+                algorithme
+            };
+            let longueur = if g.sous(10) == 0 {
+                g.sous(100)
+            } else {
+                alg.taille_signature()
+            };
+            SignatureSceau {
+                kid,
+                algorithme: alg,
+                octets: (0..longueur).map(|_| g.suivant() as u8).collect(),
+            }
         })
         .collect();
-    let type_sceau = [TypeSceau::Passeport, TypeSceau::TeteRegistre, TypeSceau::Fiche][g.sous(3)];
-    Sceau { algorithme, type_sceau, charge, signatures }
+    let type_sceau = [
+        TypeSceau::Passeport,
+        TypeSceau::TeteRegistre,
+        TypeSceau::Fiche,
+    ][g.sous(3)];
+    Sceau {
+        algorithme,
+        type_sceau,
+        charge,
+        signatures,
+    }
 }
 
 #[test]
@@ -165,21 +222,42 @@ fn sceau_aller_retour() {
             assert_eq!(Sceau::decoder(&octets).unwrap(), s);
         } else {
             refuses += 1;
-            assert!(Sceau::decoder(&s.encoder_brut()).is_err(), "encodeur trop strict : {s:?}");
+            assert!(
+                Sceau::decoder(&s.encoder_brut()).is_err(),
+                "encodeur trop strict : {s:?}"
+            );
         }
     }
-    assert!(acceptes > ITERATIONS / 10 && refuses > ITERATIONS / 10, "{acceptes} / {refuses}");
+    assert!(
+        acceptes > ITERATIONS / 10 && refuses > ITERATIONS / 10,
+        "{acceptes} / {refuses}"
+    );
 }
 
 #[test]
 fn preuves_merkle_aller_retour() {
     let mut g = SplitMix(0xa11e_0003);
     for _ in 0..ITERATIONS {
-        let longueur = if g.sous(2) == 0 { g.sous(MAX_CHEMIN + 1) } else { MAX_CHEMIN - 1 + g.sous(4) };
+        let longueur = if g.sous(2) == 0 {
+            g.sous(MAX_CHEMIN + 1)
+        } else {
+            MAX_CHEMIN - 1 + g.sous(4)
+        };
         let chemin: Vec<Empreinte> = (0..longueur).map(|_| g.b32()).collect();
-        let (a, b) = (g.u64_borne(&[0, 1, u64::MAX]), g.u64_borne(&[0, 1, u64::MAX]));
-        let inclusion = PreuveInclusion { index: a, taille: b, chemin: chemin.clone() };
-        let coherence = PreuveCoherence { taille1: a, taille2: b, chemin };
+        let (a, b) = (
+            g.u64_borne(&[0, 1, u64::MAX]),
+            g.u64_borne(&[0, 1, u64::MAX]),
+        );
+        let inclusion = PreuveInclusion {
+            index: a,
+            taille: b,
+            chemin: chemin.clone(),
+        };
+        let coherence = PreuveCoherence {
+            taille1: a,
+            taille2: b,
+            chemin,
+        };
         match (inclusion.encoder(), coherence.encoder()) {
             (Ok(oi), Ok(oc)) => {
                 assert!(longueur <= MAX_CHEMIN);
@@ -188,7 +266,13 @@ fn preuves_merkle_aller_retour() {
             }
             (Err(ei), Err(ec)) => {
                 assert!(longueur > MAX_CHEMIN);
-                assert_eq!((ei, ec), (ErreurRegistre::PreuveInvalide, ErreurRegistre::PreuveInvalide));
+                assert_eq!(
+                    (ei, ec),
+                    (
+                        ErreurRegistre::PreuveInvalide,
+                        ErreurRegistre::PreuveInvalide
+                    )
+                );
             }
             autre => panic!("encodeurs de preuves incohérents : {autre:?}"),
         }
@@ -239,11 +323,21 @@ impl Titre for Asymetrique {
 fn sceller_refuse_tout_titre_non_relisible() {
     let cle = CleSignature::depuis_graine(&[42; 32]);
     // Titre défini hors de miyusceau : le contrôle d'aller-retour est générique.
-    assert_eq!(sceller(&Asymetrique(0), &cle).unwrap_err(), ErreurSceau::ValeurInvalide(1));
-    assert!(sceller(&Asymetrique(7), &cle).is_ok());
-    assert_eq!(sceller(&NonCanonique(2), &cle).unwrap_err(), ErreurSceau::EncodageNonCanonique);
     assert_eq!(
-        sceller_multi(&NonCanonique(2), &[&cle, &CleSignature::depuis_graine(&[43; 32])]).unwrap_err(),
+        sceller(&Asymetrique(0), &cle).unwrap_err(),
+        ErreurSceau::ValeurInvalide(1)
+    );
+    assert!(sceller(&Asymetrique(7), &cle).is_ok());
+    assert_eq!(
+        sceller(&NonCanonique(2), &cle).unwrap_err(),
+        ErreurSceau::EncodageNonCanonique
+    );
+    assert_eq!(
+        sceller_multi(
+            &NonCanonique(2),
+            &[&cle, &CleSignature::depuis_graine(&[43; 32])]
+        )
+        .unwrap_err(),
         ErreurSceau::EncodageNonCanonique
     );
     let impair = sceller(&NonCanonique(3), &cle).unwrap();

@@ -58,7 +58,9 @@ impl PolicyEngine {
             RuntimeState::Isolated => {
                 !matches!(method, AuthMethod::EmailOtp | AuthMethod::QrSigned)
             }
-            RuntimeState::Suspicious => matches!(method, AuthMethod::Passkey | AuthMethod::HardwareKey),
+            RuntimeState::Suspicious => {
+                matches!(method, AuthMethod::Passkey | AuthMethod::HardwareKey)
+            }
         }
     }
 }

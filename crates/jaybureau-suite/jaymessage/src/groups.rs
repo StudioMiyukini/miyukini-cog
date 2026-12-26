@@ -149,7 +149,10 @@ impl GroupKeyStore {
     }
 
     pub fn get(&self, conversation_id: &str) -> Option<GroupKey> {
-        self.keys.lock().ok().and_then(|k| k.get(conversation_id).cloned())
+        self.keys
+            .lock()
+            .ok()
+            .and_then(|k| k.get(conversation_id).cloned())
     }
 
     pub fn rotate(&self, conversation_id: ConversationId) -> GroupKey {

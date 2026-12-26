@@ -12,7 +12,10 @@ use std::process::{Command, Output};
 use miyurelais::{ParametresInstance, SocketNflog};
 
 fn lancer(args: &[&str]) -> Output {
-    Command::new(env!("CARGO_BIN_EXE_miyurelais")).args(args).output().unwrap()
+    Command::new(env!("CARGO_BIN_EXE_miyurelais"))
+        .args(args)
+        .output()
+        .unwrap()
 }
 
 fn erreur(o: &Output) -> String {
@@ -32,21 +35,40 @@ fn arguments_refuses_code_2() {
         (&["--hote", "h", "--sans-veille"], "obligatoires"),
         (&["--groupe", "110", "--sans-veille"], "obligatoires"),
         (&["--groupe", "110", "--hote", "h"], "explicitement"),
-        (&["--groupe", "110", "--hote", "h", "--voie-active", "--sans-veille"], "explicitement"),
+        (
+            &[
+                "--groupe",
+                "110",
+                "--hote",
+                "h",
+                "--voie-active",
+                "--sans-veille",
+            ],
+            "explicitement",
+        ),
         (&["--groupe"], "valeur manquante après --groupe"),
         (&["--groupe", "x"], "groupe invalide"),
         (&["--groupe", "70000"], "groupe invalide"),
         (&["--groupe", "1", "--copie", "-1"], "copie invalide"),
-        (&["--groupe", "1", "--delai-muet-s", "dix"], "délai invalide"),
+        (
+            &["--groupe", "1", "--delai-muet-s", "dix"],
+            "délai invalide",
+        ),
         (&["--groupe", "1", "--releve-ms", ""], "période invalide"),
         (&["--groupe", "1", "--duree-s", "1.5"], "durée invalide"),
-        (&["--groupe", "1", "--hote", "h", "--sans-veille", "--inconnu"], "argument inconnu : --inconnu"),
+        (
+            &["--groupe", "1", "--hote", "h", "--sans-veille", "--inconnu"],
+            "argument inconnu : --inconnu",
+        ),
     ];
     for (args, motif) in cas {
         let o = lancer(args);
         assert_eq!(o.status.code(), Some(2), "{args:?} : {}", erreur(&o));
         assert!(erreur(&o).contains(motif), "{args:?} : {}", erreur(&o));
-        assert!(o.stdout.is_empty(), "{args:?} : aucune ligne sur la sortie standard");
+        assert!(
+            o.stdout.is_empty(),
+            "{args:?} : aucune ligne sur la sortie standard"
+        );
     }
 }
 
@@ -54,9 +76,21 @@ fn arguments_refuses_code_2() {
 /// l'ouverture de la socket (code 3 si celle-ci est refusée d'abord).
 #[test]
 fn hote_invalide_jamais_de_sortie() {
-    let o = lancer(&["--groupe", "65001", "--hote", "a b", "--sans-veille", "--duree-s", "0"]);
+    let o = lancer(&[
+        "--groupe",
+        "65001",
+        "--hote",
+        "a b",
+        "--sans-veille",
+        "--duree-s",
+        "0",
+    ]);
     let code = o.status.code();
-    assert!(code == Some(2) || code == Some(3), "{code:?} : {}", erreur(&o));
+    assert!(
+        code == Some(2) || code == Some(3),
+        "{code:?} : {}",
+        erreur(&o)
+    );
     assert!(o.stdout.is_empty());
     if code == Some(2) {
         assert!(erreur(&o).contains("nom d'hôte invalide"), "{}", erreur(&o));
@@ -67,14 +101,27 @@ fn hote_invalide_jamais_de_sortie() {
 /// sortie standard. Avec le droit : fin normale après `--duree-s 0`.
 #[test]
 fn ouverture_refusee_code_3_ou_fin_normale() {
-    let o = lancer(&["--groupe", "65002", "--hote", "essai", "--sans-veille", "--duree-s", "0", "--releve-ms", "1"]);
+    let o = lancer(&[
+        "--groupe",
+        "65002",
+        "--hote",
+        "essai",
+        "--sans-veille",
+        "--duree-s",
+        "0",
+        "--releve-ms",
+        "1",
+    ]);
     if privilegie() {
         assert_eq!(o.status.code(), Some(0), "{}", erreur(&o));
         assert!(erreur(&o).contains("STATS datagrammes="), "{}", erreur(&o));
     } else {
         assert_eq!(o.status.code(), Some(3), "{}", erreur(&o));
         let e = erreur(&o);
-        assert!(e.contains("ouverture NFLOG") && e.contains("groupe 65002"), "{e}");
+        assert!(
+            e.contains("ouverture NFLOG") && e.contains("groupe 65002"),
+            "{e}"
+        );
         assert!(o.stdout.is_empty());
     }
 }
@@ -92,8 +139,14 @@ fn socket_refusee_sans_droit() {
         Ok(s) => assert_eq!(s.groupes(), &[65_003], "lié : le groupe demandé, lui seul"),
         Err(e) => {
             let m = e.to_string();
-            assert!(m.starts_with("ouverture NFLOG : liaison au groupe 65003 : "), "{m}");
-            assert!(m.contains("refus du noyau") || m.contains("acquittement"), "{m}");
+            assert!(
+                m.starts_with("ouverture NFLOG : liaison au groupe 65003 : "),
+                "{m}"
+            );
+            assert!(
+                m.contains("refus du noyau") || m.contains("acquittement"),
+                "{m}"
+            );
             assert!(!t.force, "SO_RCVBUFFORCE exige CAP_NET_ADMIN");
         }
     }

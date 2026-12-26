@@ -861,13 +861,14 @@ mod hex_request_id {
     use super::REQUEST_ID_SIZE;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn serialize<S: Serializer>(bytes: &[u8; REQUEST_ID_SIZE], s: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(
+        bytes: &[u8; REQUEST_ID_SIZE],
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
         s.serialize_str(&hex::encode(bytes))
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(
-        d: D,
-    ) -> Result<[u8; REQUEST_ID_SIZE], D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; REQUEST_ID_SIZE], D::Error> {
         let s = String::deserialize(d)?;
         if s.len() != 2 * REQUEST_ID_SIZE {
             return Err(serde::de::Error::custom("request_id: 16 octets attendus"));
@@ -1254,7 +1255,10 @@ mod tests {
         let bd = bnd();
         let mut m = device.encrypt(&bd, b"x").unwrap();
         m.protocol_version = 1;
-        assert_eq!(err_of(cog.decrypt(&bd, &m)), E2eError::UnsupportedVersion(1));
+        assert_eq!(
+            err_of(cog.decrypt(&bd, &m)),
+            E2eError::UnsupportedVersion(1)
+        );
     }
 
     #[test]

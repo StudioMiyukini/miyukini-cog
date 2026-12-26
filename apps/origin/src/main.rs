@@ -177,35 +177,39 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .tracker
         .forum_profiles_db_path
         .as_ref()
-        .and_then(|path| match web::forum_auth::ParametresForum::depuis_config(&config.forum, Arc::clone(&revocations_reconnues))
+        .and_then(|path| {
+            match web::forum_auth::ParametresForum::depuis_config(
+                &config.forum,
+                Arc::clone(&revocations_reconnues),
+            )
             .and_then(|parametres| web::forum_auth::ForumAuthStore::open(path, parametres))
-        {
-            Ok(store) => {
-                info!("Forum auth activée (/api/auth/forum/*) — base: {}", path);
-                Some(Arc::new(store))
-            }
-            Err(e) => {
-                error!("Forum auth: impossible d'ouvrir la base {}: {}", path, e);
-                None
+            {
+                Ok(store) => {
+                    info!("Forum auth activée (/api/auth/forum/*) — base: {}", path);
+                    Some(Arc::new(store))
+                }
+                Err(e) => {
+                    error!("Forum auth: impossible d'ouvrir la base {}: {}", path, e);
+                    None
+                }
             }
         });
 
     // Créer le serveur relay (avant web pour Phase 2 : inject HTTP via tunnel)
-    let relay_arc: Option<Arc<RelayServer>> =
-        match RelayServer::new(
-            Arc::clone(&config),
-            Some(Arc::clone(&permis_registry)),
-            Arc::clone(&identites),
-        )
-        .await
-        {
-            Ok(relay) => Some(Arc::new(relay)),
-            Err(e) => {
-                error!("Failed to create relay server: {}", e);
-                error!("Relay server disabled (TLS configuration issue?)");
-                None
-            }
-        };
+    let relay_arc: Option<Arc<RelayServer>> = match RelayServer::new(
+        Arc::clone(&config),
+        Some(Arc::clone(&permis_registry)),
+        Arc::clone(&identites),
+    )
+    .await
+    {
+        Ok(relay) => Some(Arc::new(relay)),
+        Err(e) => {
+            error!("Failed to create relay server: {}", e);
+            error!("Relay server disabled (TLS configuration issue?)");
+            None
+        }
+    };
 
     // Service Market (catalogue + packages)
     // Ouvert dans spawn_blocking car MarketStore::open utilise blocking_lock pour l'init SQLite.
@@ -225,27 +229,31 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             None
         }
         Ok(editeurs_officiels) => {
-        let db_path = std::path::Path::new(&data_dir).join("market.db");
-        let packages_dir = std::path::Path::new(&data_dir).join("packages");
-        let db_p = db_path.clone();
-        let pkg_p = packages_dir.clone();
-        match tokio::task::spawn_blocking(move || web::MarketStore::open(&db_p, &pkg_p, &editeurs_officiels)).await {
-            Ok(Ok(store)) => {
-                info!(
-                    "Service Market activé (/api/market/*) — base: {}",
-                    db_path.display()
-                );
-                Some(Arc::new(store))
+            let db_path = std::path::Path::new(&data_dir).join("market.db");
+            let packages_dir = std::path::Path::new(&data_dir).join("packages");
+            let db_p = db_path.clone();
+            let pkg_p = packages_dir.clone();
+            match tokio::task::spawn_blocking(move || {
+                web::MarketStore::open(&db_p, &pkg_p, &editeurs_officiels)
+            })
+            .await
+            {
+                Ok(Ok(store)) => {
+                    info!(
+                        "Service Market activé (/api/market/*) — base: {}",
+                        db_path.display()
+                    );
+                    Some(Arc::new(store))
+                }
+                Ok(Err(e)) => {
+                    error!("Service Market: impossible d'initialiser: {}", e);
+                    None
+                }
+                Err(e) => {
+                    error!("Service Market: spawn_blocking panicked: {}", e);
+                    None
+                }
             }
-            Ok(Err(e)) => {
-                error!("Service Market: impossible d'initialiser: {}", e);
-                None
-            }
-            Err(e) => {
-                error!("Service Market: spawn_blocking panicked: {}", e);
-                None
-            }
-        }
         }
     };
 
@@ -261,7 +269,8 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
     );
 
     // Créer le serveur admin
-    let admin = AdminServer::new(Arc::clone(&config), Arc::clone(&revocations_reconnues)).with_pools(Arc::clone(&pool_manager));
+    let admin = AdminServer::new(Arc::clone(&config), Arc::clone(&revocations_reconnues))
+        .with_pools(Arc::clone(&pool_manager));
     let tracker_handle = {
         let tracker = tracker;
         tokio::spawn(async move {

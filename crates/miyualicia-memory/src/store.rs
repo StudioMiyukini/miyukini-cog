@@ -247,7 +247,9 @@ impl MemoryStore {
         let _g = self.verrou()?;
         let tombes: HashSet<String> = self
             .entrepot
-            .toutes(FACT_TOMBSTONES, &[("fact_id", false)], |q| q.columns(["fact_id"]))?
+            .toutes(FACT_TOMBSTONES, &[("fact_id", false)], |q| {
+                q.columns(["fact_id"])
+            })?
             .iter()
             .filter_map(|l| l.get("fact_id").and_then(Value::as_str).map(str::to_string))
             .collect();
@@ -444,7 +446,11 @@ impl MemoryStore {
         valider_champ_oubli("motif", reason, OUBLI_MOTIF_MAX)?;
         // L'oubli ne doit jamais être trompeur : refusé tant qu'une copie
         // héritée (ancienne base SQLite) peut encore contenir la donnée.
-        if let Some(base) = self.base_heritee.as_deref().filter(|b| copie_heritee_presente(b)) {
+        if let Some(base) = self
+            .base_heritee
+            .as_deref()
+            .filter(|b| copie_heritee_presente(b))
+        {
             return Err(MemoryError::LegacyCopyPresent(base.display().to_string()));
         }
         let id_s = id.to_string();
@@ -1415,7 +1421,9 @@ fn effacer_apres_import(
     chemin: &Path,
     rapport: &kindmother_heritage::RapportImport,
 ) -> Result<(), MemoryError> {
-    use crate::copie_heritee::{consigner_effacement, effacer_copie_heritee, empreinte_du_marqueur};
+    use crate::copie_heritee::{
+        consigner_effacement, effacer_copie_heritee, empreinte_du_marqueur,
+    };
     if !copie_heritee_presente(chemin) {
         return Ok(());
     }
@@ -1430,7 +1438,8 @@ fn effacer_apres_import(
             chemin.display()
         ))
     };
-    let attendue = attendue.ok_or_else(|| refus("marqueur sans empreinte : import jamais vérifié".into()))?;
+    let attendue =
+        attendue.ok_or_else(|| refus("marqueur sans empreinte : import jamais vérifié".into()))?;
     if chemin.is_file() {
         let actuelle =
             kindmother_heritage::empreinte_sha256(chemin).map_err(|e| refus(e.to_string()))?;

@@ -22,8 +22,8 @@
 
 use chrono::{DateTime, Utc};
 use jayrdv_traite::{
-    CreneauDisponible, DemandeCreneaux, Entrant, FinCreneaux, Motif, Reservation, ReservationConfirmee,
-    ReservationRefusee, MAX_CRENEAUX_REPONSE,
+    CreneauDisponible, DemandeCreneaux, Entrant, FinCreneaux, Motif, Reservation,
+    ReservationConfirmee, ReservationRefusee, MAX_CRENEAUX_REPONSE,
 };
 use miyuhybride::{ErreurHybride, GuichetMoteur, MessageSortant};
 
@@ -93,7 +93,11 @@ impl<'a> MoteurJayRdv<'a> {
         Ok(rapport)
     }
 
-    fn creneaux(&self, d: &DemandeCreneaux, demande: &[u8]) -> Result<Vec<MessageSortant>, ErreurHybride> {
+    fn creneaux(
+        &self,
+        d: &DemandeCreneaux,
+        demande: &[u8],
+    ) -> Result<Vec<MessageSortant>, ErreurHybride> {
         let libres: Vec<Slot> = match (date(&d.debut), date(&d.fin)) {
             (Some(debut), Some(fin)) if debut < fin => self
                 .store
@@ -119,12 +123,20 @@ impl<'a> MoteurJayRdv<'a> {
                 fin: s.end_at,
             })?);
         }
-        messages.push(sortant(&FinCreneaux { demande: demande.to_vec(), total })?);
+        messages.push(sortant(&FinCreneaux {
+            demande: demande.to_vec(),
+            total,
+        })?);
         Ok(messages)
     }
 
     fn reserver(&self, r: &Reservation, demande: &[u8]) -> Result<MessageSortant, ErreurHybride> {
-        let refus = |motif: Motif| sortant(&ReservationRefusee { demande: demande.to_vec(), motif: motif as u64 });
+        let refus = |motif: Motif| {
+            sortant(&ReservationRefusee {
+                demande: demande.to_vec(),
+                motif: motif as u64,
+            })
+        };
         if r.nom.trim().is_empty() {
             return refus(Motif::Invalide);
         }

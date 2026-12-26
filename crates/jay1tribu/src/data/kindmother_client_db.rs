@@ -25,8 +25,8 @@
 use crate::data::types::{Friend, Message, Salon, SalonType, Tribe};
 use kindmother::{InstanceIdentity, InstanceType};
 use kindmother_client::{
-    ClientError, IntentOutcome, KindMotherClient, OperatorCredential, SqlValue,
-    TypedSelect, TypedWriteIntent,
+    ClientError, IntentOutcome, KindMotherClient, OperatorCredential, SqlValue, TypedSelect,
+    TypedWriteIntent,
 };
 use std::collections::HashMap;
 use std::future::Future;

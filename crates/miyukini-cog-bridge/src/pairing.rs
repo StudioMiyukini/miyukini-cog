@@ -144,7 +144,8 @@ impl PairingNonce {
             return Err(E2eError::Malformed("pairing_nonce"));
         }
         let mut bytes = Zeroizing::new([0u8; PAIRING_NONCE_SIZE]);
-        hex::decode_to_slice(s, bytes.as_mut()).map_err(|_| E2eError::Malformed("pairing_nonce"))?;
+        hex::decode_to_slice(s, bytes.as_mut())
+            .map_err(|_| E2eError::Malformed("pairing_nonce"))?;
         Ok(Self(bytes))
     }
 
@@ -188,7 +189,10 @@ pub fn verify_pairing_commitment(
     device_identity: &[u8; 32],
     device_nonce: &PairingNonce,
 ) -> bool {
-    ct_eq_32(commitment, &pairing_commitment(device_identity, device_nonce))
+    ct_eq_32(
+        commitment,
+        &pairing_commitment(device_identity, device_nonce),
+    )
 }
 
 /// Code de confirmation SAS à [`SAS_DIGITS`] chiffres :
@@ -449,7 +453,11 @@ impl DevicePairing {
         if identity.public_key_bytes() != self.device_identity {
             return Err(E2eError::IdentityMismatch);
         }
-        Ok(hex::encode(sign_pairing_commit(identity, device_id, &self.commitment)?))
+        Ok(hex::encode(sign_pairing_commit(
+            identity,
+            device_id,
+            &self.commitment,
+        )?))
     }
 
     /// Étape 3 : reçoit la clé et l'aléa du COG, calcule le code SAS et
@@ -559,7 +567,10 @@ mod tests {
         assert_eq!(cog_code, revealed.code());
         assert_eq!(cog_code.len(), SAS_DIGITS);
         assert!(cog_code.bytes().all(|b| b.is_ascii_digit()));
-        assert!(sas_codes_equal(&cog_code, &format_sas_code(revealed.code())));
+        assert!(sas_codes_equal(
+            &cog_code,
+            &format_sas_code(revealed.code())
+        ));
     }
 
     #[test]
@@ -567,7 +578,11 @@ mod tests {
         let kd = key(1);
         let nd = PairingNonce::generate();
         let c = pairing_commitment(&kd, &nd);
-        assert!(!verify_pairing_commitment(&c, &kd, &PairingNonce::generate()));
+        assert!(!verify_pairing_commitment(
+            &c,
+            &kd,
+            &PairingNonce::generate()
+        ));
         // Même Nd mais autre clé : refus aussi (l'engagement lie la clé).
         assert!(!verify_pairing_commitment(&c, &key(3), &nd));
     }
@@ -589,8 +604,14 @@ mod tests {
         // Probabilité attendue ≈ 2000 / 10⁸.
         assert_eq!(collisions, 0);
         // Changer l'un quelconque des aléas change aussi le code.
-        assert_ne!(honest, pairing_sas_code(&kd, &key(2), &nd, &PairingNonce::from_bytes([0x23; 32])));
-        assert_ne!(honest, pairing_sas_code(&kd, &key(2), &PairingNonce::from_bytes([0x12; 32]), &nc));
+        assert_ne!(
+            honest,
+            pairing_sas_code(&kd, &key(2), &nd, &PairingNonce::from_bytes([0x23; 32]))
+        );
+        assert_ne!(
+            honest,
+            pairing_sas_code(&kd, &key(2), &PairingNonce::from_bytes([0x12; 32]), &nc)
+        );
     }
 
     #[test]
@@ -598,7 +619,9 @@ mod tests {
         let kd = key(1);
         let device = DevicePairing::start(kd);
         assert_eq!(
-            device.receive_cog_nonce(kd, PairingNonce::generate()).unwrap_err(),
+            device
+                .receive_cog_nonce(kd, PairingNonce::generate())
+                .unwrap_err(),
             E2eError::SelfHandshake
         );
     }
@@ -656,14 +679,22 @@ mod tests {
         let kd = id.public_key_bytes();
         let device = DevicePairing::start(kd);
         let c = parse_commitment_hex(&device.commitment_hex()).unwrap();
-        let sig = parse_pairing_signature_hex(&device.commit_signature_hex(&id, "dev-1").unwrap()).unwrap();
-        assert_eq!(verify_pairing_commit_signature(&kd, "dev-1", &c, &sig), Ok(()));
+        let sig = parse_pairing_signature_hex(&device.commit_signature_hex(&id, "dev-1").unwrap())
+            .unwrap();
+        assert_eq!(
+            verify_pairing_commit_signature(&kd, "dev-1", &c, &sig),
+            Ok(())
+        );
         let nc = PairingNonce::generate();
         let revealed = device.receive_cog_nonce(key(2), nc.clone()).unwrap();
         let nd = PairingNonce::from_hex(&revealed.device_nonce_hex()).unwrap();
         let rsig =
-            parse_pairing_signature_hex(&revealed.reveal_signature_hex(&id, "dev-1").unwrap()).unwrap();
-        assert_eq!(verify_pairing_reveal_signature(&kd, "dev-1", &nd, &nc, &rsig), Ok(()));
+            parse_pairing_signature_hex(&revealed.reveal_signature_hex(&id, "dev-1").unwrap())
+                .unwrap();
+        assert_eq!(
+            verify_pairing_reveal_signature(&kd, "dev-1", &nd, &nc, &rsig),
+            Ok(())
+        );
     }
 
     #[test]
@@ -674,28 +705,49 @@ mod tests {
         let c = [0x55; 32];
         let sig = sign_pairing_commit(&id, "dev-1", &c).unwrap();
         // Autre device_id, autre engagement, autre clé, signature altérée.
-        assert_eq!(verify_pairing_commit_signature(&kd, "dev-2", &c, &sig), Err(E2eError::InvalidSignature));
-        assert_eq!(verify_pairing_commit_signature(&kd, "dev-1", &[0x56; 32], &sig), Err(E2eError::InvalidSignature));
+        assert_eq!(
+            verify_pairing_commit_signature(&kd, "dev-2", &c, &sig),
+            Err(E2eError::InvalidSignature)
+        );
+        assert_eq!(
+            verify_pairing_commit_signature(&kd, "dev-1", &[0x56; 32], &sig),
+            Err(E2eError::InvalidSignature)
+        );
         assert_eq!(
             verify_pairing_commit_signature(&other.public_key_bytes(), "dev-1", &c, &sig),
             Err(E2eError::InvalidSignature)
         );
         let mut bad = sig;
         bad[10] ^= 1;
-        assert_eq!(verify_pairing_commit_signature(&kd, "dev-1", &c, &bad), Err(E2eError::InvalidSignature));
+        assert_eq!(
+            verify_pairing_commit_signature(&kd, "dev-1", &c, &bad),
+            Err(E2eError::InvalidSignature)
+        );
         // Signature d'engagement rejouée comme signature de révélation : domaines distincts.
         let nd = PairingNonce::from_bytes([1; 32]);
         let nc = PairingNonce::from_bytes([2; 32]);
-        assert_eq!(verify_pairing_reveal_signature(&kd, "dev-1", &nd, &nc, &sig), Err(E2eError::InvalidSignature));
+        assert_eq!(
+            verify_pairing_reveal_signature(&kd, "dev-1", &nd, &nc, &sig),
+            Err(E2eError::InvalidSignature)
+        );
         let rsig = sign_pairing_reveal(&id, "dev-1", &nd, &nc).unwrap();
         // Révélation liée à Nc : un autre aléa du COG invalide la signature.
         assert_eq!(
-            verify_pairing_reveal_signature(&kd, "dev-1", &nd, &PairingNonce::from_bytes([3; 32]), &rsig),
+            verify_pairing_reveal_signature(
+                &kd,
+                "dev-1",
+                &nd,
+                &PairingNonce::from_bytes([3; 32]),
+                &rsig
+            ),
             Err(E2eError::InvalidSignature)
         );
         // Mauvaise identité locale : l'appareil refuse de signer.
         let device = DevicePairing::start(kd);
-        assert_eq!(device.commit_signature_hex(&other, "dev-1").unwrap_err(), E2eError::IdentityMismatch);
+        assert_eq!(
+            device.commit_signature_hex(&other, "dev-1").unwrap_err(),
+            E2eError::IdentityMismatch
+        );
         // device_id hors bornes.
         assert_eq!(
             sign_pairing_commit(&id, &"d".repeat(70_000), &c).unwrap_err(),

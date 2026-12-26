@@ -22,7 +22,6 @@
 //! mais ne depend d'aucun service externe pour fonctionner.
 
 #![forbid(unsafe_code)]
-
 // C-10 : aucun unwrap / expect / panic! / todo! / unimplemented! / unreachable! hors tests.
 #![cfg_attr(
     not(test),

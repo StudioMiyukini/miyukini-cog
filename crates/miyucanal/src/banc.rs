@@ -42,7 +42,9 @@ pub struct BancCanal {
 
 impl std::fmt::Debug for BancCanal {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("BancCanal").field("taille", &self.journal.taille()).finish_non_exhaustive()
+        f.debug_struct("BancCanal")
+            .field("taille", &self.journal.taille())
+            .finish_non_exhaustive()
     }
 }
 
@@ -68,7 +70,11 @@ impl BancCanal {
 
     /// Clés publiques (Origin, journal d'Origin, éditeur).
     pub fn cles_publiques(&self) -> ([u8; 32], [u8; 32], [u8; 32]) {
-        (self.origin.cle_publique(), self.journal_origin.cle_publique(), self.editeur.cle_publique())
+        (
+            self.origin.cle_publique(),
+            self.journal_origin.cle_publique(),
+            self.editeur.cle_publique(),
+        )
     }
 
     /// Clé de signature de l'éditeur (révocations, essais de signature unique).
@@ -84,11 +90,20 @@ impl BancCanal {
 
     /// Inscrit des octets bruts au registre officiel (entrée quelconque).
     pub fn inscrire(&mut self, sceau: &[u8]) -> u64 {
-        self.journal.ajouter(sceau).unwrap_or_else(|e| panic!("inscription refusée : {e}"))
+        self.journal
+            .ajouter(sceau)
+            .unwrap_or_else(|e| panic!("inscription refusée : {e}"))
     }
 
     /// Publie `artefact` (annonce 2 sur 2 inscrite, artefact déposé). Renvoie l'annonce.
-    pub fn publier(&mut self, categorie: Categorie, composant: &str, version: u64, artefact: &[u8], t: u64) -> Vec<u8> {
+    pub fn publier(
+        &mut self,
+        categorie: Categorie,
+        composant: &str,
+        version: u64,
+        artefact: &[u8],
+        t: u64,
+    ) -> Vec<u8> {
         self.depot.deposer_artefact(artefact.to_vec());
         let publication = Publication {
             categorie,
@@ -117,7 +132,11 @@ impl BancCanal {
             .emettre_tete(&[&self.journal_origin], t, VALIDITE_TETE_SECS)
             .unwrap_or_else(|e| panic!("tête refusée : {e}"));
         self.depot.deposer_tete(tete);
-        self.depot.remplacer_entrees(self.journal.entrees(0, u64::MAX).unwrap_or_else(|_| unreachable!()));
+        self.depot.remplacer_entrees(
+            self.journal
+                .entrees(0, u64::MAX)
+                .unwrap_or_else(|_| unreachable!()),
+        );
     }
 
     /// Horodatage de la dernière tête émise.

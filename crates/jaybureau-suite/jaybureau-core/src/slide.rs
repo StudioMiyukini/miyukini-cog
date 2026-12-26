@@ -49,7 +49,11 @@ pub enum SlideBackground {
     #[serde(rename = "color")]
     Color(String),
     #[serde(rename = "gradient")]
-    Gradient { from: String, to: String, angle: u16 },
+    Gradient {
+        from: String,
+        to: String,
+        angle: u16,
+    },
     #[serde(rename = "image")]
     Image { drive_file_id: String },
 }

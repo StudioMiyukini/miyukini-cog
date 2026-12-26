@@ -124,7 +124,9 @@ mod tests {
     fn add_view_is_idempotent() {
         let mut s = Story::new(
             "alice".into(),
-            StoryMedia::Image { media_id: "m1".into() },
+            StoryMedia::Image {
+                media_id: "m1".into(),
+            },
         );
         s.add_view("bob".into());
         s.add_view("bob".into());

@@ -54,7 +54,11 @@ pub struct EnvChemins {
 impl EnvChemins {
     /// Lit l'environnement du processus.
     pub fn du_processus() -> Self {
-        let var = |k: &str| std::env::var_os(k).filter(|v| !v.is_empty()).map(PathBuf::from);
+        let var = |k: &str| {
+            std::env::var_os(k)
+                .filter(|v| !v.is_empty())
+                .map(PathBuf::from)
+        };
         Self {
             local_app_data: var("LOCALAPPDATA"),
             xdg_data_home: var("XDG_DATA_HOME"),
@@ -138,7 +142,10 @@ pub fn chemin_base_auth() -> Result<PathBuf, ErreurChemin> {
 
 /// Dossier de l'exécutable courant (binaires compagnons : kindmother-server…).
 pub fn dossier_executable() -> Option<PathBuf> {
-    std::env::current_exe().ok()?.parent().map(Path::to_path_buf)
+    std::env::current_exe()
+        .ok()?
+        .parent()
+        .map(Path::to_path_buf)
 }
 
 // Chemins de test au format Unix (absolus seulement sous Unix).
@@ -168,7 +175,10 @@ mod tests {
 
     #[test]
     fn release_sans_dossier_utilisateur_refuse() {
-        let env = EnvChemins { cwd: Some(PathBuf::from("/tmp/piege")), ..Default::default() };
+        let env = EnvChemins {
+            cwd: Some(PathBuf::from("/tmp/piege")),
+            ..Default::default()
+        };
         assert_eq!(
             resoudre_dossier_donnees(&env, true),
             Err(ErreurChemin::DossierUtilisateurIntrouvable)
@@ -203,12 +213,18 @@ mod tests {
             PathBuf::from("/xdg/data/Miyukini-COG")
         );
         env.local_app_data = Some(PathBuf::from("/lad"));
-        assert_eq!(resoudre_dossier_donnees(&env, true).unwrap(), PathBuf::from("/lad/Miyukini-COG"));
+        assert_eq!(
+            resoudre_dossier_donnees(&env, true).unwrap(),
+            PathBuf::from("/lad/Miyukini-COG")
+        );
     }
 
     #[test]
     fn debug_conserve_le_cwd() {
         let env = env_complet();
-        assert_eq!(resoudre_dossier_donnees(&env, false).unwrap(), PathBuf::from("/tmp/piege"));
+        assert_eq!(
+            resoudre_dossier_donnees(&env, false).unwrap(),
+            PathBuf::from("/tmp/piege")
+        );
     }
 }

@@ -95,8 +95,16 @@ impl Demande {
         match (octets[5], corps.len()) {
             (0x01, 0) => Ok(Self::Tete),
             (0x02, 12) => {
-                let depuis = u64::from_be_bytes(corps[0..8].try_into().map_err(|_| ErreurCanal::ReponseInvalide)?);
-                let nombre = u32::from_be_bytes(corps[8..12].try_into().map_err(|_| ErreurCanal::ReponseInvalide)?);
+                let depuis = u64::from_be_bytes(
+                    corps[0..8]
+                        .try_into()
+                        .map_err(|_| ErreurCanal::ReponseInvalide)?,
+                );
+                let nombre = u32::from_be_bytes(
+                    corps[8..12]
+                        .try_into()
+                        .map_err(|_| ErreurCanal::ReponseInvalide)?,
+                );
                 if nombre == 0 || nombre > MAX_ENTREES_PAR_DEMANDE {
                     return Err(refus);
                 }
@@ -105,7 +113,11 @@ impl Demande {
             (0x03, 40) => {
                 let mut empreinte = [0u8; 32];
                 empreinte.copy_from_slice(&corps[0..32]);
-                let taille = u64::from_be_bytes(corps[32..40].try_into().map_err(|_| ErreurCanal::ReponseInvalide)?);
+                let taille = u64::from_be_bytes(
+                    corps[32..40]
+                        .try_into()
+                        .map_err(|_| ErreurCanal::ReponseInvalide)?,
+                );
                 Ok(Self::Artefact { empreinte, taille })
             }
             _ => Err(refus),
@@ -128,7 +140,13 @@ pub fn encoder_entrees(entrees: &[Vec<u8>]) -> Vec<u8> {
 /// entrées, chacune non vide et ≤ taille maximale d'un sceau, aucun octet en trop.
 pub fn decoder_entrees(octets: &[u8], attendues: u32) -> Result<Vec<Vec<u8>>, ErreurCanal> {
     let refus = || ErreurCanal::ReponseInvalide;
-    let nombre = u32::from_be_bytes(octets.get(0..4).ok_or_else(refus)?.try_into().map_err(|_| refus())?);
+    let nombre = u32::from_be_bytes(
+        octets
+            .get(0..4)
+            .ok_or_else(refus)?
+            .try_into()
+            .map_err(|_| refus())?,
+    );
     if nombre != attendues {
         return Err(refus());
     }
@@ -213,11 +231,20 @@ impl TransportCanal for DepotMemoire {
             Demande::Tete => self.tete.clone().ok_or(ErreurTransport::Absent),
             Demande::Entrees { depuis, nombre } => {
                 let debut = usize::try_from(depuis).map_err(|_| ErreurTransport::Absent)?;
-                let fin = debut.saturating_add(nombre as usize).min(self.entrees.len());
-                let tranche = self.entrees.get(debut..fin).ok_or(ErreurTransport::Absent)?;
+                let fin = debut
+                    .saturating_add(nombre as usize)
+                    .min(self.entrees.len());
+                let tranche = self
+                    .entrees
+                    .get(debut..fin)
+                    .ok_or(ErreurTransport::Absent)?;
                 Ok(encoder_entrees(tranche))
             }
-            Demande::Artefact { empreinte, .. } => self.artefacts.get(&empreinte).cloned().ok_or(ErreurTransport::Absent),
+            Demande::Artefact { empreinte, .. } => self
+                .artefacts
+                .get(&empreinte)
+                .cloned()
+                .ok_or(ErreurTransport::Absent),
         }
     }
 }
@@ -230,16 +257,36 @@ mod tests {
     fn demandes_aller_retour_et_strictes() {
         for d in [
             Demande::Tete,
-            Demande::Entrees { depuis: 7, nombre: 3 },
-            Demande::Artefact { empreinte: [4; 32], taille: 99 },
+            Demande::Entrees {
+                depuis: 7,
+                nombre: 3,
+            },
+            Demande::Artefact {
+                empreinte: [4; 32],
+                taille: 99,
+            },
         ] {
             assert_eq!(Demande::decoder(&d.encoder()).unwrap(), d);
         }
         let mut o = Demande::Tete.encoder();
         o.push(0);
         assert!(Demande::decoder(&o).is_err());
-        assert!(Demande::decoder(&Demande::Entrees { depuis: 0, nombre: 0 }.encoder()).is_err());
-        assert!(Demande::decoder(&Demande::Entrees { depuis: 0, nombre: 5_000 }.encoder()).is_err());
+        assert!(Demande::decoder(
+            &Demande::Entrees {
+                depuis: 0,
+                nombre: 0
+            }
+            .encoder()
+        )
+        .is_err());
+        assert!(Demande::decoder(
+            &Demande::Entrees {
+                depuis: 0,
+                nombre: 5_000
+            }
+            .encoder()
+        )
+        .is_err());
     }
 
     #[test]

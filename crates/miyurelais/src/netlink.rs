@@ -290,7 +290,8 @@ pub fn decoder_datagramme(octets: &[u8]) -> Result<Vec<Message>, ErreurTrame> {
                 if corps.len() < 4 + NLMSG_HDRLEN {
                     return Err(Longueur("NLMSG_ERROR tronqué"));
                 }
-                let erreur = i32::from_ne_bytes(corps[0..4].try_into().map_err(|_| Longueur("errno"))?);
+                let erreur =
+                    i32::from_ne_bytes(corps[0..4].try_into().map_err(|_| Longueur("errno"))?);
                 Message::Acquittement { sequence, erreur }
             }
             TYPE_PAQUET => Message::Paquet(decoder_paquet(corps)?),
@@ -360,7 +361,13 @@ pub fn decoder_paquet(corps: &[u8]) -> Result<PaquetNflog, ErreurTrame> {
             return Err(AttributDouble(nla_type));
         }
         vus |= bit;
-        let taille = |attendue: usize| if v.len() == attendue { Ok(()) } else { Err(TailleAttribut(nla_type)) };
+        let taille = |attendue: usize| {
+            if v.len() == attendue {
+                Ok(())
+            } else {
+                Err(TailleAttribut(nla_type))
+            }
+        };
         match nla_type {
             NFULA_PACKET_HDR => {
                 taille(4)?;
@@ -420,10 +427,7 @@ pub fn decoder_paquet(corps: &[u8]) -> Result<PaquetNflog, ErreurTrame> {
                 taille(4)?;
                 p.interface_sortie_physique = be32(v);
             }
-            NFULA_UID
-            | NFULA_GID
-            | NFULA_SEQ_GLOBAL
-            | NFULA_CT_INFO => taille(4)?,
+            NFULA_UID | NFULA_GID | NFULA_SEQ_GLOBAL | NFULA_CT_INFO => taille(4)?,
             NFULA_HWADDR => taille(12)?,
             NFULA_HWTYPE | NFULA_HWLEN => taille(2)?,
             // Variables, non utilisés : présence admise, contenu ignoré.
@@ -454,7 +458,12 @@ fn pousser_attribut(tampon: &mut Vec<u8>, type_: u16, valeur: &[u8]) {
     }
 }
 
-fn message_config(sequence: u32, famille: u8, groupe: u16, attributs: &[(u16, Vec<u8>)]) -> Vec<u8> {
+fn message_config(
+    sequence: u32,
+    famille: u8,
+    groupe: u16,
+    attributs: &[(u16, Vec<u8>)],
+) -> Vec<u8> {
     let mut m = vec![0u8; NLMSG_HDRLEN];
     m.extend_from_slice(&[famille, NFNETLINK_V0]);
     m.extend_from_slice(&groupe.to_be_bytes());
@@ -472,12 +481,22 @@ fn message_config(sequence: u32, famille: u8, groupe: u16, attributs: &[(u16, Ve
 
 /// Requête de liaison au groupe NFLOG (`NFULNL_CFG_CMD_BIND`).
 pub fn requete_liaison(sequence: u32, groupe: u16) -> Vec<u8> {
-    message_config(sequence, 0, groupe, &[(NFULA_CFG_CMD, vec![NFULNL_CFG_CMD_BIND])])
+    message_config(
+        sequence,
+        0,
+        groupe,
+        &[(NFULA_CFG_CMD, vec![NFULNL_CFG_CMD_BIND])],
+    )
 }
 
 /// Requête de déliaison (`NFULNL_CFG_CMD_UNBIND`).
 pub fn requete_deliaison(sequence: u32, groupe: u16) -> Vec<u8> {
-    message_config(sequence, 0, groupe, &[(NFULA_CFG_CMD, vec![NFULNL_CFG_CMD_UNBIND])])
+    message_config(
+        sequence,
+        0,
+        groupe,
+        &[(NFULA_CFG_CMD, vec![NFULNL_CFG_CMD_UNBIND])],
+    )
 }
 
 /// Paramètres de l'instance NFLOG demandés au noyau.
@@ -496,7 +515,11 @@ impl Default for ParametresInstance {
         // 256 octets : en-têtes IPv4 (options comprises) / IPv6 avec une chaîne
         // d'extensions usuelle + TCP / UDP / ICMP ; le contenu applicatif reste
         // au mieux partiel (ce n'est pas le but de la copie).
-        Self { copie: 256, seuil_lot: 8, delai_lot_cs: 10 }
+        Self {
+            copie: 256,
+            seuil_lot: 8,
+            delai_lot_cs: 10,
+        }
     }
 }
 
@@ -599,7 +622,9 @@ mod tests {
     #[test]
     fn paquet_complet() {
         let d = decoder_datagramme(&trame().message(7, 111)).unwrap();
-        let [Message::Paquet(p)] = d.as_slice() else { panic!("{d:?}") };
+        let [Message::Paquet(p)] = d.as_slice() else {
+            panic!("{d:?}")
+        };
         assert_eq!(p.famille, 7);
         assert_eq!(p.groupe, 111);
         assert_eq!(p.protocole_l2, Some(0x0800));
@@ -607,8 +632,14 @@ mod tests {
         assert_eq!(p.marque, Some(0x2a));
         assert_eq!(p.horodatage_us, Some(1_729_760_000_123_456));
         assert_eq!((p.interface_entree, p.interface_sortie), (Some(3), Some(4)));
-        assert_eq!((p.interface_entree_physique, p.interface_sortie_physique), (Some(13), Some(14)));
-        assert_eq!(p.prefixe.as_deref(), Some(&b"MDOU|zone-franche|transit|NON-DECLARE|"[..]));
+        assert_eq!(
+            (p.interface_entree_physique, p.interface_sortie_physique),
+            (Some(13), Some(14))
+        );
+        assert_eq!(
+            p.prefixe.as_deref(),
+            Some(&b"MDOU|zone-franche|transit|NON-DECLARE|"[..])
+        );
         assert_eq!(p.sequence, Some(7));
         assert_eq!(p.charge, vec![0x45, 0, 0, 20]);
     }
@@ -634,7 +665,13 @@ mod tests {
         a[4..6].copy_from_slice(&NLMSG_ERROR.to_ne_bytes());
         a[8..12].copy_from_slice(&9u32.to_ne_bytes());
         a[16..20].copy_from_slice(&(-16i32).to_ne_bytes());
-        assert_eq!(decoder_datagramme(&a).unwrap(), vec![Message::Acquittement { sequence: 9, erreur: -16 }]);
+        assert_eq!(
+            decoder_datagramme(&a).unwrap(),
+            vec![Message::Acquittement {
+                sequence: 9,
+                erreur: -16
+            }]
+        );
         a.truncate(NLMSG_HDRLEN + 4);
         let n = a.len() as u32;
         a[0..4].copy_from_slice(&n.to_ne_bytes());
@@ -647,7 +684,10 @@ mod tests {
         // Longueur annoncée au-delà du datagramme.
         let mut m = ok.clone();
         m[0..4].copy_from_slice(&(ok.len() as u32 + 4).to_ne_bytes());
-        assert!(matches!(decoder_datagramme(&m), Err(ErreurTrame::Longueur(_))));
+        assert!(matches!(
+            decoder_datagramme(&m),
+            Err(ErreurTrame::Longueur(_))
+        ));
         // Datagramme tronqué.
         assert!(decoder_datagramme(&ok[..ok.len() - 1]).is_err());
         // Octets de queue.
@@ -661,7 +701,10 @@ mod tests {
         // Type de message d'un autre sous-système.
         let mut m = ok.clone();
         m[4..6].copy_from_slice(&0x0300u16.to_ne_bytes());
-        assert_eq!(decoder_datagramme(&m), Err(ErreurTrame::TypeMessage(0x0300)));
+        assert_eq!(
+            decoder_datagramme(&m),
+            Err(ErreurTrame::TypeMessage(0x0300))
+        );
         // Débordement signalé.
         let mut m = vec![0u8; 16];
         m[0..4].copy_from_slice(&16u32.to_ne_bytes());
@@ -671,32 +714,72 @@ mod tests {
 
     #[test]
     fn refus_des_attributs() {
-        let double = TrameEssai::new().be32(NFULA_MARK, 1).be32(NFULA_MARK, 2).message(2, 110);
-        assert_eq!(decoder_datagramme(&double), Err(ErreurTrame::AttributDouble(NFULA_MARK)));
+        let double = TrameEssai::new()
+            .be32(NFULA_MARK, 1)
+            .be32(NFULA_MARK, 2)
+            .message(2, 110);
+        assert_eq!(
+            decoder_datagramme(&double),
+            Err(ErreurTrame::AttributDouble(NFULA_MARK))
+        );
         let inconnu = TrameEssai::new().be32(22, 1).message(2, 110);
-        assert_eq!(decoder_datagramme(&inconnu), Err(ErreurTrame::AttributInconnu(22)));
-        let taille = TrameEssai::new().attribut(NFULA_MARK, &[1, 2]).message(2, 110);
-        assert_eq!(decoder_datagramme(&taille), Err(ErreurTrame::TailleAttribut(NFULA_MARK)));
-        let sans_nul = TrameEssai::new().attribut(NFULA_PREFIX, b"MDOU|").message(2, 110);
-        assert!(matches!(decoder_datagramme(&sans_nul), Err(ErreurTrame::Valeur(_))));
-        let nul_interne = TrameEssai::new().attribut(NFULA_PREFIX, b"MD\0OU|\0").message(2, 110);
-        assert!(matches!(decoder_datagramme(&nul_interne), Err(ErreurTrame::Valeur(_))));
+        assert_eq!(
+            decoder_datagramme(&inconnu),
+            Err(ErreurTrame::AttributInconnu(22))
+        );
+        let taille = TrameEssai::new()
+            .attribut(NFULA_MARK, &[1, 2])
+            .message(2, 110);
+        assert_eq!(
+            decoder_datagramme(&taille),
+            Err(ErreurTrame::TailleAttribut(NFULA_MARK))
+        );
+        let sans_nul = TrameEssai::new()
+            .attribut(NFULA_PREFIX, b"MDOU|")
+            .message(2, 110);
+        assert!(matches!(
+            decoder_datagramme(&sans_nul),
+            Err(ErreurTrame::Valeur(_))
+        ));
+        let nul_interne = TrameEssai::new()
+            .attribut(NFULA_PREFIX, b"MD\0OU|\0")
+            .message(2, 110);
+        assert!(matches!(
+            decoder_datagramme(&nul_interne),
+            Err(ErreurTrame::Valeur(_))
+        ));
         let usec = TrameEssai::new().horodatage(1, 1_000_000).message(2, 110);
-        assert!(matches!(decoder_datagramme(&usec), Err(ErreurTrame::Valeur(_))));
+        assert!(matches!(
+            decoder_datagramme(&usec),
+            Err(ErreurTrame::Valeur(_))
+        ));
         let sec = TrameEssai::new().horodatage(u64::MAX, 0).message(2, 110);
-        assert!(matches!(decoder_datagramme(&sec), Err(ErreurTrame::Valeur(_))));
-        let charge = TrameEssai::new().attribut(NFULA_PAYLOAD, &vec![0; CHARGE_MAX + 1]).message(2, 110);
-        assert!(matches!(decoder_datagramme(&charge), Err(ErreurTrame::Borne(_))));
+        assert!(matches!(
+            decoder_datagramme(&sec),
+            Err(ErreurTrame::Valeur(_))
+        ));
+        let charge = TrameEssai::new()
+            .attribut(NFULA_PAYLOAD, &vec![0; CHARGE_MAX + 1])
+            .message(2, 110);
+        assert!(matches!(
+            decoder_datagramme(&charge),
+            Err(ErreurTrame::Borne(_))
+        ));
         // nla_len < 4.
         let mut m = TrameEssai::new().be32(NFULA_MARK, 1).message(2, 110);
         m[20..22].copy_from_slice(&2u16.to_ne_bytes());
-        assert!(matches!(decoder_datagramme(&m), Err(ErreurTrame::Longueur(_))));
+        assert!(matches!(
+            decoder_datagramme(&m),
+            Err(ErreurTrame::Longueur(_))
+        ));
     }
 
     #[test]
     fn drapeaux_de_type_masques() {
         // NLA_F_NESTED sur un attribut imbriqué (CT) : admis.
-        let m = TrameEssai::new().attribut(NFULA_CT | 0x8000, &[0; 8]).message(2, 110);
+        let m = TrameEssai::new()
+            .attribut(NFULA_CT | 0x8000, &[0; 8])
+            .message(2, 110);
         assert!(decoder_datagramme(&m).is_ok());
     }
 
@@ -708,9 +791,15 @@ mod tests {
         assert_eq!(u16::from_be_bytes([l[18], l[19]]), 111);
         assert_eq!(&l[20..25], &[5, 0, 1, 0, NFULNL_CFG_CMD_BIND]);
         let p = requete_parametres(2, 111, ParametresInstance::default());
-        assert_eq!(u32::from_ne_bytes(p[0..4].try_into().unwrap()) as usize, p.len());
+        assert_eq!(
+            u32::from_ne_bytes(p[0..4].try_into().unwrap()) as usize,
+            p.len()
+        );
         assert_eq!(p.len() % 4, 0);
         // MODE : nla_len 10, copy_range be32 = 256, mode 2.
-        assert_eq!(&p[20..30], &[10, 0, 2, 0, 0, 0, 1, 0, NFULNL_COPY_PACKET, 0]);
+        assert_eq!(
+            &p[20..30],
+            &[10, 0, 2, 0, 0, 0, 1, 0, NFULNL_COPY_PACKET, 0]
+        );
     }
 }

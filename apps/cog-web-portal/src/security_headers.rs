@@ -26,8 +26,7 @@ use uuid::Uuid;
 pub struct CspNonce(pub String);
 
 static PERMISSIONS_POLICY: HeaderName = HeaderName::from_static("permissions-policy");
-static STRICT_TRANSPORT_SECURITY: HeaderName =
-    HeaderName::from_static("strict-transport-security");
+static STRICT_TRANSPORT_SECURITY: HeaderName = HeaderName::from_static("strict-transport-security");
 
 /// Layer de headers de sécurité pour les routes web du Portal.
 #[derive(Clone, Copy)]

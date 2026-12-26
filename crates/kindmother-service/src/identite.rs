@@ -89,7 +89,11 @@ fn type_normalise(t: &str) -> String {
 
 /// Types déclarés, normalisés, des colonnes `colonnes` de `table` (`None` pour une
 /// colonne absente).
-pub(crate) fn types_declares(conn: &Connection, table: &str, colonnes: &[String]) -> Result<Vec<Option<String>>, String> {
+pub(crate) fn types_declares(
+    conn: &Connection,
+    table: &str,
+    colonnes: &[String],
+) -> Result<Vec<Option<String>>, String> {
     let info = info_colonnes(conn, table)?;
     Ok(colonnes
         .iter()
@@ -103,7 +107,10 @@ pub(crate) fn types_declares(conn: &Connection, table: &str, colonnes: &[String]
 
 /// Colonnes d'identité de `table` (voir le module) ; `None` : ni clé primaire, ni clé
 /// unique déclarée utilisable.
-pub(crate) fn colonnes_identite(conn: &Connection, table: &str) -> Result<Option<ColonnesIdentite>, String> {
+pub(crate) fn colonnes_identite(
+    conn: &Connection,
+    table: &str,
+) -> Result<Option<ColonnesIdentite>, String> {
     let info = info_colonnes(conn, table)?;
     let mut pk: Vec<&InfoColonne> = info.iter().filter(|c| c.pk > 0).collect();
     if !pk.is_empty() {
@@ -132,7 +139,9 @@ pub(crate) fn colonnes_identite(conn: &Connection, table: &str) -> Result<Option
             .prepare("SELECT cid, name FROM pragma_index_info(?1) ORDER BY seqno")
             .map_err(|e| format!("index lookup on {table} failed: {e}"))?;
         let cols = stmt
-            .query_map([nom], |r| Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?)))
+            .query_map([nom], |r| {
+                Ok((r.get::<_, i64>(0)?, r.get::<_, Option<String>>(1)?))
+            })
             .map_err(|e| format!("index lookup on {table} failed: {e}"))?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| format!("index lookup on {table} failed: {e}"))?;
@@ -140,7 +149,10 @@ pub(crate) fn colonnes_identite(conn: &Connection, table: &str) -> Result<Option
         let mut types = Vec::with_capacity(cols.len());
         let mut utilisable = !cols.is_empty();
         for (cid, nom_col) in cols {
-            let Some(c) = nom_col.filter(|_| cid >= 0).and_then(|n| info.iter().find(|i| i.nom == n)) else {
+            let Some(c) = nom_col
+                .filter(|_| cid >= 0)
+                .and_then(|n| info.iter().find(|i| i.nom == n))
+            else {
                 utilisable = false;
                 break;
             };
@@ -151,7 +163,11 @@ pub(crate) fn colonnes_identite(conn: &Connection, table: &str) -> Result<Option
             colonnes.push(c.nom.clone());
             types.push(type_normalise(&c.type_declare));
         }
-        if utilisable && meilleur.as_ref().is_none_or(|m| colonnes.len() < m.colonnes.len()) {
+        if utilisable
+            && meilleur
+                .as_ref()
+                .is_none_or(|m| colonnes.len() < m.colonnes.len())
+        {
             meilleur = Some(ColonnesIdentite { colonnes, types });
         }
     }
@@ -183,7 +199,11 @@ fn encoder(buf: &mut Vec<u8>, v: ValueRef<'_>) {
 }
 
 /// Empreinte d'identité d'une ligne (voir le module).
-pub(crate) fn empreinte_identite(table: &str, colonnes: &[String], valeurs: &[ValueRef<'_>]) -> String {
+pub(crate) fn empreinte_identite(
+    table: &str,
+    colonnes: &[String],
+    valeurs: &[ValueRef<'_>],
+) -> String {
     let mut buf = Vec::with_capacity(64);
     push_len_prefixed(&mut buf, DOMAINE_IDENTITE);
     push_len_prefixed(&mut buf, table.to_ascii_lowercase().as_bytes());
@@ -218,16 +238,25 @@ pub(crate) fn identites(
         sql.push_str(" WHERE ");
         sql.push_str(filtre);
     }
-    let mut stmt = conn.prepare(&sql).map_err(|e| format!("identity scan on {table} failed: {e}"))?;
+    let mut stmt = conn
+        .prepare(&sql)
+        .map_err(|e| format!("identity scan on {table} failed: {e}"))?;
     let n = colonnes.len();
     let mut lignes = stmt
         .query(rusqlite::params_from_iter(params.iter()))
         .map_err(|e| format!("identity scan on {table} failed: {e}"))?;
     let mut out = Vec::new();
-    while let Some(ligne) = lignes.next().map_err(|e| format!("identity scan on {table} failed: {e}"))? {
+    while let Some(ligne) = lignes
+        .next()
+        .map_err(|e| format!("identity scan on {table} failed: {e}"))?
+    {
         let mut refs = Vec::with_capacity(n);
         for i in 0..n {
-            refs.push(ligne.get_ref(i).map_err(|e| format!("identity scan on {table} failed: {e}"))?);
+            refs.push(
+                ligne
+                    .get_ref(i)
+                    .map_err(|e| format!("identity scan on {table} failed: {e}"))?,
+            );
         }
         let contient_null = refs.iter().any(|v| matches!(v, ValueRef::Null));
         let valeurs = refs
@@ -236,7 +265,9 @@ pub(crate) fn identites(
                 ValueRef::Null => Some(Value::Null),
                 ValueRef::Integer(i) => Some(Value::Integer(i)),
                 ValueRef::Real(f) => Some(Value::Real(f)),
-                ValueRef::Text(t) => std::str::from_utf8(t).ok().map(|s| Value::Text(s.to_string())),
+                ValueRef::Text(t) => std::str::from_utf8(t)
+                    .ok()
+                    .map(|s| Value::Text(s.to_string())),
                 ValueRef::Blob(b) => Some(Value::Blob(b.to_vec())),
             })
             .collect::<Option<Vec<_>>>();
@@ -270,14 +301,22 @@ pub(crate) fn identite_inseree(
         .any(|c| c.nom.eq_ignore_ascii_case("_rowid_"));
     if !ombre {
         // Échec de préparation : table `WITHOUT ROWID` (pas de `_rowid_`).
-        if let Ok(lignes) = identites(conn, table, &cols.colonnes, "_rowid_ = ?1", &[Value::Integer(rowid)]) {
+        if let Ok(lignes) = identites(
+            conn,
+            table,
+            &cols.colonnes,
+            "_rowid_ = ?1",
+            &[Value::Integer(rowid)],
+        ) {
             return unique(lignes);
         }
     }
     let mut filtre = Vec::with_capacity(cols.colonnes.len());
     let mut params = Vec::with_capacity(cols.colonnes.len());
     for colonne in &cols.colonnes {
-        let (_, v) = valeurs.iter().find(|(k, _)| k.eq_ignore_ascii_case(colonne))?;
+        let (_, v) = valeurs
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case(colonne))?;
         params.push(crate::typed::to_value(v));
         filtre.push(format!("{} = ?{}", quote(colonne), params.len()));
     }
@@ -286,7 +325,11 @@ pub(crate) fn identite_inseree(
 
 /// Empreinte de l'ensemble des identités créées par une intention (portée par le détail
 /// de son entrée chaînée : la chaîne couvre le registre des créations).
-pub(crate) fn empreinte_creations(database: &str, table: &str, identites: &BTreeSet<String>) -> String {
+pub(crate) fn empreinte_creations(
+    database: &str,
+    table: &str,
+    identites: &BTreeSet<String>,
+) -> String {
     let mut buf = Vec::with_capacity(64 + identites.len() * 72);
     push_len_prefixed(&mut buf, DOMAINE_CREATIONS);
     push_len_prefixed(&mut buf, database.as_bytes());
@@ -323,7 +366,10 @@ mod tests {
         let b = colonnes_identite(&c, "b").expect("b").expect("unique");
         assert_eq!(b.colonnes, vec!["code"]);
         assert_eq!(b.types, vec!["TEXT"]);
-        assert!(colonnes_identite(&c, "c").expect("c").is_none(), "UNIQUE sur colonne nullable");
+        assert!(
+            colonnes_identite(&c, "c").expect("c").is_none(),
+            "UNIQUE sur colonne nullable"
+        );
         assert!(colonnes_identite(&c, "d").expect("d").is_none());
     }
 
@@ -338,7 +384,10 @@ mod tests {
         let cols = vec!["id".to_string()];
         // Affinité TEXT : 5 est stocké '5'.
         let t = identites(&c, "t", &cols, "", &[]).expect("t");
-        assert_eq!(t[0].identite, empreinte_identite("T", &cols, &[ValueRef::Text(b"5")]));
+        assert_eq!(
+            t[0].identite,
+            empreinte_identite("T", &cols, &[ValueRef::Text(b"5")])
+        );
         // Sans affinité : 5 et '5' sont deux identités distinctes.
         let u = identites(&c, "u", &cols, "", &[]).expect("u");
         assert_eq!(u.len(), 2);

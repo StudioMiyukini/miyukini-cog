@@ -10,7 +10,9 @@ use std::sync::atomic::{AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
-use maia_memoire::{BorneOctets, Branche, Ecrit, EntrepotKindMother, Issue, MemoireMaia, TypeUnite};
+use maia_memoire::{
+    BorneOctets, Branche, Ecrit, EntrepotKindMother, Issue, MemoireMaia, TypeUnite,
+};
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 
@@ -42,7 +44,9 @@ impl Serveur {
         let (pret, attente) = tokio::sync::oneshot::channel();
         let dir = dir.to_path_buf();
         rt.spawn(async move {
-            let serveur = kindmother_service::KindMotherServer::new(&dir).await.expect("serveur");
+            let serveur = kindmother_service::KindMotherServer::new(&dir)
+                .await
+                .expect("serveur");
             let ecoute = TcpListener::from_std(ecoute).expect("écouteur");
             let _ = pret.send(());
             let _ = serveur.serve_listener(ecoute).await;
@@ -90,20 +94,38 @@ async fn relais(cible: SocketAddr, mode: Arc<AtomicU8>) -> SocketAddr {
         while let Ok((mut client, _)) = ecoute.accept().await {
             let mode = Arc::clone(&mode);
             tokio::spawn(async move {
-                let Ok(mut serveur) = TcpStream::connect(cible).await else { return };
+                let Ok(mut serveur) = TcpStream::connect(cible).await else {
+                    return;
+                };
                 while let Some(req) = lire_trame(&mut client).await {
                     let ecriture = req.windows(13).any(|w| w == b"SubmitIntents");
                     if ecriture
-                        && mode.compare_exchange(PERDRE_REQUETE, NORMAL, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+                        && mode
+                            .compare_exchange(
+                                PERDRE_REQUETE,
+                                NORMAL,
+                                Ordering::SeqCst,
+                                Ordering::SeqCst,
+                            )
+                            .is_ok()
                     {
                         return;
                     }
                     if ecrire_trame(&mut serveur, &req).await.is_none() {
                         return;
                     }
-                    let Some(rep) = lire_trame(&mut serveur).await else { return };
+                    let Some(rep) = lire_trame(&mut serveur).await else {
+                        return;
+                    };
                     if ecriture
-                        && mode.compare_exchange(PERDRE_REPONSE, NORMAL, Ordering::SeqCst, Ordering::SeqCst).is_ok()
+                        && mode
+                            .compare_exchange(
+                                PERDRE_REPONSE,
+                                NORMAL,
+                                Ordering::SeqCst,
+                                Ordering::SeqCst,
+                            )
+                            .is_ok()
                     {
                         return;
                     }
@@ -118,19 +140,33 @@ async fn relais(cible: SocketAddr, mode: Arc<AtomicU8>) -> SocketAddr {
 }
 
 async fn ouvrir(addr: &str, creds: &Path, utilisateur: &str) -> MemoireMaia<EntrepotKindMother> {
-    let e = EntrepotKindMother::connecter(addr, utilisateur, Some(creds)).await.expect("connexion");
-    MemoireMaia::ouvrir(e, Arc::new(BorneOctets)).await.expect("ouvrir")
+    let e = EntrepotKindMother::connecter(addr, utilisateur, Some(creds))
+        .await
+        .expect("connexion");
+    MemoireMaia::ouvrir(e, Arc::new(BorneOctets))
+        .await
+        .expect("ouvrir")
 }
 
 fn ecrit(texte: &str) -> Ecrit {
-    Ecrit::new(Branche::parse("travail.cog").expect("branche"), TypeUnite::Fait, texte, 7)
+    Ecrit::new(
+        Branche::parse("travail.cog").expect("branche"),
+        TypeUnite::Fait,
+        texte,
+        7,
+    )
 }
 
 /// Lignes de `versions` lues directement dans la base (hors entrepôt testé).
 async fn versions_en_base(addr: &str, creds: &Path, base: &str) -> usize {
     let cred = kindmother_client::OperatorCredential::load_from_dir(base, creds).expect("cred");
-    let c = kindmother_client::KindMotherClient::connect(addr, &cred, base).await.expect("connexion");
-    c.select(kindmother_client::TypedSelect::from("versions")).await.expect("versions").len()
+    let c = kindmother_client::KindMotherClient::connect(addr, &cred, base)
+        .await
+        .expect("connexion");
+    c.select(kindmother_client::TypedSelect::from("versions"))
+        .await
+        .expect("versions")
+        .len()
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
@@ -139,14 +175,23 @@ async fn lecture_reussit_apres_redemarrage_de_kindmother() {
     let (serveur, addr) = Serveur::demarrer(&dir, None).await;
     let creds = dir.join("credentials");
     let alice = ouvrir(&addr.to_string(), &creds, "alice").await;
-    let Issue::Ecrite(f) = alice.utilisateur().ecrire(ecrit("Avant la coupure")).await.expect("écrire") else {
+    let Issue::Ecrite(f) = alice
+        .utilisateur()
+        .ecrire(ecrit("Avant la coupure"))
+        .await
+        .expect("écrire")
+    else {
         panic!("écrite")
     };
 
     // Redémarrage de KindMother : la connexion de MAIA est morte (« broken pipe »).
     serveur.arreter().await;
     let (serveur, _) = Serveur::demarrer(&dir, Some(addr)).await;
-    let notes = alice.utilisateur().consulter().await.expect("lecture après redémarrage");
+    let notes = alice
+        .utilisateur()
+        .consulter()
+        .await
+        .expect("lecture après redémarrage");
     assert_eq!(notes.len(), 1);
     assert_eq!(notes[0].id, f);
 
@@ -154,12 +199,28 @@ async fn lecture_reussit_apres_redemarrage_de_kindmother() {
     serveur.arreter().await;
     let debut = Instant::now();
     assert!(alice.utilisateur().consulter().await.is_err());
-    assert!(debut.elapsed() < Duration::from_secs(10), "backoff borné : {:?}", debut.elapsed());
+    assert!(
+        debut.elapsed() < Duration::from_secs(10),
+        "backoff borné : {:?}",
+        debut.elapsed()
+    );
 
     // Relancé : l'appel suivant se reconnecte, lectures et écritures reprennent.
     let (serveur, _) = Serveur::demarrer(&dir, Some(addr)).await;
-    alice.utilisateur().ecrire(ecrit("Après la coupure")).await.expect("écrire après reprise");
-    assert_eq!(alice.utilisateur().consulter().await.expect("lecture").len(), 2);
+    alice
+        .utilisateur()
+        .ecrire(ecrit("Après la coupure"))
+        .await
+        .expect("écrire après reprise");
+    assert_eq!(
+        alice
+            .utilisateur()
+            .consulter()
+            .await
+            .expect("lecture")
+            .len(),
+        2
+    );
     serveur.arreter().await;
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -175,27 +236,67 @@ async fn ecriture_interrompue_jamais_dupliquee() {
 
     // Écriture appliquée, réponse perdue : relue présente, non rejouée.
     mode.store(PERDRE_REPONSE, Ordering::SeqCst);
-    let Issue::Ecrite(f) = alice.utilisateur().ecrire(ecrit("Réponse perdue")).await.expect("écrire") else {
+    let Issue::Ecrite(f) = alice
+        .utilisateur()
+        .ecrire(ecrit("Réponse perdue"))
+        .await
+        .expect("écrire")
+    else {
         panic!("écrite")
     };
-    assert_eq!(mode.load(Ordering::SeqCst), NORMAL, "la coupure a bien eu lieu");
-    assert_eq!(alice.utilisateur().historique(&f).await.expect("historique").len(), 1);
-    assert_eq!(versions_en_base(&addr, &creds, "maia-alice").await, 1, "aucun doublon");
+    assert_eq!(
+        mode.load(Ordering::SeqCst),
+        NORMAL,
+        "la coupure a bien eu lieu"
+    );
+    assert_eq!(
+        alice
+            .utilisateur()
+            .historique(&f)
+            .await
+            .expect("historique")
+            .len(),
+        1
+    );
+    assert_eq!(
+        versions_en_base(&addr, &creds, "maia-alice").await,
+        1,
+        "aucun doublon"
+    );
 
     // Correction (version 2) interrompue après application : une seule version 2.
     mode.store(PERDRE_REPONSE, Ordering::SeqCst);
-    alice.utilisateur().corriger(&f, "Réponse perdue, corrigée", None).await.expect("corriger");
+    alice
+        .utilisateur()
+        .corriger(&f, "Réponse perdue, corrigée", None)
+        .await
+        .expect("corriger");
     assert_eq!(mode.load(Ordering::SeqCst), NORMAL);
-    assert_eq!(alice.utilisateur().historique(&f).await.expect("historique").len(), 2);
+    assert_eq!(
+        alice
+            .utilisateur()
+            .historique(&f)
+            .await
+            .expect("historique")
+            .len(),
+        2
+    );
     assert_eq!(versions_en_base(&addr, &creds, "maia-alice").await, 2);
 
     // Écriture jamais parvenue : relue absente, rejouée une seule fois.
     mode.store(PERDRE_REQUETE, Ordering::SeqCst);
-    alice.utilisateur().ecrire(ecrit("Requête perdue")).await.expect("écrire");
+    alice
+        .utilisateur()
+        .ecrire(ecrit("Requête perdue"))
+        .await
+        .expect("écrire");
     assert_eq!(mode.load(Ordering::SeqCst), NORMAL);
     let notes = alice.utilisateur().consulter().await.expect("consulter");
     assert_eq!(notes.len(), 2);
-    assert_eq!(notes.iter().filter(|n| n.texte == "Requête perdue").count(), 1);
+    assert_eq!(
+        notes.iter().filter(|n| n.texte == "Requête perdue").count(),
+        1
+    );
     assert_eq!(versions_en_base(&addr, &creds, "maia-alice").await, 3);
 
     serveur.arreter().await;
@@ -212,17 +313,33 @@ async fn authentification_refusee_jamais_reessayee() {
     // Un autre KindMother (autre clé de serveur) répond à la même adresse : pin refusé.
     let autre = repertoire("alice\n");
     let (imposteur, _) = Serveur::demarrer(&autre, Some(addr)).await;
-    let e = alice.utilisateur().consulter().await.expect_err("pin refusé");
+    let e = alice
+        .utilisateur()
+        .consulter()
+        .await
+        .expect_err("pin refusé");
     assert!(e.to_string().contains("authentification"), "{e}");
     imposteur.arreter().await;
 
     // Le vrai serveur revient : l'entrepôt reste verrouillé (aucune reconnexion silencieuse).
     let (serveur, _) = Serveur::demarrer(&dir, Some(addr)).await;
-    let e = alice.utilisateur().consulter().await.expect_err("verrouillé");
+    let e = alice
+        .utilisateur()
+        .consulter()
+        .await
+        .expect_err("verrouillé");
     assert!(e.to_string().contains("reconnexion suspendue"), "{e}");
     // Une nouvelle connexion explicite fonctionne.
     let alice = ouvrir(&addr.to_string(), &dir.join("credentials"), "alice").await;
-    assert_eq!(alice.utilisateur().consulter().await.expect("consulter").len(), 0);
+    assert_eq!(
+        alice
+            .utilisateur()
+            .consulter()
+            .await
+            .expect("consulter")
+            .len(),
+        0
+    );
     serveur.arreter().await;
     let _ = std::fs::remove_dir_all(&dir);
     let _ = std::fs::remove_dir_all(&autre);

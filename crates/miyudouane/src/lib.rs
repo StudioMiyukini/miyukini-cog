@@ -74,7 +74,7 @@ pub mod zones;
 pub use compilation::{compiler, Crochet, ErreurCompilation, RegleCompilee};
 pub use instance::{ErreurDouane, InstanceDouane};
 pub use ips::{
-    canal_evenements, DecisionSentinelle, EvenementDouane, Gravite, MetaFlux, MoteurIps, NatureEvenement, SourceFlux,
-    Verdict,
+    canal_evenements, DecisionSentinelle, EvenementDouane, Gravite, MetaFlux, MoteurIps,
+    NatureEvenement, SourceFlux, Verdict,
 };
 pub use plan::{ErreurPlan, ModeFrontiere, PlanReseau, Ressources, Sandbox};

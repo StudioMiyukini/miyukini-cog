@@ -114,9 +114,9 @@ pub fn verify_hash(raw_token: &str, expected_hash: &str) -> bool {
 /// Cette vérification permet de **rejeter immédiatement** les tokens
 /// malformés ou forgés sans même consulter la DB.
 pub fn verify_integrity(raw_token: &str, signing_secret: &Key32) -> Result<(), TokenKitError> {
-    let body = raw_token
-        .strip_prefix(TOKEN_PREFIX)
-        .ok_or_else(|| TokenKitError::InvalidFormat(format!("préfixe attendu : '{TOKEN_PREFIX}'")))?;
+    let body = raw_token.strip_prefix(TOKEN_PREFIX).ok_or_else(|| {
+        TokenKitError::InvalidFormat(format!("préfixe attendu : '{TOKEN_PREFIX}'"))
+    })?;
 
     let (random_part, checksum_part) = body.split_once('-').ok_or_else(|| {
         TokenKitError::InvalidFormat("séparateur '-' manquant entre random et checksum".into())

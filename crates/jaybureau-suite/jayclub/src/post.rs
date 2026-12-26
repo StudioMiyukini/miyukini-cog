@@ -231,10 +231,7 @@ mod tests {
 
     #[test]
     fn create_post_extracts_mentions_and_hashtags() {
-        let post = Post::new(
-            "alice".into(),
-            "Hello @bob, check #miyukini #cog".into(),
-        );
+        let post = Post::new("alice".into(), "Hello @bob, check #miyukini #cog".into());
         assert_eq!(post.mentions, vec!["bob"]);
         assert_eq!(post.hashtags, vec!["miyukini", "cog"]);
     }

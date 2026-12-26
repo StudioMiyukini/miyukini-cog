@@ -109,7 +109,10 @@ mod tests {
 
     #[test]
     fn simple_path() {
-        assert_eq!(canonical_path("notes/hello.txt").unwrap(), "notes/hello.txt");
+        assert_eq!(
+            canonical_path("notes/hello.txt").unwrap(),
+            "notes/hello.txt"
+        );
     }
 
     #[test]

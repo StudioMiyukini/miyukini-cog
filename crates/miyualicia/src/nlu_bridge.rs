@@ -161,13 +161,17 @@ pub(crate) fn post_signe<T: Serialize>(
     cle: Option<&CleSignature>,
     corps: &T,
 ) -> Result<reqwest::RequestBuilder, NluError> {
-    let octets = serde_json::to_vec(corps).map_err(|e| NluError::HttpError(format!("serialisation : {e}")))?;
-    let url = reqwest::Url::parse(url).map_err(|e| NluError::HttpError(format!("URL invalide : {e}")))?;
+    let octets = serde_json::to_vec(corps)
+        .map_err(|e| NluError::HttpError(format!("serialisation : {e}")))?;
+    let url =
+        reqwest::Url::parse(url).map_err(|e| NluError::HttpError(format!("URL invalide : {e}")))?;
     let chemin = match url.query() {
         Some(q) => format!("{}?{q}", url.path()),
         None => url.path().to_string(),
     };
-    let mut requete = client.post(url).header(reqwest::header::CONTENT_TYPE, "application/json");
+    let mut requete = client
+        .post(url)
+        .header(reqwest::header::CONTENT_TYPE, "application/json");
     if let Some(cle) = cle {
         for (nom, valeur) in entetes_signees(cle, usage, "POST", &chemin, &octets) {
             requete = requete.header(nom, valeur);
@@ -607,7 +611,8 @@ mod tests {
         let anonyme = NluBridge::new(config.clone(), reqwest::Client::new());
         assert!(anonyme.transcribe(&[0.1]).await.is_err());
         // Cle non epinglee : refus.
-        let intrus = NluBridge::new(config.clone(), reqwest::Client::new()).avec_cle(Arc::new(CleSignature::generer()));
+        let intrus = NluBridge::new(config.clone(), reqwest::Client::new())
+            .avec_cle(Arc::new(CleSignature::generer()));
         assert!(intrus.transcribe(&[0.1]).await.is_err());
         let bridge = NluBridge::new(config, reqwest::Client::new()).avec_cle(cle);
 

@@ -15,7 +15,7 @@ use std::io::{self, Write as _};
 use std::path::{Path, PathBuf};
 use std::time::Instant;
 
-use miyualicia_capture::{AudioCapture, CaptureConfig, VoiceActivityDetector, VadState};
+use miyualicia_capture::{AudioCapture, CaptureConfig, VadState, VoiceActivityDetector};
 use rustpotter::{WakewordRef, WakewordRefBuildFromFiles, WakewordSave};
 
 /// Nombre minimum d'echantillons requis.
@@ -78,7 +78,11 @@ pub async fn run_train_wake_word(
         }
 
         let duration = samples.len() as f64 / 16_000.0;
-        println!("  [Rec] {:.1}s capturees ({} samples)", duration, samples.len());
+        println!(
+            "  [Rec] {:.1}s capturees ({} samples)",
+            duration,
+            samples.len()
+        );
 
         // Sauvegarder en WAV 16kHz mono 16-bit
         let wav_path = tmp_dir.join(format!("sample_{i:02}.wav"));
@@ -99,7 +103,10 @@ pub async fn run_train_wake_word(
         );
     }
 
-    println!("\n  [Train] Construction du modele .rpw avec {} echantillons...", wav_paths.len());
+    println!(
+        "\n  [Train] Construction du modele .rpw avec {} echantillons...",
+        wav_paths.len()
+    );
 
     // Construire le modele via rustpotter.
     // On passe None pour les thresholds : ils seront geres au runtime
@@ -120,7 +127,11 @@ pub async fn run_train_wake_word(
         .map_err(|e| anyhow::anyhow!("Erreur sauvegarde modele: {e}"))?;
 
     let file_size = std::fs::metadata(&output)?.len();
-    println!("  [Train] Modele sauvegarde : {} ({} octets)", output.display(), file_size);
+    println!(
+        "  [Train] Modele sauvegarde : {} ({} octets)",
+        output.display(),
+        file_size
+    );
 
     // Nettoyage
     let _ = std::fs::remove_dir_all(&tmp_dir);
@@ -149,8 +160,8 @@ async fn record_sample() -> anyhow::Result<Vec<f32>> {
         }
     }
 
-    let ((_capture, mut handle), sample_rate) = capture_result
-        .ok_or_else(|| anyhow::anyhow!("aucun sample rate supporte : {last_err}"))?;
+    let ((_capture, mut handle), sample_rate) =
+        capture_result.ok_or_else(|| anyhow::anyhow!("aucun sample rate supporte : {last_err}"))?;
 
     let mut vad = VoiceActivityDetector::new();
     let mut recording = false;
@@ -223,25 +234,30 @@ async fn record_sample() -> anyhow::Result<Vec<f32>> {
 
 /// Resample par moyennage (ratio entier) ou interpolation lineaire.
 fn resample_avg(samples: &[f32], from: u32, to: u32) -> Vec<f32> {
-    if from == to { return samples.to_vec(); }
+    if from == to {
+        return samples.to_vec();
+    }
     if from % to == 0 {
         let n = (from / to) as usize;
-        samples.chunks(n)
+        samples
+            .chunks(n)
             .map(|chunk| chunk.iter().sum::<f32>() / chunk.len() as f32)
             .collect()
     } else {
         let ratio = from as f64 / to as f64;
         let out_len = (samples.len() as f64 / ratio) as usize;
-        (0..out_len).filter_map(|i| {
-            let pos = i as f64 * ratio;
-            let idx = pos as usize;
-            let frac = (pos - idx as f64) as f32;
-            match (samples.get(idx), samples.get(idx + 1)) {
-                (Some(&a), Some(&b)) => Some(a * (1.0 - frac) + b * frac),
-                (Some(&a), None) => Some(a),
-                _ => None,
-            }
-        }).collect()
+        (0..out_len)
+            .filter_map(|i| {
+                let pos = i as f64 * ratio;
+                let idx = pos as usize;
+                let frac = (pos - idx as f64) as f32;
+                match (samples.get(idx), samples.get(idx + 1)) {
+                    (Some(&a), Some(&b)) => Some(a * (1.0 - frac) + b * frac),
+                    (Some(&a), None) => Some(a),
+                    _ => None,
+                }
+            })
+            .collect()
     }
 }
 

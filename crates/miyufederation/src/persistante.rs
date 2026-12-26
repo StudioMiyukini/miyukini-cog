@@ -52,7 +52,8 @@ use crate::federation::{Federation, Parametres, RevocationFederale, SuspensionFe
 use crate::fraicheur::{CompteurFraicheur, Fraicheur};
 use crate::note::Observation;
 use crate::persistance::{
-    controler_inscription, reprendre_avec_registre, AncreRegistre, CleEtatFederal, ErreurEtat, RegistreLocal,
+    controler_inscription, reprendre_avec_registre, AncreRegistre, CleEtatFederal, ErreurEtat,
+    RegistreLocal,
 };
 use crate::support::SupportEtat;
 
@@ -139,13 +140,27 @@ impl<S: SupportEtat> FederationPersistante<S> {
         let frais = compteur.lire()?;
         let (federation, generation, reappliquees, premier_usage, reecrire, ecrit) = match lu {
             None if etat_attendu || frais.is_some() => return Err(ErreurEtat::EtatAbsent),
-            None => (Federation::new(parametres, origin), 0, 0, true, true, Vec::new()),
+            None => (
+                Federation::new(parametres, origin),
+                0,
+                0,
+                true,
+                true,
+                Vec::new(),
+            ),
             Some(octets) => {
-                let r = reprendre_avec_registre(&octets, &cle, parametres, origin, maintenant, registre)?;
+                let r = reprendre_avec_registre(
+                    &octets, &cle, parametres, origin, maintenant, registre,
+                )?;
                 let frais = frais.ok_or(ErreurEtat::CompteurAbsent)?;
                 let lue = Fraicheur::de_etat(r.generation, &octets);
                 match r.generation.checked_sub(frais.generation) {
-                    None => return Err(ErreurEtat::EtatPerime { etat: r.generation, compteur: frais.generation }),
+                    None => {
+                        return Err(ErreurEtat::EtatPerime {
+                            etat: r.generation,
+                            compteur: frais.generation,
+                        })
+                    }
                     Some(0) if lue.empreinte != frais.empreinte => {
                         return Err(ErreurEtat::EtatDivergent(r.generation));
                     }
@@ -153,9 +168,20 @@ impl<S: SupportEtat> FederationPersistante<S> {
                     // État écrit, compteur non avancé (interruption) : avancé
                     // avant toute réécriture (jamais deux générations d'avance).
                     Some(1) => compteur.ecrire(&lue)?,
-                    Some(_) => return Err(ErreurEtat::CompteurIncoherent("état en avance de plusieurs générations")),
+                    Some(_) => {
+                        return Err(ErreurEtat::CompteurIncoherent(
+                            "état en avance de plusieurs générations",
+                        ))
+                    }
                 }
-                (r.federation, r.generation, r.reappliquees, false, r.a_reecrire, octets)
+                (
+                    r.federation,
+                    r.generation,
+                    r.reappliquees,
+                    false,
+                    r.a_reecrire,
+                    octets,
+                )
             }
         };
         let ancre = AncreRegistre::de(registre);
@@ -174,7 +200,14 @@ impl<S: SupportEtat> FederationPersistante<S> {
             moi.persister(&f, ancre).await?;
         }
         let revocations = moi.federation.revocations_a_publier();
-        Ok((moi, BilanReprise { revocations, reappliquees, premier_usage }))
+        Ok((
+            moi,
+            BilanReprise {
+                revocations,
+                reappliquees,
+                premier_usage,
+            },
+        ))
     }
 
     /// **Intervention explicite** après la perte du compteur de fraîcheur
@@ -197,7 +230,9 @@ impl<S: SupportEtat> FederationPersistante<S> {
         registre: &R,
     ) -> Result<u64, ErreurEtat> {
         if compteur.lire()?.is_some() {
-            return Err(ErreurEtat::CompteurIncoherent("compteur présent : réamorçage refusé"));
+            return Err(ErreurEtat::CompteurIncoherent(
+                "compteur présent : réamorçage refusé",
+            ));
         }
         let octets = support.lire().await?.ok_or(ErreurEtat::EtatAbsent)?;
         let cle = CleEtatFederal::deriver(secret_local);
@@ -209,11 +244,19 @@ impl<S: SupportEtat> FederationPersistante<S> {
     /// Écrit `federation` à la génération suivante : l'état sur le support,
     /// puis le compteur de fraîcheur. Échec ⇒ `Err` (l'appelant gère le
     /// hors-service).
-    async fn persister(&mut self, federation: &Federation, ancre: AncreRegistre) -> Result<(), ErreurEtat> {
-        let generation = self.generation.checked_add(1).ok_or(ErreurEtat::TropGrand)?;
+    async fn persister(
+        &mut self,
+        federation: &Federation,
+        ancre: AncreRegistre,
+    ) -> Result<(), ErreurEtat> {
+        let generation = self
+            .generation
+            .checked_add(1)
+            .ok_or(ErreurEtat::TropGrand)?;
         let octets = federation.sceller_etat_generation(&self.cle, &ancre, generation)?;
         self.support.ecrire(&octets).await?;
-        self.compteur.ecrire(&Fraicheur::de_etat(generation, &octets))?;
+        self.compteur
+            .ecrire(&Fraicheur::de_etat(generation, &octets))?;
         self.generation = generation;
         self.ecrit = octets;
         self.ancre = ancre;
@@ -292,7 +335,8 @@ impl<S: SupportEtat> FederationPersistante<S> {
         candidature: &[u8],
         maintenant: u64,
     ) -> Result<CogId, ErreurTransition> {
-        self.transition(registre, |f| f.ajouter_fondateur(candidature, maintenant)).await
+        self.transition(registre, |f| f.ajouter_fondateur(candidature, maintenant))
+            .await
     }
 
     /// [`Federation::recevoir_candidature`], persisté.
@@ -302,7 +346,10 @@ impl<S: SupportEtat> FederationPersistante<S> {
         candidature: &[u8],
         maintenant: u64,
     ) -> Result<CogId, ErreurTransition> {
-        self.transition(registre, |f| f.recevoir_candidature(candidature, maintenant)).await
+        self.transition(registre, |f| {
+            f.recevoir_candidature(candidature, maintenant)
+        })
+        .await
     }
 
     /// [`Federation::recevoir_confirmation`], persisté.
@@ -312,7 +359,8 @@ impl<S: SupportEtat> FederationPersistante<S> {
         octets: &[u8],
         maintenant: u64,
     ) -> Result<(), ErreurTransition> {
-        self.transition(registre, |f| f.recevoir_confirmation(octets, maintenant)).await
+        self.transition(registre, |f| f.recevoir_confirmation(octets, maintenant))
+            .await
     }
 
     /// [`Federation::actualiser`] (statuts, échéances des 72 h), persisté.
@@ -321,7 +369,8 @@ impl<S: SupportEtat> FederationPersistante<S> {
         registre: &R,
         maintenant: u64,
     ) -> Result<Vec<RevocationFederale>, ErreurTransition> {
-        self.transition(registre, |f| f.actualiser(maintenant)).await
+        self.transition(registre, |f| f.actualiser(maintenant))
+            .await
     }
 
     /// [`Federation::recevoir_accusation`] (suspension), persisté.
@@ -332,7 +381,10 @@ impl<S: SupportEtat> FederationPersistante<S> {
         preuve: &crate::Preuve,
         maintenant: u64,
     ) -> Result<SuspensionFederale, ErreurTransition> {
-        self.transition(registre, |f| f.recevoir_accusation(octets, preuve, maintenant)).await
+        self.transition(registre, |f| {
+            f.recevoir_accusation(octets, preuve, maintenant)
+        })
+        .await
     }
 
     /// [`Federation::recevoir_recours`] (levée), persisté.
@@ -342,7 +394,8 @@ impl<S: SupportEtat> FederationPersistante<S> {
         octets: &[u8],
         maintenant: u64,
     ) -> Result<SuspensionFederale, ErreurTransition> {
-        self.transition(registre, |f| f.recevoir_recours(octets, maintenant)).await
+        self.transition(registre, |f| f.recevoir_recours(octets, maintenant))
+            .await
     }
 
     /// [`Federation::recevoir_tete`] (vue fédérale), persisté.
@@ -354,7 +407,10 @@ impl<S: SupportEtat> FederationPersistante<S> {
         coherence: Option<&PreuveCoherence>,
         maintenant: u64,
     ) -> Result<Acceptation, ErreurTransition> {
-        self.transition(registre, |f| f.recevoir_tete(cog, octets, coherence, maintenant)).await
+        self.transition(registre, |f| {
+            f.recevoir_tete(cog, octets, coherence, maintenant)
+        })
+        .await
     }
 
     /// [`Federation::temoigner`], persisté (la contresignature n'est rendue
@@ -369,7 +425,10 @@ impl<S: SupportEtat> FederationPersistante<S> {
         journal_local: &CleSignature,
         maintenant: u64,
     ) -> Result<Vec<u8>, ErreurTransition> {
-        self.transition(registre, |f| f.temoigner(cog, octets, coherence, journal_local, maintenant)).await
+        self.transition(registre, |f| {
+            f.temoigner(cog, octets, coherence, journal_local, maintenant)
+        })
+        .await
     }
 
     /// [`Federation::observer`] (note locale), persisté.
@@ -380,7 +439,8 @@ impl<S: SupportEtat> FederationPersistante<S> {
         observation: Observation,
         maintenant: u64,
     ) -> Result<(), ErreurTransition> {
-        self.transition(registre, |f| f.observer(cog, observation, maintenant)).await
+        self.transition(registre, |f| f.observer(cog, observation, maintenant))
+            .await
     }
 
     /// [`Federation::noter_contact`] (carnet de pairs), persisté.
@@ -391,6 +451,7 @@ impl<S: SupportEtat> FederationPersistante<S> {
         reseau: &str,
         maintenant: u64,
     ) -> Result<bool, ErreurTransition> {
-        self.transition(registre, |f| f.noter_contact(cog, reseau, maintenant)).await
+        self.transition(registre, |f| f.noter_contact(cog, reseau, maintenant))
+            .await
     }
 }

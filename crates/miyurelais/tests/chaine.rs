@@ -12,13 +12,13 @@ use std::sync::Arc;
 
 use caringnanny::{CapteurAttendu, HealthStatus, ObservatoireVigies};
 use miyurelais::netlink::{
-    NFULA_IFINDEX_INDEV, NFULA_IFINDEX_OUTDEV, NFULA_IFINDEX_PHYSINDEV, NFULA_IFINDEX_PHYSOUTDEV, NFULA_PACKET_HDR,
-    NFULA_PAYLOAD, NFULA_SEQ,
+    NFULA_IFINDEX_INDEV, NFULA_IFINDEX_OUTDEV, NFULA_IFINDEX_PHYSINDEV, NFULA_IFINDEX_PHYSOUTDEV,
+    NFULA_PACKET_HDR, NFULA_PAYLOAD, NFULA_SEQ,
 };
 use miyurelais::{ConfigRelais, ErreurTransport, Relais, TrameEssai, TransportEssai};
 use miyuvigie::{
-    CapteurId, Categorie, ConfigVigie, ControleSortie, EtatCapteur, JeuRegles, PlanAdressage, Severite, Vigie,
-    VoieId, Zone,
+    CapteurId, Categorie, ConfigVigie, ControleSortie, EtatCapteur, JeuRegles, PlanAdressage,
+    Severite, Vigie, VoieId, Zone,
 };
 use worrysentinel::{Action, Motif, SentinelleVoies};
 
@@ -55,7 +55,10 @@ fn trame(prefixe: &str, seq: u32) -> Vec<u8> {
         .be32(NFULA_IFINDEX_PHYSOUTDEV, 4)
         .prefixe(prefixe)
         .be32(NFULA_SEQ, seq)
-        .attribut(NFULA_PAYLOAD, &ipv4_tcp_syn([10, 77, 1, 10], [10, 77, 1, 20], 9999))
+        .attribut(
+            NFULA_PAYLOAD,
+            &ipv4_tcp_syn([10, 77, 1, 10], [10, 77, 1, 20], 9999),
+        )
         .message(7, 111)
 }
 
@@ -73,12 +76,21 @@ impl Banc {
     fn new(file: Vec<Result<Vec<u8>, ErreurTransport>>) -> Self {
         let transport = TransportEssai {
             file: file.into_iter().collect(),
-            noms: BTreeMap::from([(2, "br0".to_owned()), (3, "sv0".to_owned()), (4, "sv1".to_owned())]),
+            noms: BTreeMap::from([
+                (2, "br0".to_owned()),
+                (3, "sv0".to_owned()),
+                (4, "sv1".to_owned()),
+            ]),
         };
         let horloge = Arc::new(AtomicU64::new(T0_US));
         let h = Arc::clone(&horloge);
         let relais = Relais::new(
-            ConfigRelais { capteur: capteur(), hote: "essai".into(), groupes: vec![111], delai_muet_ms: 5_000 },
+            ConfigRelais {
+                capteur: capteur(),
+                hote: "essai".into(),
+                groupes: vec![111],
+                delai_muet_ms: 5_000,
+            },
             transport,
         )
         .unwrap()
@@ -95,8 +107,18 @@ impl Banc {
         });
         vigie.declarer_interface_voie("sv0", voie());
         let mut nanny = ObservatoireVigies::default();
-        nanny.enregistrer_capteur(CapteurAttendu { capteur: capteur(), voies: vec![voie()], delai_pouls_max_ms: 5_000 });
-        Self { relais, horloge, vigie, nanny, sentinelle: SentinelleVoies::default() }
+        nanny.enregistrer_capteur(CapteurAttendu {
+            capteur: capteur(),
+            voies: vec![voie()],
+            delai_pouls_max_ms: 5_000,
+        });
+        Self {
+            relais,
+            horloge,
+            vigie,
+            nanny,
+            sentinelle: SentinelleVoies::default(),
+        }
     }
 
     fn relais_alimenter(&mut self, file: Vec<Result<Vec<u8>, ErreurTransport>>) {
@@ -167,9 +189,19 @@ fn capteur_muet_voie_aveugle_coupee() {
     let (lot, coupures) = b.tour();
     assert_eq!(lot.etat, EtatCapteur::EnEchec);
     assert!(lot.pouls.is_none());
-    assert!(lot.signaux[0].detail.contains("capteur muet"), "{}", lot.signaux[0].detail);
+    assert!(
+        lot.signaux[0].detail.contains("capteur muet"),
+        "{}",
+        lot.signaux[0].detail
+    );
     // Capteur en échec : santé de la voie au pire `Unhealthy` (jamais saine).
-    assert_eq!(b.nanny.transmettre(b.maintenant_ms()).sante_voies.get(&voie()), Some(&HealthStatus::Unhealthy));
+    assert_eq!(
+        b.nanny
+            .transmettre(b.maintenant_ms())
+            .sante_voies
+            .get(&voie()),
+        Some(&HealthStatus::Unhealthy)
+    );
     assert_eq!(coupures, vec![(voie(), Motif::VoieAveugle)]);
 }
 
@@ -189,11 +221,24 @@ fn trou_de_sequence_lignes_et_echec_dans_la_meme_releve() {
     let (lot, coupures) = b.tour();
     assert_eq!(lot.compteurs.acceptees, 2, "les lignes lues sont analysées");
     assert_eq!(b.relais.statistiques().pertes, 2);
-    assert_eq!(lot.etat, EtatCapteur::EnEchec, "perte signalée dans la même relève (H1)");
+    assert_eq!(
+        lot.etat,
+        EtatCapteur::EnEchec,
+        "perte signalée dans la même relève (H1)"
+    );
     assert!(lot.pouls.is_none());
-    assert!(lot.signaux.iter().any(|s| s.severite == Severite::Critique), "signal de la ligne gardé");
-    assert!(lot.signaux.iter().any(|s| s.categorie == Categorie::CapteurDegrade && s.detail.contains("perdu")));
-    assert!(coupures.contains(&(voie(), Motif::IncidentCritique)) || coupures.contains(&(voie(), Motif::VoieAveugle)));
+    assert!(
+        lot.signaux.iter().any(|s| s.severite == Severite::Critique),
+        "signal de la ligne gardé"
+    );
+    assert!(lot
+        .signaux
+        .iter()
+        .any(|s| s.categorie == Categorie::CapteurDegrade && s.detail.contains("perdu")));
+    assert!(
+        coupures.contains(&(voie(), Motif::IncidentCritique))
+            || coupures.contains(&(voie(), Motif::VoieAveugle))
+    );
 }
 
 /// H1 (non-régression) : sous flux continu, chaque relève rend des lignes ;
@@ -221,7 +266,10 @@ fn panne_sous_flux_continu_jamais_reportee() {
 /// B2 : un datagramme d'un émetteur autre que le noyau est écarté et compté.
 #[test]
 fn emetteur_non_noyau_ecarte_et_compte() {
-    let mut b = Banc::new(vec![Err(ErreurTransport::EmetteurNonNoyau(4242)), Ok(trame(NON_DECLARE, 0))]);
+    let mut b = Banc::new(vec![
+        Err(ErreurTransport::EmetteurNonNoyau(4242)),
+        Ok(trame(NON_DECLARE, 0)),
+    ]);
     let (lot, _) = b.tour();
     assert_eq!(lot.etat, EtatCapteur::Degrade);
     assert_eq!(lot.compteurs.acceptees, 1);

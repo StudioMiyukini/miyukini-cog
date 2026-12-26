@@ -77,14 +77,18 @@ pub mod kindmother;
 
 pub use eclipse::{CarnetPairs, MAX_PAIRS_CARNET};
 pub use erreurs::ErreurFederation;
-pub use fraicheur::{CompteurFichier, CompteurFraicheur, CompteurMemoire, Fraicheur, FICHIER_COMPTEUR};
 pub use federation::{
-    Federation, Parametres, RevocationFederale, RevocationsFederation, SuspensionFederale, MOTIF_REVOCATION_FEDERALE,
-    PERIODE_QUOTA_SECS, QUOTA_CONFIRMATIONS, TAILLE_MAX_ETAT, TEMOINS_MIN,
+    Federation, Parametres, RevocationFederale, RevocationsFederation, SuspensionFederale,
+    MOTIF_REVOCATION_FEDERALE, PERIODE_QUOTA_SECS, QUOTA_CONFIRMATIONS, TAILLE_MAX_ETAT,
+    TEMOINS_MIN,
+};
+pub use fraicheur::{
+    CompteurFichier, CompteurFraicheur, CompteurMemoire, Fraicheur, FICHIER_COMPTEUR,
 };
 pub use note::{NoteLocale, Observation, SEUIL_BANNISSEMENT};
 pub use persistance::{
-    AncreRegistre, CleEtatFederal, ErreurEtat, RegistreLocal, Reprise, StockageFederal, FICHIER_ETAT, FICHIER_VERROU,
+    AncreRegistre, CleEtatFederal, ErreurEtat, RegistreLocal, Reprise, StockageFederal,
+    FICHIER_ETAT, FICHIER_VERROU,
 };
 pub use persistante::{BilanReprise, ErreurTransition, FederationPersistante};
 pub use preuve::Preuve;
@@ -93,7 +97,10 @@ pub use support::{SupportEtat, SupportMemoire};
 #[cfg(feature = "kindmother")]
 pub use kindmother::SupportKindMother;
 pub use statut::{
-    Sanction, Statut, CONFIRMATIONS_INVITE, CONFIRMATIONS_MEMBRE, DELAI_CONTESTATION_SECS, DUREE_CONFIRMATION_MAX_SECS,
-    DUREE_MEMBRE_SECS, QUORUM_BLACKLIST, QUORUM_RECOURS,
+    Sanction, Statut, CONFIRMATIONS_INVITE, CONFIRMATIONS_MEMBRE, DELAI_CONTESTATION_SECS,
+    DUREE_CONFIRMATION_MAX_SECS, DUREE_MEMBRE_SECS, QUORUM_BLACKLIST, QUORUM_RECOURS,
 };
-pub use titres::{Accusation, Candidature, Confirmation, Recours, NATURE_ACCUSATION, NATURE_CANDIDATURE, NATURE_RECOURS};
+pub use titres::{
+    Accusation, Candidature, Confirmation, Recours, NATURE_ACCUSATION, NATURE_CANDIDATURE,
+    NATURE_RECOURS,
+};

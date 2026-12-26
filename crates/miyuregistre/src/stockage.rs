@@ -126,7 +126,9 @@ pub(crate) fn entete_fichier() -> [u8; TAILLE_ENTETE as usize] {
 /// Enregistrement au format fichier : longueur (4) ‖ octets ‖ contrôle (8).
 pub(crate) fn encoder_enregistrement(octets: &[u8]) -> Result<Vec<u8>, ErreurStockage> {
     valider_taille(octets)?;
-    let longueur = u32::try_from(octets.len()).map_err(|_| ErreurStockage::TailleInvalide)?.to_be_bytes();
+    let longueur = u32::try_from(octets.len())
+        .map_err(|_| ErreurStockage::TailleInvalide)?
+        .to_be_bytes();
     let mut enregistrement = Vec::with_capacity(4 + octets.len() + TAILLE_CONTROLE);
     enregistrement.extend_from_slice(&longueur);
     enregistrement.extend_from_slice(octets);
@@ -151,7 +153,11 @@ pub struct StockageFichier {
 #[cfg(unix)]
 fn synchroniser_repertoire(chemin: &Path) -> Result<(), ErreurStockage> {
     if let Some(parent) = chemin.parent() {
-        let parent = if parent.as_os_str().is_empty() { Path::new(".") } else { parent };
+        let parent = if parent.as_os_str().is_empty() {
+            Path::new(".")
+        } else {
+            parent
+        };
         File::open(parent)?.sync_all()?;
     }
     Ok(())
@@ -166,7 +172,12 @@ impl StockageFichier {
     /// Ouvre (ou crée) le journal `chemin` et récupère une fin tronquée.
     pub fn ouvrir(chemin: impl AsRef<Path>) -> Result<Self, ErreurStockage> {
         let chemin = chemin.as_ref().to_path_buf();
-        let mut fichier = OpenOptions::new().read(true).write(true).create(true).truncate(false).open(&chemin)?;
+        let mut fichier = OpenOptions::new()
+            .read(true)
+            .write(true)
+            .create(true)
+            .truncate(false)
+            .open(&chemin)?;
         let mut contenu = Vec::new();
         fichier.read_to_end(&mut contenu)?;
 
@@ -203,7 +214,9 @@ impl StockageFichier {
             let Some(entete) = contenu.get(pos..pos + 4) else {
                 break; // longueur partielle : fin tronquée
             };
-            let longueur_brute: [u8; 4] = entete.try_into().map_err(|_| ErreurStockage::Corrompu { index })?;
+            let longueur_brute: [u8; 4] = entete
+                .try_into()
+                .map_err(|_| ErreurStockage::Corrompu { index })?;
             let longueur = u32::from_be_bytes(longueur_brute) as usize;
             if longueur == 0 || longueur > TAILLE_MAX_ENREGISTREMENT {
                 return Err(ErreurStockage::Corrompu { index });
@@ -224,7 +237,9 @@ impl StockageFichier {
         }
         let fin = positions.last().map_or(TAILLE_ENTETE, |&p| {
             let p = p as usize;
-            let longueur = u32::from_be_bytes([contenu[p], contenu[p + 1], contenu[p + 2], contenu[p + 3]]) as usize;
+            let longueur =
+                u32::from_be_bytes([contenu[p], contenu[p + 1], contenu[p + 2], contenu[p + 3]])
+                    as usize;
             (p + 4 + longueur + TAILLE_CONTROLE) as u64
         });
         let recupere = total as u64 - fin;
@@ -232,7 +247,14 @@ impl StockageFichier {
             fichier.set_len(fin)?;
             fichier.sync_all()?;
         }
-        Ok(Self { chemin, fichier, positions, fin, empoisonne: false, recupere })
+        Ok(Self {
+            chemin,
+            fichier,
+            positions,
+            fin,
+            empoisonne: false,
+            recupere,
+        })
     }
 
     /// Chemin du fichier.
@@ -265,7 +287,12 @@ impl Stockage for StockageFichier {
         };
         if let Err(e) = ecrire(&mut self.fichier, self.fin) {
             // Annule la fin partielle ; à défaut, refus jusqu'à réouverture.
-            if self.fichier.set_len(self.fin).and_then(|()| self.fichier.sync_all()).is_err() {
+            if self
+                .fichier
+                .set_len(self.fin)
+                .and_then(|()| self.fichier.sync_all())
+                .is_err()
+            {
                 self.empoisonne = true;
             }
             return Err(e.into());
@@ -278,7 +305,10 @@ impl Stockage for StockageFichier {
     fn lire(&self, index: u64) -> Result<Vec<u8>, ErreurStockage> {
         self.exiger_sain()?;
         let i = usize::try_from(index).map_err(|_| ErreurStockage::HorsBornes(index))?;
-        let &pos = self.positions.get(i).ok_or(ErreurStockage::HorsBornes(index))?;
+        let &pos = self
+            .positions
+            .get(i)
+            .ok_or(ErreurStockage::HorsBornes(index))?;
         let mut f = &self.fichier;
         f.seek(SeekFrom::Start(pos))?;
         let mut longueur_brute = [0u8; 4];
@@ -309,7 +339,12 @@ impl Stockage for StockageFichier {
             return Ok(());
         }
         let nouvelle_fin = self.positions[t];
-        if self.fichier.set_len(nouvelle_fin).and_then(|()| self.fichier.sync_all()).is_err() {
+        if self
+            .fichier
+            .set_len(nouvelle_fin)
+            .and_then(|()| self.fichier.sync_all())
+            .is_err()
+        {
             self.empoisonne = true;
             return Err(ErreurStockage::Empoisonne);
         }
@@ -327,7 +362,10 @@ mod tests {
     fn chemin_temporaire(nom: &str) -> PathBuf {
         static N: AtomicU64 = AtomicU64::new(0);
         let n = N.fetch_add(1, Ordering::Relaxed);
-        std::env::temp_dir().join(format!("miyuregistre-{}-{nom}-{n}.mrgj", std::process::id()))
+        std::env::temp_dir().join(format!(
+            "miyuregistre-{}-{nom}-{n}.mrgj",
+            std::process::id()
+        ))
     }
 
     #[test]
@@ -337,7 +375,10 @@ mod tests {
         assert_eq!(s.ajouter(b"bb").unwrap(), 1);
         assert_eq!(s.lire(1).unwrap(), b"bb");
         assert!(matches!(s.lire(2), Err(ErreurStockage::HorsBornes(2))));
-        assert!(matches!(s.ajouter(b""), Err(ErreurStockage::TailleInvalide)));
+        assert!(matches!(
+            s.ajouter(b""),
+            Err(ErreurStockage::TailleInvalide)
+        ));
         s.tronquer(1).unwrap();
         assert_eq!(s.taille(), 1);
     }
@@ -368,7 +409,12 @@ mod tests {
         }
         // Coupure pendant la seconde écriture : il en manque une partie.
         let longueur = std::fs::metadata(&p).unwrap().len();
-        OpenOptions::new().write(true).open(&p).unwrap().set_len(longueur - 5).unwrap();
+        OpenOptions::new()
+            .write(true)
+            .open(&p)
+            .unwrap()
+            .set_len(longueur - 5)
+            .unwrap();
         let mut s = StockageFichier::ouvrir(&p).unwrap();
         assert_eq!(s.taille(), 1);
         assert!(s.octets_recuperes() > 0);
@@ -410,7 +456,10 @@ mod tests {
         let mut octets = std::fs::read(&p).unwrap();
         octets[5 + 4] ^= 0x01; // premier octet du premier enregistrement
         std::fs::write(&p, &octets).unwrap();
-        assert!(matches!(StockageFichier::ouvrir(&p), Err(ErreurStockage::Corrompu { index: 0 })));
+        assert!(matches!(
+            StockageFichier::ouvrir(&p),
+            Err(ErreurStockage::Corrompu { index: 0 })
+        ));
         let _ = std::fs::remove_file(&p);
     }
 
@@ -418,7 +467,10 @@ mod tests {
     fn fichier_entete_etrangere_refusee() {
         let p = chemin_temporaire("entete");
         std::fs::write(&p, b"PASUNJOURNAL").unwrap();
-        assert!(matches!(StockageFichier::ouvrir(&p), Err(ErreurStockage::EnteteInvalide)));
+        assert!(matches!(
+            StockageFichier::ouvrir(&p),
+            Err(ErreurStockage::EnteteInvalide)
+        ));
         std::fs::write(&p, b"MR").unwrap(); // création interrompue
         let s = StockageFichier::ouvrir(&p).unwrap();
         assert_eq!(s.taille(), 0);

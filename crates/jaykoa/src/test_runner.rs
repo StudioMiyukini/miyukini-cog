@@ -184,11 +184,7 @@ fn run_temporal_status_roundtrip() -> Result<(), String> {
 }
 
 fn run_event_source_roundtrip() -> Result<(), String> {
-    let variants = [
-        EventSource::JayKoa,
-        EventSource::JayRDV,
-        EventSource::Other,
-    ];
+    let variants = [EventSource::JayKoa, EventSource::JayRDV, EventSource::Other];
     for v in variants {
         let roundtripped = EventSource::from_str(v.as_str());
         if roundtripped != v {

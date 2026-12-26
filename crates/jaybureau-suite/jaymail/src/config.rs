@@ -170,11 +170,7 @@ mod tests {
 
     #[test]
     fn miyukini_account_uses_correct_servers() {
-        let acc = Account::miyukini(
-            "user@miyukini-cog.com".into(),
-            "User".into(),
-            "pass".into(),
-        );
+        let acc = Account::miyukini("user@miyukini-cog.com".into(), "User".into(), "pass".into());
         assert_eq!(acc.smtp.host, "mail.miyukini.com");
         assert_eq!(acc.smtp.port, 587);
         assert_eq!(acc.imap.host, "mail.miyukini.com");
@@ -198,7 +194,10 @@ mod tests {
             format!("{:?}", acc.imap),
             format!("{acc:#?}"),
         ] {
-            assert!(!dbg.contains("s3cr3t-P@ss"), "mot de passe dans Debug: {dbg}");
+            assert!(
+                !dbg.contains("s3cr3t-P@ss"),
+                "mot de passe dans Debug: {dbg}"
+            );
             assert!(dbg.contains("<redacted>"));
         }
     }

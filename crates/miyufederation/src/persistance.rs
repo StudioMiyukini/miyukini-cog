@@ -170,7 +170,10 @@ pub struct AncreRegistre {
 impl AncreRegistre {
     /// Tête courante d'un registre local.
     pub fn de<R: RegistreLocal + ?Sized>(registre: &R) -> Self {
-        Self { taille: registre.taille(), racine: registre.racine() }
+        Self {
+            taille: registre.taille(),
+            racine: registre.racine(),
+        }
     }
 }
 
@@ -222,9 +225,10 @@ impl<S: Stockage> RegistreLocal for Journal<S> {
 fn revocation_federale(octets: &[u8]) -> Option<(Kid, u64)> {
     let e = controler_structure_entree(octets).ok()?;
     match e.corps {
-        Corps::Revocation { cible: Cible::Cle(kid), motif } if motif.starts_with(MOTIF_REVOCATION_FEDERALE) => {
-            Some((kid, e.inscrite_a))
-        }
+        Corps::Revocation {
+            cible: Cible::Cle(kid),
+            motif,
+        } if motif.starts_with(MOTIF_REVOCATION_FEDERALE) => Some((kid, e.inscrite_a)),
         _ => None,
     }
 }
@@ -260,7 +264,9 @@ pub(crate) fn reprendre_avec_registre<R: RegistreLocal + ?Sized>(
     }
     let mut reappliquees = 0;
     for index in ancre.taille..registre.taille() {
-        let entree = registre.entree(index).ok_or(ErreurEtat::RegistreIncoherent)?;
+        let entree = registre
+            .entree(index)
+            .ok_or(ErreurEtat::RegistreIncoherent)?;
         if let Some((kid, inscrite_a)) = revocation_federale(&entree) {
             if federation.appliquer_revocation_inscrite(kid, inscrite_a) {
                 reappliquees += 1;
@@ -271,7 +277,12 @@ pub(crate) fn reprendre_avec_registre<R: RegistreLocal + ?Sized>(
         || reappliquees > 0
         || AncreRegistre::de(registre) != ancre
         || octets.get(4) != Some(&crate::federation::VERSION_ECRITE);
-    Ok(Repris { federation, generation, reappliquees, a_reecrire })
+    Ok(Repris {
+        federation,
+        generation,
+        reappliquees,
+        a_reecrire,
+    })
 }
 
 /// L'entrée `index` du registre local doit être la révocation fédérale de `kid`.
@@ -282,7 +293,9 @@ pub(crate) fn controler_inscription<R: RegistreLocal + ?Sized>(
 ) -> Result<(), ErreurEtat> {
     let inscrite = registre.entree(index).and_then(|e| revocation_federale(&e));
     if inscrite.is_none_or(|(k, _)| k != *kid) {
-        return Err(ErreurEtat::Incoherent("révocation absente du registre à l'index donné"));
+        return Err(ErreurEtat::Incoherent(
+            "révocation absente du registre à l'index donné",
+        ));
     }
     Ok(())
 }
@@ -311,7 +324,9 @@ impl CleEtatFederal {
     pub fn deriver(secret_local: &[u8; 32]) -> Self {
         let mut mac = hmac_cle32(secret_local);
         mac.update(ETIQUETTE);
-        Self { cle: mac.finalize().into_bytes().into() }
+        Self {
+            cle: mac.finalize().into_bytes().into(),
+        }
     }
 
     pub(crate) fn mac(&self) -> HmacSha256 {
@@ -393,7 +408,13 @@ pub(crate) fn verrouiller(dossier: &Path, nom: &str) -> Result<std::fs::File, Er
         OFlags::RDWR | OFlags::CREATE | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NOCTTY,
         Mode::from_raw_mode(0o600),
     )
-    .map_err(|e| if e == Errno::LOOP { ErreurEtat::LienSymbolique } else { io("verrou", &e.into()) })?;
+    .map_err(|e| {
+        if e == Errno::LOOP {
+            ErreurEtat::LienSymbolique
+        } else {
+            io("verrou", &e.into())
+        }
+    })?;
     let fichier = std::fs::File::from(fd);
     let meta = fichier.metadata().map_err(|e| io("verrou", &e))?;
     if !meta.file_type().is_file() {
@@ -425,7 +446,9 @@ pub(crate) fn preparer_dossier(dossier: &Path) -> Result<(), ErreurEtat> {
                 use std::os::unix::fs::DirBuilderExt;
                 createur.mode(0o700);
             }
-            createur.create(dossier).map_err(|e| io("création du dossier", &e))?;
+            createur
+                .create(dossier)
+                .map_err(|e| io("création du dossier", &e))?;
         }
         Err(e) => return Err(io("dossier", &e)),
     }
@@ -480,7 +503,10 @@ pub(crate) fn lire_prive(chemin: &Path, max: u64) -> Result<Option<Vec<u8>>, Err
         return Err(ErreurEtat::LienSymbolique);
     }
     let mut octets = Vec::with_capacity(meta.len() as usize);
-    fichier.take(max + 1).read_to_end(&mut octets).map_err(|e| io("lecture", &e))?;
+    fichier
+        .take(max + 1)
+        .read_to_end(&mut octets)
+        .map_err(|e| io("lecture", &e))?;
     if octets.len() as u64 != meta.len() {
         return Err(ErreurEtat::Illisible("taille modifiée pendant la lecture"));
     }
@@ -556,7 +582,11 @@ impl StockageFederal {
 
     /// Scelle et écrit la vue (après chaque opération qui la modifie),
     /// ancrée sur la tête courante du registre local.
-    pub fn enregistrer(&self, federation: &Federation, registre: &dyn RegistreLocal) -> Result<(), ErreurEtat> {
+    pub fn enregistrer(
+        &self,
+        federation: &Federation,
+        registre: &dyn RegistreLocal,
+    ) -> Result<(), ErreurEtat> {
         self.ecrire(&federation.sceller_etat(&self.cle, &AncreRegistre::de(registre))?)
     }
 
@@ -590,12 +620,18 @@ impl StockageFederal {
                 premier_usage: true,
             });
         };
-        let repris = reprendre_avec_registre(&octets, &self.cle, parametres, origin, maintenant, registre)?;
+        let repris =
+            reprendre_avec_registre(&octets, &self.cle, parametres, origin, maintenant, registre)?;
         if repris.a_reecrire {
             self.enregistrer(&repris.federation, registre)?;
         }
         let revocations = repris.federation.revocations_a_publier();
-        Ok(Reprise { federation: repris.federation, revocations, reappliquees: repris.reappliquees, premier_usage: false })
+        Ok(Reprise {
+            federation: repris.federation,
+            revocations,
+            reappliquees: repris.reappliquees,
+            premier_usage: false,
+        })
     }
 
     /// Accusé d'inscription : l'entrée `index` du registre local doit être la

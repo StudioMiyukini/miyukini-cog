@@ -179,7 +179,9 @@ pub struct EntreeRegistre {
 fn identifiant_valide(tag: u8, v: &str) -> Result<(), ErreurSceau> {
     let ok = !v.is_empty()
         && v.len() <= TAILLE_MAX_IDENTIFIANT
-        && v.bytes().all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'.' | b'_' | b':' | b'-'));
+        && v.bytes().all(|c| {
+            c.is_ascii_lowercase() || c.is_ascii_digit() || matches!(c, b'.' | b'_' | b':' | b'-')
+        });
     if ok {
         Ok(())
     } else {
@@ -198,7 +200,8 @@ impl Titre for EntreeRegistre {
     const TYPE: TypeSceau = TypeSceau::EntreeRegistre;
 
     fn encoder(&self, e: &mut EcrivainTlv) -> Result<(), ErreurSceau> {
-        e.u64(TAG_NATURE, self.corps.nature())?.u64(TAG_INSCRITE_A, self.inscrite_a)?;
+        e.u64(TAG_NATURE, self.corps.nature())?
+            .u64(TAG_INSCRITE_A, self.inscrite_a)?;
         match &self.corps {
             Corps::Publication(p) => {
                 identifiant_valide(4, &p.composant)?;
@@ -213,7 +216,9 @@ impl Titre for EntreeRegistre {
             }
             Corps::Revocation { cible, motif } => {
                 motif_valide(5, motif)?;
-                e.u64(3, cible.code())?.b32(4, cible.valeur())?.texte(5, motif)?;
+                e.u64(3, cible.code())?
+                    .b32(4, cible.valeur())?
+                    .texte(5, motif)?;
             }
             Corps::Emission { certificat } => {
                 e.b32(3, certificat)?;
@@ -231,7 +236,8 @@ impl Titre for EntreeRegistre {
         let inscrite_a = l.exiger_u64(TAG_INSCRITE_A)?;
         let corps = match nature {
             1 => {
-                let categorie = Categorie::depuis_code(l.exiger_u64(3)?).ok_or(ErreurSceau::ValeurInvalide(3))?;
+                let categorie = Categorie::depuis_code(l.exiger_u64(3)?)
+                    .ok_or(ErreurSceau::ValeurInvalide(3))?;
                 let composant = l.exiger_texte(4)?.to_string();
                 identifiant_valide(4, &composant)?;
                 let version = l.exiger_u64(5)?;
@@ -240,7 +246,13 @@ impl Titre for EntreeRegistre {
                 if taille == 0 {
                     return Err(ErreurSceau::ValeurInvalide(7));
                 }
-                Corps::Publication(Publication { categorie, composant, version, empreinte, taille })
+                Corps::Publication(Publication {
+                    categorie,
+                    composant,
+                    version,
+                    empreinte,
+                    taille,
+                })
             }
             2 => {
                 let code = l.exiger_u64(3)?;
@@ -256,7 +268,9 @@ impl Titre for EntreeRegistre {
                 motif_valide(5, &motif)?;
                 Corps::Revocation { cible, motif }
             }
-            3 => Corps::Emission { certificat: l.exiger_b32(3)? },
+            3 => Corps::Emission {
+                certificat: l.exiger_b32(3)?,
+            },
             4 | 5 => {
                 let objet = l.exiger_texte(3)?.to_string();
                 identifiant_valide(3, &objet)?;
@@ -303,16 +317,38 @@ mod tests {
     fn aller_retour_toutes_natures() {
         let cle = CleSignature::generer();
         let mut ancres = AncresDeConfiance::new();
-        ancres.ajouter(&cle.cle_publique(), NiveauConfiance::Reconnu).unwrap();
+        ancres
+            .ajouter(&cle.cle_publique(), NiveauConfiance::Reconnu)
+            .unwrap();
         let entrees = [
             publication(),
             EntreeRegistre {
                 inscrite_a: 2,
-                corps: Corps::Revocation { cible: Cible::Annonce([1; 32]), motif: "faille".into() },
+                corps: Corps::Revocation {
+                    cible: Cible::Annonce([1; 32]),
+                    motif: "faille".into(),
+                },
             },
-            EntreeRegistre { inscrite_a: 3, corps: Corps::Emission { certificat: [2; 32] } },
-            EntreeRegistre { inscrite_a: 4, corps: Corps::Decret { objet: "arrete:1".into(), empreinte: [3; 32] } },
-            EntreeRegistre { inscrite_a: 5, corps: Corps::Evenement { objet: "rotation".into(), empreinte: [4; 32] } },
+            EntreeRegistre {
+                inscrite_a: 3,
+                corps: Corps::Emission {
+                    certificat: [2; 32],
+                },
+            },
+            EntreeRegistre {
+                inscrite_a: 4,
+                corps: Corps::Decret {
+                    objet: "arrete:1".into(),
+                    empreinte: [3; 32],
+                },
+            },
+            EntreeRegistre {
+                inscrite_a: 5,
+                corps: Corps::Evenement {
+                    objet: "rotation".into(),
+                    empreinte: [4; 32],
+                },
+            },
         ];
         for e in entrees {
             let sceau = sceller(&e, &cle).unwrap();
@@ -337,11 +373,24 @@ mod tests {
         // Nature inconnue.
         let mut w = EcrivainTlv::new();
         w.u64(1, 9).unwrap().u64(2, 0).unwrap();
-        assert_eq!(decoder_titre::<EntreeRegistre>(&w.finir()), Err(ErreurSceau::ValeurInvalide(1)));
+        assert_eq!(
+            decoder_titre::<EntreeRegistre>(&w.finir()),
+            Err(ErreurSceau::ValeurInvalide(1))
+        );
         // Champ en trop pour la nature.
         let mut w = EcrivainTlv::new();
-        w.u64(1, 3).unwrap().u64(2, 0).unwrap().b32(3, &[0; 32]).unwrap().u64(4, 1).unwrap();
-        assert_eq!(decoder_titre::<EntreeRegistre>(&w.finir()), Err(ErreurSceau::ChampInconnu(4)));
+        w.u64(1, 3)
+            .unwrap()
+            .u64(2, 0)
+            .unwrap()
+            .b32(3, &[0; 32])
+            .unwrap()
+            .u64(4, 1)
+            .unwrap();
+        assert_eq!(
+            decoder_titre::<EntreeRegistre>(&w.finir()),
+            Err(ErreurSceau::ChampInconnu(4))
+        );
     }
 
     #[test]

@@ -30,7 +30,9 @@ fn main() {
         .with_data_directory({
             let mut p = std::path::PathBuf::new();
             if let Some(base) = std::env::var_os("APPDATA") {
-                p = std::path::PathBuf::from(base).join("mipower").join("webview");
+                p = std::path::PathBuf::from(base)
+                    .join("mipower")
+                    .join("webview");
             }
             p
         });
@@ -117,11 +119,15 @@ fn App() -> Element {
 
 fn nav_item(
     label: &'static str,
-    icon:  &'static str,
+    icon: &'static str,
     active: bool,
     onclick: impl FnMut(MouseEvent) + 'static,
 ) -> Element {
-    let cls = if active { "nav-item nav-item-active" } else { "nav-item" };
+    let cls = if active {
+        "nav-item nav-item-active"
+    } else {
+        "nav-item"
+    };
     rsx! {
         button {
             class: "{cls}",
@@ -141,7 +147,9 @@ fn load_persisted_root() -> String {
     }
     // 2. Persisted APPDATA file
     if let Some(base) = std::env::var_os("APPDATA") {
-        let file = std::path::PathBuf::from(base).join("mipower").join("mip_root.txt");
+        let file = std::path::PathBuf::from(base)
+            .join("mipower")
+            .join("mip_root.txt");
         if let Ok(content) = std::fs::read_to_string(&file) {
             let trimmed = content.trim().to_string();
             if !trimmed.is_empty() && std::path::Path::new(&trimmed).exists() {

@@ -119,7 +119,9 @@ pub fn sensibilite_par_regle(base: &str) -> Sensibilite {
 pub fn base_valide(base: &str) -> bool {
     !base.is_empty()
         && base.len() <= MAX_BASE_LEN
-        && base.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
+        && base
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
         && !base.starts_with(['_', '-'])
 }
 
@@ -147,8 +149,17 @@ pub struct RefDonnee {
 
 impl RefDonnee {
     /// Référence à la colonne `colonne` de `base.table` (clé à compléter par [`Self::cle`]).
-    pub fn new(base: impl Into<String>, table: impl Into<String>, colonne: impl Into<String>) -> Self {
-        Self { base: base.into(), table: table.into(), cle: BTreeMap::new(), colonne: colonne.into() }
+    pub fn new(
+        base: impl Into<String>,
+        table: impl Into<String>,
+        colonne: impl Into<String>,
+    ) -> Self {
+        Self {
+            base: base.into(),
+            table: table.into(),
+            cle: BTreeMap::new(),
+            colonne: colonne.into(),
+        }
     }
 
     /// Ajoute une égalité de clé.
@@ -174,7 +185,9 @@ impl RefDonnee {
                 return Err(format!("invalid key column: {colonne:?}"));
             }
             if matches!(valeur, SqlValue::Null | SqlValue::Real(_)) {
-                return Err(format!("key value of {colonne} must be an integer, a text or a blob"));
+                return Err(format!(
+                    "key value of {colonne} must be an integer, a text or a blob"
+                ));
             }
         }
         Ok(())
@@ -294,16 +307,22 @@ fn langue_valide(l: &str) -> bool {
     let primaire = parts.next().unwrap_or("");
     (2..=3).contains(&primaire.len())
         && primaire.bytes().all(|b| b.is_ascii_lowercase())
-        && parts.next().is_none_or(|r| (2..=8).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric()))
+        && parts.next().is_none_or(|r| {
+            (2..=8).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric())
+        })
 }
 
 fn licence_valide(l: &str) -> bool {
-    (1..=64).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_alphanumeric() || b".+-".contains(&b))
+    (1..=64).contains(&l.len())
+        && l.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".+-".contains(&b))
 }
 
 /// `cog_id` : 26 caractères base32 minuscule (RFC 4648).
 fn cog_valide(c: &str) -> bool {
-    c.len() == 26 && c.bytes().all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
+    c.len() == 26
+        && c.bytes()
+            .all(|b| b.is_ascii_lowercase() || (b'2'..=b'7').contains(&b))
 }
 
 impl ParametresPublication {
@@ -316,7 +335,10 @@ impl ParametresPublication {
             return Err("invalid publication licence".to_string());
         }
         if let AudiencePublication::Nommes(cogs) = &self.audience {
-            if cogs.is_empty() || cogs.len() > MAX_AUDIENCE_NOMMES || !cogs.iter().all(|c| cog_valide(c)) {
+            if cogs.is_empty()
+                || cogs.len() > MAX_AUDIENCE_NOMMES
+                || !cogs.iter().all(|c| cog_valide(c))
+            {
                 return Err("invalid named audience".to_string());
             }
             if !cogs.windows(2).all(|w| w[0] < w[1]) {
@@ -353,7 +375,12 @@ impl ParametresPublication {
             AudiencePublication::Invites => "invites".to_string(),
             AudiencePublication::Nommes(c) => format!("n:{}", c.join(".")),
         };
-        format!("{},{},{},{audience}", self.type_fiche.octet(), self.langue, self.licence)
+        format!(
+            "{},{},{},{audience}",
+            self.type_fiche.octet(),
+            self.langue,
+            self.licence
+        )
     }
 
     /// Inverse de [`Self::texte`] (forme contrôlée).
@@ -364,7 +391,12 @@ impl ParametresPublication {
         let audience = match audience {
             "membres" => AudiencePublication::Membres,
             "invites" => AudiencePublication::Invites,
-            a => AudiencePublication::Nommes(a.strip_prefix("n:")?.split('.').map(str::to_string).collect()),
+            a => AudiencePublication::Nommes(
+                a.strip_prefix("n:")?
+                    .split('.')
+                    .map(str::to_string)
+                    .collect(),
+            ),
         };
         let p = Self {
             type_fiche: TypePublication::depuis_octet(ty.parse().ok()?)?,
@@ -437,14 +469,21 @@ impl IntentionEtiquette {
     /// Contrôle de forme (le service le refait).
     pub fn check_shape(&self) -> Result<(), String> {
         if self.version != VERSION_INTENTION {
-            return Err(format!("label intent version {} refused (v{VERSION_INTENTION} required)", self.version));
+            return Err(format!(
+                "label intent version {} refused (v{VERSION_INTENTION} required)",
+                self.version
+            ));
         }
         self.donnee.check_shape()?;
         match (self.action, &self.parametres) {
             (ActionEtiquette::Poser, Some(p)) => p.check_shape()?,
-            (ActionEtiquette::Poser, None) => return Err("poser requires publication parameters".to_string()),
+            (ActionEtiquette::Poser, None) => {
+                return Err("poser requires publication parameters".to_string())
+            }
             (ActionEtiquette::Retirer, None) => {}
-            (ActionEtiquette::Retirer, Some(_)) => return Err("retirer takes no publication parameters".to_string()),
+            (ActionEtiquette::Retirer, Some(_)) => {
+                return Err("retirer takes no publication parameters".to_string())
+            }
         }
         if !utilisateur_valide(&self.utilisateur) {
             return Err("invalid user id".to_string());
@@ -457,9 +496,13 @@ impl IntentionEtiquette {
         }
         match (self.action, &self.empreinte_contenu) {
             (ActionEtiquette::Poser, Some(e)) if decode_hex::<32>(e).is_some() => Ok(()),
-            (ActionEtiquette::Poser, _) => Err("poser requires a content digest (64 hex)".to_string()),
+            (ActionEtiquette::Poser, _) => {
+                Err("poser requires a content digest (64 hex)".to_string())
+            }
             (ActionEtiquette::Retirer, None) => Ok(()),
-            (ActionEtiquette::Retirer, Some(_)) => Err("retirer takes no content digest".to_string()),
+            (ActionEtiquette::Retirer, Some(_)) => {
+                Err("retirer takes no content digest".to_string())
+            }
         }
     }
 
@@ -552,13 +595,24 @@ mod tests {
         assert!(m.starts_with(DOMAINE_INTENTION));
         // Lié au serveur, à l'action et à l'horodatage.
         assert_ne!(m, i.message_signe(&[8; 32]).expect("m"));
-        let r = IntentionEtiquette { action: ActionEtiquette::Retirer, empreinte_contenu: None, parametres: None, ..i.clone() };
+        let r = IntentionEtiquette {
+            action: ActionEtiquette::Retirer,
+            empreinte_contenu: None,
+            parametres: None,
+            ..i.clone()
+        };
         assert_ne!(m, r.message_signe(&[9; 32]).expect("m"));
-        let t = IntentionEtiquette { horodatage: 1, ..i.clone() };
+        let t = IntentionEtiquette {
+            horodatage: 1,
+            ..i.clone()
+        };
         assert_ne!(m, t.message_signe(&[9; 32]).expect("m"));
         // Lié aux paramètres de publication (audience élargie ⇒ autre message).
         let a = IntentionEtiquette {
-            parametres: Some(ParametresPublication { audience: AudiencePublication::Invites, ..parametres() }),
+            parametres: Some(ParametresPublication {
+                audience: AudiencePublication::Invites,
+                ..parametres()
+            }),
             ..i.clone()
         };
         assert_ne!(m, a.message_signe(&[9; 32]).expect("m"));
@@ -570,30 +624,73 @@ mod tests {
         let i = intention();
         let mut json = serde_json::to_value(&i).expect("json");
         json.as_object_mut().expect("objet").remove("version");
-        assert!(serde_json::from_value::<IntentionEtiquette>(json).is_err(), "v1 sans version");
-        assert!(IntentionEtiquette { version: 1, ..i.clone() }.check_shape().is_err());
-        assert!(IntentionEtiquette { version: 1, ..i }.message_signe(&[9; 32]).is_err());
+        assert!(
+            serde_json::from_value::<IntentionEtiquette>(json).is_err(),
+            "v1 sans version"
+        );
+        assert!(IntentionEtiquette {
+            version: 1,
+            ..i.clone()
+        }
+        .check_shape()
+        .is_err());
+        assert!(IntentionEtiquette { version: 1, ..i }
+            .message_signe(&[9; 32])
+            .is_err());
     }
 
     #[test]
     fn parametres_forme_et_texte() {
         let cog = |c: char| c.to_string().repeat(26);
-        let p = ParametresPublication { audience: AudiencePublication::Nommes(vec![cog('a'), cog('b')]), ..parametres() };
+        let p = ParametresPublication {
+            audience: AudiencePublication::Nommes(vec![cog('a'), cog('b')]),
+            ..parametres()
+        };
         assert!(p.check_shape().is_ok());
-        assert_eq!(ParametresPublication::depuis_texte(&p.texte()), Some(p.clone()));
-        assert_eq!(ParametresPublication::depuis_texte(&parametres().texte()), Some(parametres()));
+        assert_eq!(
+            ParametresPublication::depuis_texte(&p.texte()),
+            Some(p.clone())
+        );
+        assert_eq!(
+            ParametresPublication::depuis_texte(&parametres().texte()),
+            Some(parametres())
+        );
         for mauvais in [
-            ParametresPublication { audience: AudiencePublication::Nommes(vec![cog('b'), cog('a')]), ..parametres() },
-            ParametresPublication { audience: AudiencePublication::Nommes(vec![cog('a'), cog('a')]), ..parametres() },
-            ParametresPublication { audience: AudiencePublication::Nommes(vec![]), ..parametres() },
-            ParametresPublication { langue: "fr,x".into(), ..parametres() },
-            ParametresPublication { licence: "MIT;".into(), ..parametres() },
+            ParametresPublication {
+                audience: AudiencePublication::Nommes(vec![cog('b'), cog('a')]),
+                ..parametres()
+            },
+            ParametresPublication {
+                audience: AudiencePublication::Nommes(vec![cog('a'), cog('a')]),
+                ..parametres()
+            },
+            ParametresPublication {
+                audience: AudiencePublication::Nommes(vec![]),
+                ..parametres()
+            },
+            ParametresPublication {
+                langue: "fr,x".into(),
+                ..parametres()
+            },
+            ParametresPublication {
+                licence: "MIT;".into(),
+                ..parametres()
+            },
         ] {
             assert!(mauvais.check_shape().is_err(), "{mauvais:?}");
         }
         let i = intention();
-        assert!(IntentionEtiquette { parametres: None, ..i.clone() }.check_shape().is_err());
-        let r = IntentionEtiquette { action: ActionEtiquette::Retirer, empreinte_contenu: None, ..i };
+        assert!(IntentionEtiquette {
+            parametres: None,
+            ..i.clone()
+        }
+        .check_shape()
+        .is_err());
+        let r = IntentionEtiquette {
+            action: ActionEtiquette::Retirer,
+            empreinte_contenu: None,
+            ..i
+        };
         assert!(r.check_shape().is_err(), "retirer sans paramètres");
     }
 
@@ -601,18 +698,52 @@ mod tests {
     fn refus_de_forme() {
         let i = intention();
         for mauvaise in [
-            IntentionEtiquette { empreinte_contenu: None, ..i.clone() },
-            IntentionEtiquette { action: ActionEtiquette::Retirer, parametres: None, ..i.clone() },
-            IntentionEtiquette { utilisateur: "Alice".into(), ..i.clone() },
-            IntentionEtiquette { donnee: RefDonnee::new("notes", "notes", "body"), ..i.clone() },
-            IntentionEtiquette { donnee: RefDonnee::new("_audit", "t", "c").cle("id", 1_i64), ..i.clone() },
-            IntentionEtiquette { donnee: RefDonnee::new("b", "_kindmother_meta", "c").cle("id", 1_i64), ..i.clone() },
-            IntentionEtiquette { donnee: RefDonnee::new("b", "t", "c; DROP").cle("id", 1_i64), ..i.clone() },
-            IntentionEtiquette { donnee: RefDonnee::new("b", "t", "c").cle("id", SqlValue::Null), ..i.clone() },
-            IntentionEtiquette { signature: "zz".repeat(64), ..i.clone() },
+            IntentionEtiquette {
+                empreinte_contenu: None,
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                action: ActionEtiquette::Retirer,
+                parametres: None,
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                utilisateur: "Alice".into(),
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                donnee: RefDonnee::new("notes", "notes", "body"),
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                donnee: RefDonnee::new("_audit", "t", "c").cle("id", 1_i64),
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                donnee: RefDonnee::new("b", "_kindmother_meta", "c").cle("id", 1_i64),
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                donnee: RefDonnee::new("b", "t", "c; DROP").cle("id", 1_i64),
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                donnee: RefDonnee::new("b", "t", "c").cle("id", SqlValue::Null),
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                signature: "zz".repeat(64),
+                ..i.clone()
+            },
             // M4 : majuscules refusées (MAIA-x ne contourne pas maia-*).
-            IntentionEtiquette { donnee: RefDonnee::new("MAIA-alice", "t", "c").cle("id", 1_i64), ..i.clone() },
-            IntentionEtiquette { donnee: RefDonnee::new("Notes", "t", "c").cle("id", 1_i64), ..i.clone() },
+            IntentionEtiquette {
+                donnee: RefDonnee::new("MAIA-alice", "t", "c").cle("id", 1_i64),
+                ..i.clone()
+            },
+            IntentionEtiquette {
+                donnee: RefDonnee::new("Notes", "t", "c").cle("id", 1_i64),
+                ..i.clone()
+            },
         ] {
             assert!(mauvaise.check_shape().is_err(), "{mauvaise:?}");
         }

@@ -50,7 +50,10 @@ impl NluEngine {
             if let Err(e) = ctx.init_db() {
                 println!("  [Tools] Erreur init DB: {e}");
             } else {
-                println!("  [Tools] DB memoire initialisee: {}", ctx.db_path.display());
+                println!(
+                    "  [Tools] DB memoire initialisee: {}",
+                    ctx.db_path.display()
+                );
             }
             Arc::new(ctx)
         });
@@ -174,16 +177,10 @@ Types d'intent :
                 }),
             },
             "activate_routine" => Intent::ActivateRoutine {
-                routine_name: slots["routine_name"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string(),
+                routine_name: slots["routine_name"].as_str().unwrap_or("").to_string(),
             },
             "query_state" => Intent::QueryState {
-                target: slots["target"]
-                    .as_str()
-                    .unwrap_or("home")
-                    .to_string(),
+                target: slots["target"].as_str().unwrap_or("home").to_string(),
                 property: slots["property"].as_str().map(String::from),
             },
             "query_weather" => Intent::QueryWeather {
@@ -191,10 +188,7 @@ Types d'intent :
                 horizon: slots["horizon"].as_str().map(String::from),
             },
             "launch_app" => {
-                let app_name = slots["app_name"]
-                    .as_str()
-                    .unwrap_or("")
-                    .to_string();
+                let app_name = slots["app_name"].as_str().unwrap_or("").to_string();
                 Intent::Unknown {
                     transcript: format!("__launch_app:{app_name}"),
                 }
@@ -240,7 +234,10 @@ Types d'intent :
                 body["tools"] = tools_json.clone();
             }
 
-            let mut req = self.client.post(&url).json(&body)
+            let mut req = self
+                .client
+                .post(&url)
+                .json(&body)
                 .timeout(std::time::Duration::from_secs(30));
             if let Some(key) = &self.llm_key {
                 req = req.bearer_auth(key);
@@ -279,7 +276,11 @@ Types d'intent :
                 return Ok(content);
             }
 
-            println!("  [Agent] Round {} : {} outil(s) appele(s)", round + 1, tool_calls.len());
+            println!(
+                "  [Agent] Round {} : {} outil(s) appele(s)",
+                round + 1,
+                tool_calls.len()
+            );
 
             messages.push(serde_json::json!({
                 "role": "assistant",
@@ -291,7 +292,10 @@ Types d'intent :
                 let fn_args = tc["function"]["arguments"].as_str().unwrap_or("{}");
                 let tc_id = tc["id"].as_str().unwrap_or("call_0");
 
-                println!("  [Agent]   -> {fn_name}({})...", fn_args.chars().take(60).collect::<String>());
+                println!(
+                    "  [Agent]   -> {fn_name}({})...",
+                    fn_args.chars().take(60).collect::<String>()
+                );
 
                 let result = if let Some(ref ctx) = self.tool_ctx {
                     tools::execute_tool(ctx, fn_name, fn_args).await

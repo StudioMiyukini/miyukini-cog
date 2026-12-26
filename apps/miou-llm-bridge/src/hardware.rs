@@ -381,16 +381,29 @@ mod tests_nvidia {
     #[test]
     fn modele_lu_dans_le_pilote_sans_outil_externe() {
         let info = "Model: \t\t NVIDIA GeForce RTX 3060 Ti\nIRQ:   137\n";
-        assert_eq!(modele_nvidia(info).as_deref(), Some("NVIDIA GeForce RTX 3060 Ti"));
+        assert_eq!(
+            modele_nvidia(info).as_deref(),
+            Some("NVIDIA GeForce RTX 3060 Ti")
+        );
         assert_eq!(modele_nvidia("IRQ: 1\n"), None);
         let src = include_str!("hardware.rs");
-        let linux = src.split("fn detect_gpu() -> Option<GpuInfo> {").nth(2).unwrap_or("");
+        let linux = src
+            .split("fn detect_gpu() -> Option<GpuInfo> {")
+            .nth(2)
+            .unwrap_or("");
         assert!(!linux.contains(&["nvidia", "-smi"].concat()));
     }
 
     #[test]
     fn vram_inconnue_tier_selon_la_ram() {
-        let g = GpuInfo { name: "x".into(), vram_mb: 0, vendor: "nvidia".into() };
-        assert_eq!(compute_tier(32 * 1024, Some(&g)), compute_tier(32 * 1024, None));
+        let g = GpuInfo {
+            name: "x".into(),
+            vram_mb: 0,
+            vendor: "nvidia".into(),
+        };
+        assert_eq!(
+            compute_tier(32 * 1024, Some(&g)),
+            compute_tier(32 * 1024, None)
+        );
     }
 }

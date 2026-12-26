@@ -526,7 +526,10 @@ fn desarmer_type(
     if !type_reel.est_image() {
         let sortie_detectee = detecter(&sortie);
         if sortie_detectee != TypeDetecte::Texte {
-            return Err(Refus::TypeDiscordant { declare, detecte: sortie_detectee });
+            return Err(Refus::TypeDiscordant {
+                declare,
+                detecte: sortie_detectee,
+            });
         }
     }
     if !type_reel.est_image() && sortie.len() > limites.texte_octets_max {

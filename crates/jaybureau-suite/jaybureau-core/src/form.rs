@@ -148,7 +148,10 @@ mod tests {
         form.add_field(FormField::new("Votre nom", FormFieldKind::ShortText));
         form.add_field(FormField::new(
             "Votre âge",
-            FormFieldKind::Number { min: Some(0.0), max: Some(120.0) },
+            FormFieldKind::Number {
+                min: Some(0.0),
+                max: Some(120.0),
+            },
         ));
         assert_eq!(form.fields.len(), 2);
     }

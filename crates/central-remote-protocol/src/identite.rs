@@ -145,6 +145,8 @@ mod tests {
         };
         let j = serde_json::to_string(&v).unwrap();
         assert_eq!(serde_json::from_str::<VisaResponse>(&j).unwrap(), v);
-        assert!(AUDIENCE.bytes().all(|b| b.is_ascii_lowercase() || b == b'-'));
+        assert!(AUDIENCE
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b == b'-'));
     }
 }

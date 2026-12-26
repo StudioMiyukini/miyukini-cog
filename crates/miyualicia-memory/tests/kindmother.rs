@@ -536,7 +536,10 @@ fn import_unique_idempotent_et_sans_perte() {
     let marqueur = kindmother_heritage::chemin_marqueur_import(&ancienne);
     assert!(marqueur.exists(), "marqueur d'import écrit");
     // Import vérifié : ancienne base effacée, empreinte gardée au marqueur.
-    assert!(!ancienne.exists(), "ancienne base effacée après import vérifié");
+    assert!(
+        !ancienne.exists(),
+        "ancienne base effacée après import vérifié"
+    );
     assert!(!miyualicia_memory::copie_heritee_presente(&ancienne));
     let trace = std::fs::read_to_string(&marqueur).unwrap();
     assert!(trace.contains(&format!("sha256: {empreinte}")), "{trace}");
@@ -679,8 +682,14 @@ fn ancienne_base_illisible_refusee_sans_marqueur_et_intacte() {
     let s = MemoryStore::connecter(&cfg(&addr, &creds).avec_base_heritee(&ancienne)).unwrap();
     let f = Fact::new("voice".into(), "user".into(), "x".into(), "user".into());
     s.remember(&f).unwrap();
-    assert!(matches!(s.forget(f.id, "test", "oubli"), Err(MemoryError::LegacyCopyPresent(_))));
-    assert!(matches!(s.importer_base_heritee(&ancienne), Err(MemoryError::LegacyDatabase(_))));
+    assert!(matches!(
+        s.forget(f.id, "test", "oubli"),
+        Err(MemoryError::LegacyCopyPresent(_))
+    ));
+    assert!(matches!(
+        s.importer_base_heritee(&ancienne),
+        Err(MemoryError::LegacyDatabase(_))
+    ));
     assert_eq!(
         std::fs::read(&ancienne).unwrap(),
         b"ceci n'est pas une base SQLite"
@@ -694,12 +703,13 @@ fn ancienne_base_illisible_refusee_sans_marqueur_et_intacte() {
 /// Ancienne base minimale : un fait (deux versions) à oublier, un fait
 /// gardé, et un fait déjà oublié dans l'ancien fichier (ligne et pierre
 /// tombale incohérentes, à ne jamais ressusciter).
-fn base_a_oublier(
-    chemin: &Path,
-    secret: &str,
-) -> (uuid::Uuid, uuid::Uuid, uuid::Uuid) {
+fn base_a_oublier(chemin: &Path, secret: &str) -> (uuid::Uuid, uuid::Uuid, uuid::Uuid) {
     let maintenant = Utc::now().to_rfc3339();
-    let (oublie, garde, deja) = (uuid::Uuid::new_v4(), uuid::Uuid::new_v4(), uuid::Uuid::new_v4());
+    let (oublie, garde, deja) = (
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+        uuid::Uuid::new_v4(),
+    );
     let fait = |id: uuid::Uuid, contenu: String| {
         (
             "facts",
@@ -762,11 +772,20 @@ fn oubli_apres_import_efface_de_tous_les_fichiers() {
     let ancienne = dir.path().join("alicia-memoire.db");
     let secret = "SECRET-HERITE-A-OUBLIER-91c2";
     let (oublie, garde, deja) = base_a_oublier(&ancienne, secret);
-    assert!(contient(dir.path(), secret), "témoin : secret en clair dans l'ancienne base");
+    assert!(
+        contient(dir.path(), secret),
+        "témoin : secret en clair dans l'ancienne base"
+    );
 
     let s = MemoryStore::connecter(&cfg(&addr, &creds).avec_base_heritee(&ancienne)).unwrap();
-    assert!(!ancienne.exists(), "ancienne base effacée après import vérifié");
-    assert!(s.fact(deja).unwrap().is_none(), "fait déjà oublié dans l'ancien fichier non ressuscité");
+    assert!(
+        !ancienne.exists(),
+        "ancienne base effacée après import vérifié"
+    );
+    assert!(
+        s.fact(deja).unwrap().is_none(),
+        "fait déjà oublié dans l'ancien fichier non ressuscité"
+    );
     assert!(s.fact_history(deja).unwrap().is_empty());
     assert_eq!(s.fact_history(oublie).unwrap().len(), 2);
     assert_eq!(s.forget(oublie, "test", "droit à l'oubli").unwrap(), 1);
@@ -800,14 +819,25 @@ fn marqueur_supprime_pas_de_resurrection() {
     std::fs::write(&ancienne, &sauvegarde).unwrap();
     std::fs::remove_file(kindmother_heritage::chemin_marqueur_import(&ancienne)).unwrap();
     let s = MemoryStore::connecter(&cfg(&addr, &creds).avec_base_heritee(&ancienne)).unwrap();
-    assert!(s.fact(oublie).unwrap().is_none(), "fait oublié ressuscité par le réimport");
+    assert!(
+        s.fact(oublie).unwrap().is_none(),
+        "fait oublié ressuscité par le réimport"
+    );
     assert!(s.fact_history(oublie).unwrap().is_empty());
     assert!(s.recall("restaure", 10).unwrap().is_empty());
     assert!(s.fact_tombstone(oublie).unwrap().is_some());
-    assert!(matches!(s.remember(&s.fact(garde).unwrap().map(|mut f| {
-        f.id = oublie;
-        f
-    }).unwrap()), Err(MemoryError::FactForgotten(_))));
+    assert!(matches!(
+        s.remember(
+            &s.fact(garde)
+                .unwrap()
+                .map(|mut f| {
+                    f.id = oublie;
+                    f
+                })
+                .unwrap()
+        ),
+        Err(MemoryError::FactForgotten(_))
+    ));
     assert!(s.fact(deja).unwrap().is_none());
     assert!(s.fact(garde).unwrap().is_some());
     assert!(!ancienne.exists(), "copie restaurée effacée à nouveau");
@@ -843,7 +873,10 @@ fn conservation_explicite_oubli_refuse() {
     assert!(s.fact(oublie).unwrap().is_some());
     let r = s.forget(oublie, "test", "oubli");
     assert!(matches!(r, Err(MemoryError::LegacyCopyPresent(_))), "{r:?}");
-    assert!(s.fact(oublie).unwrap().is_some(), "rien d'oublié en apparence");
+    assert!(
+        s.fact(oublie).unwrap().is_some(),
+        "rien d'oublié en apparence"
+    );
     assert!(s.fact_tombstone(oublie).unwrap().is_none());
 
     // Copie déjà importée et identique : la commande sans conservation l'efface.
@@ -854,6 +887,9 @@ fn conservation_explicite_oubli_refuse() {
 
     // Copie différente de celle importée (marqueur présent) : jamais effacée.
     std::fs::write(&ancienne, b"autre contenu").unwrap();
-    assert!(matches!(outil.importer_base_heritee(&ancienne), Err(MemoryError::LegacyDatabase(_))));
+    assert!(matches!(
+        outil.importer_base_heritee(&ancienne),
+        Err(MemoryError::LegacyDatabase(_))
+    ));
     assert_eq!(std::fs::read(&ancienne).unwrap(), b"autre contenu");
 }

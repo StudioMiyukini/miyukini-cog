@@ -55,10 +55,12 @@ const TAILLE_MAX_ELEMENT: u64 = 4 + 8 + 32 + 64;
 
 fn hex(octets: &[u8]) -> String {
     use std::fmt::Write as _;
-    octets.iter().fold(String::with_capacity(2 * octets.len()), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    octets
+        .iter()
+        .fold(String::with_capacity(2 * octets.len()), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }
 
 /// Prépare le dossier : créé `0700` s'il est absent ; refus s'il est un lien,
@@ -66,19 +68,29 @@ fn hex(octets: &[u8]) -> String {
 fn preparer_dossier(dossier: &Path) -> io::Result<()> {
     match fs::symlink_metadata(dossier) {
         Err(e) if e.kind() == io::ErrorKind::NotFound => {
-            fs::DirBuilder::new().recursive(true).mode(0o700).create(dossier)?;
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dossier)?;
         }
         Err(e) => return Err(e),
         Ok(_) => {}
     }
     let m = fs::symlink_metadata(dossier)?;
     if !m.file_type().is_dir() {
-        return Err(io::Error::new(io::ErrorKind::InvalidData, format!("{} : pas un répertoire", dossier.display())));
+        return Err(io::Error::new(
+            io::ErrorKind::InvalidData,
+            format!("{} : pas un répertoire", dossier.display()),
+        ));
     }
     if m.mode() & 0o007 != 0 {
         return Err(io::Error::new(
             io::ErrorKind::PermissionDenied,
-            format!("{} : ouvert aux autres (mode {:o})", dossier.display(), m.mode() & 0o7777),
+            format!(
+                "{} : ouvert aux autres (mode {:o})",
+                dossier.display(),
+                m.mode() & 0o7777
+            ),
         ));
     }
     Ok(())
@@ -86,7 +98,11 @@ fn preparer_dossier(dossier: &Path) -> io::Result<()> {
 
 fn creer_exclusif(chemin: &Path, contenu: &[u8]) -> io::Result<()> {
     // O_CREAT|O_EXCL : échoue si le nom existe, lien symbolique compris.
-    let mut f = OpenOptions::new().write(true).create_new(true).mode(0o600).open(chemin)?;
+    let mut f = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .mode(0o600)
+        .open(chemin)?;
     // En cas d'échec, un élément partiel reste (fail-closed pour un nonce) ; il sera purgé.
     f.write_all(contenu).and_then(|()| f.sync_all())
 }
@@ -114,7 +130,14 @@ fn expiration(o: &[u8], magic: [u8; 4]) -> Option<u64> {
 /// Purge commune : retire les éléments de préfixe `prefixes` dont
 /// l'expiration (ou, illisible, la date de modification + `marge`) est
 /// passée ; rend le nombre d'éléments restants de préfixe `compte`.
-fn purger(dossier: &Path, magic: [u8; 4], prefixes: &[&str], compte: &str, marge: u64, maintenant: u64) -> io::Result<usize> {
+fn purger(
+    dossier: &Path,
+    magic: [u8; 4],
+    prefixes: &[&str],
+    compte: &str,
+    marge: u64,
+    maintenant: u64,
+) -> io::Result<usize> {
     let mut restants = 0;
     for e in fs::read_dir(dossier)? {
         let e = e?;
@@ -154,7 +177,9 @@ struct Compteur {
 impl Compteur {
     fn a_purger(&self, capacite: usize, maintenant: u64) -> bool {
         self.elements >= capacite
-            || self.derniere_purge.is_none_or(|d| maintenant >= d.saturating_add(INTERVALLE_PURGE_SECS) || maintenant < d)
+            || self.derniere_purge.is_none_or(|d| {
+                maintenant >= d.saturating_add(INTERVALLE_PURGE_SECS) || maintenant < d
+            })
     }
 }
 
@@ -173,7 +198,10 @@ impl NoncesFichier {
     /// Ouvre (crée) le dossier des nonces.
     pub fn ouvrir(dossier: &Path) -> io::Result<Self> {
         preparer_dossier(dossier)?;
-        Ok(Self { dossier: dossier.to_path_buf(), compteur: Mutex::new(Compteur::default()) })
+        Ok(Self {
+            dossier: dossier.to_path_buf(),
+            compteur: Mutex::new(Compteur::default()),
+        })
     }
 
     fn chemin(&self, kid: &Kid, nonce: &[u8]) -> PathBuf {
@@ -202,7 +230,10 @@ impl NoncesFichier {
         capacite: usize,
         maintenant: u64,
     ) -> Result<(), RefusHttp> {
-        let mut c = self.compteur.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut c = self
+            .compteur
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if c.a_purger(capacite, maintenant) {
             let marge = expire.saturating_sub(maintenant);
             c.elements = purger(&self.dossier, MAGIC_NONCE, &["n-"], "n-", marge, maintenant)
@@ -245,7 +276,12 @@ impl MagasinDefisFichier {
     /// Magasin de `capacite` défis au plus, chacun valable `duree` secondes (≥ 1).
     pub fn ouvrir(dossier: &Path, capacite: usize, duree: u64) -> io::Result<Self> {
         preparer_dossier(dossier)?;
-        Ok(Self { dossier: dossier.to_path_buf(), capacite, duree: duree.max(1), compteur: Mutex::new(Compteur::default()) })
+        Ok(Self {
+            dossier: dossier.to_path_buf(),
+            capacite,
+            duree: duree.max(1),
+            compteur: Mutex::new(Compteur::default()),
+        })
     }
 
     /// Magasin aux réglages par défaut (10 000 défis, 60 s).
@@ -263,10 +299,20 @@ impl MagasinDefis for MagasinDefisFichier {
         if !audience_valide(audience) {
             return Err(RefusHttp::AudienceInvalide);
         }
-        let mut c = self.compteur.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut c = self
+            .compteur
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if c.a_purger(self.capacite, maintenant) {
-            c.elements = purger(&self.dossier, MAGIC_DEFI, &["d-", "c-"], "d-", self.duree, maintenant)
-                .map_err(|_| RefusHttp::MagasinPlein)?;
+            c.elements = purger(
+                &self.dossier,
+                MAGIC_DEFI,
+                &["d-", "c-"],
+                "d-",
+                self.duree,
+                maintenant,
+            )
+            .map_err(|_| RefusHttp::MagasinPlein)?;
             c.derniere_purge = Some(maintenant);
         }
         if c.elements >= self.capacite {
@@ -284,15 +330,27 @@ impl MagasinDefis for MagasinDefisFichier {
         creer_exclusif(&self.chemin(&id), &contenu).map_err(|_| RefusHttp::MagasinPlein)?;
         synchroniser_dossier(&self.dossier).map_err(|_| RefusHttp::MagasinPlein)?;
         c.elements += 1;
-        Ok(DefiEmis { id, defi, audience: audience.to_string(), expire_a })
+        Ok(DefiEmis {
+            id,
+            defi,
+            audience: audience.to_string(),
+            expire_a,
+        })
     }
 
-    fn consommer(&self, id: &IdDefi, audience: &str, maintenant: u64) -> Result<[u8; 32], RefusHttp> {
+    fn consommer(
+        &self,
+        id: &IdDefi,
+        audience: &str,
+        maintenant: u64,
+    ) -> Result<[u8; 32], RefusHttp> {
         // Renommage atomique : une seule instance gagne, le défi n'existe plus
         // sous son nom, même si la suite échoue (usage unique, même en cas d'échec).
         let mut suffixe = [0u8; 8];
         OsRng.fill_bytes(&mut suffixe);
-        let reclame = self.dossier.join(format!("c-{}-{}", hex(id), hex(&suffixe)));
+        let reclame = self
+            .dossier
+            .join(format!("c-{}-{}", hex(id), hex(&suffixe)));
         fs::rename(self.chemin(id), &reclame).map_err(|_| RefusHttp::DefiInvalide)?;
         let lu = lire_borne(&reclame);
         let _ = fs::remove_file(&reclame);
@@ -315,7 +373,8 @@ mod tests {
     use crate::http::RegistreNonces;
 
     fn dossier(nom: &str) -> PathBuf {
-        let base = std::env::temp_dir().join(format!("miyauth-persistant-{nom}-{}", std::process::id()));
+        let base =
+            std::env::temp_dir().join(format!("miyauth-persistant-{nom}-{}", std::process::id()));
         let _ = fs::remove_dir_all(&base);
         base.join("etat")
     }
@@ -326,17 +385,28 @@ mod tests {
         let a = RegistreNonces::persistant(&d, 100, 300).unwrap();
         let b = RegistreNonces::persistant(&d, 100, 300).unwrap();
         assert!(a.consommer([1; 32], b"nonce-0123456789", 1000).is_ok());
-        assert_eq!(b.consommer([1; 32], b"nonce-0123456789", 1001), Err(RefusHttp::Rejeu), "autre instance");
+        assert_eq!(
+            b.consommer([1; 32], b"nonce-0123456789", 1001),
+            Err(RefusHttp::Rejeu),
+            "autre instance"
+        );
         assert!(b.deja_vu(&[1; 32], b"nonce-0123456789"));
         drop((a, b));
         let c = RegistreNonces::persistant(&d, 100, 300).unwrap();
-        assert_eq!(c.consommer([1; 32], b"nonce-0123456789", 1002), Err(RefusHttp::Rejeu), "après redémarrage");
+        assert_eq!(
+            c.consommer([1; 32], b"nonce-0123456789", 1002),
+            Err(RefusHttp::Rejeu),
+            "après redémarrage"
+        );
         // Autre signataire, même nonce : distinct.
         assert!(c.consommer([2; 32], b"nonce-0123456789", 1002).is_ok());
         // Fichier tronqué (panne pendant l'écriture) : toujours un rejeu.
         let tronque = c.stockage_chemin([3; 32], b"tronque-01234567");
         fs::write(&tronque, b"MN").unwrap();
-        assert_eq!(c.consommer([3; 32], b"tronque-01234567", 1002), Err(RefusHttp::Rejeu));
+        assert_eq!(
+            c.consommer([3; 32], b"tronque-01234567", 1002),
+            Err(RefusHttp::Rejeu)
+        );
         let _ = fs::remove_dir_all(d.parent().unwrap());
     }
 
@@ -346,12 +416,18 @@ mod tests {
         let r = RegistreNonces::persistant(&d, 2, 10).unwrap();
         r.consommer([1; 32], b"aaaaaaaaaaaaaaaa", 100).unwrap();
         r.consommer([1; 32], b"bbbbbbbbbbbbbbbb", 100).unwrap();
-        assert_eq!(r.consommer([1; 32], b"cccccccccccccccc", 100), Err(RefusHttp::NoncesSatures));
+        assert_eq!(
+            r.consommer([1; 32], b"cccccccccccccccc", 100),
+            Err(RefusHttp::NoncesSatures)
+        );
         // Après 2 × fenêtre + 1 : purgés, place libérée.
         r.consommer([1; 32], b"cccccccccccccccc", 122).unwrap();
         // Saturation vue par une autre instance (capacité comptée sur le dossier).
         let r2 = RegistreNonces::persistant(&d, 1, 10).unwrap();
-        assert_eq!(r2.consommer([1; 32], b"dddddddddddddddd", 122), Err(RefusHttp::NoncesSatures));
+        assert_eq!(
+            r2.consommer([1; 32], b"dddddddddddddddd", 122),
+            Err(RefusHttp::NoncesSatures)
+        );
         let _ = fs::remove_dir_all(d.parent().unwrap());
     }
 
@@ -379,16 +455,28 @@ mod tests {
         let e = a.emettre("forum", 100).unwrap();
         // Consommé par l'autre instance, une seule fois.
         assert_eq!(b.consommer(&e.id, "forum", 110).unwrap(), e.defi);
-        assert_eq!(a.consommer(&e.id, "forum", 110), Err(RefusHttp::DefiInvalide));
+        assert_eq!(
+            a.consommer(&e.id, "forum", 110),
+            Err(RefusHttp::DefiInvalide)
+        );
         // Survit au redémarrage, consommé même en cas d'échec (autre audience).
         let e = a.emettre("forum", 100).unwrap();
         drop((a, b));
         let c = MagasinDefisFichier::ouvrir(&d, 3, 60).unwrap();
-        assert_eq!(c.consommer(&e.id, "autre", 101), Err(RefusHttp::DefiInvalide));
-        assert_eq!(c.consommer(&e.id, "forum", 101), Err(RefusHttp::DefiInvalide));
+        assert_eq!(
+            c.consommer(&e.id, "autre", 101),
+            Err(RefusHttp::DefiInvalide)
+        );
+        assert_eq!(
+            c.consommer(&e.id, "forum", 101),
+            Err(RefusHttp::DefiInvalide)
+        );
         // Expiré.
         let e = c.emettre("forum", 100).unwrap();
-        assert_eq!(c.consommer(&e.id, "forum", 160), Err(RefusHttp::DefiInvalide));
+        assert_eq!(
+            c.consommer(&e.id, "forum", 160),
+            Err(RefusHttp::DefiInvalide)
+        );
         // Capacité, purge des expirés.
         for _ in 0..3 {
             c.emettre("forum", 200).unwrap();

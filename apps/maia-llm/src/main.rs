@@ -58,8 +58,9 @@ async fn main() {
     // Logging
     tracing_subscriber::fmt()
         .with_env_filter(
-            tracing_subscriber::EnvFilter::try_from_default_env()
-                .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("maia_llm=info,tower_http=warn")),
+            tracing_subscriber::EnvFilter::try_from_default_env().unwrap_or_else(|_| {
+                tracing_subscriber::EnvFilter::new("maia_llm=info,tower_http=warn")
+            }),
         )
         .init();
 
@@ -109,7 +110,9 @@ async fn main() {
                 tracing::warn!("Aucun appelant épinglé pour /v1/* : requêtes refusées (503)");
             }
             if modeles.is_empty() {
-                tracing::warn!("Aucun appelant épinglé pour /maia/llm/models* : requêtes refusées (503)");
+                tracing::warn!(
+                    "Aucun appelant épinglé pour /maia/llm/models* : requêtes refusées (503)"
+                );
             }
             auth::Gardes::new(inference, modeles)
         }
@@ -205,7 +208,10 @@ async fn main() {
 /// de compilation de ce binaire (`cfg!(debug_assertions)`), jamais par la
 /// bibliothèque `maia-modeles`. Ignorée (et journalisée) dans un binaire de release.
 fn derogation_du_binaire(args: &[String]) -> bool {
-    provenance::derogation_effective(provenance::derogation_demandee(args), cfg!(debug_assertions))
+    provenance::derogation_effective(
+        provenance::derogation_demandee(args),
+        cfg!(debug_assertions),
+    )
 }
 
 /// Parse les arguments CLI et charge la config TOML.
@@ -297,7 +303,10 @@ mod tests {
 
     #[test]
     fn derogation_seulement_dans_un_binaire_de_debug() {
-        let args = vec!["maia-llm".to_string(), provenance::OPTION_DEROGATION.to_string()];
+        let args = vec![
+            "maia-llm".to_string(),
+            provenance::OPTION_DEROGATION.to_string(),
+        ];
         assert_eq!(derogation_du_binaire(&args), cfg!(debug_assertions));
     }
 }

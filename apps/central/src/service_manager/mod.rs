@@ -86,7 +86,8 @@ impl ServiceManager {
             .services
             .get(service_id)
             .ok_or_else(|| format!("Service '{service_id}' non installé"))?;
-        self.processes.launch(service, profile_id, &self.gouvernance)
+        self.processes
+            .launch(service, profile_id, &self.gouvernance)
     }
 
     /// Arrête un service en cours d'exécution.
@@ -191,15 +192,21 @@ impl ServiceManager {
             confiance::dev_non_signe_autorise(),
         )?;
         let action = paquet.action_market(OperationMarket::MettreAJour, service_id, Some(version));
-        self.gouvernance.executer_action_market(&action, |_jeton| {
-            // Arrêter le service s'il tourne
-            if self.is_running(service_id) {
-                self.stop_service(service_id)?;
-            }
-            Ok::<(), String>(())
-        })??;
+        self.gouvernance
+            .executer_action_market(&action, |_jeton| {
+                // Arrêter le service s'il tourne
+                if self.is_running(service_id) {
+                    self.stop_service(service_id)?;
+                }
+                Ok::<(), String>(())
+            })??;
         // Réinstaller (vérifie de nouveau, redemande la décision, écrase l'entrée)
-        self.installer_gouverne(service_id, version, package_bytes, OperationMarket::MettreAJour)
+        self.installer_gouverne(
+            service_id,
+            version,
+            package_bytes,
+            OperationMarket::MettreAJour,
+        )
     }
 
     /// Désinstalle un service (arrête le processus, supprime les fichiers).
@@ -211,7 +218,10 @@ impl ServiceManager {
             if self.is_running(service_id) {
                 self.stop_service(service_id)?;
             }
-            let mut reg = self.registry.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let mut reg = self
+                .registry
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             installer::uninstall_service(service_id, &mut reg)?;
             registry::save_registry(&reg)?;
             Ok(())
@@ -220,8 +230,15 @@ impl ServiceManager {
 
     /// Action décrivant un service installé ; provenance re-vérifiée sans dérogation
     /// (sceau absent ou invalide ⇒ `non_signee`).
-    fn action_service_installe(&self, operation: OperationMarket, service_id: &str) -> ActionMarket {
-        let reg = self.registry.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    fn action_service_installe(
+        &self,
+        operation: OperationMarket,
+        service_id: &str,
+    ) -> ActionMarket {
+        let reg = self
+            .registry
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         match reg.services.get(service_id) {
             Some(service) => match launcher::controler_provenance_signee(
                 service,
@@ -267,7 +284,9 @@ pub fn version_canal(v: &str) -> Option<u64> {
     if !p.pre.is_empty() || !p.build.is_empty() || p.minor >= 1_000_000 || p.patch >= 1_000_000 {
         return None;
     }
-    p.major.checked_mul(1_000_000_000_000)?.checked_add(p.minor * 1_000_000 + p.patch)
+    p.major
+        .checked_mul(1_000_000_000_000)?
+        .checked_add(p.minor * 1_000_000 + p.patch)
 }
 
 /// Vrai si `available` est strictement plus récente que `installed` (semver).

@@ -25,8 +25,7 @@ use crate::{
 /// appelant épinglé pour la famille de la route (voir `auth`).
 pub fn build_router(state: AppState, gardes: Gardes) -> Router {
     // Route publique — pas d'auth
-    let public = Router::new()
-        .route("/maia/llm/health", get(health::health_handler));
+    let public = Router::new().route("/maia/llm/health", get(health::health_handler));
 
     // Routes protégées par requête signée
     let protected = Router::new()

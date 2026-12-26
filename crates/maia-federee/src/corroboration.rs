@@ -42,7 +42,10 @@ pub struct PolitiqueCorroboration {
 
 impl Default for PolitiqueCorroboration {
     fn default() -> Self {
-        Self { k: K_DEFAUT, plafond: PLAFOND_DEFAUT }
+        Self {
+            k: K_DEFAUT,
+            plafond: PLAFOND_DEFAUT,
+        }
     }
 }
 
@@ -113,7 +116,10 @@ pub struct Affirmation {
 
 /// Corrobore des extraits (dans l'ordre de pertinence) : plafond par COG,
 /// regroupement par relation, comptage des membres distincts.
-pub fn corroborer(extraits: Vec<(Source, ExtraitType)>, politique: &PolitiqueCorroboration) -> Vec<Affirmation> {
+pub fn corroborer(
+    extraits: Vec<(Source, ExtraitType)>,
+    politique: &PolitiqueCorroboration,
+) -> Vec<Affirmation> {
     let mut par_cog: BTreeMap<CogId, usize> = BTreeMap::new();
     let mut ordre: Vec<(String, String, String)> = Vec::new();
     let mut groupes: BTreeMap<(String, String, String), Affirmation> = BTreeMap::new();
@@ -123,10 +129,18 @@ pub fn corroborer(extraits: Vec<(Source, ExtraitType)>, politique: &PolitiqueCor
             continue;
         }
         let r = &extrait.relation;
-        let cle = (cle_comparaison(&r.sujet), cle_comparaison(&r.predicat), cle_comparaison(&r.objet));
+        let cle = (
+            cle_comparaison(&r.sujet),
+            cle_comparaison(&r.predicat),
+            cle_comparaison(&r.objet),
+        );
         let groupe = groupes.entry(cle.clone()).or_insert_with(|| {
             ordre.push(cle.clone());
-            Affirmation { relation: extrait.relation.clone(), sources: Vec::new(), etablissement: Etablissement::SourceUnique }
+            Affirmation {
+                relation: extrait.relation.clone(),
+                sources: Vec::new(),
+                etablissement: Etablissement::SourceUnique,
+            }
         });
         if groupe.sources.iter().any(|s| s.cog == source.cog) {
             continue;
@@ -138,10 +152,16 @@ pub fn corroborer(extraits: Vec<(Source, ExtraitType)>, politique: &PolitiqueCor
         .into_iter()
         .filter_map(|cle| groupes.remove(&cle))
         .map(|mut a| {
-            let membres: BTreeSet<&CogId> =
-                a.sources.iter().filter(|s| s.qualite == Qualite::Membre && !s.reprise).map(|s| &s.cog).collect();
+            let membres: BTreeSet<&CogId> = a
+                .sources
+                .iter()
+                .filter(|s| s.qualite == Qualite::Membre && !s.reprise)
+                .map(|s| &s.cog)
+                .collect();
             if membres.len() >= politique.k {
-                a.etablissement = Etablissement::Etabli { confirmateurs: membres.len() };
+                a.etablissement = Etablissement::Etabli {
+                    confirmateurs: membres.len(),
+                };
             }
             a
         })
@@ -159,8 +179,19 @@ mod tests {
     #[allow(clippy::many_single_char_names)]
     fn ex(g: u8, q: Qualite, s: &str, p: &str, o: &str) -> (Source, ExtraitType) {
         (
-            Source { cog: cog(g), fiche: format!("f{g}"), version: 1, empreinte: [g; 32], qualite: q, ancrage: Ancrage::Texte, reprise: false },
-            ExtraitType { relation: Relation::normalisee(s, p, o).unwrap(), ancrage: Ancrage::Texte },
+            Source {
+                cog: cog(g),
+                fiche: format!("f{g}"),
+                version: 1,
+                empreinte: [g; 32],
+                qualite: q,
+                ancrage: Ancrage::Texte,
+                reprise: false,
+            },
+            ExtraitType {
+                relation: Relation::normalisee(s, p, o).unwrap(),
+                ancrage: Ancrage::Texte,
+            },
         )
     }
 
@@ -180,16 +211,23 @@ mod tests {
         assert_eq!(a[0].sources.len(), 3);
         assert_eq!(a[0].etablissement, Etablissement::SourceUnique);
         let a = corroborer(
-            (1..=3).map(|g| ex(g, Qualite::Membre, "Paris", "capitale de", "France")).collect(),
+            (1..=3)
+                .map(|g| ex(g, Qualite::Membre, "Paris", "capitale de", "France"))
+                .collect(),
             &p,
         );
-        assert_eq!(a[0].etablissement, Etablissement::Etabli { confirmateurs: 3 });
+        assert_eq!(
+            a[0].etablissement,
+            Etablissement::Etabli { confirmateurs: 3 }
+        );
     }
 
     #[test]
     fn reprise_citee_jamais_comptee() {
         let p = PolitiqueCorroboration::default();
-        let mut extraits: Vec<_> = (1..=3).map(|g| ex(g, Qualite::Membre, "Paris", "capitale de", "France")).collect();
+        let mut extraits: Vec<_> = (1..=3)
+            .map(|g| ex(g, Qualite::Membre, "Paris", "capitale de", "France"))
+            .collect();
         extraits[2].0.reprise = true;
         let a = corroborer(extraits, &p);
         assert_eq!(a[0].sources.len(), 3);
@@ -199,7 +237,12 @@ mod tests {
     #[test]
     fn plafond_par_source() {
         let p = PolitiqueCorroboration::new(2, 2).unwrap();
-        let a = corroborer((0..10).map(|i| ex(7, Qualite::Membre, &format!("s{i}"), "p", "o")).collect(), &p);
+        let a = corroborer(
+            (0..10)
+                .map(|i| ex(7, Qualite::Membre, &format!("s{i}"), "p", "o"))
+                .collect(),
+            &p,
+        );
         assert_eq!(a.len(), 2);
         assert!(PolitiqueCorroboration::new(1, 3).is_err());
         assert!(PolitiqueCorroboration::new(3, 0).is_err());

@@ -111,7 +111,9 @@ impl MwsService {
         Self::partager_identite(&mut config);
         let mut relay_config = config.relay.clone();
         if relay_config.home_http_bind.is_none() && config.home_http_bind.is_some() {
-            relay_config.home_http_bind.clone_from(&config.home_http_bind);
+            relay_config
+                .home_http_bind
+                .clone_from(&config.home_http_bind);
         }
         Self {
             relay_client: Arc::new(RelayClient::new(relay_config)),
@@ -527,11 +529,12 @@ mod hex {
     #[allow(dead_code)]
     pub fn encode(data: &[u8]) -> String {
         use std::fmt::Write as _;
-        data.iter().fold(String::with_capacity(data.len() * 2), |mut s, b| {
-            // L'écriture dans une String ne peut pas échouer.
-            let _ = write!(s, "{b:02x}");
-            s
-        })
+        data.iter()
+            .fold(String::with_capacity(data.len() * 2), |mut s, b| {
+                // L'écriture dans une String ne peut pas échouer.
+                let _ = write!(s, "{b:02x}");
+                s
+            })
     }
 }
 
@@ -557,7 +560,10 @@ mod tests {
                 services: vec![],
             })
             .await;
-        assert!(matches!(r, Err(MiyuwebwayParticipantError::IdentiteAbsente)));
+        assert!(matches!(
+            r,
+            Err(MiyuwebwayParticipantError::IdentiteAbsente)
+        ));
     }
 
     #[tokio::test]
@@ -573,7 +579,10 @@ mod tests {
                 services: vec![],
             })
             .await;
-        assert!(matches!(r, Err(MiyuwebwayParticipantError::CogIdNonLie { .. })));
+        assert!(matches!(
+            r,
+            Err(MiyuwebwayParticipantError::CogIdNonLie { .. })
+        ));
     }
 
     #[tokio::test]

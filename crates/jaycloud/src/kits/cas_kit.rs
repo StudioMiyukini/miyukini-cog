@@ -365,9 +365,10 @@ mod tests {
         // Même hash (calculé sur plaintext) malgré compression différente.
         assert_eq!(h_off, h_on);
 
-        let size_off = std::fs::metadata(dir.path().join(h_off.shard_prefix()).join(h_off.to_hex()))
-            .unwrap()
-            .len();
+        let size_off =
+            std::fs::metadata(dir.path().join(h_off.shard_prefix()).join(h_off.to_hex()))
+                .unwrap()
+                .len();
         let size_on = std::fs::metadata(dir2.path().join(h_on.shard_prefix()).join(h_on.to_hex()))
             .unwrap()
             .len();

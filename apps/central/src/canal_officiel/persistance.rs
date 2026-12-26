@@ -86,7 +86,11 @@ impl EtatCanal {
         let horloge = parties.pop()?;
         let temps = parties.pop()?;
         let etat = parties.pop()?;
-        Some(Self { etat, temps, horloge })
+        Some(Self {
+            etat,
+            temps,
+            horloge,
+        })
     }
 }
 
@@ -120,11 +124,17 @@ pub fn secret_local(dossier: &Path) -> Result<[u8; 32], String> {
             {
                 use std::os::unix::fs::PermissionsExt;
                 if meta.permissions().mode() & 0o077 != 0 {
-                    return Err(format!("{} : droits trop ouverts (0600 exigé)", chemin.display()));
+                    return Err(format!(
+                        "{} : droits trop ouverts (0600 exigé)",
+                        chemin.display()
+                    ));
                 }
             }
-            let octets = std::fs::read(&chemin).map_err(|e| format!("{} illisible : {e}", chemin.display()))?;
-            octets.try_into().map_err(|_| format!("{} : 32 octets attendus", chemin.display()))
+            let octets = std::fs::read(&chemin)
+                .map_err(|e| format!("{} illisible : {e}", chemin.display()))?;
+            octets
+                .try_into()
+                .map_err(|_| format!("{} : 32 octets attendus", chemin.display()))
         }
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
             let mut secret = [0u8; 32];
@@ -157,7 +167,11 @@ mod tests {
 
     #[test]
     fn etat_aller_retour_strict() {
-        let e = EtatCanal { etat: vec![1, 2], temps: vec![3], horloge: vec![4, 5, 6] };
+        let e = EtatCanal {
+            etat: vec![1, 2],
+            temps: vec![3],
+            horloge: vec![4, 5, 6],
+        };
         let o = e.encoder();
         assert_eq!(EtatCanal::decoder(&o), Some(e));
         assert!(EtatCanal::decoder(&o[..o.len() - 1]).is_none());
@@ -177,7 +191,10 @@ mod tests {
         {
             use std::os::unix::fs::PermissionsExt;
             let f = d.join(FICHIER_SECRET);
-            assert_eq!(std::fs::metadata(&f).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                std::fs::metadata(&f).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
             std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o644)).unwrap();
             assert!(secret_local(&d).is_err(), "droits trop ouverts : refus");
             std::fs::set_permissions(&f, std::fs::Permissions::from_mode(0o600)).unwrap();

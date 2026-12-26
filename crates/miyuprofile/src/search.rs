@@ -74,18 +74,33 @@ pub fn query(
     };
 
     let mut results = Vec::new();
-    collect_matches(&json_value, "", &needle, options.case_insensitive, &mut results);
+    collect_matches(
+        &json_value,
+        "",
+        &needle,
+        options.case_insensitive,
+        &mut results,
+    );
 
     // Filtrer par section si demandé.
     if let Some(ref sections) = options.sections {
-        let section_names: Vec<String> = sections.iter().map(|s| format!("{s:?}").to_lowercase()).collect();
+        let section_names: Vec<String> = sections
+            .iter()
+            .map(|s| format!("{s:?}").to_lowercase())
+            .collect();
         results.retain(|r| {
-            section_names.iter().any(|sn| r.section.to_lowercase() == *sn)
+            section_names
+                .iter()
+                .any(|sn| r.section.to_lowercase() == *sn)
         });
     }
 
     // Trier par pertinence décroissante.
-    results.sort_by(|a, b| b.relevance.partial_cmp(&a.relevance).unwrap_or(std::cmp::Ordering::Equal));
+    results.sort_by(|a, b| {
+        b.relevance
+            .partial_cmp(&a.relevance)
+            .unwrap_or(std::cmp::Ordering::Equal)
+    });
 
     // Limiter.
     if let Some(limit) = options.limit {

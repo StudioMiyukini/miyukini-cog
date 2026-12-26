@@ -200,7 +200,10 @@ pub struct SttSecurity {
 
 impl SttSecurity {
     /// Securite avec les cles publiques Ed25519 des appelants autorises.
-    pub fn avec_appelants(cles: impl IntoIterator<Item = [u8; 32]>, enforce_local_origin: bool) -> Self {
+    pub fn avec_appelants(
+        cles: impl IntoIterator<Item = [u8; 32]>,
+        enforce_local_origin: bool,
+    ) -> Self {
         Self {
             appelants: Arc::new(GardeSignee::new(cles)),
             enforce_local_origin,
@@ -421,10 +424,10 @@ fn detect_language(req: &SttRequest) -> String {
 mod tests {
     use super::*;
     use axum::{body::Body, http::Request};
-    use serde_json::json;
-    use tower::util::ServiceExt;
     use miyauth::http::service::entetes_signees;
     use miyusceau::CleSignature;
+    use serde_json::json;
+    use tower::util::ServiceExt;
 
     /// Cle de l'appelant de test.
     fn test_key() -> CleSignature {
@@ -507,7 +510,12 @@ mod tests {
         let status = post_stt_raw(secured_app(false), &[], stt_body()).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         // Ancien jeton bearer : sans effet.
-        let status = post_stt_raw(secured_app(false), &[("authorization", "Bearer secret")], stt_body()).await;
+        let status = post_stt_raw(
+            secured_app(false),
+            &[("authorization", "Bearer secret")],
+            stt_body(),
+        )
+        .await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
 
@@ -515,11 +523,20 @@ mod tests {
     async fn no_pinned_caller_refuses_everything() {
         // Pas de cle epinglee : refus (503), meme signee, meme en loopback.
         let app = router_with_state(SttState {
-            security: SttSecurity { enforce_local_origin: false, ..SttSecurity::default() },
+            security: SttSecurity {
+                enforce_local_origin: false,
+                ..SttSecurity::default()
+            },
             ..SttState::default()
         });
-        assert_eq!(post_stt(app.clone(), &[], stt_body()).await, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(post_stt_raw(app, &[], stt_body()).await, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(
+            post_stt(app.clone(), &[], stt_body()).await,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        assert_eq!(
+            post_stt_raw(app, &[], stt_body()).await,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
     }
 
     #[tokio::test]
@@ -549,7 +566,12 @@ mod tests {
 
     #[tokio::test]
     async fn stt_accepts_signed_request_with_local_origin() {
-        let status = post_stt(secured_app(true), &[("origin", "http://localhost:8080")], stt_body()).await;
+        let status = post_stt(
+            secured_app(true),
+            &[("origin", "http://localhost:8080")],
+            stt_body(),
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
     }
 
@@ -589,7 +611,10 @@ mod tests {
 
     /// POST `/api/stt` non signe.
     async fn post_stt_raw(app: Router, headers: &[(&str, &str)], body: String) -> StatusCode {
-        app.oneshot(stt_request(headers, body)).await.unwrap().status()
+        app.oneshot(stt_request(headers, body))
+            .await
+            .unwrap()
+            .status()
     }
 
     #[test]
@@ -606,19 +631,31 @@ mod tests {
         // Cle inconnue.
         let other = CleSignature::generer();
         let req = sign_with(&other, stt_request(&[], stt_body())).await;
-        assert_eq!(app.clone().oneshot(req).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(req).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Rejeu de la meme requete signee.
         let req = signed(stt_request(&[], stt_body())).await;
         let headers = req.headers().clone();
-        assert_eq!(app.clone().oneshot(req).await.unwrap().status(), StatusCode::OK);
+        assert_eq!(
+            app.clone().oneshot(req).await.unwrap().status(),
+            StatusCode::OK
+        );
         let mut replay = stt_request(&[], stt_body());
         replay.headers_mut().extend(headers.clone());
-        assert_eq!(app.clone().oneshot(replay).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(replay).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Corps altere.
         let req = signed(stt_request(&[], stt_body())).await;
         let mut tampered = stt_request(&[], stt_body().replace("0.1", "0.2"));
         tampered.headers_mut().extend(req.headers().clone());
-        assert_eq!(app.clone().oneshot(tampered).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(tampered).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Horodatage perime.
         let old = miyauth::http::signer_requete(
             &test_key(),
@@ -632,7 +669,10 @@ mod tests {
         for (name, value) in old.en_entetes() {
             stale.headers_mut().insert(name, value.parse().unwrap());
         }
-        assert_eq!(app.oneshot(stale).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.oneshot(stale).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
     }
 
     #[tokio::test]
@@ -647,12 +687,7 @@ mod tests {
             "http://localhost.evil.com",
             "http://127.0.0.1.evil.com:8080",
         ] {
-            let status = post_stt(
-                secured_app(true),
-                &[("origin", origin)],
-                stt_body(),
-            )
-            .await;
+            let status = post_stt(secured_app(true), &[("origin", origin)], stt_body()).await;
             assert_eq!(status, StatusCode::FORBIDDEN, "{origin}");
         }
     }
@@ -674,12 +709,7 @@ mod tests {
             "{{\"samples\":[{}0],\"sample_rate\":16000,\"language\":\"fr\"}}",
             "0,".repeat(MAX_STT_BODY_BYTES / 2 + 16)
         );
-        let status = post_stt(
-            secured_app(false),
-            &[],
-            big,
-        )
-        .await;
+        let status = post_stt(secured_app(false), &[], big).await;
         assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     }
 
@@ -687,12 +717,7 @@ mod tests {
     async fn too_long_audio_is_413() {
         let samples = vec![0.0_f32; (8_000 * MAX_AUDIO_SECONDS + 1) as usize];
         let body = json!({ "samples": samples, "sample_rate": 8000, "language": "fr" }).to_string();
-        let status = post_stt(
-            secured_app(false),
-            &[],
-            body,
-        )
-        .await;
+        let status = post_stt(secured_app(false), &[], body).await;
         assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     }
 
@@ -723,8 +748,6 @@ mod tests {
             .unwrap();
         assert_eq!(response.status(), StatusCode::OK);
     }
-
-
 
     #[tokio::test]
     async fn latency_snapshot_three_presets() {

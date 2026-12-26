@@ -112,10 +112,7 @@ pub fn add(
 }
 
 /// tool.profile.reminders.list — Liste les rappels d'un utilisateur.
-pub fn list(
-    ctx: &GovernedContext,
-    user_id: &str,
-) -> Result<Vec<ReminderEntry>, MiyuprofileError> {
+pub fn list(ctx: &GovernedContext, user_id: &str) -> Result<Vec<ReminderEntry>, MiyuprofileError> {
     if !ctx.has_mandate() {
         return Err(MiyuprofileError::NoMandate);
     }
@@ -181,7 +178,9 @@ pub fn delete(
     let len_before = entries.len();
     entries.retain(|r| r.id != reminder_id);
     if entries.len() == len_before {
-        return Err(MiyuprofileError::NotFound(format!("reminder:{reminder_id}")));
+        return Err(MiyuprofileError::NotFound(format!(
+            "reminder:{reminder_id}"
+        )));
     }
     Ok(())
 }
@@ -193,5 +192,8 @@ pub fn overdue(
     reference_date: &str,
 ) -> Result<Vec<ReminderEntry>, MiyuprofileError> {
     let all = pending(ctx, user_id)?;
-    Ok(all.into_iter().filter(|r| r.due_date.as_str() < reference_date).collect())
+    Ok(all
+        .into_iter()
+        .filter(|r| r.due_date.as_str() < reference_date)
+        .collect())
 }

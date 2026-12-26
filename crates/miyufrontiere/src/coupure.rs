@@ -58,14 +58,21 @@ impl<P: miyuportail::CoupureVoie> std::fmt::Debug for CoupureFrontiere<P> {
 }
 
 fn horloge_systeme() -> u64 {
-    SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 impl<P: miyuportail::CoupureVoie> CoupureFrontiere<P> {
     /// Exécutant sur une poignée de coupure du Portail
     /// (`PortailInterne::poignee_coupure`), sans voie ni IPS déclarés.
     pub fn new(portail: P) -> Self {
-        Self { portail, voies: BTreeMap::new(), ips: Vec::new(), horloge: Box::new(horloge_systeme) }
+        Self {
+            portail,
+            voies: BTreeMap::new(),
+            ips: Vec::new(),
+            horloge: Box::new(horloge_systeme),
+        }
     }
 
     /// Remplace l'horloge (tests, horloge de confiance).
@@ -79,7 +86,9 @@ impl<P: miyuportail::CoupureVoie> CoupureFrontiere<P> {
     /// Refus si la voie est déjà associée à un autre service.
     pub fn declarer(&mut self, voie: VoieId, service: IdService) -> Result<(), ErreurCoupure> {
         match self.voies.get(&voie) {
-            Some(s) if *s != service => Err(ErreurCoupure(format!("voie {voie} déjà associée au service {s}"))),
+            Some(s) if *s != service => Err(ErreurCoupure(format!(
+                "voie {voie} déjà associée au service {s}"
+            ))),
             _ => {
                 self.voies.insert(voie, service);
                 Ok(())
@@ -101,7 +110,10 @@ impl<P: miyuportail::CoupureVoie> CoupureFrontiere<P> {
 impl<P: miyuportail::CoupureVoie> CoupureVoie for CoupureFrontiere<P> {
     fn couper(&mut self, ordre: &OrdreCoupure) -> Result<(), ErreurCoupure> {
         let Some(service) = self.voies.get(&ordre.voie) else {
-            return Err(ErreurCoupure(format!("voie {} inconnue de la table voie ↔ service", ordre.voie)));
+            return Err(ErreurCoupure(format!(
+                "voie {} inconnue de la table voie ↔ service",
+                ordre.voie
+            )));
         };
         let mut erreurs = Vec::new();
         // Toute coupure de WorrySentinel est une anomalie détectée (signal ou voie aveugle).
@@ -111,7 +123,10 @@ impl<P: miyuportail::CoupureVoie> CoupureVoie for CoupureFrontiere<P> {
         let maintenant = (self.horloge)();
         for (i, ips) in self.ips.iter().enumerate() {
             match ips.lock() {
-                Ok(mut m) => m.appliquer(DecisionSentinelle::CouperVoie(ordre.voie.as_str().to_owned()), maintenant),
+                Ok(mut m) => m.appliquer(
+                    DecisionSentinelle::CouperVoie(ordre.voie.as_str().to_owned()),
+                    maintenant,
+                ),
                 Err(_) => erreurs.push(format!("IPS n° {i} : verrou empoisonné")),
             }
         }

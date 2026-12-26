@@ -120,8 +120,14 @@ pub fn build_router(alicia: Arc<AliciaService>, config: ApiConfig, secret: Vec<u
         .route("/history", get(handlers::history::list))
         // ----- Capabilities (P1-P7) -----
         .route("/capabilities/tools", get(handlers::capabilities::tools))
-        .route("/capabilities/services", get(handlers::capabilities::services))
-        .route("/capabilities/dispatch", post(handlers::capabilities::dispatch))
+        .route(
+            "/capabilities/services",
+            get(handlers::capabilities::services),
+        )
+        .route(
+            "/capabilities/dispatch",
+            post(handlers::capabilities::dispatch),
+        )
         .route(
             "/capabilities/dispatch/confirm",
             post(handlers::capabilities::dispatch_confirm),

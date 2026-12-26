@@ -22,7 +22,9 @@ use serde::Serialize;
 
 use crate::erreurs::ErreurMemoire;
 use crate::ident::{Chemin, IdMemoire, TypeUnite};
-use crate::jetons::{Tokeniseur, MAX_JETONS_N0, MAX_JETONS_N1_DOMAINE, MAX_JETONS_N2, MAX_JETONS_N3};
+use crate::jetons::{
+    Tokeniseur, MAX_JETONS_N0, MAX_JETONS_N1_DOMAINE, MAX_JETONS_N2, MAX_JETONS_N3,
+};
 use crate::types::{Etiquette, Note, ETIQUETTE};
 
 /// Domaine réservé à l'identité de l'utilisateur (chargé en N0).
@@ -171,7 +173,9 @@ fn ligne_reste(
     }
     let mut par_branche: BTreeMap<String, usize> = BTreeMap::new();
     for id in omis {
-        *par_branche.entry(id.branche().as_str().to_string()).or_default() += 1;
+        *par_branche
+            .entry(id.branche().as_str().to_string())
+            .or_default() += 1;
     }
     let mut entrees: Vec<String> = par_branche
         .into_iter()
@@ -220,16 +224,25 @@ fn score(note: &Note, requete: &BTreeSet<String>, maintenant: DateTime<Utc>) -> 
     let pertinence = if requete.is_empty() {
         1.0
     } else {
-        let mots = termes(&format!("{} {}", note.id.as_str().replace('.', " "), note.texte));
+        let mots = termes(&format!(
+            "{} {}",
+            note.id.as_str().replace('.', " "),
+            note.texte
+        ));
         let trouves = requete
             .iter()
-            .filter(|t| mots.iter().any(|m| m.starts_with(t.as_str()) || t.starts_with(m.as_str())))
+            .filter(|t| {
+                mots.iter()
+                    .any(|m| m.starts_with(t.as_str()) || t.starts_with(m.as_str()))
+            })
             .count();
         0.1 + 0.9 * (trouves as f64 / requete.len() as f64)
     };
     let importance = (f64::from(note.importance) + 1.0) / 10.0;
     let confiance = (f64::from(note.confiance) + 1.0) / 10.0;
-    let reference = note.dernier_usage.map_or(note.enregistre_le, |u| u.max(note.enregistre_le));
+    let reference = note
+        .dernier_usage
+        .map_or(note.enregistre_le, |u| u.max(note.enregistre_le));
     let age = (maintenant - reference).num_days().max(0) as f64;
     let fraicheur = 1.0 / (1.0 + age / 30.0);
     pertinence * importance * fraicheur * confiance
@@ -242,7 +255,11 @@ fn unites_n0<'a>(notes: &[&'a Note]) -> Vec<&'a Note> {
         _ if n.id.domaine() == DOMAINE_IDENTITE => 1,
         _ => 2,
     };
-    let mut v: Vec<&Note> = notes.iter().copied().filter(|n| strate(n) == Strate::N0).collect();
+    let mut v: Vec<&Note> = notes
+        .iter()
+        .copied()
+        .filter(|n| strate(n) == Strate::N0)
+        .collect();
     v.sort_by(|a, b| {
         rang(a)
             .cmp(&rang(b))
@@ -253,7 +270,10 @@ fn unites_n0<'a>(notes: &[&'a Note]) -> Vec<&'a Note> {
 }
 
 /// Ligne N0 bornée à [`MAX_JETONS_N0`] ; renvoie aussi les unités qui n'y tiennent pas.
-fn ligne_n0<'a>(unites: &[&'a Note], tok: &dyn Tokeniseur) -> (String, Vec<&'a Note>, Vec<&'a Note>) {
+fn ligne_n0<'a>(
+    unites: &[&'a Note],
+    tok: &dyn Tokeniseur,
+) -> (String, Vec<&'a Note>, Vec<&'a Note>) {
     let mut ligne = String::from("N0");
     let mut pris = Vec::new();
     let mut omis = Vec::new();
@@ -294,7 +314,10 @@ fn entrees_n1(notes: &[&Note]) -> Vec<(String, Option<IdMemoire>)> {
     domaines
         .into_iter()
         .map(|(d, (resume, compte))| match resume {
-            Some(r) => (format!("{d}({})", neutraliser(&r.texte)), Some(r.id.clone())),
+            Some(r) => (
+                format!("{d}({})", neutraliser(&r.texte)),
+                Some(r.id.clone()),
+            ),
             None => (format!("{d}({compte} notes)"), None),
         })
         .collect()
@@ -317,7 +340,10 @@ pub fn assembler(
     // N0 toujours présent : sans lui, aucun bloc (fail-closed).
     let minimal = tok.compter(&rendre(&lignes, Some("…")));
     if minimal > budget {
-        return Err(ErreurMemoire::BudgetInsuffisant { budget, requis: minimal });
+        return Err(ErreurMemoire::BudgetInsuffisant {
+            budget,
+            requis: minimal,
+        });
     }
     let tient = |lignes: &[String]| tok.compter(&rendre(lignes, Some("…"))) <= budget;
 
@@ -385,7 +411,10 @@ pub fn assembler(
     let jetons = tok.compter(&texte);
     if jetons > budget {
         // Garde finale : impossible par construction, refus plutôt que dépassement.
-        return Err(ErreurMemoire::BudgetInsuffisant { budget, requis: jetons });
+        return Err(ErreurMemoire::BudgetInsuffisant {
+            budget,
+            requis: jetons,
+        });
     }
     Ok(BlocMemoire {
         texte,
@@ -407,7 +436,11 @@ pub fn ouvrir(
     tok: &dyn Tokeniseur,
     maintenant: DateTime<Utc>,
 ) -> Result<BlocMemoire, ErreurMemoire> {
-    let mut designees: Vec<&Note> = courantes.iter().copied().filter(|n| chemin.designe(&n.id)).collect();
+    let mut designees: Vec<&Note> = courantes
+        .iter()
+        .copied()
+        .filter(|n| chemin.designe(&n.id))
+        .collect();
     designees.sort_by(|a, b| a.id.cmp(&b.id));
     if designees.is_empty() {
         return Err(ErreurMemoire::NoteInconnue(chemin.as_str().to_string()));
@@ -415,7 +448,10 @@ pub fn ouvrir(
     let mut lignes = vec![format!("ouverture {}", chemin.as_str())];
     let minimal = tok.compter(&rendre(&lignes, Some("…")));
     if minimal > budget {
-        return Err(ErreurMemoire::BudgetInsuffisant { budget, requis: minimal });
+        return Err(ErreurMemoire::BudgetInsuffisant {
+            budget,
+            requis: minimal,
+        });
     }
     let mut inclus = Vec::new();
     let mut omis = Vec::new();

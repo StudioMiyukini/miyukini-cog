@@ -16,8 +16,8 @@ use std::path::PathBuf;
 
 use commun::{CogTest, DIFFICULTE_TEST, JOUR, T0};
 use miyufederation::{
-    AncreRegistre, CleEtatFederal, ErreurEtat, ErreurFederation, Federation, Observation, Parametres, Preuve,
-    Reprise, Statut, StockageFederal, FICHIER_ETAT,
+    AncreRegistre, CleEtatFederal, ErreurEtat, ErreurFederation, Federation, Observation,
+    Parametres, Preuve, Reprise, Statut, StockageFederal, FICHIER_ETAT,
 };
 use miyuregistre::{Journal, StockageMemoire};
 use miyusceau::{cosigner, CleSignature, TeteRegistre};
@@ -50,7 +50,9 @@ const X: usize = 7;
 const Y: usize = 6;
 
 fn parametres() -> Parametres {
-    Parametres::default().avec_difficulte(DIFFICULTE_TEST).unwrap()
+    Parametres::default()
+        .avec_difficulte(DIFFICULTE_TEST)
+        .unwrap()
 }
 
 fn cle() -> CleEtatFederal {
@@ -62,7 +64,10 @@ struct Temp(PathBuf);
 
 impl Temp {
     fn nouveau(nom: &str) -> Self {
-        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
         Self(std::env::temp_dir().join(format!("miyufederation-{nom}-{}-{n}", std::process::id())))
     }
 
@@ -92,7 +97,9 @@ fn accusation(v: &Federation, f: &[CogTest], accuse: &CogTest, t: u64) -> (Vec<u
     let preuve = Preuve::equivoque(accuse.tete(1, 5, [1; 32], t), accuse.tete(1, 5, [2; 32], t));
     let mut acc = v.accuser(&accuse.cog, &preuve, &f[0].identite, t).unwrap();
     for m in &f[1..6] {
-        acc = v.contresigner_accusation(&acc, &preuve, &m.identite, t).unwrap();
+        acc = v
+            .contresigner_accusation(&acc, &preuve, &m.identite, t)
+            .unwrap();
     }
     (acc, preuve)
 }
@@ -111,9 +118,11 @@ fn scenario() -> Scenario {
     v.recevoir_candidature(&b.candidature, T0).unwrap();
     v.actualiser(T0).unwrap();
     for m in &f[..4] {
-        v.recevoir_confirmation(&m.confirmer(&a, T0 + 60), T0 + 60).unwrap();
+        v.recevoir_confirmation(&m.confirmer(&a, T0 + 60), T0 + 60)
+            .unwrap();
     }
-    v.recevoir_confirmation(&f[0].confirmer(&b, T0 + 60), T0 + 60).unwrap();
+    v.recevoir_confirmation(&f[0].confirmer(&b, T0 + 60), T0 + 60)
+        .unwrap();
     v.actualiser(T0 + 60).unwrap();
     // Tête de f[0] témoignée par trois membres ; témoignage local d'une tête de f[1].
     let mut h = f[0].tete(1, 2, [5; 32], T0 + 70);
@@ -122,26 +131,51 @@ fn scenario() -> Scenario {
     }
     v.recevoir_tete(&f[0].cog, &h, None, T0 + 70).unwrap();
     let journal_local = CleSignature::depuis_graine(&[0xee; 32]);
-    v.temoigner(&f[1].cog, &f[1].tete(1, 3, [6; 32], T0 + 70), None, &journal_local, T0 + 70).unwrap();
-    v.observer(&f[2].cog, Observation::Indisponible, T0 + 80).unwrap();
+    v.temoigner(
+        &f[1].cog,
+        &f[1].tete(1, 3, [6; 32], T0 + 70),
+        None,
+        &journal_local,
+        T0 + 70,
+    )
+    .unwrap();
+    v.observer(&f[2].cog, Observation::Indisponible, T0 + 80)
+        .unwrap();
     // X suspendu, Y suspendu puis levé par six membres.
     let t = T0 + 100;
     let (acc_x, preuve_x) = accusation(&v, &f, &f[X], t);
-    let echeance_x = v.recevoir_accusation(&acc_x, &preuve_x, t).unwrap().echeance();
+    let echeance_x = v
+        .recevoir_accusation(&acc_x, &preuve_x, t)
+        .unwrap()
+        .echeance();
     let acc_y = accusation(&v, &f, &f[Y], t);
     v.recevoir_accusation(&acc_y.0, &acc_y.1, t).unwrap();
-    let mut r = v.ouvrir_recours(&f[Y].cog, &f[0].identite, t + 100).unwrap();
+    let mut r = v
+        .ouvrir_recours(&f[Y].cog, &f[0].identite, t + 100)
+        .unwrap();
     for m in &f[1..6] {
         r = v.contresigner_recours(&r, &m.identite, t + 100).unwrap();
     }
     v.recevoir_recours(&r, t + 100).unwrap();
     let t = t + 100;
     v.actualiser(t).unwrap();
-    Scenario { f, a, b, v, acc_y, recours_y: r, echeance_x, t }
+    Scenario {
+        f,
+        a,
+        b,
+        v,
+        acc_y,
+        recours_y: r,
+        echeance_x,
+        t,
+    }
 }
 
 fn statuts(v: &Federation, s: &Scenario) -> Vec<Option<Statut>> {
-    s.f.iter().chain([&s.a, &s.b]).map(|c| v.statut(&c.cog)).collect()
+    s.f.iter()
+        .chain([&s.a, &s.b])
+        .map(|c| v.statut(&c.cog))
+        .collect()
 }
 
 #[test]
@@ -153,32 +187,53 @@ fn aller_retour() {
     #[cfg(unix)]
     {
         use std::os::unix::fs::PermissionsExt;
-        assert_eq!(std::fs::metadata(&d.0).unwrap().permissions().mode() & 0o777, 0o700);
-        assert_eq!(std::fs::metadata(st.chemin()).unwrap().permissions().mode() & 0o777, 0o600);
+        assert_eq!(
+            std::fs::metadata(&d.0).unwrap().permissions().mode() & 0o777,
+            0o700
+        );
+        assert_eq!(
+            std::fs::metadata(st.chemin()).unwrap().permissions().mode() & 0o777,
+            0o600
+        );
     }
     let r = charger(&st, s.t).unwrap();
     assert!(!r.premier_usage);
     assert_eq!(r.revocations.len(), 0);
     let g = r.federation;
     // Re-scellé à l'identique : rien n'est perdu ni ajouté.
-    assert_eq!(g.sceller_etat(&cle(), &ancre_vide()).unwrap(), s.v.sceller_etat(&cle(), &ancre_vide()).unwrap());
+    assert_eq!(
+        g.sceller_etat(&cle(), &ancre_vide()).unwrap(),
+        s.v.sceller_etat(&cle(), &ancre_vide()).unwrap()
+    );
     assert_eq!(statuts(&g, &s), statuts(&s.v, &s));
     assert_eq!(g.statut(&s.a.cog), Some(Statut::Invite));
     assert_eq!(g.statut(&s.b.cog), Some(Statut::Candidat));
-    assert!(matches!(g.statut(&s.f[X].cog), Some(Statut::Suspendu { .. })));
+    assert!(matches!(
+        g.statut(&s.f[X].cog),
+        Some(Statut::Suspendu { .. })
+    ));
     assert_eq!(g.statut(&s.f[Y].cog), Some(Statut::Membre));
     assert_eq!(g.membres(), s.v.membres());
-    assert_eq!(g.suspensions().collect::<Vec<_>>(), s.v.suspensions().collect::<Vec<_>>());
+    assert_eq!(
+        g.suspensions().collect::<Vec<_>>(),
+        s.v.suspensions().collect::<Vec<_>>()
+    );
     assert_eq!(g.vue_a_jour_au(), s.v.vue_a_jour_au());
     let kid = miyusceau::empreinte_cle(&s.f[2].identite.cle_publique());
     assert_eq!(g.note().points(&kid, s.t), 2);
     // Fichier absent : premier usage, aucun membre hors fondateurs à réinscrire.
     let vide = Temp::nouveau("premier-usage");
-    let r = vide.stockage().charger(parametres(), None, s.t, &registre(), false).unwrap();
+    let r = vide
+        .stockage()
+        .charger(parametres(), None, s.t, &registre(), false)
+        .unwrap();
     assert!(r.premier_usage);
     assert_eq!(r.federation.membres().len(), 0);
     // M3 : absent alors qu'un état était attendu ⇒ refus (suppression = anomalie).
-    assert!(matches!(charger(&vide.stockage(), s.t), Err(ErreurEtat::EtatAbsent)));
+    assert!(matches!(
+        charger(&vide.stockage(), s.t),
+        Err(ErreurEtat::EtatAbsent)
+    ));
 }
 
 #[test]
@@ -195,7 +250,10 @@ fn alteration_d_un_octet_refusee() {
         let e = reprendre(&m).expect_err("octet altéré accepté");
         match i {
             // 0x04 ^ 1 = 0x05 : version inconnue.
-            4 => assert!(matches!(e, ErreurEtat::VersionInconnue(0x05)), "{i} : {e:?}"),
+            4 => assert!(
+                matches!(e, ErreurEtat::VersionInconnue(0x05)),
+                "{i} : {e:?}"
+            ),
             0..=8 => assert!(matches!(e, ErreurEtat::Illisible(_)), "{i} : {e:?}"),
             _ => assert!(matches!(e, ErreurEtat::Altere), "{i} : {e:?}"),
         }
@@ -203,9 +261,18 @@ fn alteration_d_un_octet_refusee() {
     // Version 0x01 (sans ancre ni file) refusée, autre secret local.
     let mut v2 = o.clone();
     v2[4] = 0x01;
-    assert!(matches!(reprendre(&v2), Err(ErreurEtat::VersionInconnue(0x01))));
     assert!(matches!(
-        Federation::reprendre(&o, &CleEtatFederal::deriver(&[1; 32]), parametres(), None, s.t),
+        reprendre(&v2),
+        Err(ErreurEtat::VersionInconnue(0x01))
+    ));
+    assert!(matches!(
+        Federation::reprendre(
+            &o,
+            &CleEtatFederal::deriver(&[1; 32]),
+            parametres(),
+            None,
+            s.t
+        ),
         Err(ErreurEtat::Altere)
     ));
     // Par le stockage : altéré sur disque ⇒ refus, fédération désactivée.
@@ -222,15 +289,33 @@ fn alteration_d_un_octet_refusee() {
 fn troncature_refusee() {
     let s = scenario();
     let o = s.v.sceller_etat(&cle(), &ancre_vide()).unwrap();
-    for n in [0, 1, 4, 5, 8, 9, 40, o.len() / 2, o.len() - 33, o.len() - 32, o.len() - 1] {
+    for n in [
+        0,
+        1,
+        4,
+        5,
+        8,
+        9,
+        40,
+        o.len() / 2,
+        o.len() - 33,
+        o.len() - 32,
+        o.len() - 1,
+    ] {
         assert!(
-            matches!(Federation::reprendre(&o[..n], &cle(), parametres(), None, s.t), Err(ErreurEtat::Illisible(_))),
+            matches!(
+                Federation::reprendre(&o[..n], &cle(), parametres(), None, s.t),
+                Err(ErreurEtat::Illisible(_))
+            ),
             "troncature à {n} acceptée"
         );
     }
     // Octet en trop.
     let plus = [o.as_slice(), &[0]].concat();
-    assert!(matches!(Federation::reprendre(&plus, &cle(), parametres(), None, s.t), Err(ErreurEtat::Illisible(_))));
+    assert!(matches!(
+        Federation::reprendre(&plus, &cle(), parametres(), None, s.t),
+        Err(ErreurEtat::Illisible(_))
+    ));
     let d = Temp::nouveau("tronque");
     let st = d.stockage();
     st.ecrire(&o[..o.len() - 1]).unwrap();
@@ -251,12 +336,18 @@ fn lien_symbolique_et_droits_refuses() {
     std::fs::set_permissions(&ailleurs, std::fs::Permissions::from_mode(0o600)).unwrap();
     std::os::unix::fs::symlink(&ailleurs, st.chemin()).unwrap();
     assert!(matches!(charger(&st, s.t), Err(ErreurEtat::LienSymbolique)));
-    assert!(matches!(st.enregistrer(&s.v, &registre()), Err(ErreurEtat::LienSymbolique)));
+    assert!(matches!(
+        st.enregistrer(&s.v, &registre()),
+        Err(ErreurEtat::LienSymbolique)
+    ));
     std::fs::remove_file(st.chemin()).unwrap();
     // Dossier lien symbolique.
     let lien = d.0.join("dossier-lien");
     std::os::unix::fs::symlink(&d.0, &lien).unwrap();
-    assert!(matches!(StockageFederal::ouvrir(&lien, &SECRET), Err(ErreurEtat::LienSymbolique)));
+    assert!(matches!(
+        StockageFederal::ouvrir(&lien, &SECRET),
+        Err(ErreurEtat::LienSymbolique)
+    ));
     // Droits ouverts.
     st.enregistrer(&s.v, &registre()).unwrap();
     std::fs::set_permissions(st.chemin(), std::fs::Permissions::from_mode(0o644)).unwrap();
@@ -276,12 +367,21 @@ fn reprise_pendant_la_suspension_avant_72h() {
     let r = charger(&st, t).unwrap();
     assert_eq!(r.revocations.len(), 0);
     let mut g = r.federation;
-    assert!(matches!(g.statut(&s.f[X].cog), Some(Statut::Suspendu { .. })));
-    assert!(matches!(g.acces_federe(&s.f[X].cog, t), Err(ErreurFederation::Suspendu)));
+    assert!(matches!(
+        g.statut(&s.f[X].cog),
+        Some(Statut::Suspendu { .. })
+    ));
+    assert!(matches!(
+        g.acces_federe(&s.f[X].cog, t),
+        Err(ErreurFederation::Suspendu)
+    ));
     // Jumeau qui a tourné : même état.
     let mut jumeau = s.v.clone();
     jumeau.actualiser(t).unwrap();
-    assert_eq!(g.sceller_etat(&cle(), &ancre_vide()).unwrap(), jumeau.sceller_etat(&cle(), &ancre_vide()).unwrap());
+    assert_eq!(
+        g.sceller_etat(&cle(), &ancre_vide()).unwrap(),
+        jumeau.sceller_etat(&cle(), &ancre_vide()).unwrap()
+    );
     // L'échéance arrive après la reprise : révocation une seule fois.
     let rev = g.actualiser(s.echeance_x).unwrap();
     assert_eq!(rev, jumeau.actualiser(s.echeance_x).unwrap());
@@ -308,7 +408,10 @@ fn reprise_apres_72h_revoque_une_seule_fois() {
     assert_eq!(r.revocations[0].cog, s.f[X].cog);
     let g = r.federation;
     assert_eq!(g.statut(&s.f[X].cog), Some(Statut::Revoque));
-    assert_eq!(g.sceller_etat(&cle(), &ancre_vide()).unwrap(), jumeau.sceller_etat(&cle(), &ancre_vide()).unwrap());
+    assert_eq!(
+        g.sceller_etat(&cle(), &ancre_vide()).unwrap(),
+        jumeau.sceller_etat(&cle(), &ancre_vide()).unwrap()
+    );
     // M2 : tant qu'elle n'est pas acquittée, chaque reprise la rend encore.
     let r2 = charger(&st, t + JOUR).unwrap();
     assert_eq!(r2.revocations, attendu);
@@ -316,7 +419,8 @@ fn reprise_apres_72h_revoque_une_seule_fois() {
     assert_eq!(r2.federation.revocations().count(), 1);
     // Révocation définitive : plus de recours possible après reprise.
     assert!(matches!(
-        r2.federation.ouvrir_recours(&s.f[X].cog, &s.f[0].identite, t + JOUR),
+        r2.federation
+            .ouvrir_recours(&s.f[X].cog, &s.f[0].identite, t + JOUR),
         Err(ErreurFederation::Revoque)
     ));
 }
@@ -330,8 +434,14 @@ fn accusation_levee_non_rejouable_apres_rechargement() {
     let t = s.t + 10;
     let mut g = charger(&st, t).unwrap().federation;
     assert_eq!(g.statut(&s.f[Y].cog), Some(Statut::Membre));
-    assert!(matches!(g.recevoir_accusation(&s.acc_y.0, &s.acc_y.1, t), Err(ErreurFederation::AccusationLevee)));
-    assert!(matches!(g.recevoir_recours(&s.recours_y, t), Err(ErreurFederation::AucuneSuspension)));
+    assert!(matches!(
+        g.recevoir_accusation(&s.acc_y.0, &s.acc_y.1, t),
+        Err(ErreurFederation::AccusationLevee)
+    ));
+    assert!(matches!(
+        g.recevoir_recours(&s.recours_y, t),
+        Err(ErreurFederation::AucuneSuspension)
+    ));
     assert_eq!(g.statut(&s.f[Y].cog), Some(Statut::Membre));
     // Après 72 h, toujours aucune révocation de Y.
     let r = charger(&st, s.echeance_x + JOUR).unwrap();
@@ -376,7 +486,10 @@ fn membre_acquis_pendant_l_arret() {
     jumeau.actualiser(reprise).unwrap();
     assert_eq!(jumeau.statut(&a.cog), Some(Statut::Membre));
     assert_eq!(g.statut(&a.cog), Some(Statut::Membre));
-    assert_eq!(g.sceller_etat(&cle(), &ancre_vide()).unwrap(), jumeau.sceller_etat(&cle(), &ancre_vide()).unwrap());
+    assert_eq!(
+        g.sceller_etat(&cle(), &ancre_vide()).unwrap(),
+        jumeau.sceller_etat(&cle(), &ancre_vide()).unwrap()
+    );
     // Sous 2 confirmations, le statut membre est perdu, comme en fonctionnement.
     let mut g = g;
     g.actualiser(T0 + 8 * JOUR).unwrap();
@@ -389,7 +502,10 @@ fn heure_en_recul_refusee_et_rien_n_est_rendu() {
     let d = Temp::nouveau("recul");
     let st = d.stockage();
     st.enregistrer(&s.v, &registre()).unwrap();
-    assert!(matches!(charger(&st, s.t - 1), Err(ErreurEtat::RetourHorloge)));
+    assert!(matches!(
+        charger(&st, s.t - 1),
+        Err(ErreurEtat::RetourHorloge)
+    ));
 }
 
 /// M2 : la révocation produite au rechargement reste dans la file persistée
@@ -408,14 +524,25 @@ fn revocations_a_publier_persistees_jusqu_a_l_accuse() {
     let rev = r.revocations[0].clone();
     // « Plantage » avant l'inscription : la reprise suivante la rend encore.
     drop(r);
-    let mut g = st.charger(parametres(), None, t + 10, &reg, true).unwrap().federation;
+    let mut g = st
+        .charger(parametres(), None, t + 10, &reg, true)
+        .unwrap()
+        .federation;
     assert_eq!(g.revocations_a_publier(), vec![rev.clone()]);
     // Accusé sans inscription (ou mauvaise entrée) : refusé, rien n'est acquitté.
-    assert!(matches!(st.acquitter(&mut g, &rev.kid, 0, &reg), Err(ErreurEtat::Incoherent(_))));
+    assert!(matches!(
+        st.acquitter(&mut g, &rev.kid, 0, &reg),
+        Err(ErreurEtat::Incoherent(_))
+    ));
     assert_eq!(g.revocations_a_publier().len(), 1);
     // Inscription au registre local, puis accusé.
-    let index = reg.ajouter(&rev.sceller_entree(&journal_local()).unwrap()).unwrap();
-    assert!(matches!(st.acquitter(&mut g, &s.f[0].identite.kid(), index, &reg), Err(ErreurEtat::Incoherent(_))));
+    let index = reg
+        .ajouter(&rev.sceller_entree(&journal_local()).unwrap())
+        .unwrap();
+    assert!(matches!(
+        st.acquitter(&mut g, &s.f[0].identite.kid(), index, &reg),
+        Err(ErreurEtat::Incoherent(_))
+    ));
     st.acquitter(&mut g, &rev.kid, index, &reg).unwrap();
     assert_eq!(g.revocations_a_publier().len(), 0);
     let r = st.charger(parametres(), None, t + 20, &reg, true).unwrap();
@@ -424,7 +551,10 @@ fn revocations_a_publier_persistees_jusqu_a_l_accuse() {
     assert_eq!(r.federation.statut(&s.f[X].cog), Some(Statut::Revoque));
     // Révocation produite en fonctionnement : même file.
     let mut v = s.v.clone();
-    assert_eq!(v.actualiser(s.echeance_x).unwrap(), v.revocations_a_publier());
+    assert_eq!(
+        v.actualiser(s.echeance_x).unwrap(),
+        v.revocations_a_publier()
+    );
     assert_eq!(v.revocations_a_publier().len(), 1);
 }
 
@@ -452,12 +582,16 @@ fn rejeu_d_un_etat_ancien_ne_fait_pas_oublier_une_revocation() {
     let rev = v.actualiser(echeance).unwrap();
     assert_eq!(rev.len(), 1);
     st.enregistrer(&v, &reg).unwrap();
-    let index = reg.ajouter(&rev[0].sceller_entree(&journal_local()).unwrap()).unwrap();
+    let index = reg
+        .ajouter(&rev[0].sceller_entree(&journal_local()).unwrap())
+        .unwrap();
     st.acquitter(&mut v, &rev[0].kid, index, &reg).unwrap();
 
     // Un tiers remet l'ancien état (authentique, X encore membre).
     st.ecrire(&ancien).unwrap();
-    let r = st.charger(parametres(), None, echeance + 10, &reg, true).unwrap();
+    let r = st
+        .charger(parametres(), None, echeance + 10, &reg, true)
+        .unwrap();
     assert_eq!(r.reappliquees, 1);
     assert_eq!(r.revocations.len(), 0, "déjà inscrite : pas à republier");
     let g = r.federation;
@@ -466,7 +600,9 @@ fn rejeu_d_un_etat_ancien_ne_fait_pas_oublier_une_revocation() {
     assert!(!g.membres().contains(&f[X].cog));
     assert_eq!(g.revocations_inscrites().count(), 1);
     // État réécrit (ancre avancée) : la révocation tient sans ré-application.
-    let r = st.charger(parametres(), None, echeance + 20, &reg, true).unwrap();
+    let r = st
+        .charger(parametres(), None, echeance + 20, &reg, true)
+        .unwrap();
     assert_eq!(r.reappliquees, 0);
     assert_eq!(r.federation.statut(&f[X].cog), Some(Statut::Revoque));
 
@@ -476,7 +612,13 @@ fn rejeu_d_un_etat_ancien_ne_fait_pas_oublier_une_revocation() {
         Err(ErreurEtat::RegistreIncoherent)
     ));
     let mut autre = registre();
-    autre.ajouter(&rev[0].sceller_entree(&CleSignature::depuis_graine(&[0x42; 32])).unwrap()).unwrap();
+    autre
+        .ajouter(
+            &rev[0]
+                .sceller_entree(&CleSignature::depuis_graine(&[0x42; 32]))
+                .unwrap(),
+        )
+        .unwrap();
     assert!(matches!(
         st.charger(parametres(), None, echeance + 30, &autre, true),
         Err(ErreurEtat::RegistreIncoherent)
@@ -489,13 +631,19 @@ fn rejeu_d_un_etat_ancien_ne_fait_pas_oublier_une_revocation() {
 fn verrou_exclusif_et_proprietaire() {
     let d = Temp::nouveau("verrou");
     let st = d.stockage();
-    assert!(matches!(StockageFederal::ouvrir(&d.0, &SECRET), Err(ErreurEtat::Verrouille)));
+    assert!(matches!(
+        StockageFederal::ouvrir(&d.0, &SECRET),
+        Err(ErreurEtat::Verrouille)
+    ));
     drop(st);
     let st = d.stockage();
     assert!(d.0.join(miyufederation::FICHIER_VERROU).is_file());
     drop(st);
     // Dossier d'un autre utilisateur (racine du système) : refusé sans y toucher.
     if rustix::process::geteuid().as_raw() != 0 {
-        assert!(matches!(StockageFederal::ouvrir(std::path::Path::new("/"), &SECRET), Err(ErreurEtat::Proprietaire)));
+        assert!(matches!(
+            StockageFederal::ouvrir(std::path::Path::new("/"), &SECRET),
+            Err(ErreurEtat::Proprietaire)
+        ));
     }
 }

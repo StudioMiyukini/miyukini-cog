@@ -76,7 +76,10 @@ async fn read_capability_executes_immediately_under_strict_policy() {
     let mem = MemoryStore::open_in_memory().unwrap();
     let gate = BypassCoreGate;
     let svc = MockServiceClient::new();
-    svc.expect("jaykoa.list_today", ServiceCallResult::ok(json!({"events": []})));
+    svc.expect(
+        "jaykoa.list_today",
+        ServiceCallResult::ok(json!({"events": []})),
+    );
 
     let d = Dispatcher::new();
     let decision = d
@@ -133,8 +136,14 @@ async fn write_capability_returns_pending_under_strict_policy() {
 
     assert!(matches!(decision, Decision::PendingConfirmation { .. }));
     // Aucun appel service ni épisode
-    assert_eq!(svc.calls(), [] as [(std::string::String, serde_json::Value); 0]);
-    assert_eq!(mem.recent_episodes(10).unwrap(), [] as [miyualicia_memory::Episode; 0]);
+    assert_eq!(
+        svc.calls(),
+        [] as [(std::string::String, serde_json::Value); 0]
+    );
+    assert_eq!(
+        mem.recent_episodes(10).unwrap(),
+        [] as [miyualicia_memory::Episode; 0]
+    );
 }
 
 #[tokio::test]
@@ -290,7 +299,10 @@ async fn cores_denial_records_failed_episode_and_errors() {
     assert_eq!(recent[0].outcome, EpisodeOutcome::Failed);
     assert!(recent[0].error.as_deref().unwrap().contains("cores denied"));
     // Le service n'a pas été appelé
-    assert_eq!(svc.calls(), [] as [(std::string::String, serde_json::Value); 0]);
+    assert_eq!(
+        svc.calls(),
+        [] as [(std::string::String, serde_json::Value); 0]
+    );
 }
 
 #[tokio::test]
@@ -384,7 +396,10 @@ async fn user_pref_capability_defaults_to_pending_when_no_pref_set() {
         .unwrap();
     assert!(matches!(decision, Decision::PendingConfirmation { .. }));
     // Aucun appel service ni épisode (pas encore confirmé)
-    assert_eq!(svc.calls(), [] as [(std::string::String, serde_json::Value); 0]);
+    assert_eq!(
+        svc.calls(),
+        [] as [(std::string::String, serde_json::Value); 0]
+    );
 }
 
 #[tokio::test]
@@ -418,7 +433,9 @@ async fn user_pref_with_skip_preference_executes_immediately() {
         .unwrap();
     match decision {
         Decision::Executed(r) => assert_eq!(r.service_result.data["deleted"], "evt_1"),
-        Decision::PendingConfirmation { .. } => panic!("expected Executed (préférence = ne pas demander)"),
+        Decision::PendingConfirmation { .. } => {
+            panic!("expected Executed (préférence = ne pas demander)")
+        }
     }
     assert_eq!(svc.calls().len(), 1);
 }
@@ -538,9 +555,7 @@ async fn should_confirm_helper_matrix() {
     // Never → false
     let mut cap = list_today_capability();
     cap.confirmation_default = ConfirmationPolicy::Never;
-    assert!(!d
-        .should_confirm(&cap, "voice", &policy, &mem)
-        .unwrap());
+    assert!(!d.should_confirm(&cap, "voice", &policy, &mem).unwrap());
 
     // Always → true
     cap.confirmation_default = ConfirmationPolicy::Always;
@@ -549,9 +564,7 @@ async fn should_confirm_helper_matrix() {
     // AlwaysForWrites + writes=false → false
     cap.confirmation_default = ConfirmationPolicy::AlwaysForWrites;
     cap.writes = false;
-    assert!(!d
-        .should_confirm(&cap, "voice", &policy, &mem)
-        .unwrap());
+    assert!(!d.should_confirm(&cap, "voice", &policy, &mem).unwrap());
 
     // AlwaysForWrites + writes=true → true
     cap.writes = true;
@@ -566,9 +579,7 @@ async fn should_confirm_helper_matrix() {
     // UserPreference, pref = false → false
     mem.set_confirmation_preference("voice", "jaykoa.delete_event", false)
         .unwrap();
-    assert!(!d
-        .should_confirm(&cap, "voice", &policy, &mem)
-        .unwrap());
+    assert!(!d.should_confirm(&cap, "voice", &policy, &mem).unwrap());
 }
 
 // ----------------------------------------------------------------------
@@ -579,9 +590,7 @@ async fn should_confirm_helper_matrix() {
 async fn resolve_learned_phrase_returns_none_when_nothing_matches() {
     let mem = MemoryStore::open_in_memory().unwrap();
     let d = Dispatcher::new();
-    let r = d
-        .resolve_learned_phrase("anything", "voice", &mem)
-        .unwrap();
+    let r = d.resolve_learned_phrase("anything", "voice", &mem).unwrap();
     assert!(r.is_none());
 }
 

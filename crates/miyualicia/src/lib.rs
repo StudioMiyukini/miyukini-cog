@@ -12,7 +12,6 @@
 //! de dispositifs locaux est requis pour demarrer.
 
 #![forbid(unsafe_code)]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -44,7 +43,9 @@ pub mod nlu_local;
 pub mod service;
 pub mod snapshot;
 
-pub use capabilities_runtime::{CapabilitiesRuntime, CapabilitiesRuntimeConfig, PendingExpiryConfig};
+pub use capabilities_runtime::{
+    CapabilitiesRuntime, CapabilitiesRuntimeConfig, PendingExpiryConfig,
+};
 pub use config::AliciaConfig;
 pub use errors::AliciaError;
 pub use intent::Intent;

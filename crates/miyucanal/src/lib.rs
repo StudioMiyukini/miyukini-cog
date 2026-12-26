@@ -46,13 +46,19 @@ pub mod quarantaine;
 pub mod releveur;
 pub mod transport;
 
-pub use annonce::{sceller_annonce, sceller_revocation, verifier_annonce, AncresCanal, AnnonceVerifiee};
+pub use annonce::{
+    sceller_annonce, sceller_revocation, verifier_annonce, AncresCanal, AnnonceVerifiee,
+};
 pub use erreurs::{ErreurCanal, ErreurTransport};
 pub use quarantaine::{
     ouvrir_quarantaine, sceller_quarantaine, CleQuarantaine, EtatQuarantaine, VuePersistee,
     MAX_ENREGISTREMENTS_QUARANTAINE,
 };
 pub use releveur::{
-    ConfigCanal, Evenement, Installateur, MiseAJourVerifiee, Motif, Releveur, MAX_ENTREES_PAR_RELEVE, QUARANTAINE_SECS,
+    ConfigCanal, Evenement, Installateur, MiseAJourVerifiee, Motif, Releveur,
+    MAX_ENTREES_PAR_RELEVE, QUARANTAINE_SECS,
 };
-pub use transport::{decoder_entrees, encoder_entrees, Demande, DepotMemoire, TransportCanal, MAX_ENTREES_PAR_DEMANDE};
+pub use transport::{
+    decoder_entrees, encoder_entrees, Demande, DepotMemoire, TransportCanal,
+    MAX_ENTREES_PAR_DEMANDE,
+};

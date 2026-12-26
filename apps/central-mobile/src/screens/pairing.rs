@@ -42,8 +42,8 @@ use miyukini_cog_bridge::{
     discovery, format_sas_code, identity_fingerprint, parse_identity_key_hex, CogBridge,
     ConnectionMode, DevicePairing, E2eIdentity, PairingNonce,
 };
-use std::future::Future;
 use serde::Deserialize;
+use std::future::Future;
 use std::net::SocketAddr;
 use std::time::Duration;
 
@@ -89,8 +89,8 @@ fn parse_commit_reply(body: &[u8], device_key: &[u8; 32]) -> Result<CogChallenge
     if &cog_key == device_key {
         return Err("Clé du COG Host invalide".into());
     }
-    let cog_nonce =
-        PairingNonce::from_hex(&reply.cog_nonce).map_err(|_| "Aléa du COG Host invalide".to_string())?;
+    let cog_nonce = PairingNonce::from_hex(&reply.cog_nonce)
+        .map_err(|_| "Aléa du COG Host invalide".to_string())?;
     Ok(CogChallenge { cog_key, cog_nonce })
 }
 
@@ -212,7 +212,10 @@ fn decide(confirmation: CodeConfirmation, status: Option<PairingStatus>) -> Pair
 /// Épingle la connexion candidate seulement si le handshake E2E v2 avec la
 /// clé du COG candidate réussit ; sinon rien n'est retourné (donc rien
 /// n'est enregistré).
-async fn verify_then_pin<F, Fut>(candidate: SavedConnection, handshake: F) -> Result<SavedConnection, String>
+async fn verify_then_pin<F, Fut>(
+    candidate: SavedConnection,
+    handshake: F,
+) -> Result<SavedConnection, String>
 where
     F: FnOnce() -> Fut,
     Fut: Future<Output = Result<(), String>>,
@@ -749,7 +752,7 @@ fn ErrorView(step_signal: Signal<PairingStep>, message: String) -> Element {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use miyukini_cog_bridge::{pairing_sas_code, verify_pairing_commitment, parse_commitment_hex};
+    use miyukini_cog_bridge::{pairing_sas_code, parse_commitment_hex, verify_pairing_commitment};
 
     fn keys() -> ([u8; 32], [u8; 32]) {
         (
@@ -779,7 +782,12 @@ mod tests {
         let commitment = parse_commitment_hex(&pairing.commitment_hex()).unwrap();
         // Côté COG : aléa Nc.
         let nc = PairingNonce::generate();
-        let body = reply(&hex::encode(cog), &nc.to_hex(), PAIRING_PROTOCOL_VERSION, "committed");
+        let body = reply(
+            &hex::encode(cog),
+            &nc.to_hex(),
+            PAIRING_PROTOCOL_VERSION,
+            "committed",
+        );
         let challenge = parse_commit_reply(&body, &device).unwrap();
         assert_eq!(challenge.cog_key, cog);
         let revealed = pairing
@@ -800,9 +808,13 @@ mod tests {
         let old = br#"{"status":"pending","cog_identity_key":"aa","confirmation_code":"123456"}"#;
         assert!(parse_commit_reply(old, &device).is_err());
         // Version différente.
-        assert!(parse_commit_reply(&reply(&hex::encode(cog), &nonce, 1, "committed"), &device).is_err());
+        assert!(
+            parse_commit_reply(&reply(&hex::encode(cog), &nonce, 1, "committed"), &device).is_err()
+        );
         // Statut inattendu.
-        assert!(parse_commit_reply(&reply(&hex::encode(cog), &nonce, 2, "approved"), &device).is_err());
+        assert!(
+            parse_commit_reply(&reply(&hex::encode(cog), &nonce, 2, "approved"), &device).is_err()
+        );
         // Clé faible, mal formée, ou égale à celle de l'appareil.
         let mut weak = [0u8; 32];
         weak[0] = 1;
@@ -810,7 +822,9 @@ mod tests {
             assert!(parse_commit_reply(&reply(&key, &nonce, 2, "committed"), &device).is_err());
         }
         // Aléa mal formé.
-        assert!(parse_commit_reply(&reply(&hex::encode(cog), "abcd", 2, "committed"), &device).is_err());
+        assert!(
+            parse_commit_reply(&reply(&hex::encode(cog), "abcd", 2, "committed"), &device).is_err()
+        );
         assert!(parse_commit_reply(&vec![b' '; MAX_PAIR_REPLY_LEN + 1], &device).is_err());
     }
 
@@ -832,8 +846,15 @@ mod tests {
             PairingDecision::Wait
         );
         // « Oui » sans approbation desktop : on attend aussi.
-        for s in [None, Some(PairingStatus::Committed), Some(PairingStatus::Revealed)] {
-            assert_eq!(decide(CodeConfirmation::Confirmed, s), PairingDecision::Wait);
+        for s in [
+            None,
+            Some(PairingStatus::Committed),
+            Some(PairingStatus::Revealed),
+        ] {
+            assert_eq!(
+                decide(CodeConfirmation::Confirmed, s),
+                PairingDecision::Wait
+            );
             assert_eq!(decide(CodeConfirmation::Pending, s), PairingDecision::Wait);
         }
         // Les deux réunis : vérification puis épinglage.
@@ -869,9 +890,14 @@ mod tests {
 
     #[tokio::test]
     async fn pin_only_after_successful_e2e_handshake() {
-        let failed = verify_then_pin(candidate(), || async { Err("signature invalide".to_string()) }).await;
+        let failed = verify_then_pin(candidate(), || async {
+            Err("signature invalide".to_string())
+        })
+        .await;
         assert!(failed.unwrap_err().contains("non enregistré"));
-        let ok = verify_then_pin(candidate(), || async { Ok(()) }).await.unwrap();
+        let ok = verify_then_pin(candidate(), || async { Ok(()) })
+            .await
+            .unwrap();
         assert_eq!(ok.cog_identity_key, candidate().cog_identity_key);
     }
 
@@ -885,16 +911,24 @@ mod tests {
             &pairing.commit_signature_hex(&identity, "dev-1").unwrap(),
         )
         .unwrap();
-        assert!(miyukini_cog_bridge::verify_pairing_commit_signature(&key, "dev-1", &c, &sig).is_ok());
+        assert!(
+            miyukini_cog_bridge::verify_pairing_commit_signature(&key, "dev-1", &c, &sig).is_ok()
+        );
     }
 
     #[test]
     fn refusal_messages_explain_cause() {
-        assert!(refusal_message(400, br#"{"status":"missing_pairing_signature"}"#).contains("mettez à jour"));
+        assert!(
+            refusal_message(400, br#"{"status":"missing_pairing_signature"}"#)
+                .contains("mettez à jour")
+        );
         assert!(refusal_message(403, br#"{"status":"source_mismatch"}"#).contains("réseau"));
         assert!(refusal_message(409, br#"{"status":"already_paired"}"#).contains("Révoquez"));
         assert!(refusal_message(409, br#"{"status":"pending_conflict"}"#).contains("en attente"));
-        assert!(refusal_message(400, br#"{"status":"unsupported_pairing_version"}"#).contains("incompatible"));
+        assert!(
+            refusal_message(400, br#"{"status":"unsupported_pairing_version"}"#)
+                .contains("incompatible")
+        );
         assert!(refusal_message(503, b"").contains("503"));
     }
 }

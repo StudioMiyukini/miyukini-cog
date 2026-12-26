@@ -115,13 +115,17 @@ fn hex32(s: &str) -> Result<[u8; 32], String> {
     }
     let mut o = [0u8; 32];
     for (i, b) in o.iter_mut().enumerate() {
-        *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16).map_err(|_| "--ancre : hexadécimal invalide".to_string())?;
+        *b = u8::from_str_radix(&s[2 * i..2 * i + 2], 16)
+            .map_err(|_| "--ancre : hexadécimal invalide".to_string())?;
     }
     Ok(o)
 }
 
 fn zone(s: &str) -> Result<Zone, String> {
-    Zone::TOUTES.into_iter().find(|z| z.nom() == s).ok_or_else(|| format!("zone inconnue « {s} »"))
+    Zone::TOUTES
+        .into_iter()
+        .find(|z| z.nom() == s)
+        .ok_or_else(|| format!("zone inconnue « {s} »"))
 }
 
 fn lire_options() -> Result<Options, String> {
@@ -146,7 +150,13 @@ fn lire_options() -> Result<Options, String> {
     while let Some(a) = args.next() {
         let mut valeur = || args.next().ok_or_else(|| format!("{a} : valeur attendue"));
         match a.as_str() {
-            "--frontiere" => o.frontiere = Some(valeur()?.parse().map_err(|()| "frontière inconnue".to_string())?),
+            "--frontiere" => {
+                o.frontiere = Some(
+                    valeur()?
+                        .parse()
+                        .map_err(|()| "frontière inconnue".to_string())?,
+                )
+            }
             "--arrete" => o.arretes.push(valeur()?),
             "--zone" => o.zone = Some(zone(&valeur()?)?),
             "--couper" => {
@@ -157,8 +167,18 @@ fn lire_options() -> Result<Options, String> {
                 o.coupees.insert(v);
             }
             "--ancre" => o.ancre = Some(hex32(&valeur()?)?),
-            "--maintenant" => o.maintenant = Some(valeur()?.parse().map_err(|_| "--maintenant : entier attendu")?),
-            "--dernier" => o.dernier = valeur()?.parse().map_err(|_| "--dernier : entier attendu")?,
+            "--maintenant" => {
+                o.maintenant = Some(
+                    valeur()?
+                        .parse()
+                        .map_err(|_| "--maintenant : entier attendu")?,
+                )
+            }
+            "--dernier" => {
+                o.dernier = valeur()?
+                    .parse()
+                    .map_err(|_| "--dernier : entier attendu")?
+            }
             "--sandbox" => {
                 let v = valeur()?;
                 let (z, s) = v.split_once(':').ok_or("--sandbox : <zone>:<service>")?;
@@ -175,13 +195,21 @@ fn lire_options() -> Result<Options, String> {
 }
 
 /// Lit et vérifie un arrêté scellé contre l'ancre épinglée (fail-closed).
-fn lire_arrete(chemin: &str, ancre: Option<&[u8; 32]>, maintenant: u64) -> Result<ArreteVerifie, String> {
+fn lire_arrete(
+    chemin: &str,
+    ancre: Option<&[u8; 32]>,
+    maintenant: u64,
+) -> Result<ArreteVerifie, String> {
     let octets = std::fs::read(chemin).map_err(|e| format!("{chemin}: {e}"))?;
     let mut ancres = AncresDeConfiance::new();
     ancres
-        .ajouter(ancre.ok_or("--ancre attendu (clé d'usage « arrêtés », épinglée)")?, NiveauConfiance::Souverain)
+        .ajouter(
+            ancre.ok_or("--ancre attendu (clé d'usage « arrêtés », épinglée)")?,
+            NiveauConfiance::Souverain,
+        )
         .map_err(|e| format!("ancre : {e:?}"))?;
-    verifier_arrete(&octets, &ancres, &Constitution::reference(), maintenant).map_err(|e| format!("{chemin}: {e}"))
+    verifier_arrete(&octets, &ancres, &Constitution::reference(), maintenant)
+        .map_err(|e| format!("{chemin}: {e}"))
 }
 
 /// Lit une description d'hôte (taille bornée avant analyse).
@@ -200,13 +228,18 @@ fn lire_borne(chemin: &std::path::Path, max: usize) -> Result<String, String> {
     use std::io::Read as _;
     let f = std::fs::File::open(chemin).map_err(|e| format!("{}: {e}", chemin.display()))?;
     let mut texte = String::new();
-    f.take(max as u64 + 1).read_to_string(&mut texte).map_err(|e| format!("{}: {e}", chemin.display()))?;
+    f.take(max as u64 + 1)
+        .read_to_string(&mut texte)
+        .map_err(|e| format!("{}: {e}", chemin.display()))?;
     Ok(texte)
 }
 
 /// Commande `tc` : mise en forme du trafic de la frontière externe.
 fn commande_tc(o: Options, plan: &PlanReseau, maintenant: u64) -> Result<(), String> {
-    let chemin = o.description.as_deref().ok_or("--description <fichier> attendu")?;
+    let chemin = o
+        .description
+        .as_deref()
+        .ok_or("--description <fichier> attendu")?;
     let d = DescriptionTc::analyser(&lire_borne(chemin, tc::TAILLE_MAX_DESCRIPTION)?)
         .map_err(|e| format!("{}: {e}", chemin.display()))?;
     let [arrete] = o.arretes.as_slice() else {
@@ -216,16 +249,25 @@ fn commande_tc(o: Options, plan: &PlanReseau, maintenant: u64) -> Result<(), Str
     if !verifie.en_vigueur(maintenant) {
         return Err(format!("{arrete} : arrêté hors vigueur"));
     }
-    if let Some(v) = o.coupees.iter().find(|v| !verifie.arrete().voies.iter().any(|x| x.id == **v)) {
+    if let Some(v) = o
+        .coupees
+        .iter()
+        .find(|v| !verifie.arrete().voies.iter().any(|x| x.id == **v))
+    {
         return Err(format!("--couper : voie « {v} » absente de l'arrêté"));
     }
     let p = tc::planifier(&verifie, plan, &d, &o.coupees).map_err(|e| e.to_string())?;
     let texte = tc::generer_tc(&p);
     if o.appliquer {
-        let fichier =
-            o.fichier.unwrap_or_else(|| PathBuf::from(format!("{}/{}.tc", zones::REPERTOIRE_REGLES, p.netns)));
+        let fichier = o.fichier.unwrap_or_else(|| {
+            PathBuf::from(format!("{}/{}.tc", zones::REPERTOIRE_REGLES, p.netns))
+        });
         application::appliquer_tc(&texte, &p, &fichier).map_err(|e| e.to_string())?;
-        eprintln!("appliqué : mise en forme {} ({})", p.netns, fichier.display());
+        eprintln!(
+            "appliqué : mise en forme {} ({})",
+            p.netns,
+            fichier.display()
+        );
     } else {
         let ecarts = tc::auditer_tc(&texte, &p);
         if !ecarts.is_empty() {
@@ -238,16 +280,26 @@ fn commande_tc(o: Options, plan: &PlanReseau, maintenant: u64) -> Result<(), Str
 
 /// Commande `hote` : table de la zone COG sur l'hôte.
 fn commande_hote(o: Options, plan: &PlanReseau, maintenant: u64) -> Result<(), String> {
-    let chemin = o.description.as_deref().ok_or("--description <fichier> attendu")?;
+    let chemin = o
+        .description
+        .as_deref()
+        .ok_or("--description <fichier> attendu")?;
     let d = lire_description(chemin)?;
     let mut arretes = Vec::new();
     let mut voies = BTreeSet::new();
     for spec in &o.arretes {
-        let (f, chemin) = spec.split_once('=').ok_or("--arrete : <frontière>=<fichier> attendu pour « hote »")?;
-        let f: Frontiere = f.parse().map_err(|()| format!("frontière inconnue « {f} »"))?;
+        let (f, chemin) = spec
+            .split_once('=')
+            .ok_or("--arrete : <frontière>=<fichier> attendu pour « hote »")?;
+        let f: Frontiere = f
+            .parse()
+            .map_err(|()| format!("frontière inconnue « {f} »"))?;
         let verifie = lire_arrete(chemin, o.ancre.as_ref(), maintenant)?;
         if verifie.arrete().frontiere != f {
-            return Err(format!("{chemin} : arrêté de la frontière {}, pas {f}", verifie.arrete().frontiere));
+            return Err(format!(
+                "{chemin} : arrêté de la frontière {}, pas {f}",
+                verifie.arrete().frontiere
+            ));
         }
         voies.extend(verifie.arrete().voies.iter().map(|v| v.id.clone()));
         arretes.push(verifie);
@@ -258,11 +310,15 @@ fn commande_hote(o: Options, plan: &PlanReseau, maintenant: u64) -> Result<(), S
     let exceptions = hote::exceptions_autorisees(&d, &arretes, plan, &o.coupees, maintenant)?;
     let texte = hote::generer_hote(&d, &exceptions);
     if o.appliquer {
-        let fichier = o
-            .fichier
-            .unwrap_or_else(|| PathBuf::from(format!("{}/miyudouane-hote.nft", zones::REPERTOIRE_REGLES)));
+        let fichier = o.fichier.unwrap_or_else(|| {
+            PathBuf::from(format!("{}/miyudouane-hote.nft", zones::REPERTOIRE_REGLES))
+        });
         application::appliquer_hote(&texte, &d.exceptions, &fichier).map_err(|e| e.to_string())?;
-        eprintln!("appliqué : table inet {} ({})", hote::TABLE_HOTE, fichier.display());
+        eprintln!(
+            "appliqué : table inet {} ({})",
+            hote::TABLE_HOTE,
+            fichier.display()
+        );
     } else {
         let ecarts = hote::auditer_hote(&texte, &d.exceptions);
         if !ecarts.is_empty() {
@@ -304,9 +360,19 @@ fn appliquer_ou_imprimer_filet(
 ) -> Result<(), String> {
     if appliquer {
         let fichier = fichier.unwrap_or_else(|| PathBuf::from(zones::chemin_regles(&def.netns)));
-        application::appliquer_avec_filet(texte, voies, &def.netns, &tc::interfaces_frontiere(def), &fichier)
-            .map_err(|e| e.to_string())?;
-        eprintln!("appliqué (filet, mise en forme tc en place) : {} ({})", def.netns, fichier.display());
+        application::appliquer_avec_filet(
+            texte,
+            voies,
+            &def.netns,
+            &tc::interfaces_frontiere(def),
+            &fichier,
+        )
+        .map_err(|e| e.to_string())?;
+        eprintln!(
+            "appliqué (filet, mise en forme tc en place) : {} ({})",
+            def.netns,
+            fichier.display()
+        );
     } else {
         let ecarts = nft::auditer_selon(texte, voies, MiseEnForme::Appliquee);
         if !ecarts.is_empty() {
@@ -321,7 +387,10 @@ fn executer() -> Result<(), String> {
     let o = lire_options()?;
     if o.mise_en_forme == MiseEnForme::Appliquee {
         if o.commande != "regles" {
-            return Err(format!("--mise-en-forme-appliquee sans objet pour « {} »", o.commande));
+            return Err(format!(
+                "--mise-en-forme-appliquee sans objet pour « {} »",
+                o.commande
+            ));
         }
         if o.frontiere.is_some_and(|f| !o.mise_en_forme.admise(f)) {
             return Err("--mise-en-forme-appliquee : frontière externe seulement (seule à avoir une mise en forme tc)".into());
@@ -330,7 +399,9 @@ fn executer() -> Result<(), String> {
     let services: Vec<(Zone, &str)> = o.sandboxes.iter().map(|(z, s)| (*z, s.as_str())).collect();
     let plan = PlanReseau::reference(&services).map_err(|e| e.to_string())?;
     let maintenant = o.maintenant.unwrap_or_else(|| {
-        SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |d| d.as_secs())
+        SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
     });
     match o.commande.as_str() {
         "zones" => {
@@ -350,22 +421,32 @@ fn executer() -> Result<(), String> {
         }
         "regles" | "fermeture" => {
             let frontiere = o.frontiere.ok_or("--frontiere attendu")?;
-            let mut instance = InstanceDouane::nouvelle(frontiere, plan.clone(), o.dernier).map_err(|e| e.to_string())?;
+            let mut instance = InstanceDouane::nouvelle(frontiere, plan.clone(), o.dernier)
+                .map_err(|e| e.to_string())?;
             let mut voies = BTreeSet::new();
             if o.commande == "regles" {
                 let [chemin] = o.arretes.as_slice() else {
                     return Err("--arrete attendu (une seule fois)".into());
                 };
                 let verifie = lire_arrete(chemin, o.ancre.as_ref(), maintenant)?;
-                voies = verifie.arrete().voies.iter().map(|v| v.id.clone()).collect();
+                voies = verifie
+                    .arrete()
+                    .voies
+                    .iter()
+                    .map(|v| v.id.clone())
+                    .collect();
                 if let Some(v) = o.coupees.iter().find(|v| !voies.contains(*v)) {
                     return Err(format!("--couper : voie « {v} » absente de l'arrêté"));
                 }
-                instance.charger(verifie, maintenant).map_err(|e| e.to_string())?;
+                instance
+                    .charger(verifie, maintenant)
+                    .map_err(|e| e.to_string())?;
             } else if !o.coupees.is_empty() {
                 return Err("--couper sans objet pour une fermeture".into());
             }
-            let texte = instance.ruleset_selon(maintenant, &o.coupees, o.mise_en_forme).map_err(|e| e.to_string())?;
+            let texte = instance
+                .ruleset_selon(maintenant, &o.coupees, o.mise_en_forme)
+                .map_err(|e| e.to_string())?;
             let def = plan.frontiere(frontiere).ok_or("frontière hors plan")?;
             if o.mise_en_forme == MiseEnForme::Appliquee {
                 appliquer_ou_imprimer_filet(&texte, &voies, o.appliquer, def, o.fichier)
@@ -382,12 +463,19 @@ fn executer() -> Result<(), String> {
             let mut voies = BTreeSet::new();
             let mut par_frontiere = Vec::new();
             for spec in &o.arretes {
-                let (f, chemin) = spec.split_once('=').ok_or("--arrete : <frontière>=<fichier> attendu pour « zone »")?;
-                let f: Frontiere = f.parse().map_err(|()| format!("frontière inconnue « {f} »"))?;
+                let (f, chemin) = spec
+                    .split_once('=')
+                    .ok_or("--arrete : <frontière>=<fichier> attendu pour « zone »")?;
+                let f: Frontiere = f
+                    .parse()
+                    .map_err(|()| format!("frontière inconnue « {f} »"))?;
                 let verifie = lire_arrete(chemin, o.ancre.as_ref(), maintenant)?;
                 let a = verifie.arrete();
                 if a.frontiere != f {
-                    return Err(format!("{chemin} : arrêté de la frontière {}, pas {f}", a.frontiere));
+                    return Err(format!(
+                        "{chemin} : arrêté de la frontière {}, pas {f}",
+                        a.frontiere
+                    ));
                 }
                 if !verifie.en_vigueur(maintenant) {
                     return Err(format!("{chemin} : arrêté hors vigueur"));
@@ -410,7 +498,8 @@ fn executer() -> Result<(), String> {
             if let Some(v) = o.coupees.iter().find(|v| !voies.contains(*v)) {
                 return Err(format!("--couper : voie « {v} » absente des arrêtés"));
             }
-            let texte = nft::generer_zone(z, &par_frontiere, &plan).ok_or("génération de zone impossible")?;
+            let texte = nft::generer_zone(z, &par_frontiere, &plan)
+                .ok_or("génération de zone impossible")?;
             appliquer_ou_imprimer(&texte, &voies, o.appliquer, &defz.netns, o.fichier)
         }
         "hote" => commande_hote(o, &plan, maintenant),

@@ -97,10 +97,7 @@ impl SttPipeline {
         }
 
         // 4. Fusionner tous les segments (pour une requête unique)
-        let merged: Vec<f32> = segments
-            .into_iter()
-            .flat_map(|s| s.samples)
-            .collect();
+        let merged: Vec<f32> = segments.into_iter().flat_map(|s| s.samples).collect();
 
         // 5. Normalisation
         let normalized = normalize(&merged);
@@ -152,7 +149,10 @@ pub fn process_audio_direct(
     }
 
     // Merge + normalize
-    let merged: Vec<f32> = segments.iter().flat_map(|s| s.samples.iter().cloned()).collect();
+    let merged: Vec<f32> = segments
+        .iter()
+        .flat_map(|s| s.samples.iter().cloned())
+        .collect();
     let normalized = normalize(&merged);
 
     let total_duration_ms = segments.iter().map(|s| s.duration_ms).sum();
@@ -190,7 +190,11 @@ mod tests {
     fn test_process_audio_direct_speech() {
         let audio = make_speech_audio(44_100, 600);
         let result = process_audio_direct(&audio, 44_100, None, None);
-        assert!(result.is_ok(), "Doit traiter sans erreur : {:?}", result.err());
+        assert!(
+            result.is_ok(),
+            "Doit traiter sans erreur : {:?}",
+            result.err()
+        );
         let processed = result.unwrap();
         assert!(!processed.samples.is_empty());
         assert!(processed.duration_ms > 0);
@@ -216,7 +220,11 @@ mod tests {
         let audio = make_speech_audio(16_000, 500);
         let result = process_audio_direct(&audio, 16_000, None, None).unwrap();
         // Vérifier que le pic est ~0.9 (normalisé)
-        let peak = result.samples.iter().map(|s| s.abs()).fold(0.0f32, f32::max);
+        let peak = result
+            .samples
+            .iter()
+            .map(|s| s.abs())
+            .fold(0.0f32, f32::max);
         assert!(
             (peak - 0.9).abs() < 0.05,
             "Pic normalisé inattendu : {peak:.3}"

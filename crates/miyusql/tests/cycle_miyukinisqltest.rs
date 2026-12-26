@@ -34,9 +34,8 @@ fn cycle_miyukinisqltest_full_path() {
     assert!(r.is_ok(), "step 3 create table: {r:?}");
 
     // Étape 4 : Création colonne test_value
-    let alter_sql = format!(
-        "ALTER TABLE {MIYUKINI_SQLTEST_TABLE} ADD COLUMN {TEST_VALUE_COL} text"
-    );
+    let alter_sql =
+        format!("ALTER TABLE {MIYUKINI_SQLTEST_TABLE} ADD COLUMN {TEST_VALUE_COL} text");
     let r = query_execute(&ctx, &alter_sql, &[], &exec);
     assert!(r.is_ok(), "step 4 add column: {r:?}");
 

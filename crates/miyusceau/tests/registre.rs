@@ -49,7 +49,10 @@ const RACINES_CT: [&str; 8] = [
 
 #[test]
 fn merkle_racines_de_reference() {
-    assert_eq!(hex(&racine(&[])), "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855");
+    assert_eq!(
+        hex(&racine(&[])),
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+    );
     assert_eq!(racine_vide(), racine(&[]));
     let f = feuilles_ct();
     for (n, attendu) in RACINES_CT.iter().enumerate() {
@@ -137,7 +140,9 @@ fn merkle_preuves_coherence_de_reference() {
 
 #[test]
 fn merkle_toutes_preuves_jusqua_40_et_falsifications() {
-    let feuilles: Vec<Empreinte> = (0u32..40).map(|i| hacher_feuille(&i.to_be_bytes())).collect();
+    let feuilles: Vec<Empreinte> = (0u32..40)
+        .map(|i| hacher_feuille(&i.to_be_bytes()))
+        .collect();
     for n in 1..=feuilles.len() {
         let r = racine(&feuilles[..n]);
         for i in 0..n {
@@ -156,7 +161,10 @@ fn merkle_toutes_preuves_jusqua_40_et_falsifications() {
             if n < feuilles.len() {
                 let mut q = p.clone();
                 q.taille += 1;
-                assert!(q.verifier(&feuilles[i], &racine(&feuilles[..=n])).is_err(), "n={n} i={i}");
+                assert!(
+                    q.verifier(&feuilles[i], &racine(&feuilles[..=n])).is_err(),
+                    "n={n} i={i}"
+                );
             }
             if let Some(premier) = p.chemin.first() {
                 let mut q = p.clone();
@@ -191,7 +199,11 @@ fn merkle_toutes_preuves_jusqua_40_et_falsifications() {
 
 #[test]
 fn merkle_decodage_strict() {
-    let p = PreuveInclusion { index: 1, taille: 2, chemin: vec![[3u8; 32]] };
+    let p = PreuveInclusion {
+        index: 1,
+        taille: 2,
+        chemin: vec![[3u8; 32]],
+    };
     let o = p.encoder().unwrap();
     assert_eq!(o.len(), 17 + 32);
     assert!(PreuveInclusion::decoder(&o[..o.len() - 1]).is_err());
@@ -204,13 +216,29 @@ fn merkle_decodage_strict() {
     assert!(PreuveInclusion::decoder(&trop).is_err());
     assert!(PreuveCoherence::decoder(&[]).is_err());
     // Tailles incohérentes : refus sans panique.
-    let q = PreuveCoherence { taille1: 0, taille2: 3, chemin: vec![] };
+    let q = PreuveCoherence {
+        taille1: 0,
+        taille2: 3,
+        chemin: vec![],
+    };
     assert!(q.verifier(&[0; 32], &[0; 32]).is_err());
-    let q = PreuveCoherence { taille1: 4, taille2: 3, chemin: vec![[0; 32]] };
+    let q = PreuveCoherence {
+        taille1: 4,
+        taille2: 3,
+        chemin: vec![[0; 32]],
+    };
     assert!(q.verifier(&[0; 32], &[0; 32]).is_err());
-    let q = PreuveInclusion { index: 0, taille: 0, chemin: vec![] };
+    let q = PreuveInclusion {
+        index: 0,
+        taille: 0,
+        chemin: vec![],
+    };
     assert!(q.verifier(&[0; 32], &[0; 32]).is_err());
-    let q = PreuveInclusion { index: u64::MAX, taille: u64::MAX, chemin: vec![[0; 32]; 64] };
+    let q = PreuveInclusion {
+        index: u64::MAX,
+        taille: u64::MAX,
+        chemin: vec![[0; 32]; 64],
+    };
     assert!(q.verifier(&[0; 32], &[0; 32]).is_err());
 }
 
@@ -230,13 +258,16 @@ fn editeur() -> CleSignature {
 fn ancres(cles: &[&CleSignature]) -> AncresDeConfiance {
     let mut a = AncresDeConfiance::new();
     for c in cles {
-        a.ajouter(&c.cle_publique(), NiveauConfiance::Reconnu).unwrap();
+        a.ajouter(&c.cle_publique(), NiveauConfiance::Reconnu)
+            .unwrap();
     }
     a
 }
 
 fn arbre(n: usize) -> Vec<Empreinte> {
-    (0..n).map(|i| hacher_feuille(format!("entrée {i}").as_bytes())).collect()
+    (0..n)
+        .map(|i| hacher_feuille(format!("entrée {i}").as_bytes()))
+        .collect()
 }
 
 fn tete(sequence: u64, taille: usize, emise_a: u64) -> TeteRegistre {
@@ -256,14 +287,30 @@ fn sceller_tete(t: &TeteRegistre) -> Vec<u8> {
 
 fn etat_initial(t: &TeteRegistre) -> EtatRegistre {
     let pol = PolitiqueTete::journal_cog();
-    EtatRegistre::initial(verifier_tete(&sceller_tete(t), &ancres(&[&journal()]), &pol, &REG, t.emise_a).unwrap())
+    EtatRegistre::initial(
+        verifier_tete(
+            &sceller_tete(t),
+            &ancres(&[&journal()]),
+            &pol,
+            &REG,
+            t.emise_a,
+        )
+        .unwrap(),
+    )
 }
 
 #[test]
 fn tete_aller_retour_et_vecteur() {
     let t = tete(1, 5, T0);
     let o = sceller_tete(&t);
-    let v = verifier_tete(&o, &ancres(&[&journal()]), &PolitiqueTete::journal_cog(), &REG, T0 + 60).unwrap();
+    let v = verifier_tete(
+        &o,
+        &ancres(&[&journal()]),
+        &PolitiqueTete::journal_cog(),
+        &REG,
+        T0 + 60,
+    )
+    .unwrap();
     assert_eq!(v.tete(), &t);
     assert_eq!(v.sceau(), &o[..]);
     // Encodage canonique : tags 1..6, tailles fixes.
@@ -279,16 +326,46 @@ fn tete_perimee_refusee_registre_gele() {
     let pol = PolitiqueTete::journal_cog();
     let o = sceller_tete(&tete(1, 3, T0));
     // Dans la fenêtre (y compris tolérance) : accepté.
-    verifier_tete(&o, &a, &pol, &REG, T0 + AGE_MAX_TETE_DEFAUT_SECS + TOLERANCE_HORLOGE_SECS).unwrap();
+    verifier_tete(
+        &o,
+        &a,
+        &pol,
+        &REG,
+        T0 + AGE_MAX_TETE_DEFAUT_SECS + TOLERANCE_HORLOGE_SECS,
+    )
+    .unwrap();
     // Au-delà : registre gelé.
-    let e = verifier_tete(&o, &a, &pol, &REG, T0 + AGE_MAX_TETE_DEFAUT_SECS + TOLERANCE_HORLOGE_SECS + 1).unwrap_err();
-    assert_eq!(e, ErreurRegistre::TeteGelee { emise_a: T0, age_max_secs: AGE_MAX_TETE_DEFAUT_SECS });
+    let e = verifier_tete(
+        &o,
+        &a,
+        &pol,
+        &REG,
+        T0 + AGE_MAX_TETE_DEFAUT_SECS + TOLERANCE_HORLOGE_SECS + 1,
+    )
+    .unwrap_err();
+    assert_eq!(
+        e,
+        ErreurRegistre::TeteGelee {
+            emise_a: T0,
+            age_max_secs: AGE_MAX_TETE_DEFAUT_SECS
+        }
+    );
     // Politique plus stricte que la tête : c'est elle qui s'applique.
     let stricte = PolitiqueTete::nouvelle(1, 3600).unwrap();
     verifier_tete(&o, &a, &stricte, &REG, T0 + 3600).unwrap();
     assert_eq!(
-        verifier_tete(&o, &a, &stricte, &REG, T0 + 3600 + TOLERANCE_HORLOGE_SECS + 1).unwrap_err(),
-        ErreurRegistre::TeteGelee { emise_a: T0, age_max_secs: 3600 }
+        verifier_tete(
+            &o,
+            &a,
+            &stricte,
+            &REG,
+            T0 + 3600 + TOLERANCE_HORLOGE_SECS + 1
+        )
+        .unwrap_err(),
+        ErreurRegistre::TeteGelee {
+            emise_a: T0,
+            age_max_secs: 3600
+        }
     );
     // Tête plus stricte que la politique.
     let mut courte = tete(1, 3, T0);
@@ -296,7 +373,10 @@ fn tete_perimee_refusee_registre_gele() {
     let o = sceller_tete(&courte);
     assert!(matches!(
         verifier_tete(&o, &a, &pol, &REG, T0 + 600 + TOLERANCE_HORLOGE_SECS + 1),
-        Err(ErreurRegistre::TeteGelee { age_max_secs: 600, .. })
+        Err(ErreurRegistre::TeteGelee {
+            age_max_secs: 600,
+            ..
+        })
     ));
     // Tête datée du futur : refus.
     assert_eq!(
@@ -307,9 +387,18 @@ fn tete_perimee_refusee_registre_gele() {
 
 #[test]
 fn validite_et_politique_bornees() {
-    assert_eq!(PolitiqueTete::nouvelle(0, 60).unwrap_err(), ErreurRegistre::PolitiqueInvalide);
-    assert_eq!(PolitiqueTete::nouvelle(9, 60).unwrap_err(), ErreurRegistre::PolitiqueInvalide);
-    assert_eq!(PolitiqueTete::nouvelle(1, 0).unwrap_err(), ErreurRegistre::PolitiqueInvalide);
+    assert_eq!(
+        PolitiqueTete::nouvelle(0, 60).unwrap_err(),
+        ErreurRegistre::PolitiqueInvalide
+    );
+    assert_eq!(
+        PolitiqueTete::nouvelle(9, 60).unwrap_err(),
+        ErreurRegistre::PolitiqueInvalide
+    );
+    assert_eq!(
+        PolitiqueTete::nouvelle(1, 0).unwrap_err(),
+        ErreurRegistre::PolitiqueInvalide
+    );
     assert_eq!(
         PolitiqueTete::nouvelle(1, AGE_MAX_TETE_PLAFOND_SECS + 1).unwrap_err(),
         ErreurRegistre::PolitiqueInvalide
@@ -323,29 +412,70 @@ fn validite_et_politique_bornees() {
         // signé) et au décodage d'une charge forgée à la main.
         let attendu = ErreurSceau::ValeurInvalide(6);
         assert_eq!(
-            TeteRegistre::nouvelle(t.registre, t.taille, t.racine, t.sequence, t.emise_a, t.validite_max_secs)
-                .unwrap_err(),
+            TeteRegistre::nouvelle(
+                t.registre,
+                t.taille,
+                t.racine,
+                t.sequence,
+                t.emise_a,
+                t.validite_max_secs
+            )
+            .unwrap_err(),
             attendu
         );
         assert_eq!(sceller(&t, &journal()).unwrap_err(), attendu);
-        assert_eq!(decoder_titre::<TeteRegistre>(&charge_tete_brute(&t)).unwrap_err(), attendu);
+        assert_eq!(
+            decoder_titre::<TeteRegistre>(&charge_tete_brute(&t)).unwrap_err(),
+            attendu
+        );
     }
     // Arbre vide : racine imposée.
     let mut t = tete(1, 0, T0);
-    verifier_tete(&sceller_tete(&t), &a, &PolitiqueTete::journal_cog(), &REG, T0).unwrap();
+    verifier_tete(
+        &sceller_tete(&t),
+        &a,
+        &PolitiqueTete::journal_cog(),
+        &REG,
+        T0,
+    )
+    .unwrap();
     t.racine = [0; 32];
     let attendu = ErreurSceau::ValeurInvalide(3);
-    assert_eq!(TeteRegistre::nouvelle(REG, 0, [0; 32], 1, T0, AGE_MAX_TETE_DEFAUT_SECS).unwrap_err(), attendu);
+    assert_eq!(
+        TeteRegistre::nouvelle(REG, 0, [0; 32], 1, T0, AGE_MAX_TETE_DEFAUT_SECS).unwrap_err(),
+        attendu
+    );
     assert_eq!(sceller(&t, &journal()).unwrap_err(), attendu);
-    assert_eq!(sceller_multi(&t, &[&journal(), &editeur()]).unwrap_err(), attendu);
-    assert_eq!(decoder_titre::<TeteRegistre>(&charge_tete_brute(&t)).unwrap_err(), attendu);
+    assert_eq!(
+        sceller_multi(&t, &[&journal(), &editeur()]).unwrap_err(),
+        attendu
+    );
+    assert_eq!(
+        decoder_titre::<TeteRegistre>(&charge_tete_brute(&t)).unwrap_err(),
+        attendu
+    );
     // Cosigner une tête invalide forgée (charge re-signée à la main) : refusé.
     let valide = Sceau::decoder(&sceller_tete(&tete(1, 0, T0))).unwrap();
-    let forge = Sceau { charge: charge_tete_brute(&t), ..valide }.encoder().unwrap();
-    assert_eq!(cosigner::<TeteRegistre>(&forge, &editeur()).unwrap_err(), attendu);
+    let forge = Sceau {
+        charge: charge_tete_brute(&t),
+        ..valide
+    }
+    .encoder()
+    .unwrap();
+    assert_eq!(
+        cosigner::<TeteRegistre>(&forge, &editeur()).unwrap_err(),
+        attendu
+    );
     // Une tête valide construite par `nouvelle` est celle qu'on relit.
     let n = TeteRegistre::nouvelle(REG, 0, racine_vide(), 1, T0, 1).unwrap();
-    let v = verifier_tete(&sceller_tete(&n), &a, &PolitiqueTete::journal_cog(), &REG, T0).unwrap();
+    let v = verifier_tete(
+        &sceller_tete(&n),
+        &a,
+        &PolitiqueTete::journal_cog(),
+        &REG,
+        T0,
+    )
+    .unwrap();
     assert_eq!(v.tete(), &n);
 }
 
@@ -377,13 +507,19 @@ fn seuil_2_sur_2_du_canal_officiel() {
     let simple = sceller(&t, &j).unwrap();
     assert_eq!(
         verifier_tete(&simple, &a, &pol, &REG, T0).unwrap_err(),
-        ErreurRegistre::Sceau(ErreurSceau::SeuilNonAtteint { requis: 2, obtenu: 1 })
+        ErreurRegistre::Sceau(ErreurSceau::SeuilNonAtteint {
+            requis: 2,
+            obtenu: 1
+        })
     );
     let double = cosigner::<TeteRegistre>(&simple, &e).unwrap();
     let v = verifier_tete(&double, &a, &pol, &REG, T0).unwrap();
     assert_eq!(v.verifie().signataires().len(), 2);
     // Autre registre : refus.
-    assert_eq!(verifier_tete(&double, &a, &pol, &[0; 32], T0).unwrap_err(), ErreurRegistre::RegistreInattendu);
+    assert_eq!(
+        verifier_tete(&double, &a, &pol, &[0; 32], T0).unwrap_err(),
+        ErreurRegistre::RegistreInattendu
+    );
 }
 
 #[test]
@@ -395,17 +531,27 @@ fn monotonie_et_equivoque() {
     let o5 = sceller_tete(&t5);
 
     // Même tête : identique, état inchangé.
-    assert_eq!(etat.verifier_et_accepter(&o5, &a, &pol, T0, None).unwrap(), Acceptation::Identique);
+    assert_eq!(
+        etat.verifier_et_accepter(&o5, &a, &pol, T0, None).unwrap(),
+        Acceptation::Identique
+    );
 
     // Séquence en recul : retour en arrière.
     let ancienne = sceller_tete(&tete(4, 6, T0 - 10));
-    assert_eq!(etat.verifier_et_accepter(&ancienne, &a, &pol, T0, None).unwrap_err(), ErreurRegistre::RetourArriere);
+    assert_eq!(
+        etat.verifier_et_accepter(&ancienne, &a, &pol, T0, None)
+            .unwrap_err(),
+        ErreurRegistre::RetourArriere
+    );
 
     // Même séquence, racine différente : équivoque avec les deux sceaux.
     let mut fourche = t5.clone();
     fourche.racine = hacher_feuille(b"fourche");
     let of = sceller_tete(&fourche);
-    match etat.verifier_et_accepter(&of, &a, &pol, T0, None).unwrap_err() {
+    match etat
+        .verifier_et_accepter(&of, &a, &pol, T0, None)
+        .unwrap_err()
+    {
         ErreurRegistre::Equivoque(p) => {
             assert_eq!(p.acceptee, o5);
             assert_eq!(p.contradictoire, of);
@@ -415,29 +561,48 @@ fn monotonie_et_equivoque() {
 
     // Séquence supérieure, taille en recul : équivoque.
     let recul = sceller_tete(&tete(6, 7, T0 + 1));
-    assert!(matches!(etat.verifier_et_accepter(&recul, &a, &pol, T0 + 1, None), Err(ErreurRegistre::Equivoque(_))));
+    assert!(matches!(
+        etat.verifier_et_accepter(&recul, &a, &pol, T0 + 1, None),
+        Err(ErreurRegistre::Equivoque(_))
+    ));
 
     // Même taille, racine différente, séquence supérieure : équivoque.
     let mut meme_taille = tete(6, 8, T0 + 1);
     meme_taille.racine = hacher_feuille(b"autre histoire");
     let o = sceller_tete(&meme_taille);
-    assert!(matches!(etat.verifier_et_accepter(&o, &a, &pol, T0 + 1, None), Err(ErreurRegistre::Equivoque(_))));
+    assert!(matches!(
+        etat.verifier_et_accepter(&o, &a, &pol, T0 + 1, None),
+        Err(ErreurRegistre::Equivoque(_))
+    ));
 
     // Horodatage en recul : retour en arrière.
     let o = sceller_tete(&tete(6, 8, T0 - 1));
-    assert_eq!(etat.verifier_et_accepter(&o, &a, &pol, T0, None).unwrap_err(), ErreurRegistre::RetourArriere);
+    assert_eq!(
+        etat.verifier_et_accepter(&o, &a, &pol, T0, None)
+            .unwrap_err(),
+        ErreurRegistre::RetourArriere
+    );
 
     // Re-signature de fraîcheur (même arbre, séquence +1) : sans preuve.
     let o6 = sceller_tete(&tete(6, 8, T0 + 100));
-    assert_eq!(etat.verifier_et_accepter(&o6, &a, &pol, T0 + 100, None).unwrap(), Acceptation::Nouvelle);
+    assert_eq!(
+        etat.verifier_et_accepter(&o6, &a, &pol, T0 + 100, None)
+            .unwrap(),
+        Acceptation::Nouvelle
+    );
     assert_eq!(etat.tete().sequence, 6);
 
     // Croissance : preuve de cohérence exigée et vérifiée.
     let o7 = sceller_tete(&tete(7, 12, T0 + 200));
-    assert_eq!(etat.verifier_et_accepter(&o7, &a, &pol, T0 + 200, None).unwrap_err(), ErreurRegistre::CoherenceManquante);
+    assert_eq!(
+        etat.verifier_et_accepter(&o7, &a, &pol, T0 + 200, None)
+            .unwrap_err(),
+        ErreurRegistre::CoherenceManquante
+    );
     let mauvaise = PreuveCoherence::generer(&arbre(12), 7).unwrap();
     assert_eq!(
-        etat.verifier_et_accepter(&o7, &a, &pol, T0 + 200, Some(&mauvaise)).unwrap_err(),
+        etat.verifier_et_accepter(&o7, &a, &pol, T0 + 200, Some(&mauvaise))
+            .unwrap_err(),
         ErreurRegistre::PreuveInvalide
     );
     let mut reecrit = arbre(12);
@@ -446,12 +611,17 @@ fn monotonie_et_equivoque() {
     t_reecrit.racine = racine(&reecrit);
     let fausse = PreuveCoherence::generer(&reecrit, 8).unwrap();
     assert_eq!(
-        etat.verifier_et_accepter(&sceller_tete(&t_reecrit), &a, &pol, T0 + 200, Some(&fausse)).unwrap_err(),
+        etat.verifier_et_accepter(&sceller_tete(&t_reecrit), &a, &pol, T0 + 200, Some(&fausse))
+            .unwrap_err(),
         ErreurRegistre::PreuveInvalide
     );
     assert_eq!(etat.tete().sequence, 6, "état inchangé après refus");
     let bonne = PreuveCoherence::generer(&arbre(12), 8).unwrap();
-    assert_eq!(etat.verifier_et_accepter(&o7, &a, &pol, T0 + 200, Some(&bonne)).unwrap(), Acceptation::Nouvelle);
+    assert_eq!(
+        etat.verifier_et_accepter(&o7, &a, &pol, T0 + 200, Some(&bonne))
+            .unwrap(),
+        Acceptation::Nouvelle
+    );
     assert_eq!(etat.tete().taille, 12);
 
     // Tête périmée présentée : refus anti-gel, même avec séquence supérieure.
@@ -468,7 +638,11 @@ fn amorcage_depuis_arbre_vide_sans_preuve() {
     let pol = PolitiqueTete::journal_cog();
     let mut etat = etat_initial(&tete(0, 0, T0));
     let o = sceller_tete(&tete(1, 3, T0 + 1));
-    assert_eq!(etat.verifier_et_accepter(&o, &a, &pol, T0 + 1, None).unwrap(), Acceptation::Nouvelle);
+    assert_eq!(
+        etat.verifier_et_accepter(&o, &a, &pol, T0 + 1, None)
+            .unwrap(),
+        Acceptation::Nouvelle
+    );
 }
 
 #[test]
@@ -482,7 +656,10 @@ fn etat_persistant_et_inclusion() {
     let relu = EtatRegistre::decoder(&octets, &a, &pol, &REG).unwrap();
     assert_eq!(relu, etat);
     // Rechargé même périmé (la fraîcheur se contrôle à l'usage).
-    assert!(matches!(relu.exiger_fraicheur(&pol, T0 + 10 * AGE_MAX_TETE_DEFAUT_SECS), Err(ErreurRegistre::TeteGelee { .. })));
+    assert!(matches!(
+        relu.exiger_fraicheur(&pol, T0 + 10 * AGE_MAX_TETE_DEFAUT_SECS),
+        Err(ErreurRegistre::TeteGelee { .. })
+    ));
 
     // État altéré ou ancre inconnue : refus.
     let mut altere = octets.clone();
@@ -495,21 +672,31 @@ fn etat_persistant_et_inclusion() {
         EtatRegistre::decoder(&octets, &a, &pol, &[0x99; 32]).unwrap_err(),
         ErreurRegistre::RegistreInattendu
     );
-    assert_eq!(EtatRegistre::decoder(&octets[..n - 1], &a, &pol, &REG).unwrap_err(), ErreurRegistre::EtatInvalide);
-    assert_eq!(EtatRegistre::decoder(b"MSRG", &a, &pol, &REG).unwrap_err(), ErreurRegistre::EtatInvalide);
+    assert_eq!(
+        EtatRegistre::decoder(&octets[..n - 1], &a, &pol, &REG).unwrap_err(),
+        ErreurRegistre::EtatInvalide
+    );
+    assert_eq!(
+        EtatRegistre::decoder(b"MSRG", &a, &pol, &REG).unwrap_err(),
+        ErreurRegistre::EtatInvalide
+    );
 
     // Inclusion vérifiée contre la tête retenue, seulement si fraîche.
     let feuilles = arbre(9);
     let p = PreuveInclusion::generer(&feuilles, 4).unwrap();
-    relu.verifier_inclusion(&feuilles[4], &p, &pol, T0 + 10).unwrap();
-    assert!(relu.verifier_inclusion(&feuilles[5], &p, &pol, T0 + 10).is_err());
+    relu.verifier_inclusion(&feuilles[4], &p, &pol, T0 + 10)
+        .unwrap();
+    assert!(relu
+        .verifier_inclusion(&feuilles[5], &p, &pol, T0 + 10)
+        .is_err());
     assert!(matches!(
         relu.verifier_inclusion(&feuilles[4], &p, &pol, T0 + 10 * AGE_MAX_TETE_DEFAUT_SECS),
         Err(ErreurRegistre::TeteGelee { .. })
     ));
     let autre_taille = PreuveInclusion::generer(&arbre(10), 4).unwrap();
     assert_eq!(
-        relu.verifier_inclusion(&feuilles[4], &autre_taille, &pol, T0 + 10).unwrap_err(),
+        relu.verifier_inclusion(&feuilles[4], &autre_taille, &pol, T0 + 10)
+            .unwrap_err(),
         ErreurRegistre::PreuveInvalide
     );
 }

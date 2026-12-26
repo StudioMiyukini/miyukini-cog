@@ -31,8 +31,8 @@ use super::{CentralProfile, CentralProfileSave, CentralProfileSaveRow};
 use crate::auth::password::validate_password;
 use kindmother::intent::MAX_INTENTS_PER_BATCH;
 use kindmother_client::{
-    ClientError, IntentOutcome, KindMotherClient, OperatorCredential, SqlValue,
-    TypedSelect, TypedWriteIntent,
+    ClientError, IntentOutcome, KindMotherClient, OperatorCredential, SqlValue, TypedSelect,
+    TypedWriteIntent,
 };
 use std::collections::HashMap;
 use std::future::Future;

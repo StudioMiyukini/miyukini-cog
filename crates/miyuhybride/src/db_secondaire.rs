@@ -39,13 +39,23 @@ pub struct DbSecondaire {
 impl DbSecondaire {
     /// Base **vierge** de `capacite` octets (sans quota de service : tests, outils).
     pub fn vierge(capacite: usize) -> Self {
-        Self { capacite, utilise: 0, lignes: BTreeMap::new(), disque: None }
+        Self {
+            capacite,
+            utilise: 0,
+            lignes: BTreeMap::new(),
+            disque: None,
+        }
     }
 
     /// Base **vierge** de `capacite` octets, comptée sur le quota disque du service.
     pub fn avec_quota(capacite: usize, quotas: &QuotasService) -> Result<Self, ErreurHybride> {
         let disque = quotas.reserver_disque(0)?;
-        Ok(Self { capacite, utilise: 0, lignes: BTreeMap::new(), disque: Some(disque) })
+        Ok(Self {
+            capacite,
+            utilise: 0,
+            lignes: BTreeMap::new(),
+            disque: Some(disque),
+        })
     }
 
     fn rendre(&mut self, octets: usize) {
@@ -59,9 +69,17 @@ impl DbSecondaire {
     }
 
     /// Écrit (ou remplace) une ligne ; refus si la capacité serait dépassée.
-    pub fn ecrire(&mut self, table: &str, cle: &[u8], valeur: Vec<u8>) -> Result<(), ErreurHybride> {
+    pub fn ecrire(
+        &mut self,
+        table: &str,
+        cle: &[u8],
+        valeur: Vec<u8>,
+    ) -> Result<(), ErreurHybride> {
         let k = (table.to_string(), cle.to_vec());
-        let ancien = self.lignes.get(&k).map_or(0, |v| Self::poids(table, cle, v));
+        let ancien = self
+            .lignes
+            .get(&k)
+            .map_or(0, |v| Self::poids(table, cle, v));
         let nouveau = Self::poids(table, cle, &valeur);
         let total = self.utilise - ancien + nouveau;
         if total > self.capacite {
@@ -83,7 +101,9 @@ impl DbSecondaire {
 
     /// Lit une ligne.
     pub fn lire(&self, table: &str, cle: &[u8]) -> Option<&[u8]> {
-        self.lignes.get(&(table.to_string(), cle.to_vec())).map(Vec::as_slice)
+        self.lignes
+            .get(&(table.to_string(), cle.to_vec()))
+            .map(Vec::as_slice)
     }
 
     /// Retire une ligne.
@@ -97,7 +117,10 @@ impl DbSecondaire {
 
     /// Lignes d'une table, par clé croissante.
     pub fn table<'a>(&'a self, table: &'a str) -> impl Iterator<Item = (&'a [u8], &'a [u8])> + 'a {
-        self.lignes.iter().filter(move |((t, _), _)| t == table).map(|((_, k), v)| (k.as_slice(), v.as_slice()))
+        self.lignes
+            .iter()
+            .filter(move |((t, _), _)| t == table)
+            .map(|((_, k), v)| (k.as_slice(), v.as_slice()))
     }
 
     /// Vide une table.
@@ -135,7 +158,10 @@ mod tests {
         let mut db = DbSecondaire::vierge(16);
         db.ecrire("t", b"a", vec![0; 10]).unwrap();
         assert_eq!(db.utilise(), 12);
-        assert_eq!(db.ecrire("t", b"b", vec![0; 10]), Err(ErreurHybride::BaseSecondairePleine));
+        assert_eq!(
+            db.ecrire("t", b"b", vec![0; 10]),
+            Err(ErreurHybride::BaseSecondairePleine)
+        );
         db.ecrire("t", b"a", vec![1; 4]).unwrap();
         assert_eq!(db.lire("t", b"a"), Some(&[1u8; 4][..]));
         db.ecrire("u", b"b", vec![2]).unwrap();
@@ -150,14 +176,23 @@ mod tests {
     fn quota_disque_du_service_compte_avant_ecriture() {
         use crate::manifeste::Ressources;
         use crate::quotas::Ressource;
-        let r = Ressources { cpu_pourcent: 1, memoire_mio: 1, disque_mio: 1, taches_max: 1, sessions_max: 1 };
+        let r = Ressources {
+            cpu_pourcent: 1,
+            memoire_mio: 1,
+            disque_mio: 1,
+            taches_max: 1,
+            sessions_max: 1,
+        };
         let q = QuotasService::depuis(&r);
         let mio = 1024 * 1024;
         // Deux bases de 1 Mio chacune sous un disque de service de 1 Mio.
         let mut a = DbSecondaire::avec_quota(mio, &q).unwrap();
         let mut b = DbSecondaire::avec_quota(mio, &q).unwrap();
         a.ecrire("t", b"k", vec![0; mio - 600]).unwrap();
-        assert_eq!(b.ecrire("t", b"k", vec![0; 1000]), Err(ErreurHybride::QuotaDepasse(Ressource::Disque)));
+        assert_eq!(
+            b.ecrire("t", b"k", vec![0; 1000]),
+            Err(ErreurHybride::QuotaDepasse(Ressource::Disque))
+        );
         assert!(b.est_vide(), "refus : rien n'est écrit");
         // Remplacement plus court : octets rendus.
         a.ecrire("t", b"k", vec![0; 10]).unwrap();

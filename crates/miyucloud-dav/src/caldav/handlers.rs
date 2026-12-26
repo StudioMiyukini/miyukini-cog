@@ -92,7 +92,12 @@ pub async fn handle_propfind(
                 responses.push(calendar_propfind_response(cal, &href));
             }
             let xml = response::build_multistatus(&responses);
-            Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+            Ok((
+                StatusCode::MULTI_STATUS,
+                [("content-type", "application/xml; charset=utf-8")],
+                xml,
+            )
+                .into_response())
         }
         // Calendar collection: list events
         (Some(cal_name), None) => {
@@ -107,7 +112,12 @@ pub async fn handle_propfind(
                 responses.push(event_propfind_response(event, &href));
             }
             let xml = response::build_multistatus(&responses);
-            Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+            Ok((
+                StatusCode::MULTI_STATUS,
+                [("content-type", "application/xml; charset=utf-8")],
+                xml,
+            )
+                .into_response())
         }
         // Single event
         (Some(cal_name), Some(uid)) => {
@@ -119,7 +129,12 @@ pub async fn handle_propfind(
                 .ok_or_else(|| DavError::NotFound(format!("Event '{uid}' not found")))?;
             let responses = vec![event_propfind_response(&event, &validated)];
             let xml = response::build_multistatus(&responses);
-            Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+            Ok((
+                StatusCode::MULTI_STATUS,
+                [("content-type", "application/xml; charset=utf-8")],
+                xml,
+            )
+                .into_response())
         }
     }
 }
@@ -168,7 +183,12 @@ pub async fn handle_report(
         .collect();
 
     let xml = response::build_multistatus(&responses);
-    Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+    Ok((
+        StatusCode::MULTI_STATUS,
+        [("content-type", "application/xml; charset=utf-8")],
+        xml,
+    )
+        .into_response())
 }
 
 /// Handle GET: download event .ics
@@ -181,12 +201,8 @@ pub async fn handle_get(
     let validated = path_validator::validate_dav_path(&path)?;
     let parsed = parse_caldav_path(&validated)?;
 
-    let cal_name = parsed
-        .calendar_name
-        .ok_or(DavError::MethodNotAllowed)?;
-    let uid = parsed
-        .event_uid
-        .ok_or(DavError::MethodNotAllowed)?;
+    let cal_name = parsed.calendar_name.ok_or(DavError::MethodNotAllowed)?;
+    let uid = parsed.event_uid.ok_or(DavError::MethodNotAllowed)?;
 
     let cal = service
         .get_calendar_by_owner_and_name(parsed.owner_id, cal_name)?
@@ -236,16 +252,18 @@ pub async fn handle_put(
     let existing = service.get_event(&cal_id, uid)?;
 
     let (event, status) = if existing.is_some() {
-        (service.update_event(&cal_id, uid, ical_data)?, StatusCode::NO_CONTENT)
+        (
+            service.update_event(&cal_id, uid, ical_data)?,
+            StatusCode::NO_CONTENT,
+        )
     } else {
-        (service.create_event(&cal_id, ical_data)?, StatusCode::CREATED)
+        (
+            service.create_event(&cal_id, ical_data)?,
+            StatusCode::CREATED,
+        )
     };
 
-    Ok((
-        status,
-        [("etag", format!("\"{}\"", event.etag).as_str())],
-    )
-        .into_response())
+    Ok((status, [("etag", format!("\"{}\"", event.etag).as_str())]).into_response())
 }
 
 /// Handle DELETE: delete calendar or event
@@ -292,7 +310,10 @@ pub async fn handle_mkcalendar(
         .ok_or_else(|| DavError::BadRequest("MKCALENDAR requires calendar name in path".into()))?;
 
     // Check if already exists
-    if service.get_calendar_by_owner_and_name(parsed.owner_id, cal_name)?.is_some() {
+    if service
+        .get_calendar_by_owner_and_name(parsed.owner_id, cal_name)?
+        .is_some()
+    {
         return Err(DavError::MethodNotAllowed);
     }
 
@@ -310,7 +331,10 @@ pub async fn handle_options() -> Response {
     (
         StatusCode::OK,
         [
-            ("allow", "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, REPORT, MKCALENDAR"),
+            (
+                "allow",
+                "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, REPORT, MKCALENDAR",
+            ),
             ("dav", "1, 2, calendar-access"),
         ],
         Body::empty(),

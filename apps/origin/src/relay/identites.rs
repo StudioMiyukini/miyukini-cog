@@ -91,7 +91,8 @@ impl RegistreIdentites {
         let mut epingles = HashMap::new();
         if chemin.exists() {
             let octets = std::fs::read(&chemin)?;
-            let contenu = std::str::from_utf8(&octets).map_err(|_| invalide("fichier non UTF-8"))?;
+            let contenu =
+                std::str::from_utf8(&octets).map_err(|_| invalide("fichier non UTF-8"))?;
             let a_reecrire = if contenu.trim_start().starts_with('{') {
                 // Ancien format : objet JSON `{cog_id: clé_hex}`.
                 let brut: HashMap<String, String> = serde_json::from_str(contenu)
@@ -109,8 +110,9 @@ impl RegistreIdentites {
                         if l.len() > MAX_LIGNE {
                             return Err(invalide("ligne d'épinglage trop longue"));
                         }
-                        let (cog_id, cle_hex) =
-                            l.split_once(' ').ok_or_else(|| invalide("ligne d'épinglage invalide"))?;
+                        let (cog_id, cle_hex) = l
+                            .split_once(' ')
+                            .ok_or_else(|| invalide("ligne d'épinglage invalide"))?;
                         Ok((cog_id.to_string(), decoder_cle(cle_hex)?))
                     })();
                     match analyse {
@@ -151,7 +153,11 @@ impl RegistreIdentites {
     }
 
     /// Vérifie, sans rien épingler, qu'une clé est compatible avec l'épinglage existant.
-    pub async fn verifier_compatible(&self, cog_id: &str, cle: &[u8; 32]) -> Result<(), RefusEpinglage> {
+    pub async fn verifier_compatible(
+        &self,
+        cog_id: &str,
+        cle: &[u8; 32],
+    ) -> Result<(), RefusEpinglage> {
         match self.epingles.read().await.get(cog_id) {
             Some(existante) if existante != cle => {
                 warn!("Clé différente présentée pour le cog_id épinglé {}", cog_id);
@@ -253,7 +259,11 @@ mod tests {
     async fn ancien_format_json_converti() {
         let dir = dossier_temp("json");
         let chemin = dir.join("pins.json");
-        std::fs::write(&chemin, format!("{{\"cog\":\"{}\"}}", hex::encode([6u8; 32]))).unwrap();
+        std::fs::write(
+            &chemin,
+            format!("{{\"cog\":\"{}\"}}", hex::encode([6u8; 32])),
+        )
+        .unwrap();
         let r = RegistreIdentites::charger(chemin.clone()).unwrap();
         assert_eq!(r.cle_epinglee("cog").await, Some([6u8; 32]));
         r.epingler("cog2", &[7u8; 32]).await.unwrap();

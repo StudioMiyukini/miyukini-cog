@@ -953,7 +953,8 @@ mod tests {
 
     #[test]
     fn register_ack_payload_extracts_official_trackers() {
-        let tracker_addresses = br#"["origin.example.net:21000","backup.origin.example.net:21000"]"#;
+        let tracker_addresses =
+            br#"["origin.example.net:21000","backup.origin.example.net:21000"]"#;
         let mut payload = BytesMut::new();
         payload.extend_from_slice(&[1u8; SESSION_ID_SIZE]);
         payload.put_u16(6);

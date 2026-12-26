@@ -101,7 +101,10 @@ impl Portees {
         let mut v: Vec<String> = Vec::new();
         for i in 0..=MAX_PORTEES {
             let sous_tag = u8::try_from(i).map_err(|_| ErreurSceau::ValeurInvalide(tag))?;
-            let Some(octets) = lecteur.optionnel(sous_tag).map_err(|_| ErreurSceau::ValeurInvalide(tag))? else {
+            let Some(octets) = lecteur
+                .optionnel(sous_tag)
+                .map_err(|_| ErreurSceau::ValeurInvalide(tag))?
+            else {
                 break;
             };
             if i == MAX_PORTEES {
@@ -113,7 +116,9 @@ impl Portees {
             }
             v.push(p.to_string());
         }
-        lecteur.terminer().map_err(|_| ErreurSceau::ValeurInvalide(tag))?;
+        lecteur
+            .terminer()
+            .map_err(|_| ErreurSceau::ValeurInvalide(tag))?;
         Ok(Self(v))
     }
 }
@@ -126,7 +131,9 @@ fn portee_valide(p: &str) -> bool {
 pub fn audience_valide(a: &str) -> bool {
     !a.is_empty()
         && a.len() <= LONGUEUR_MAX_AUDIENCE
-        && a.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-'))
+        && a.bytes().all(|b| {
+            b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b'-')
+        })
 }
 
 fn role_vers_code(role: IdentityRole) -> Result<u64, ErreurSceau> {
@@ -147,14 +154,22 @@ fn code_vers_role(tag: u8, code: u64) -> Result<IdentityRole, ErreurSceau> {
 }
 
 fn lire_serie(lecteur: &mut LecteurTlv<'_>, tag: u8) -> Result<Serie, ErreurSceau> {
-    lecteur.exiger(tag)?.try_into().map_err(|_| ErreurSceau::ValeurInvalide(tag))
+    lecteur
+        .exiger(tag)?
+        .try_into()
+        .map_err(|_| ErreurSceau::ValeurInvalide(tag))
 }
 
 fn lire_cog(lecteur: &mut LecteurTlv<'_>, tag: u8) -> Result<CogId, ErreurSceau> {
     CogId::new(lecteur.exiger_texte(tag)?).ok_or(ErreurSceau::ValeurInvalide(tag))
 }
 
-fn controler_fenetre(tag: u8, pas_avant: u64, pas_apres: u64, duree_max: u64) -> Result<(), ErreurSceau> {
+fn controler_fenetre(
+    tag: u8,
+    pas_avant: u64,
+    pas_apres: u64,
+    duree_max: u64,
+) -> Result<(), ErreurSceau> {
     if pas_avant >= pas_apres || pas_apres - pas_avant > duree_max {
         return Err(ErreurSceau::ValeurInvalide(tag));
     }
@@ -216,7 +231,12 @@ impl Titre for Passeport {
         if self.role != IdentityRole::Citizen {
             return Err(ErreurSceau::ValeurInvalide(ROLE));
         }
-        controler_fenetre(PAS_APRES, self.pas_avant, self.pas_apres, DUREE_MAX_PASSEPORT_SECS)?;
+        controler_fenetre(
+            PAS_APRES,
+            self.pas_avant,
+            self.pas_apres,
+            DUREE_MAX_PASSEPORT_SECS,
+        )?;
         e.octets(SERIE, &self.serie)?
             .texte(EMETTEUR_COG, self.emetteur_cog.as_str())?
             .b32(EMETTEUR_KID, &self.emetteur_kid)?
@@ -246,7 +266,18 @@ impl Titre for Passeport {
         let pas_avant = l.exiger_u64(PAS_AVANT)?;
         let pas_apres = l.exiger_u64(PAS_APRES)?;
         controler_fenetre(PAS_APRES, pas_avant, pas_apres, DUREE_MAX_PASSEPORT_SECS)?;
-        Ok(Self { serie, emetteur_cog, emetteur_kid, sujet, destination, cle_appareil, role, portees, pas_avant, pas_apres })
+        Ok(Self {
+            serie,
+            emetteur_cog,
+            emetteur_kid,
+            sujet,
+            destination,
+            cle_appareil,
+            role,
+            portees,
+            pas_avant,
+            pas_apres,
+        })
     }
 
     fn fenetre_validite(&self) -> Option<(u64, u64)> {
@@ -308,7 +339,12 @@ impl Titre for Visa {
         if !audience_valide(&self.audience) {
             return Err(ErreurSceau::ValeurInvalide(AUDIENCE));
         }
-        controler_fenetre(PAS_APRES, self.pas_avant, self.pas_apres, DUREE_MAX_VISA_SECS)?;
+        controler_fenetre(
+            PAS_APRES,
+            self.pas_avant,
+            self.pas_apres,
+            DUREE_MAX_VISA_SECS,
+        )?;
         e.octets(SERIE, &self.serie)?
             .b32(PASSEPORT, &self.passeport)?
             .texte(EMETTEUR_COG, self.emetteur_cog.as_str())?
@@ -339,7 +375,18 @@ impl Titre for Visa {
         let pas_avant = l.exiger_u64(PAS_AVANT)?;
         let pas_apres = l.exiger_u64(PAS_APRES)?;
         controler_fenetre(PAS_APRES, pas_avant, pas_apres, DUREE_MAX_VISA_SECS)?;
-        Ok(Self { serie, passeport, emetteur_cog, sujet, cle_appareil, audience, role, portees, pas_avant, pas_apres })
+        Ok(Self {
+            serie,
+            passeport,
+            emetteur_cog,
+            sujet,
+            cle_appareil,
+            audience,
+            role,
+            portees,
+            pas_avant,
+            pas_apres,
+        })
     }
 
     fn fenetre_validite(&self) -> Option<(u64, u64)> {

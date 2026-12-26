@@ -53,7 +53,9 @@ pub struct SetupGuard {
 impl std::fmt::Debug for SetupGuard {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         // Ne jamais exposer le jeton.
-        f.debug_struct("SetupGuard").field("open", &self.is_open()).finish()
+        f.debug_struct("SetupGuard")
+            .field("open", &self.is_open())
+            .finish()
     }
 }
 
@@ -92,7 +94,9 @@ impl SetupGuard {
     }
 
     fn lock(&self) -> std::sync::MutexGuard<'_, Inner> {
-        self.inner.lock().unwrap_or_else(std::sync::PoisonError::into_inner)
+        self.inner
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
     }
 
     /// Garde encore ouverte ?

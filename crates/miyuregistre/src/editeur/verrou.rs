@@ -65,9 +65,15 @@ mod tests {
         let b = std::fs::File::open(&chemin).unwrap();
         verrouiller_exclusif(&a, DELAI_VERROU).unwrap();
         let debut = Instant::now();
-        assert_eq!(verrouiller_exclusif(&b, Duration::from_millis(200)), Err(ErreurVerrou::Delai(Duration::from_millis(200))));
+        assert_eq!(
+            verrouiller_exclusif(&b, Duration::from_millis(200)),
+            Err(ErreurVerrou::Delai(Duration::from_millis(200)))
+        );
         let ecoule = debut.elapsed();
-        assert!(ecoule >= Duration::from_millis(200) && ecoule < Duration::from_secs(5), "{ecoule:?}");
+        assert!(
+            ecoule >= Duration::from_millis(200) && ecoule < Duration::from_secs(5),
+            "{ecoule:?}"
+        );
         drop(a);
         verrouiller_exclusif(&b, Duration::from_millis(200)).unwrap();
     }

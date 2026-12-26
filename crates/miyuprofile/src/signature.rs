@@ -94,10 +94,7 @@ pub fn handwritten_set(
 }
 
 /// tool.profile.signature.handwritten.delete — Supprime la signature manuscrite.
-pub fn handwritten_delete(
-    ctx: &GovernedContext,
-    user_id: &str,
-) -> Result<(), MiyuprofileError> {
+pub fn handwritten_delete(ctx: &GovernedContext, user_id: &str) -> Result<(), MiyuprofileError> {
     if !ctx.has_mandate() {
         return Err(MiyuprofileError::NoMandate);
     }

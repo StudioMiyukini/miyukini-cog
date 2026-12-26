@@ -28,7 +28,9 @@ fn ruleset(a: &borderguard::Arrete) -> String {
 
 /// Compare au fichier de référence ; `MIYUDOUANE_BENIR=1` le réécrit.
 fn reference(nom: &str, texte: &str) {
-    let chemin = PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden").join(nom);
+    let chemin = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("tests/golden")
+        .join(nom);
     if std::env::var_os("MIYUDOUANE_BENIR").is_some() {
         std::fs::write(&chemin, texte).unwrap();
     }
@@ -50,7 +52,10 @@ fn sans_empreinte(t: &str) -> String {
 
 #[test]
 fn reference_portail_interne() {
-    reference("portail-interne.nft", &sans_empreinte(&ruleset(&arrete_portail(1))));
+    reference(
+        "portail-interne.nft",
+        &sans_empreinte(&ruleset(&arrete_portail(1))),
+    );
 }
 
 #[test]
@@ -64,12 +69,19 @@ fn reference_externe() {
 fn frontiere_interne_regle_stricte_inchangee() {
     for a in [arrete_portail(1), arrete_local(1)] {
         let t = ruleset(&a);
-        let debit: Vec<&str> = t.lines().filter(|l| l.contains("limit rate over")).collect();
+        let debit: Vec<&str> = t
+            .lines()
+            .filter(|l| l.contains("limit rate over"))
+            .collect();
         assert!(!debit.is_empty());
         for l in debit {
             let mots: Vec<&str> = l.split_whitespace().collect();
             assert_eq!(&mots[..2], ["ct", "mark"], "{l}");
-            assert_eq!(&mots[3..8], ["limit", "rate", "over", "512", "kbytes/second"], "{l}");
+            assert_eq!(
+                &mots[3..8],
+                ["limit", "rate", "over", "512", "kbytes/second"],
+                "{l}"
+            );
         }
         assert!(!t.contains("ct direction"));
         assert!(!t.contains(" bytes "), "aucune rafale en octets");
@@ -84,9 +96,20 @@ fn reference_zone_cog() {
     let p = plan();
     let portail = compiler(&verifie(&arrete_portail(1)), &p).unwrap();
     let local = compiler(&verifie(&arrete_local(1)), &p).unwrap();
-    let t = nft::generer_zone(Zone::Cog, &[(Frontiere::PortailInterne, portail), (Frontiere::PortailLocal, local)], &p)
-        .unwrap();
-    assert!(nft::auditer(&t, &["jayoffice", "site", "alicia"].map(String::from).into()).is_empty());
+    let t = nft::generer_zone(
+        Zone::Cog,
+        &[
+            (Frontiere::PortailInterne, portail),
+            (Frontiere::PortailLocal, local),
+        ],
+        &p,
+    )
+    .unwrap();
+    assert!(nft::auditer(
+        &t,
+        &["jayoffice", "site", "alicia"].map(String::from).into()
+    )
+    .is_empty());
     reference("zone-cog.nft", &t);
 }
 
@@ -98,10 +121,26 @@ fn refus_par_defaut_et_sortie_cog() {
         assert!(!t.contains("policy accept"));
         assert_eq!(t.matches("policy drop;").count(), 3);
         // Chaque chaîne rejette explicitement toute sortie de la zone COG et toute entrée vers elle.
-        assert_eq!(t.matches("ip saddr 10.77.0.0/24 counter name \"rejets\" drop").count(), 3);
-        assert_eq!(t.matches("ip daddr 10.77.0.0/24 counter name \"rejets\" drop").count(), 3);
-        assert_eq!(t.matches("ip saddr 10.77.0.0/24 update @journal_v4").count(), 3);
-        assert_eq!(t.matches("ip daddr 10.77.0.0/24 update @journal_v4").count(), 3);
+        assert_eq!(
+            t.matches("ip saddr 10.77.0.0/24 counter name \"rejets\" drop")
+                .count(),
+            3
+        );
+        assert_eq!(
+            t.matches("ip daddr 10.77.0.0/24 counter name \"rejets\" drop")
+                .count(),
+            3
+        );
+        assert_eq!(
+            t.matches("ip saddr 10.77.0.0/24 update @journal_v4")
+                .count(),
+            3
+        );
+        assert_eq!(
+            t.matches("ip daddr 10.77.0.0/24 update @journal_v4")
+                .count(),
+            3
+        );
         // NON-DECLARE : deux règles de journal (IPv4, IPv6) par chaîne.
         assert_eq!(t.matches("|NON-DECLARE|").count(), 6);
         // Toute acceptation hors bouclage / établi est une connexion nouvelle d'une voie déclarée.
@@ -118,7 +157,13 @@ fn refus_par_defaut_et_sortie_cog() {
     }
     // Portail : rupture protocolaire, rien en transit.
     let t = ruleset(&arrete_portail(1));
-    let transit = t.split("chain transit").nth(1).unwrap().split("chain sortie").next().unwrap();
+    let transit = t
+        .split("chain transit")
+        .nth(1)
+        .unwrap()
+        .split("chain sortie")
+        .next()
+        .unwrap();
     assert!(!transit.contains("ct state new"));
 }
 
@@ -136,33 +181,63 @@ fn journalisation_bornee() {
         ruleset(&arrete_externe(1)),
         ruleset(&arrete_local(1)),
         nft::generer_fermeture(Frontiere::PortailLocal, def, "essai"),
-        nft::generer_zone(Zone::Cog, &[(Frontiere::PortailInterne, portail), (Frontiere::PortailLocal, local)], &p)
-            .unwrap(),
+        nft::generer_zone(
+            Zone::Cog,
+            &[
+                (Frontiere::PortailInterne, portail),
+                (Frontiere::PortailLocal, local),
+            ],
+            &p,
+        )
+        .unwrap(),
     ];
     for t in &textes {
         let tables = t.matches("\ntable ").count();
-        assert_eq!(t.matches("\tlimit journal {\n\t\trate 50/second burst 100 packets\n\t}").count(), tables, "{t}");
+        assert_eq!(
+            t.matches("\tlimit journal {\n\t\trate 50/second burst 100 packets\n\t}")
+                .count(),
+            tables,
+            "{t}"
+        );
         assert_eq!(t.matches("\tcounter rejets {\n\t}").count(), tables);
         assert_eq!(t.matches("flags dynamic,timeout").count(), 2 * tables);
         let mut journaux = 0;
         for l in t.lines().map(str::trim) {
             if l.contains(" log ") || l.starts_with("log ") {
                 journaux += 1;
-                assert!(l.contains("limit rate 1/second }") && l.contains("limit name \"journal\""), "{l}");
+                assert!(
+                    l.contains("limit rate 1/second }") && l.contains("limit name \"journal\""),
+                    "{l}"
+                );
                 assert!(!l.contains("drop") && !l.contains("accept"), "{l}");
             }
             if l.ends_with(" drop") {
-                assert!(l.ends_with("counter name \"rejets\" drop") && !l.contains("journal"), "{l}");
+                assert!(
+                    l.ends_with("counter name \"rejets\" drop") && !l.contains("journal"),
+                    "{l}"
+                );
             }
         }
         // Chaque rejet est précédé d'au moins un journal de même sélecteur
         // (deux : IPv4 et IPv6, sauf sélecteur déjà lié à une famille).
-        let rejets: Vec<&str> = t.lines().map(str::trim).filter(|l| l.ends_with("counter name \"rejets\" drop")).collect();
+        let rejets: Vec<&str> = t
+            .lines()
+            .map(str::trim)
+            .filter(|l| l.ends_with("counter name \"rejets\" drop"))
+            .collect();
         for r in &rejets {
             let sel = r.trim_end_matches("counter name \"rejets\" drop");
-            assert!(t.lines().map(str::trim).any(|l| l.starts_with(&format!("{sel}update @journal_v"))), "{r}");
+            assert!(
+                t.lines()
+                    .map(str::trim)
+                    .any(|l| l.starts_with(&format!("{sel}update @journal_v"))),
+                "{r}"
+            );
         }
-        assert!(journaux >= rejets.len() && journaux <= 2 * rejets.len(), "{t}");
+        assert!(
+            journaux >= rejets.len() && journaux <= 2 * rejets.len(),
+            "{t}"
+        );
     }
 }
 
@@ -172,12 +247,19 @@ fn audit_detecte_les_ecarts() {
     let t = ruleset(&a);
     let v = voies(&a);
     assert!(!nft::auditer(&t.replacen("policy drop;", "policy accept;", 1), &v).is_empty());
-    let intrus = t.replacen("ct state established,related counter accept", "ct state established,related counter accept\n\t\ttcp dport 22 accept", 1);
+    let intrus = t.replacen(
+        "ct state established,related counter accept",
+        "ct state established,related counter accept\n\t\ttcp dport 22 accept",
+        1,
+    );
     assert!(!nft::auditer(&intrus, &v).is_empty());
     let mut reduit = v.clone();
     reduit.remove("site");
     assert!(!nft::auditer(&t, &reduit).is_empty());
-    let sans_drop_final = t.replace("\t\tcounter name \"rejets\" drop", "\t\tcounter name \"rejets\" accept");
+    let sans_drop_final = t.replace(
+        "\t\tcounter name \"rejets\" drop",
+        "\t\tcounter name \"rejets\" accept",
+    );
     assert!(!nft::auditer(&sans_drop_final, &v).is_empty());
 }
 
@@ -197,14 +279,19 @@ fn fermeture_et_coupure_de_voie() {
     assert!(!coupe.contains("voie=site"));
     assert!(coupe.contains("voie=jayoffice"));
     // Expiré : fermeture.
-    assert!(i.ruleset(T0 + 31 * 86_400, &BTreeSet::new()).contains("|FERME|"));
+    assert!(i
+        .ruleset(T0 + 31 * 86_400, &BTreeSet::new())
+        .contains("|FERME|"));
 }
 
 #[test]
 fn instance_anti_rejeu_et_frontiere() {
     let p = plan();
     let mut i = InstanceDouane::nouvelle(Frontiere::PortailInterne, p, 4).unwrap();
-    assert!(matches!(i.charger(verifie(&arrete_portail(4)), T0 + 1), Err(miyudouane::ErreurDouane::Rejeu { .. })));
+    assert!(matches!(
+        i.charger(verifie(&arrete_portail(4)), T0 + 1),
+        Err(miyudouane::ErreurDouane::Rejeu { .. })
+    ));
     assert!(matches!(
         i.charger(verifie(&arrete_externe(9)), T0 + 1),
         Err(miyudouane::ErreurDouane::MauvaiseFrontiere { .. })
@@ -218,7 +305,14 @@ fn instance_anti_rejeu_et_frontiere() {
 fn service_sans_sandbox_refuse() {
     let mut a = arrete_portail(1);
     a.voies.push(commun::voie("inconnu"));
-    a.flux.push(flux("inconnu", Zone::Cog, Zone::Franche, Protocole::Tcp, 9000, &[]));
+    a.flux.push(flux(
+        "inconnu",
+        Zone::Cog,
+        Zone::Franche,
+        Protocole::Tcp,
+        9000,
+        &[],
+    ));
     assert!(compiler(&verifie(&a), &plan()).is_err());
 }
 
@@ -226,7 +320,10 @@ fn service_sans_sandbox_refuse() {
 struct Lcg(u64);
 impl Lcg {
     fn suivant(&mut self, n: u64) -> u64 {
-        self.0 = self.0.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1_442_695_040_888_963_407);
+        self.0 = self
+            .0
+            .wrapping_mul(6_364_136_223_846_793_005)
+            .wrapping_add(1_442_695_040_888_963_407);
         (self.0 >> 33) % n
     }
 }
@@ -236,7 +333,11 @@ fn propriete_aucune_regle_sur_voie_non_declaree() {
     let services = ["jayoffice", "site"];
     let mut g = Lcg(42);
     for essai in 0..300 {
-        let frontiere = if g.suivant(2) == 0 { Frontiere::PortailInterne } else { Frontiere::Externe };
+        let frontiere = if g.suivant(2) == 0 {
+            Frontiere::PortailInterne
+        } else {
+            Frontiere::Externe
+        };
         let mut voies_a = Vec::new();
         let mut flux_a = Vec::new();
         for s in services {
@@ -246,13 +347,33 @@ fn propriete_aucune_regle_sur_voie_non_declaree() {
             voies_a.push(commun::voie(s));
             for k in 0..=g.suivant(3) {
                 let port = 1000 + g.suivant(500) as u16 + k as u16 * 1000;
-                let proto = if g.suivant(2) == 0 { Protocole::Tcp } else { Protocole::Udp };
+                let proto = if g.suivant(2) == 0 {
+                    Protocole::Tcp
+                } else {
+                    Protocole::Udp
+                };
                 let f = match frontiere {
-                    Frontiere::PortailInterne => flux(s, Zone::Cog, Zone::Franche, proto, port, &[]),
+                    Frontiere::PortailInterne => {
+                        flux(s, Zone::Cog, Zone::Franche, proto, port, &[])
+                    }
                     _ => match g.suivant(3) {
-                        0 => flux(s, Zone::International, Zone::Franche, proto, port, &["192.0.2.0/24"]),
+                        0 => flux(
+                            s,
+                            Zone::International,
+                            Zone::Franche,
+                            proto,
+                            port,
+                            &["192.0.2.0/24"],
+                        ),
                         1 => flux(s, Zone::Federation, Zone::Franche, proto, port, &[]),
-                        _ => flux(s, Zone::Franche, Zone::Origin, proto, port, &["198.51.100.1/32"]),
+                        _ => flux(
+                            s,
+                            Zone::Franche,
+                            Zone::Origin,
+                            proto,
+                            port,
+                            &["198.51.100.1/32"],
+                        ),
                     },
                 };
                 if !flux_a.contains(&f) {
@@ -269,10 +390,18 @@ fn propriete_aucune_regle_sur_voie_non_declaree() {
         assert!(nft::auditer(&t, &declarees).is_empty(), "essai {essai}");
         for morceau in t.split("voie=").skip(1) {
             let id = morceau.split(' ').next().unwrap();
-            assert!(declarees.contains(id), "essai {essai} : voie {id} non déclarée");
+            assert!(
+                declarees.contains(id),
+                "essai {essai} : voie {id} non déclarée"
+            );
         }
         // Autant de règles « nouvelle connexion » que de flux × (1 en routage, 2 en rupture).
-        let attendu = a.flux.len() * if frontiere == Frontiere::PortailInterne { 2 } else { 1 };
+        let attendu = a.flux.len()
+            * if frontiere == Frontiere::PortailInterne {
+                2
+            } else {
+                1
+            };
         assert_eq!(t.matches("ct state new").count(), attendu, "essai {essai}");
     }
 }
@@ -287,15 +416,27 @@ fn rendu_des_zones() {
     assert!(s.contains("ip -n mcog-s-franche-jayoffice route add default via 10.77.1.254"));
     assert!(s.contains("ip netns exec mcog-f-externe sysctl -qw net.ipv4.ip_forward=1"));
     assert!(!s.contains("ip netns exec mcog-f-portail sysctl -qw net.ipv4.ip_forward=1"));
-    assert!(s.contains("ip netns exec mcog-f-portail nft -f /etc/miyukini/douane/mcog-f-portail.nft"));
+    assert!(
+        s.contains("ip netns exec mcog-f-portail nft -f /etc/miyukini/douane/mcog-f-portail.nft")
+    );
     let unites = zones::unites_systemd(&p);
-    let franche = &unites.iter().find(|(c, _)| c == "jayoffice-franche.service.d/miyudouane.conf").unwrap().1;
+    let franche = &unites
+        .iter()
+        .find(|(c, _)| c == "jayoffice-franche.service.d/miyudouane.conf")
+        .unwrap()
+        .1;
     assert!(franche.contains("ReadWritePaths=/var/lib/miyukini/franche/jayoffice/db-secondaire"));
     assert!(franche.contains("InaccessiblePaths=/var/lib/miyukini/cog"));
     assert!(franche.contains("NetworkNamespacePath=/run/netns/mcog-s-franche-jayoffice"));
-    let cog = &unites.iter().find(|(c, _)| c == "jayoffice-cog.service.d/miyudouane.conf").unwrap().1;
+    let cog = &unites
+        .iter()
+        .find(|(c, _)| c == "jayoffice-cog.service.d/miyudouane.conf")
+        .unwrap()
+        .1;
     assert!(!cog.contains("ReadWritePaths"));
-    assert!(unites.iter().any(|(c, t)| c == "mcog-cog-jayoffice.slice" && t.contains("MemoryMax=512M")));
+    assert!(unites
+        .iter()
+        .any(|(c, t)| c == "mcog-cog-jayoffice.slice" && t.contains("MemoryMax=512M")));
     assert!(zones::script_retrait(&p).contains("ip netns del mcog-z-cog"));
 }
 
@@ -317,16 +458,34 @@ fn nft_controle_a_blanc() {
         ruleset(&arrete_externe(1)),
         ruleset(&arrete_local(1)),
         i.ruleset(T0, &BTreeSet::new()),
-        nft::generer_zone(Zone::Cog, &[(Frontiere::PortailInterne, portail), (Frontiere::PortailLocal, local)], &p)
-            .unwrap(),
+        nft::generer_zone(
+            Zone::Cog,
+            &[
+                (Frontiere::PortailInterne, portail),
+                (Frontiere::PortailLocal, local),
+            ],
+            &p,
+        )
+        .unwrap(),
     ];
     for (n, t) in textes.iter().enumerate() {
-        let chemin = std::env::temp_dir().join(format!("miyudouane-essai-{}-{n}.nft", std::process::id()));
-        std::fs::File::create(&chemin).unwrap().write_all(t.as_bytes()).unwrap();
-        let isole = std::process::Command::new("unshare").args(["-rn", "nft", "-c", "-f"]).arg(&chemin).output();
+        let chemin =
+            std::env::temp_dir().join(format!("miyudouane-essai-{}-{n}.nft", std::process::id()));
+        std::fs::File::create(&chemin)
+            .unwrap()
+            .write_all(t.as_bytes())
+            .unwrap();
+        let isole = std::process::Command::new("unshare")
+            .args(["-rn", "nft", "-c", "-f"])
+            .arg(&chemin)
+            .output();
         let sortie = match isole {
             Ok(o) if o.status.success() => o,
-            _ => std::process::Command::new("nft").args(["-c", "-f"]).arg(&chemin).output().expect("nft"),
+            _ => std::process::Command::new("nft")
+                .args(["-c", "-f"])
+                .arg(&chemin)
+                .output()
+                .expect("nft"),
         };
         let _ = std::fs::remove_file(&chemin);
         let erreurs = String::from_utf8_lossy(&sortie.stderr).into_owned();
@@ -334,6 +493,9 @@ fn nft_controle_a_blanc() {
             .lines()
             .filter(|l| l.contains("Error:"))
             .all(|l| l.contains("Operation not permitted"));
-        assert!(sortie.status.success() || seulement_privilege, "{erreurs}\n{t}");
+        assert!(
+            sortie.status.success() || seulement_privilege,
+            "{erreurs}\n{t}"
+        );
     }
 }

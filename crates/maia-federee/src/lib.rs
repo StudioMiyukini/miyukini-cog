@@ -55,24 +55,31 @@ pub mod requete;
 
 pub use base::{BaseEtrangere, Qualite, VueFederale, MAX_FICHES_PAR_EMETTEUR};
 pub use consultation::{consulter, Consultation, Plan, Planificateur, ReponseSourcee};
-pub use corroboration::{corroborer, Affirmation, Etablissement, PolitiqueCorroboration, Source, K_DEFAUT, PLAFOND_DEFAUT};
+pub use corroboration::{
+    corroborer, Affirmation, Etablissement, PolitiqueCorroboration, Source, K_DEFAUT,
+    PLAFOND_DEFAUT,
+};
 pub use erreurs::ErreurFederee;
 pub use etiquettes::{
-    empreinte_contenu, id_fiche_derivee, verifier_derivation, EtiquetteLue, LecteurEtiquettes, ParametresLus,
-    PublieurOriginal, FENETRE_DATE_SECS, MAX_ATTESTATIONS_PAR_PERIODE, PERIODE_ATTESTATIONS_SECS, PREFIXE_ID_FICHE,
+    empreinte_contenu, id_fiche_derivee, verifier_derivation, EtiquetteLue, LecteurEtiquettes,
+    ParametresLus, PublieurOriginal, FENETRE_DATE_SECS, MAX_ATTESTATIONS_PAR_PERIODE,
+    PERIODE_ATTESTATIONS_SECS, PREFIXE_ID_FICHE,
 };
 pub use fiche::{
-    cog_de_cle, relire_fiche, sceller_fiche, verifier_fiche, verifier_fiche_deleguee, Audience, Fiche, FicheVerifiee,
-    Relation, Reprise, SignataireFiches, SignatureFiche, TypeFiche, FRAICHEUR_ADMISSION_SECS, INDICE_FICHES,
-    MAX_DELEGATION, TYPE_FICHE,
+    cog_de_cle, relire_fiche, sceller_fiche, verifier_fiche, verifier_fiche_deleguee, Audience,
+    Fiche, FicheVerifiee, Relation, Reprise, SignataireFiches, SignatureFiche, TypeFiche,
+    FRAICHEUR_ADMISSION_SECS, INDICE_FICHES, MAX_DELEGATION, TYPE_FICHE,
 };
 pub use lecteur::{extraire, Ancrage, ExtraitType, ModeleLecteur};
-pub use marquage::{autoriser, AutoriteConfirmation, Effet, Etranger, Provenance, ValidationUtilisateur};
+pub use marquage::{
+    autoriser, AutoriteConfirmation, Effet, Etranger, Provenance, ValidationUtilisateur,
+};
 pub use plongement::PlongementLocal;
 pub use reprise::{
-    deriver_reprise, empreinte_ensemble, id_fiche_reprise, verifier_derivation_reprise, ChoixReprise, PREFIXE_ID_REPRISE,
+    deriver_reprise, empreinte_ensemble, id_fiche_reprise, verifier_derivation_reprise,
+    ChoixReprise, PREFIXE_ID_REPRISE,
 };
 pub use requete::{
-    AutoriteEtiquettes, Publiable, Publication, RequeteTypee, ServiceRequete, PERIODE_QUOTA_SECS, QUOTA_REQUETES,
-    VALIDITE_PUBLIABLE_SECS,
+    AutoriteEtiquettes, Publiable, Publication, RequeteTypee, ServiceRequete, PERIODE_QUOTA_SECS,
+    QUOTA_REQUETES, VALIDITE_PUBLIABLE_SECS,
 };

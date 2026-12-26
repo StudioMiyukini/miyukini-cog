@@ -165,7 +165,9 @@ pub fn decide(policy: SqlPolicy, ctx: &AuthContext<'_>) -> Authorization {
         AuthAction::DropTable { .. } => Authorization::Deny,
 
         // Table interne créée par SQLite à la première table `AUTOINCREMENT`.
-        AuthAction::CreateTable { table_name } if table_name.eq_ignore_ascii_case("sqlite_sequence") => {
+        AuthAction::CreateTable { table_name }
+            if table_name.eq_ignore_ascii_case("sqlite_sequence") =>
+        {
             allow_if(policy.can_ddl && main)
         }
 
@@ -183,9 +185,9 @@ pub fn decide(policy: SqlPolicy, ctx: &AuthContext<'_>) -> Authorization {
         AuthAction::AlterTable {
             database_name,
             table_name,
-        } => allow_if(
-            policy.can_alter && database_name == "main" && !is_protected_table(table_name),
-        ),
+        } => {
+            allow_if(policy.can_alter && database_name == "main" && !is_protected_table(table_name))
+        }
 
         AuthAction::CreateView { view_name } => {
             allow_if(policy.can_ddl && main && !is_protected_table(view_name))
@@ -194,15 +196,12 @@ pub fn decide(policy: SqlPolicy, ctx: &AuthContext<'_>) -> Authorization {
             allow_if(policy.can_alter && main && !is_protected_table(view_name))
         }
 
-        AuthAction::Reindex { .. } | AuthAction::Analyze { .. } => {
-            allow_if(policy.can_ddl && main)
-        }
+        AuthAction::Reindex { .. } | AuthAction::Analyze { .. } => allow_if(policy.can_ddl && main),
 
         AuthAction::Pragma { pragma_name, .. } => {
             let name = pragma_name.to_ascii_lowercase();
             allow_if(
-                PRAGMA_ALLOW_LIST.contains(&name.as_str())
-                    && (ctx.database_name.is_none() || main),
+                PRAGMA_ALLOW_LIST.contains(&name.as_str()) && (ctx.database_name.is_none() || main),
             )
         }
 
@@ -291,8 +290,7 @@ mod tests {
     fn run(conn: &Connection, policy: SqlPolicy, sql: &str) -> Result<(), ServiceError> {
         let _guard = AuthorizerGuard::install(conn, policy);
         let mut stmt = prepare_single(conn, sql)?;
-        let mut rows = stmt
-            .raw_query();
+        let mut rows = stmt.raw_query();
         while rows
             .next()
             .map_err(|e| ServiceError::Database(e.to_string()))?
@@ -410,7 +408,12 @@ mod tests {
         // ReadWrite : données oui, schéma non
         assert!(run(&conn, RW, "INSERT INTO t (v) VALUES ('b')").is_ok());
         assert!(run(&conn, RW, "UPDATE t SET v = 'c' WHERE id = 2").is_ok());
-        assert!(run(&conn, RW, "WITH x AS (SELECT 2 AS i) DELETE FROM t WHERE id IN (SELECT i FROM x)").is_ok());
+        assert!(run(
+            &conn,
+            RW,
+            "WITH x AS (SELECT 2 AS i) DELETE FROM t WHERE id IN (SELECT i FROM x)"
+        )
+        .is_ok());
         assert!(run(&conn, RW, "CREATE TABLE u (x)").is_err());
         assert!(run(&conn, RW, "DROP TABLE t").is_err());
         // Admin (SQL brut) : création additive oui, modification ou retrait non
@@ -427,7 +430,12 @@ mod tests {
         assert!(run(&conn, MIGRATION, "DELETE FROM t").is_err());
         assert!(run(&conn, MIGRATION, "DROP TABLE u").is_err());
         assert!(run(&conn, MIGRATION, "DROP TABLE IF EXISTS u").is_err());
-        assert!(run(&conn, MIGRATION, "ALTER TABLE _kindmother_audit ADD COLUMN z").is_err());
+        assert!(run(
+            &conn,
+            MIGRATION,
+            "ALTER TABLE _kindmother_audit ADD COLUMN z"
+        )
+        .is_err());
         assert_eq!(count(&conn), 1);
     }
 
@@ -455,7 +463,13 @@ mod tests {
             SqlPolicy::for_permission(&Permission::Read, AccessMode::Write),
             SqlPolicy::READ_ONLY
         );
-        assert_eq!(SqlPolicy::for_permission(&Permission::ReadWrite, AccessMode::Write), RW);
-        assert_eq!(SqlPolicy::for_permission(&Permission::Admin, AccessMode::Write), ADMIN);
+        assert_eq!(
+            SqlPolicy::for_permission(&Permission::ReadWrite, AccessMode::Write),
+            RW
+        );
+        assert_eq!(
+            SqlPolicy::for_permission(&Permission::Admin, AccessMode::Write),
+            ADMIN
+        );
     }
 }

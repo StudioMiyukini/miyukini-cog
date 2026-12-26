@@ -246,10 +246,7 @@ impl SnapshotsOp {
 
         // Calcule les stats.
         let files_count = entries.len() as u64;
-        let size_bytes: u64 = entries
-            .iter()
-            .map(|e| e.size_bytes.unwrap_or(0))
-            .sum();
+        let size_bytes: u64 = entries.iter().map(|e| e.size_bytes.unwrap_or(0)).sum();
 
         let summary = SnapshotSummary {
             id: snapshot_id.clone(),
@@ -274,7 +271,10 @@ impl SnapshotsOp {
     /// Liste les snapshots, filtrés optionnellement par cible, triés par
     /// date décroissante (plus récent d'abord).
     pub fn list(&self, target_id: Option<&str>, limit: usize) -> Vec<SnapshotSummary> {
-        let snapshots = self.snapshots.read().unwrap_or_else(PoisonError::into_inner);
+        let snapshots = self
+            .snapshots
+            .read()
+            .unwrap_or_else(PoisonError::into_inner);
         let mut out: Vec<_> = snapshots
             .values()
             .filter(|s| target_id.is_none_or(|t| s.target_id == t))
@@ -314,7 +314,10 @@ impl SnapshotsOp {
     ) -> Result<usize, SnapshotsOpError> {
         let all = self.list(Some(target_id), usize::MAX);
         let to_keep = compute_kept_snapshots(&all, policy)?;
-        let mut snapshots = self.snapshots.write().unwrap_or_else(PoisonError::into_inner);
+        let mut snapshots = self
+            .snapshots
+            .write()
+            .unwrap_or_else(PoisonError::into_inner);
         let before = snapshots.len();
         snapshots.retain(|id, s| s.target_id != target_id || to_keep.contains(id));
         Ok(before - snapshots.len())
@@ -328,7 +331,10 @@ impl SnapshotsOp {
 
         // 1. Tous les manifests sont référencés.
         let snapshot_ids: Vec<_> = {
-            let snapshots = self.snapshots.read().unwrap_or_else(PoisonError::into_inner);
+            let snapshots = self
+                .snapshots
+                .read()
+                .unwrap_or_else(PoisonError::into_inner);
             snapshots.keys().cloned().collect()
         };
         for id in &snapshot_ids {
@@ -383,9 +389,7 @@ fn compute_kept_snapshots(
 
         // Pour chaque bucket, on ne garde que le PREMIER vu (qui est le plus récent car all_desc trié desc).
         daily_buckets.entry(date).or_insert(s);
-        weekly_buckets
-            .entry((iso.year(), iso.week()))
-            .or_insert(s);
+        weekly_buckets.entry((iso.year(), iso.week())).or_insert(s);
         monthly_buckets
             .entry((date.year(), date.month()))
             .or_insert(s);
@@ -604,21 +608,25 @@ mod tests {
         assert_ne!(s1.id, s2.id);
 
         // Politique zéro → on supprime tout sauf le dernier.
-        snaps.apply_retention(
-            "t",
-            RetentionPolicy {
-                daily: 0,
-                weekly: 0,
-                monthly: 0,
-            },
-        )
-        .unwrap();
+        snaps
+            .apply_retention(
+                "t",
+                RetentionPolicy {
+                    daily: 0,
+                    weekly: 0,
+                    monthly: 0,
+                },
+            )
+            .unwrap();
         let kept = snaps.list(Some("t"), 100);
         assert_eq!(kept.len(), 1);
         assert_eq!(kept[0].id, s2.id);
 
         // GC : doit retirer le blob de "unique content A" + le manifest de s1.
         let removed = snaps.garbage_collect_orphans().unwrap();
-        assert!(removed >= 2, "GC devait retirer >= 2 blobs, retiré {removed}");
+        assert!(
+            removed >= 2,
+            "GC devait retirer >= 2 blobs, retiré {removed}"
+        );
     }
 }

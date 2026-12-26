@@ -203,7 +203,9 @@ mod tests {
         files.put("src/lib.rs", b"// lib v1", 3).unwrap();
 
         // Trigger backup.
-        let snap = api.trigger_backup("project_alpha", &files, 1_700_000_000).unwrap();
+        let snap = api
+            .trigger_backup("project_alpha", &files, 1_700_000_000)
+            .unwrap();
         assert_eq!(snap.target_id, "project_alpha");
         assert_eq!(snap.files_count, 3);
 
@@ -290,7 +292,10 @@ mod tests {
             .unwrap();
 
         // Résolution.
-        let res = api.shares.resolve(&link.token, None, 1_700_000_200).unwrap();
+        let res = api
+            .shares
+            .resolve(&link.token, None, 1_700_000_200)
+            .unwrap();
         assert_eq!(res.snapshot_id, s.id);
         assert_eq!(res.resource_path, Some("doc.pdf".into()));
     }
@@ -319,7 +324,8 @@ mod tests {
         ));
         // Mauvais password.
         assert!(matches!(
-            api.shares.resolve(&link.token, Some("wrong"), 2_000_000_000),
+            api.shares
+                .resolve(&link.token, Some("wrong"), 2_000_000_000),
             Err(ShareOpError::InvalidPassword)
         ));
         // Bon password.

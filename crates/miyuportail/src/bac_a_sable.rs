@@ -84,7 +84,8 @@ pub fn installer() -> Result<(), ErreurSas> {
 #[cfg(target_os = "linux")]
 pub fn interdire_systeme_de_fichiers() -> Result<(), ErreurSas> {
     use landlock::{
-        Access, AccessFs, AccessNet, CompatLevel, Compatible, Ruleset, RulesetAttr, RulesetStatus, Scope, ABI,
+        Access, AccessFs, AccessNet, CompatLevel, Compatible, Ruleset, RulesetAttr, RulesetStatus,
+        Scope, ABI,
     };
 
     // ABI la plus récente connue de la crate : droits ajoutés au mieux.
@@ -119,8 +120,12 @@ fn descripteurs_au_dela_de_2() -> Result<Vec<i32>, ErreurSas> {
     use rustix::fs::{Dir, Mode, OFlags};
 
     let erreur = |_| ErreurSas::DescripteurHerite;
-    let fd = rustix::fs::open("/proc/self/fd", OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC, Mode::empty())
-        .map_err(erreur)?;
+    let fd = rustix::fs::open(
+        "/proc/self/fd",
+        OFlags::RDONLY | OFlags::DIRECTORY | OFlags::CLOEXEC,
+        Mode::empty(),
+    )
+    .map_err(erreur)?;
     let liste = fd.as_raw_fd();
     let mut dir = Dir::new(fd).map_err(erreur)?;
     let mut au_dela = Vec::new();
@@ -130,7 +135,10 @@ fn descripteurs_au_dela_de_2() -> Result<Vec<i32>, ErreurSas> {
         if nom == b"." || nom == b".." {
             continue;
         }
-        let n: i32 = std::str::from_utf8(nom).ok().and_then(|t| t.parse().ok()).ok_or(ErreurSas::DescripteurHerite)?;
+        let n: i32 = std::str::from_utf8(nom)
+            .ok()
+            .and_then(|t| t.parse().ok())
+            .ok_or(ErreurSas::DescripteurHerite)?;
         if n > 2 && n != liste {
             au_dela.push(n);
         }
@@ -197,7 +205,10 @@ pub fn installer() -> Result<(), ErreurSas> {
 #[cfg(target_os = "linux")]
 fn limiter_ressources() -> Result<(), ErreurSas> {
     use rustix::process::{setrlimit, Resource, Rlimit};
-    let fixe = |v: u64| Rlimit { current: Some(v), maximum: Some(v) };
+    let fixe = |v: u64| Rlimit {
+        current: Some(v),
+        maximum: Some(v),
+    };
     let limites = [
         (Resource::As, LIMITE_MEMOIRE),
         (Resource::Cpu, LIMITE_CPU_SECS),
@@ -222,7 +233,8 @@ pub(crate) fn construire_filtre() -> Result<seccompiler::BpfProgram, ErreurSas> 
     use std::collections::BTreeMap;
 
     use seccompiler::{
-        SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter, SeccompRule, TargetArch,
+        SeccompAction, SeccompCmpArgLen, SeccompCmpOp, SeccompCondition, SeccompFilter,
+        SeccompRule, TargetArch,
     };
 
     fn err<E>(_: E) -> ErreurSas {
@@ -234,7 +246,14 @@ pub(crate) fn construire_filtre() -> Result<seccompiler::BpfProgram, ErreurSas> 
     let si_arg = |index: u8, op: SeccompCmpOp, valeur: u64| -> Result<SeccompRule, ErreurSas> {
         SeccompRule::new(vec![condition(index, SeccompCmpArgLen::Qword, op, valeur)?]).map_err(err)
     };
-    let sans_exec = || condition(2, SeccompCmpArgLen::Qword, SeccompCmpOp::MaskedEq(libc::PROT_EXEC as u64), 0);
+    let sans_exec = || {
+        condition(
+            2,
+            SeccompCmpArgLen::Qword,
+            SeccompCmpOp::MaskedEq(libc::PROT_EXEC as u64),
+            0,
+        )
+    };
     // `mmap` anonyme seulement : `MAP_ANONYMOUS` posé et descripteur `-1`
     // (comparé sur 32 bits : `fd` est un `int`), jamais de projection de fichier.
     let anonyme = SeccompRule::new(vec![
@@ -245,15 +264,29 @@ pub(crate) fn construire_filtre() -> Result<seccompiler::BpfProgram, ErreurSas> 
             SeccompCmpOp::MaskedEq(libc::MAP_ANONYMOUS as u64),
             libc::MAP_ANONYMOUS as u64,
         )?,
-        condition(4, SeccompCmpArgLen::Dword, SeccompCmpOp::Eq, u64::from(u32::MAX))?,
+        condition(
+            4,
+            SeccompCmpArgLen::Dword,
+            SeccompCmpOp::Eq,
+            u64::from(u32::MAX),
+        )?,
     ])
     .map_err(err)?;
 
     let mut regles: BTreeMap<i64, Vec<SeccompRule>> = BTreeMap::new();
     regles.insert(libc::SYS_read, vec![si_arg(0, SeccompCmpOp::Eq, 0)?]);
-    regles.insert(libc::SYS_write, vec![si_arg(0, SeccompCmpOp::Eq, 1)?, si_arg(0, SeccompCmpOp::Eq, 2)?]);
+    regles.insert(
+        libc::SYS_write,
+        vec![
+            si_arg(0, SeccompCmpOp::Eq, 1)?,
+            si_arg(0, SeccompCmpOp::Eq, 2)?,
+        ],
+    );
     regles.insert(libc::SYS_mmap, vec![anonyme]);
-    regles.insert(libc::SYS_mprotect, vec![SeccompRule::new(vec![sans_exec()?]).map_err(err)?]);
+    regles.insert(
+        libc::SYS_mprotect,
+        vec![SeccompRule::new(vec![sans_exec()?]).map_err(err)?],
+    );
     for libre in [
         libc::SYS_brk,
         libc::SYS_munmap,
@@ -273,7 +306,13 @@ pub(crate) fn construire_filtre() -> Result<seccompiler::BpfProgram, ErreurSas> 
     }
 
     let arch = TargetArch::try_from(std::env::consts::ARCH).map_err(err)?;
-    let filtre = SeccompFilter::new(regles, SeccompAction::KillProcess, SeccompAction::Allow, arch).map_err(err)?;
+    let filtre = SeccompFilter::new(
+        regles,
+        SeccompAction::KillProcess,
+        SeccompAction::Allow,
+        arch,
+    )
+    .map_err(err)?;
     filtre.try_into().map_err(err)
 }
 
@@ -335,17 +374,54 @@ mod tests {
         let anon = (libc::MAP_PRIVATE | libc::MAP_ANONYMOUS) as u64;
         let moins_un = u64::MAX;
         // Allocation anonyme (fd = -1, sur 64 ou 32 bits) : admise.
-        assert_eq!(evaluer(&p, libc::SYS_mmap, [0, 4096, rw, anon, moins_un, 0]), RET_ALLOW);
-        assert_eq!(evaluer(&p, libc::SYS_mmap, [0, 4096, rw, anon, u64::from(u32::MAX), 0]), RET_ALLOW);
+        assert_eq!(
+            evaluer(&p, libc::SYS_mmap, [0, 4096, rw, anon, moins_un, 0]),
+            RET_ALLOW
+        );
+        assert_eq!(
+            evaluer(
+                &p,
+                libc::SYS_mmap,
+                [0, 4096, rw, anon, u64::from(u32::MAX), 0]
+            ),
+            RET_ALLOW
+        );
         // Projection d'un descripteur (hérité ou entrée standard) : tuée.
-        assert_ne!(evaluer(&p, libc::SYS_mmap, [0, 4096, rw, libc::MAP_PRIVATE as u64, 0, 0]), RET_ALLOW);
-        assert_ne!(evaluer(&p, libc::SYS_mmap, [0, 4096, rw, libc::MAP_SHARED as u64, 3, 0]), RET_ALLOW);
+        assert_ne!(
+            evaluer(
+                &p,
+                libc::SYS_mmap,
+                [0, 4096, rw, libc::MAP_PRIVATE as u64, 0, 0]
+            ),
+            RET_ALLOW
+        );
+        assert_ne!(
+            evaluer(
+                &p,
+                libc::SYS_mmap,
+                [0, 4096, rw, libc::MAP_SHARED as u64, 3, 0]
+            ),
+            RET_ALLOW
+        );
         // MAP_ANONYMOUS avec un vrai descripteur, ou fd = -1 sans MAP_ANONYMOUS : tués.
-        assert_ne!(evaluer(&p, libc::SYS_mmap, [0, 4096, rw, anon, 3, 0]), RET_ALLOW);
-        assert_ne!(evaluer(&p, libc::SYS_mmap, [0, 4096, rw, libc::MAP_PRIVATE as u64, moins_un, 0]), RET_ALLOW);
+        assert_ne!(
+            evaluer(&p, libc::SYS_mmap, [0, 4096, rw, anon, 3, 0]),
+            RET_ALLOW
+        );
+        assert_ne!(
+            evaluer(
+                &p,
+                libc::SYS_mmap,
+                [0, 4096, rw, libc::MAP_PRIVATE as u64, moins_un, 0]
+            ),
+            RET_ALLOW
+        );
         // Exécutable : tué même anonyme.
         let rwx = rw | libc::PROT_EXEC as u64;
-        assert_ne!(evaluer(&p, libc::SYS_mmap, [0, 4096, rwx, anon, moins_un, 0]), RET_ALLOW);
+        assert_ne!(
+            evaluer(&p, libc::SYS_mmap, [0, 4096, rwx, anon, moins_un, 0]),
+            RET_ALLOW
+        );
         // Témoins : lecture de 0 admise, de 3 tuée ; openat tué.
         assert_eq!(evaluer(&p, libc::SYS_read, [0, 0, 1, 0, 0, 0]), RET_ALLOW);
         assert_ne!(evaluer(&p, libc::SYS_read, [3, 0, 1, 0, 0, 0]), RET_ALLOW);
@@ -354,8 +430,14 @@ mod tests {
 
     #[test]
     fn drapeaux_fdinfo_octaux() {
-        assert_eq!(drapeaux_fdinfo("pos:\t0\nflags:\t02100002\nmnt_id:\t1\n"), Some(0o2_100_002));
-        assert_eq!(drapeaux_fdinfo("pos:\t0\nflags:\t0100002\n").map(|f| f & O_CLOEXEC_FDINFO), Some(0));
+        assert_eq!(
+            drapeaux_fdinfo("pos:\t0\nflags:\t02100002\nmnt_id:\t1\n"),
+            Some(0o2_100_002)
+        );
+        assert_eq!(
+            drapeaux_fdinfo("pos:\t0\nflags:\t0100002\n").map(|f| f & O_CLOEXEC_FDINFO),
+            Some(0)
+        );
         assert_eq!(drapeaux_fdinfo("pos:\t0\n"), None);
     }
 }

@@ -1891,7 +1891,8 @@ Toutes vos données financières restent sur votre COG, jamais partagées sans v
 
 ## Intégration
 
-JayKoa s'intègre avec JayKonta pour les échéances financières."#.to_string(),
+JayKoa s'intègre avec JayKonta pour les échéances financières."#
+                .to_string(),
             category: ServiceCategory::StyleDeVie,
             editor: "Miyukini".to_string(),
             cog_version: "0.1.0".to_string(),
@@ -1936,7 +1937,8 @@ par Alicia.
 
 ## Données souveraines
 
-Comptes et messages chiffrés en local via KindMother. Aucun relais cloud."#.to_string(),
+Comptes et messages chiffrés en local via KindMother. Aucun relais cloud."#
+                .to_string(),
             category: ServiceCategory::Social,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),
@@ -1978,7 +1980,8 @@ pour les échanges courts entre collègues et contacts pro.
 ## Transport
 
 Le transport passe par MWS chiffré pour les contacts COG ↔ COG, ou par
-passerelle sortante pour les contacts externes."#.to_string(),
+passerelle sortante pour les contacts externes."#
+                .to_string(),
             category: ServiceCategory::Social,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),
@@ -1995,7 +1998,8 @@ passerelle sortante pour les contacts externes."#.to_string(),
         services.push(ServiceInfo {
             id: "jaydocs".to_string(),
             name: "Jay Docs".to_string(),
-            short_description: "Éditeur de documents collaboratif (alternative Google Docs)".to_string(),
+            short_description: "Éditeur de documents collaboratif (alternative Google Docs)"
+                .to_string(),
             full_description: r#"# Jay Docs
 
 **Jay Docs** est l'éditeur de documents collaboratif de la suite Jay Bureau.
@@ -2020,7 +2024,8 @@ Rédaction en temps réel, partage entre COGs, formatage riche.
 
 ## Stockage
 
-Documents stockés localement par défaut, partage via MWS chiffré."#.to_string(),
+Documents stockés localement par défaut, partage via MWS chiffré."#
+                .to_string(),
             category: ServiceCategory::Outils,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),
@@ -2062,7 +2067,8 @@ formules, mise en forme conditionnelle, partage temps réel.
 
 ## Compatibilité
 
-Import / export CSV, XLSX (ODS expérimental)."#.to_string(),
+Import / export CSV, XLSX (ODS expérimental)."#
+                .to_string(),
             category: ServiceCategory::Outils,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),
@@ -2079,7 +2085,8 @@ Import / export CSV, XLSX (ODS expérimental)."#.to_string(),
         services.push(ServiceInfo {
             id: "jayslides".to_string(),
             name: "Jay Slides".to_string(),
-            short_description: "Présentations collaboratives (alternative Google Slides)".to_string(),
+            short_description: "Présentations collaboratives (alternative Google Slides)"
+                .to_string(),
             full_description: r#"# Jay Slides
 
 **Jay Slides** est l'outil de présentations de la suite Jay Bureau.
@@ -2104,7 +2111,8 @@ Diapositives, thèmes, animations, mode présentateur.
 
 ## Export
 
-PDF, MP4 (vidéo), HTML (slideshow autonome)."#.to_string(),
+PDF, MP4 (vidéo), HTML (slideshow autonome)."#
+                .to_string(),
             category: ServiceCategory::Outils,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),
@@ -2281,7 +2289,8 @@ Toutes les données de rendez-vous restent sur votre COG. Aucun intermédiaire c
         services.push(ServiceInfo {
             id: "jaymanga".to_string(),
             name: "JayManga".to_string(),
-            short_description: "Lecture et vente de manga — catalogue, lecteur, boutique".to_string(),
+            short_description: "Lecture et vente de manga — catalogue, lecteur, boutique"
+                .to_string(),
             full_description: r#"# JayManga
 
 **JayManga** est le service manga de l'écosystème Miyukini : catalogue,
@@ -2305,7 +2314,8 @@ lecteur en ligne, boutique d'achat et portail agrégé entre éditeurs.
 
 ## Données
 
-Bibliothèque privée stockée sur ton COG ; les transactions passent par JayKonta."#.to_string(),
+Bibliothèque privée stockée sur ton COG ; les transactions passent par JayKonta."#
+                .to_string(),
             category: ServiceCategory::StyleDeVie,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),
@@ -2324,7 +2334,8 @@ Bibliothèque privée stockée sur ton COG ; les transactions passent par JayKon
         services.push(ServiceInfo {
             id: "miyucloud".to_string(),
             name: "MiyuCloud".to_string(),
-            short_description: "Cloud privé chiffré du COG — fichiers, sync, partage sécurisé".to_string(),
+            short_description: "Cloud privé chiffré du COG — fichiers, sync, partage sécurisé"
+                .to_string(),
             full_description: r#"# MiyuCloud
 
 **MiyuCloud** est le cloud privé chiffré de ton COG. Stockage, synchronisation
@@ -2355,7 +2366,8 @@ n'importe quel navigateur.
 ## Chiffrement
 
 Données chiffrées au repos (libSQL + filesystem), clés dérivées via KindMother.
-Le service tourne en arrière-plan sur ton COG."#.to_string(),
+Le service tourne en arrière-plan sur ton COG."#
+                .to_string(),
             category: ServiceCategory::Outils,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),
@@ -2372,7 +2384,8 @@ Le service tourne en arrière-plan sur ton COG."#.to_string(),
         services.push(ServiceInfo {
             id: "miyukiniwatch".to_string(),
             name: "MiyukiniWatch".to_string(),
-            short_description: "Tes habitudes et tes mesures — consulte, comprends, efface".to_string(),
+            short_description: "Tes habitudes et tes mesures — consulte, comprends, efface"
+                .to_string(),
             full_description: r#"# MiyukiniWatch
 
 **MiyukiniWatch** observe localement comment tu utilises ton COG et te
@@ -2399,7 +2412,8 @@ patterns. Aucun envoi externe — tu peux consulter, comprendre, et effacer.
 ## Données souveraines
 
 Tout reste sur ton COG, jamais envoyé nulle part. Pensé pour t'aider, pas
-pour t'évaluer."#.to_string(),
+pour t'évaluer."#
+                .to_string(),
             category: ServiceCategory::Outils,
             editor: "Miyukini".to_string(),
             cog_version: "0.2.0".to_string(),

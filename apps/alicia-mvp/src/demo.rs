@@ -168,9 +168,7 @@ pub fn launch_app(app_name: &str) -> anyhow::Result<()> {
     };
 
     println!("  [Launch] Commande : start \"\" \"{cmd}\"");
-    Command::new("cmd")
-        .args(["/C", "start", "", cmd])
-        .spawn()?;
+    Command::new("cmd").args(["/C", "start", "", cmd]).spawn()?;
     Ok(())
 }
 

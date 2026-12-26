@@ -21,8 +21,8 @@
 
 use miyuregistre::{identite_sceau, Cible, Corps, EntreeRegistre, Publication};
 use miyusceau::{
-    sceller_multi, verifier_seuil, AncresDeConfiance, CleSignature, ErreurSceau, Kid, NiveauConfiance,
-    TOLERANCE_HORLOGE_SECS,
+    sceller_multi, verifier_seuil, AncresDeConfiance, CleSignature, ErreurSceau, Kid,
+    NiveauConfiance, TOLERANCE_HORLOGE_SECS,
 };
 
 use crate::erreurs::ErreurCanal;
@@ -39,12 +39,18 @@ impl AncresCanal {
     /// Épingle Origin et la clé éditeur (clés distinctes exigées).
     pub fn nouvelles(origin: &[u8; 32], editeur: &[u8; 32]) -> Result<Self, ErreurCanal> {
         if origin == editeur {
-            return Err(ErreurCanal::Configuration("Origin et l'éditeur doivent avoir des clés distinctes"));
+            return Err(ErreurCanal::Configuration(
+                "Origin et l'éditeur doivent avoir des clés distinctes",
+            ));
         }
         let mut ancres = AncresDeConfiance::new();
         let origin = ancres.ajouter(origin, NiveauConfiance::Reconnu)?;
         let editeur = ancres.ajouter(editeur, NiveauConfiance::Reconnu)?;
-        Ok(Self { ancres, origin, editeur })
+        Ok(Self {
+            ancres,
+            origin,
+            editeur,
+        })
     }
 
     /// Ancres (deux clés).
@@ -112,7 +118,11 @@ impl AnnonceVerifiee {
 
 /// Vérifie une annonce : 2 sur 2 {Origin, éditeur} puis nature `Publication`,
 /// inscription non datée dans le futur.
-pub fn verifier_annonce(octets: &[u8], ancres: &AncresCanal, maintenant: u64) -> Result<AnnonceVerifiee, ErreurCanal> {
+pub fn verifier_annonce(
+    octets: &[u8],
+    ancres: &AncresCanal,
+    maintenant: u64,
+) -> Result<AnnonceVerifiee, ErreurCanal> {
     let verifie = verifier_seuil::<EntreeRegistre>(octets, &ancres.ancres, 2, maintenant)?;
     let signataires = verifie.signataires().to_vec();
     let entree = verifie.into_titre();
@@ -133,7 +143,11 @@ pub fn verifier_annonce(octets: &[u8], ancres: &AncresCanal, maintenant: u64) ->
 
 /// Entrée du canal vérifiée au seuil 1 (Origin **ou** éditeur) : sert à
 /// trier les entrées du registre officiel avant tout traitement.
-pub fn verifier_entree_canal(octets: &[u8], ancres: &AncresCanal, maintenant: u64) -> Result<EntreeRegistre, ErreurCanal> {
+pub fn verifier_entree_canal(
+    octets: &[u8],
+    ancres: &AncresCanal,
+    maintenant: u64,
+) -> Result<EntreeRegistre, ErreurCanal> {
     Ok(verifier_seuil::<EntreeRegistre>(octets, &ancres.ancres, 1, maintenant)?.into_titre())
 }
 
@@ -144,7 +158,10 @@ pub fn sceller_annonce(
     origin: &CleSignature,
     editeur: &CleSignature,
 ) -> Result<Vec<u8>, ErreurCanal> {
-    let entree = EntreeRegistre { inscrite_a, corps: Corps::Publication(publication) };
+    let entree = EntreeRegistre {
+        inscrite_a,
+        corps: Corps::Publication(publication),
+    };
     Ok(sceller_multi(&entree, &[origin, editeur])?)
 }
 
@@ -155,7 +172,13 @@ pub fn sceller_revocation(
     inscrite_a: u64,
     cles: &[&CleSignature],
 ) -> Result<Vec<u8>, ErreurCanal> {
-    let entree = EntreeRegistre { inscrite_a, corps: Corps::Revocation { cible, motif: motif.to_string() } };
+    let entree = EntreeRegistre {
+        inscrite_a,
+        corps: Corps::Revocation {
+            cible,
+            motif: motif.to_string(),
+        },
+    };
     Ok(sceller_multi(&entree, cles)?)
 }
 
@@ -165,7 +188,13 @@ mod tests {
     use miyuregistre::Categorie;
 
     fn publication() -> Publication {
-        Publication { categorie: Categorie::Os, composant: "noyau-linux".into(), version: 2, empreinte: [1; 32], taille: 3 }
+        Publication {
+            categorie: Categorie::Os,
+            composant: "noyau-linux".into(),
+            version: 2,
+            empreinte: [1; 32],
+            taille: 3,
+        }
     }
 
     #[test]
@@ -173,18 +202,25 @@ mod tests {
         let origin = CleSignature::generer();
         let editeur = CleSignature::generer();
         let intrus = CleSignature::generer();
-        let ancres = AncresCanal::nouvelles(&origin.cle_publique(), &editeur.cle_publique()).unwrap();
+        let ancres =
+            AncresCanal::nouvelles(&origin.cle_publique(), &editeur.cle_publique()).unwrap();
 
         let ok = sceller_annonce(publication(), 10, &origin, &editeur).unwrap();
         let a = verifier_annonce(&ok, &ancres, 10).unwrap();
         assert_eq!(a.signataires().len(), 2);
         assert_eq!(a.publication(), &publication());
 
-        let entree = EntreeRegistre { inscrite_a: 10, corps: Corps::Publication(publication()) };
+        let entree = EntreeRegistre {
+            inscrite_a: 10,
+            corps: Corps::Publication(publication()),
+        };
         let seule = sceller_multi(&entree, &[&origin]).unwrap();
         assert!(matches!(
             verifier_annonce(&seule, &ancres, 10),
-            Err(ErreurCanal::Sceau(ErreurSceau::SeuilNonAtteint { requis: 2, obtenu: 1 }))
+            Err(ErreurCanal::Sceau(ErreurSceau::SeuilNonAtteint {
+                requis: 2,
+                obtenu: 1
+            }))
         ));
         let avec_intrus = sceller_multi(&entree, &[&origin, &intrus]).unwrap();
         assert!(verifier_annonce(&avec_intrus, &ancres, 10).is_err());
@@ -203,8 +239,14 @@ mod tests {
     fn revocations_visent_annonce_artefact_ou_cle() {
         let origin = CleSignature::generer();
         let editeur = CleSignature::generer();
-        let ancres = AncresCanal::nouvelles(&origin.cle_publique(), &editeur.cle_publique()).unwrap();
-        let a = verifier_annonce(&sceller_annonce(publication(), 1, &origin, &editeur).unwrap(), &ancres, 1).unwrap();
+        let ancres =
+            AncresCanal::nouvelles(&origin.cle_publique(), &editeur.cle_publique()).unwrap();
+        let a = verifier_annonce(
+            &sceller_annonce(publication(), 1, &origin, &editeur).unwrap(),
+            &ancres,
+            1,
+        )
+        .unwrap();
         assert!(!a.est_revoquee([Cible::Serie([0; 32])].iter()));
         assert!(a.est_revoquee([Cible::Annonce(*a.identite())].iter()));
         assert!(a.est_revoquee([Cible::Artefact([1; 32])].iter()));

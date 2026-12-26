@@ -66,7 +66,8 @@
 //! | 6 | `emise_a` | secondes Unix |
 
 use miyusceau::{
-    cosigner, sceller, CleSignature, EcrivainTlv, ErreurSceau, LecteurTlv, Titre, TypeSceau, TOLERANCE_HORLOGE_SECS,
+    cosigner, sceller, CleSignature, EcrivainTlv, ErreurSceau, LecteurTlv, Titre, TypeSceau,
+    TOLERANCE_HORLOGE_SECS,
 };
 
 use crate::calcul;
@@ -121,12 +122,24 @@ impl Candidature {
         }
         let nonce = calcul::resoudre(&racine, calcul::jour_de(emise_a), difficulte, 1 << 40)
             .ok_or(ErreurFederation::CalculInsuffisant)?;
-        Ok(Self { racine, journal, registre, emise_a, difficulte, nonce })
+        Ok(Self {
+            racine,
+            journal,
+            registre,
+            emise_a,
+            difficulte,
+            nonce,
+        })
     }
 
     /// Vrai si la preuve de calcul est valide (liée à la racine et au jour).
     pub fn preuve_valide(&self) -> bool {
-        calcul::verifier(&self.racine, calcul::jour_de(self.emise_a), self.nonce, self.difficulte)
+        calcul::verifier(
+            &self.racine,
+            calcul::jour_de(self.emise_a),
+            self.nonce,
+            self.difficulte,
+        )
     }
 
     /// Scelle avec la clé d'identité (doit correspondre à `racine`).
@@ -174,11 +187,21 @@ impl Titre for Candidature {
             return Err(ErreurSceau::ValeurInvalide(6));
         }
         let nonce = l.exiger_u64(7)?;
-        Ok(Self { racine, journal, registre, emise_a, difficulte: difficulte as u8, nonce })
+        Ok(Self {
+            racine,
+            journal,
+            registre,
+            emise_a,
+            difficulte: difficulte as u8,
+            nonce,
+        })
     }
 
     fn fenetre_validite(&self) -> Option<(u64, u64)> {
-        Some((self.emise_a, self.emise_a.saturating_add(VALIDITE_CANDIDATURE_SECS)))
+        Some((
+            self.emise_a,
+            self.emise_a.saturating_add(VALIDITE_CANDIDATURE_SECS),
+        ))
     }
 }
 
@@ -198,7 +221,12 @@ pub struct Confirmation {
 impl Confirmation {
     /// Confirmation valable 24 h à partir de `emise_a`.
     pub fn nouvelle(reconnue: [u8; 32], confirmatrice: [u8; 32], emise_a: u64) -> Self {
-        Self { reconnue, confirmatrice, emise_a, expire_a: emise_a.saturating_add(DUREE_CONFIRMATION_MAX_SECS) }
+        Self {
+            reconnue,
+            confirmatrice,
+            emise_a,
+            expire_a: emise_a.saturating_add(DUREE_CONFIRMATION_MAX_SECS),
+        }
     }
 
     /// Scelle avec la clé d'identité du membre (doit correspondre à `confirmatrice`).
@@ -213,7 +241,9 @@ impl Confirmation {
         if self.reconnue == self.confirmatrice {
             return Err(ErreurSceau::ValeurInvalide(2));
         }
-        if self.expire_a <= self.emise_a || self.expire_a - self.emise_a > DUREE_CONFIRMATION_MAX_SECS {
+        if self.expire_a <= self.emise_a
+            || self.expire_a - self.emise_a > DUREE_CONFIRMATION_MAX_SECS
+        {
             return Err(ErreurSceau::ValeurInvalide(6));
         }
         Ok(())
@@ -243,7 +273,12 @@ impl Titre for Confirmation {
         if l.exiger_texte(4)? != PERIMETRE_FEDERATION {
             return Err(ErreurSceau::ValeurInvalide(4));
         }
-        let c = Self { reconnue, confirmatrice, emise_a: l.exiger_u64(5)?, expire_a: l.exiger_u64(6)? };
+        let c = Self {
+            reconnue,
+            confirmatrice,
+            emise_a: l.exiger_u64(5)?,
+            expire_a: l.exiger_u64(6)?,
+        };
         c.controler()?;
         Ok(c)
     }
@@ -269,7 +304,12 @@ pub struct Accusation {
 impl Accusation {
     /// Accusation portant sur `preuve`.
     pub fn depuis_preuve(accuse: [u8; 32], preuve: &Preuve, emise_a: u64) -> Self {
-        Self { accuse, type_preuve: preuve.type_preuve(), empreinte_preuve: preuve.empreinte(), emise_a }
+        Self {
+            accuse,
+            type_preuve: preuve.type_preuve(),
+            empreinte_preuve: preuve.empreinte(),
+            emise_a,
+        }
     }
 
     /// Premier signataire (clé d'identité d'un membre).
@@ -312,7 +352,12 @@ impl Titre for Accusation {
         if type_preuve != PREUVE_EQUIVOQUE {
             return Err(ErreurSceau::ValeurInvalide(3));
         }
-        Ok(Self { accuse, type_preuve, empreinte_preuve: l.exiger_b32(4)?, emise_a: l.exiger_u64(5)? })
+        Ok(Self {
+            accuse,
+            type_preuve,
+            empreinte_preuve: l.exiger_b32(4)?,
+            emise_a: l.exiger_u64(5)?,
+        })
     }
 
     /// Pas d'expiration ; datée dans le futur au-delà de la tolérance = refus.
@@ -406,7 +451,8 @@ mod tests {
     #[test]
     fn natures_distinctes_de_la_passation() {
         let id = CleSignature::generer();
-        let c = Candidature::preparer(id.cle_publique(), [9; 32], [1; 32], 1_800_000_000, 4).unwrap();
+        let c =
+            Candidature::preparer(id.cle_publique(), [9; 32], [1; 32], 1_800_000_000, 4).unwrap();
         let octets = c.sceller(&id).unwrap();
         let sceau = Sceau::decoder(&octets).unwrap();
         assert_eq!(decoder_titre::<Candidature>(&sceau.charge).unwrap(), c);

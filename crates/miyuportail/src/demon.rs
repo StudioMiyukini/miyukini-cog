@@ -57,8 +57,9 @@ use crate::cdr::Desarmement;
 use crate::entree::{Marque, PortailEntree, SessionEntree};
 use crate::erreurs::ErreurPortail;
 use crate::files::{
-    Admise, DescripteurVoie, File, PublicationH1, Reponse, Role, SessionDecrite, EXT_ADMISE, EXT_DESCRIPTEUR, EXT_MSCE,
-    EXT_PUBLICATION, EXT_REPONSE, TAILLE_MAX_DESCRIPTEUR, TAILLE_MAX_ENVELOPPE,
+    Admise, DescripteurVoie, File, PublicationH1, Reponse, Role, SessionDecrite, EXT_ADMISE,
+    EXT_DESCRIPTEUR, EXT_MSCE, EXT_PUBLICATION, EXT_REPONSE, TAILLE_MAX_DESCRIPTEUR,
+    TAILLE_MAX_ENVELOPPE,
 };
 use crate::jeton::{CleJetons, IdSession};
 use crate::msce::TAILLE_MAX_TRAME;
@@ -96,7 +97,10 @@ pub fn controler_repertoire(dir: &Path, proprietaire: Option<u32>) -> Result<(),
         return Err(refus("pas un répertoire".into()));
     }
     if m.mode() & 0o007 != 0 {
-        return Err(refus(format!("accessible aux autres (mode {:o})", m.mode() & 0o7777)));
+        return Err(refus(format!(
+            "accessible aux autres (mode {:o})",
+            m.mode() & 0o7777
+        )));
     }
     if let Some(uid) = proprietaire {
         if m.uid() != uid {
@@ -185,8 +189,14 @@ fn lire_etat(chemin: &Path, max: usize) -> Result<Option<Vec<u8>>, String> {
         Ok(_) => {}
     }
     let dir = chemin.parent().ok_or("chemin d'état sans parent")?;
-    let nom = chemin.file_name().and_then(|n| n.to_str()).ok_or("nom d'état invalide")?;
-    File::new(dir).lire(nom, max).map(Some).map_err(|e| e.to_string())
+    let nom = chemin
+        .file_name()
+        .and_then(|n| n.to_str())
+        .ok_or("nom d'état invalide")?;
+    File::new(dir)
+        .lire(nom, max)
+        .map(Some)
+        .map_err(|e| e.to_string())
 }
 
 fn retirer_etat(chemin: &Path) {
@@ -217,7 +227,12 @@ impl SessionsCloses {
         let octets = lire_etat(&chemin, 8 + 32 * MAX_SESSIONS_CLOSES).map_err(ErreurDemon::Etat)?;
         let mut ids = std::collections::VecDeque::new();
         if let Some(o) = octets {
-            let refus = || ErreurDemon::Etat(format!("{} : liste des sessions closes illisible", chemin.display()));
+            let refus = || {
+                ErreurDemon::Etat(format!(
+                    "{} : liste des sessions closes illisible",
+                    chemin.display()
+                ))
+            };
             let mut c = Curseur::new(&o);
             if c.prendre(4).map_err(|_| refus())? != MAGIC_SESSIONS_CLOSES {
                 return Err(refus());
@@ -271,11 +286,15 @@ fn id_session(d: &DescripteurVoie) -> Option<IdSession> {
 
 /// Session de l'ancien descripteur qui **ne continue pas** avec le nouveau
 /// (voie retirée, contrat changé, voie non active, autre session).
-fn session_quittee(ancien: Option<&DescripteurVoie>, nouveau: Option<&DescripteurVoie>) -> Option<IdSession> {
+fn session_quittee(
+    ancien: Option<&DescripteurVoie>,
+    nouveau: Option<&DescripteurVoie>,
+) -> Option<IdSession> {
     let a = ancien?;
     let id = id_session(a)?;
-    let continue_ = nouveau
-        .is_some_and(|n| n.etat == EtatVoie::Active && n.contrat == a.contrat && id_session(n) == Some(id));
+    let continue_ = nouveau.is_some_and(|n| {
+        n.etat == EtatVoie::Active && n.contrat == a.contrat && id_session(n) == Some(id)
+    });
     (!continue_).then_some(id)
 }
 
@@ -293,7 +312,10 @@ fn charger_descripteurs(
     dir: &Path,
     role: Role,
     signales: &mut BTreeSet<(String, Vec<u8>)>,
-) -> Option<(BTreeMap<IdService, (Vec<u8>, DescripteurVoie)>, BTreeSet<IdService>)> {
+) -> Option<(
+    BTreeMap<IdService, (Vec<u8>, DescripteurVoie)>,
+    BTreeSet<IdService>,
+)> {
     let mut voies = BTreeMap::new();
     let mut indetermines = BTreeSet::new();
     let file = File::new(dir);
@@ -309,7 +331,10 @@ fn charger_descripteurs(
                     }
                     // Lecture partielle du répertoire : on ne sait pas ce qui manque.
                     Err(err) => {
-                        journal(processus, &format!("descripteurs illisibles ({}) : {err}", dir.display()));
+                        journal(
+                            processus,
+                            &format!("descripteurs illisibles ({}) : {err}", dir.display()),
+                        );
                         return None;
                     }
                 }
@@ -318,7 +343,13 @@ fn charger_descripteurs(
         }
         Err(e) => {
             if signales.insert((String::new(), e.to_string().into_bytes())) {
-                journal(processus, &format!("descripteurs illisibles ({}) : {e} ; voies conservées", dir.display()));
+                journal(
+                    processus,
+                    &format!(
+                        "descripteurs illisibles ({}) : {e} ; voies conservées",
+                        dir.display()
+                    ),
+                );
             }
             return None;
         }
@@ -337,7 +368,10 @@ fn charger_descripteurs(
                     indetermines.insert(s);
                 }
                 if signales.insert((nom.clone(), e.to_string().into_bytes())) {
-                    journal(processus, &format!("descripteur {nom} illisible : {e} ; voie conservée"));
+                    journal(
+                        processus,
+                        &format!("descripteur {nom} illisible : {e} ; voie conservée"),
+                    );
                 }
                 continue;
             }
@@ -352,8 +386,14 @@ fn charger_descripteurs(
                     indetermines.insert(s);
                 }
                 if signales.insert((nom.clone(), octets)) {
-                    let motif = autre.map_or_else(|e| e.to_string(), |_| "service différent du nom".to_string());
-                    journal(processus, &format!("descripteur {nom} refusé : {motif} ; voie conservée"));
+                    let motif = autre.map_or_else(
+                        |e| e.to_string(),
+                        |_| "service différent du nom".to_string(),
+                    );
+                    journal(
+                        processus,
+                        &format!("descripteur {nom} refusé : {motif} ; voie conservée"),
+                    );
                 }
             }
         }
@@ -375,7 +415,9 @@ fn appliquer_etat(
         (a, b) if a == b => Ok(()),
         (_, EtatVoie::Coupee(m)) => couper.couper(service, m),
         (EtatVoie::Coupee(_), EtatVoie::Desactivee) => retablir(service),
-        (EtatVoie::Coupee(_), EtatVoie::Active) => retablir(service).and_then(|()| activer(service)),
+        (EtatVoie::Coupee(_), EtatVoie::Active) => {
+            retablir(service).and_then(|()| activer(service))
+        }
         (EtatVoie::Desactivee, EtatVoie::Active) => activer(service),
         (EtatVoie::Active, EtatVoie::Desactivee) => desactiver(service),
         _ => Ok(()),
@@ -457,7 +499,9 @@ pub struct DemonEntree {
 
 impl std::fmt::Debug for DemonEntree {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DemonEntree").field("chemins", &self.chemins).finish_non_exhaustive()
+        f.debug_struct("DemonEntree")
+            .field("chemins", &self.chemins)
+            .finish_non_exhaustive()
     }
 }
 
@@ -536,9 +580,12 @@ impl DemonEntree {
     }
 
     fn synchroniser(&mut self) {
-        let Some((voulus, indetermines)) =
-            charger_descripteurs(ENTREE, &self.chemins.voies, Role::Entree, &mut self.signales)
-        else {
+        let Some((voulus, indetermines)) = charger_descripteurs(
+            ENTREE,
+            &self.chemins.voies,
+            Role::Entree,
+            &mut self.signales,
+        ) else {
             return; // Descripteurs illisibles : voies et état conservés tels quels.
         };
         let partis: Vec<IdService> = self
@@ -551,10 +598,16 @@ impl DemonEntree {
             let _ = self.portail.supprimer(&s);
             self.purger_emis(&s);
             // Session inscrite close AVANT de supprimer son état : elle ne se rouvrira jamais.
-            let quittee = self.connus.get(&s).and_then(|(_, d)| session_quittee(Some(d), None));
+            let quittee = self
+                .connus
+                .get(&s)
+                .and_then(|(_, d)| session_quittee(Some(d), None));
             match quittee.map_or(Ok(()), |id| self.closes.ajouter(id)) {
                 Ok(()) => retirer_etat(&self.chemin_marques(&s)),
-                Err(e) => journal(ENTREE, &format!("voie {s} : session close non inscrite, état conservé : {e}")),
+                Err(e) => journal(
+                    ENTREE,
+                    &format!("voie {s} : session close non inscrite, état conservé : {e}"),
+                ),
             }
             self.connus.remove(&s);
             self.marques_ecrites.remove(&s);
@@ -568,19 +621,34 @@ impl DemonEntree {
             if let Some(id) = session_quittee(ancien.as_ref(), Some(&d)) {
                 if let Err(e) = self.closes.ajouter(id) {
                     // Sans inscription, rien n'est appliqué : nouvel essai à la passe suivante.
-                    journal(ENTREE, &format!("voie {s} : session close non inscrite, descripteur différé : {e}"));
+                    journal(
+                        ENTREE,
+                        &format!(
+                            "voie {s} : session close non inscrite, descripteur différé : {e}"
+                        ),
+                    );
                     continue;
                 }
             }
             match self.appliquer(ancien.as_ref(), &d) {
-                Ok(()) => journal(ENTREE, &format!("voie {s} : descripteur appliqué ({:?})", d.etat)),
-                Err(e) => journal(ENTREE, &format!("voie {s} : descripteur appliqué en partie : {e}")),
+                Ok(()) => journal(
+                    ENTREE,
+                    &format!("voie {s} : descripteur appliqué ({:?})", d.etat),
+                ),
+                Err(e) => journal(
+                    ENTREE,
+                    &format!("voie {s} : descripteur appliqué en partie : {e}"),
+                ),
             }
             self.connus.insert(s, (octets, d));
         }
     }
 
-    fn appliquer(&mut self, ancien: Option<&DescripteurVoie>, d: &DescripteurVoie) -> Result<(), ErreurPortail> {
+    fn appliquer(
+        &mut self,
+        ancien: Option<&DescripteurVoie>,
+        d: &DescripteurVoie,
+    ) -> Result<(), ErreurPortail> {
         let s = &d.contrat.service;
         if ancien.map(|a| &a.contrat) != Some(&d.contrat) {
             if ancien.is_some() {
@@ -591,7 +659,15 @@ impl DemonEntree {
         }
         let avant = self.portail.etat(s)?;
         let p = &self.portail;
-        appliquer_etat(avant, d.etat, s, p, &|x| p.activer(x), &|x| p.desactiver(x), &|x| p.retablir(x))?;
+        appliquer_etat(
+            avant,
+            d.etat,
+            s,
+            p,
+            &|x| p.activer(x),
+            &|x| p.desactiver(x),
+            &|x| p.retablir(x),
+        )?;
         if d.etat != EtatVoie::Active {
             self.purger_emis(s);
             return Ok(());
@@ -604,7 +680,12 @@ impl DemonEntree {
                     self.purger_emis(s);
                 }
             }
-            Some(SessionDecrite::Entree { id, cle_facade, auteurs, graine_jetons }) => {
+            Some(SessionDecrite::Entree {
+                id,
+                cle_facade,
+                auteurs,
+                graine_jetons,
+            }) => {
                 if actuelle == Some(*id) {
                     let presents = self.portail.auteurs(s)?;
                     for a in auteurs.iter().filter(|a| !presents.contains(a)) {
@@ -658,13 +739,20 @@ impl DemonEntree {
     ///   nouvelle part de zéro (elle n'a jamais été servie : toute session
     ///   servie a son fichier ou figure parmi les closes) ;
     /// - fichier illisible ou mal formé ⇒ refus (aucune remise à zéro).
-    fn etat_session(&mut self, s: &IdService, id: &IdSession) -> Result<Option<Vec<Marque>>, ErreurPortail> {
+    fn etat_session(
+        &mut self,
+        s: &IdService,
+        id: &IdSession,
+    ) -> Result<Option<Vec<Marque>>, ErreurPortail> {
         let refus = |m: String| {
             journal(ENTREE, &format!("voie {s} : session refusée : {m}"));
             ErreurPortail::EtatIndisponible
         };
         if self.closes.contient(id) {
-            journal(ENTREE, &format!("voie {s} : session déjà close, réouverture refusée"));
+            journal(
+                ENTREE,
+                &format!("voie {s} : session déjà close, réouverture refusée"),
+            );
             return Err(ErreurPortail::TransitionRefusee);
         }
         let chemin = self.chemin_marques(s);
@@ -699,7 +787,13 @@ impl DemonEntree {
                     // MSCE (réponse, publication…) : l'entrée n'en fait rien.
                     let _ = self.depot.retirer(&e.nom);
                     b.refuses += 1;
-                    journal(ENTREE, &format!("dépôt {} refusé (voie inconnue ou élément non admis)", e.nom));
+                    journal(
+                        ENTREE,
+                        &format!(
+                            "dépôt {} refusé (voie inconnue ou élément non admis)",
+                            e.nom
+                        ),
+                    );
                     continue;
                 }
             };
@@ -735,14 +829,19 @@ impl DemonEntree {
     }
 
     fn persister_marques(&mut self, s: &IdService) -> Result<(), ErreurDemon> {
-        let Some((id, marques)) = self.portail.marques(s).map_err(|e| ErreurDemon::Etat(e.to_string()))? else {
+        let Some((id, marques)) = self
+            .portail
+            .marques(s)
+            .map_err(|e| ErreurDemon::Etat(e.to_string()))?
+        else {
             return Ok(());
         };
         let octets = encoder_marques(&id, &marques);
         if self.marques_ecrites.get(s) == Some(&octets) {
             return Ok(());
         }
-        ecrire_etat(&self.chemin_marques(s), &octets).map_err(|e| ErreurDemon::Etat(e.to_string()))?;
+        ecrire_etat(&self.chemin_marques(s), &octets)
+            .map_err(|e| ErreurDemon::Etat(e.to_string()))?;
         self.marques_ecrites.insert(s.clone(), octets);
         Ok(())
     }
@@ -768,14 +867,21 @@ impl DemonEntree {
                 // Marques persistées AVANT toute remise au moteur : un
                 // redémarrage ne réadmet jamais une trame déjà remise.
                 if let Err(e) = self.persister_marques(&s) {
-                    journal(ENTREE, &format!("voie {s} : marques non persistées, lot refusé : {e}"));
+                    journal(
+                        ENTREE,
+                        &format!("voie {s} : marques non persistées, lot refusé : {e}"),
+                    );
                     b.refuses += lot.len() as u64;
                     break;
                 }
                 for r in lot {
                     match r {
                         Ok(a) => {
-                            let env = Admise { jeton: a.jeton, declaration: a.declaration }.encoder();
+                            let env = Admise {
+                                jeton: a.jeton,
+                                declaration: a.declaration,
+                            }
+                            .encoder();
                             match self.admises.ecrire(&s, EXT_ADMISE, &env) {
                                 Ok(nom) => {
                                     self.emis.entry(s.clone()).or_default().push(nom);
@@ -783,7 +889,10 @@ impl DemonEntree {
                                 }
                                 Err(e) => {
                                     b.refuses += 1;
-                                    journal(ENTREE, &format!("voie {s} : remise au moteur impossible : {e}"));
+                                    journal(
+                                        ENTREE,
+                                        &format!("voie {s} : remise au moteur impossible : {e}"),
+                                    );
                                 }
                             }
                         }
@@ -882,7 +991,9 @@ pub struct DemonSortie {
 
 impl std::fmt::Debug for DemonSortie {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("DemonSortie").field("chemins", &self.chemins).finish_non_exhaustive()
+        f.debug_struct("DemonSortie")
+            .field("chemins", &self.chemins)
+            .finish_non_exhaustive()
     }
 }
 
@@ -966,9 +1077,12 @@ impl DemonSortie {
     }
 
     fn synchroniser(&mut self) {
-        let Some((voulus, indetermines)) =
-            charger_descripteurs(SORTIE, &self.chemins.voies, Role::Sortie, &mut self.signales)
-        else {
+        let Some((voulus, indetermines)) = charger_descripteurs(
+            SORTIE,
+            &self.chemins.voies,
+            Role::Sortie,
+            &mut self.signales,
+        ) else {
             return; // Descripteurs illisibles : voies et état conservés tels quels.
         };
         let partis: Vec<IdService> = self
@@ -983,10 +1097,16 @@ impl DemonSortie {
             let _ = self.publication.retirer(&nom_cle_publication(&s));
             retirer_etat(&self.chemin_cle(&s));
             // Session inscrite close AVANT de supprimer ses jetons consommés.
-            let quittee = self.connus.get(&s).and_then(|(_, d)| session_quittee(Some(d), None));
+            let quittee = self
+                .connus
+                .get(&s)
+                .and_then(|(_, d)| session_quittee(Some(d), None));
             match quittee.map_or(Ok(()), |id| self.closes.ajouter(id)) {
                 Ok(()) => retirer_etat(&self.chemin_jetons(&s)),
-                Err(e) => journal(SORTIE, &format!("voie {s} : session close non inscrite, jetons conservés : {e}")),
+                Err(e) => journal(
+                    SORTIE,
+                    &format!("voie {s} : session close non inscrite, jetons conservés : {e}"),
+                ),
             }
             self.connus.remove(&s);
             self.cles_ecrites.remove(&s);
@@ -1000,13 +1120,24 @@ impl DemonSortie {
             let ancien = self.connus.get(&s).map(|(_, a)| a.clone());
             if let Some(id) = session_quittee(ancien.as_ref(), Some(&d)) {
                 if let Err(e) = self.closes.ajouter(id) {
-                    journal(SORTIE, &format!("voie {s} : session close non inscrite, descripteur différé : {e}"));
+                    journal(
+                        SORTIE,
+                        &format!(
+                            "voie {s} : session close non inscrite, descripteur différé : {e}"
+                        ),
+                    );
                     continue;
                 }
             }
             match self.appliquer(ancien.as_ref(), &d) {
-                Ok(()) => journal(SORTIE, &format!("voie {s} : descripteur appliqué ({:?})", d.etat)),
-                Err(e) => journal(SORTIE, &format!("voie {s} : descripteur appliqué en partie : {e}")),
+                Ok(()) => journal(
+                    SORTIE,
+                    &format!("voie {s} : descripteur appliqué ({:?})", d.etat),
+                ),
+                Err(e) => journal(
+                    SORTIE,
+                    &format!("voie {s} : descripteur appliqué en partie : {e}"),
+                ),
             }
             self.connus.insert(s, (octets, d));
         }
@@ -1014,13 +1145,20 @@ impl DemonSortie {
 
     /// Persiste la clé de publication (avec la rotation du descripteur).
     fn persister_cle(&mut self, s: &IdService, rotation: u64) -> Result<(), ErreurDemon> {
-        let etat = self.portail.etat_cle(s).map_err(|e| ErreurDemon::Etat(e.to_string()))?;
+        let etat = self
+            .portail
+            .etat_cle(s)
+            .map_err(|e| ErreurDemon::Etat(e.to_string()))?;
         let octets = encoder_cle(rotation, &etat);
         if self.cles_ecrites.get(s) != Some(&octets) {
-            ecrire_etat(&self.chemin_cle(s), &octets).map_err(|e| ErreurDemon::Etat(e.to_string()))?;
+            ecrire_etat(&self.chemin_cle(s), &octets)
+                .map_err(|e| ErreurDemon::Etat(e.to_string()))?;
             self.cles_ecrites.insert(s.clone(), octets);
         }
-        let publique = self.portail.cle_publication(s).map_err(|e| ErreurDemon::Etat(e.to_string()))?;
+        let publique = self
+            .portail
+            .cle_publication(s)
+            .map_err(|e| ErreurDemon::Etat(e.to_string()))?;
         if self.cles_publiees.get(s) != Some(&publique) {
             let texte = format!("{}\n", crate::hex(&publique));
             self.publication
@@ -1031,7 +1169,11 @@ impl DemonSortie {
         Ok(())
     }
 
-    fn appliquer(&mut self, ancien: Option<&DescripteurVoie>, d: &DescripteurVoie) -> Result<(), ErreurPortail> {
+    fn appliquer(
+        &mut self,
+        ancien: Option<&DescripteurVoie>,
+        d: &DescripteurVoie,
+    ) -> Result<(), ErreurPortail> {
         let s = d.contrat.service.clone();
         let etat_err = |e: ErreurDemon| {
             journal(SORTIE, &format!("voie {s} : {e}"));
@@ -1046,20 +1188,31 @@ impl DemonSortie {
             self.portail.declarer(d.contrat.clone())?;
             // Clé persistée reprise seulement pour la même rotation.
             // Clé illisible : une clé neuve est tirée (perte de clé ≠ rejeu ; la façade relit la clé publiée).
-            if let Some((rotation, etat)) =
-                lire_etat(&self.chemin_cle(&s), 64).ok().flatten().and_then(|o| decoder_cle(&o))
+            if let Some((rotation, etat)) = lire_etat(&self.chemin_cle(&s), 64)
+                .ok()
+                .flatten()
+                .and_then(|o| decoder_cle(&o))
             {
                 if rotation == d.rotation {
                     self.portail.installer_cle(&s, etat)?;
                 }
             }
         } else if ancien.is_some_and(|a| a.rotation != d.rotation) {
-            self.portail.installer_cle(&s, (SigningKey::generate(&mut OsRng).to_bytes(), 0))?;
+            self.portail
+                .installer_cle(&s, (SigningKey::generate(&mut OsRng).to_bytes(), 0))?;
             self.purger_emis(&s);
         }
         let avant = self.portail.etat(&s)?;
         let p = &self.portail;
-        appliquer_etat(avant, d.etat, &s, p, &|x| p.activer(x), &|x| p.desactiver(x), &|x| p.retablir(x))?;
+        appliquer_etat(
+            avant,
+            d.etat,
+            &s,
+            p,
+            &|x| p.activer(x),
+            &|x| p.desactiver(x),
+            &|x| p.retablir(x),
+        )?;
         if let EtatVoie::Coupee(_) = d.etat {
             // Coupure : publications en vol retirées, clé détruite (le
             // rétablissement en tire une neuve, même après un redémarrage).
@@ -1088,7 +1241,13 @@ impl DemonSortie {
                         self.portail.fermer_session(&s)?;
                     }
                     let consommes = self.etat_session(&s, id)?;
-                    self.portail.ouvrir_session(&s, SessionSortie { id: *id, ancre_jetons: *ancre_jetons })?;
+                    self.portail.ouvrir_session(
+                        &s,
+                        SessionSortie {
+                            id: *id,
+                            ancre_jetons: *ancre_jetons,
+                        },
+                    )?;
                     if let Err(e) = self.portail.restaurer_jetons(&s, id, &consommes) {
                         let _ = self.portail.fermer_session(&s);
                         return Err(e);
@@ -1110,24 +1269,39 @@ impl DemonSortie {
     /// - fichier d'une **autre** session ⇒ celle-ci est inscrite close, puis
     ///   la nouvelle part de zéro ;
     /// - fichier illisible ou en-tête faux ⇒ refus (aucune remise à zéro).
-    fn etat_session(&mut self, s: &IdService, id: &IdSession) -> Result<Vec<Empreinte>, ErreurPortail> {
+    fn etat_session(
+        &mut self,
+        s: &IdService,
+        id: &IdSession,
+    ) -> Result<Vec<Empreinte>, ErreurPortail> {
         let refus = |m: String| {
             journal(SORTIE, &format!("voie {s} : session refusée : {m}"));
             ErreurPortail::EtatIndisponible
         };
         if self.closes.contient(id) {
-            journal(SORTIE, &format!("voie {s} : session déjà close, réouverture refusée"));
+            journal(
+                SORTIE,
+                &format!("voie {s} : session déjà close, réouverture refusée"),
+            );
             return Err(ErreurPortail::TransitionRefusee);
         }
         let chemin = self.chemin_jetons(s);
-        let lu = lire_etat(&chemin, 36 + 32 * crate::sortie::MAX_JETONS_CONSOMMES + 31).map_err(refus)?;
+        let lu = lire_etat(&chemin, 36 + 32 * crate::sortie::MAX_JETONS_CONSOMMES + 31)
+            .map_err(refus)?;
         if let Some(o) = lu {
             match decoder_jetons(&o) {
                 None => return Err(refus("jetons consommés illisibles".into())),
                 Some((sid, consommes, dechire)) if sid == *id => {
                     if dechire {
-                        ecrire_etat(&chemin, &encoder_jetons(id, &consommes)).map_err(|e| refus(e.to_string()))?;
-                        journal(SORTIE, &format!("voie {s} : fin déchirée retirée, {} jetons gardés", consommes.len()));
+                        ecrire_etat(&chemin, &encoder_jetons(id, &consommes))
+                            .map_err(|e| refus(e.to_string()))?;
+                        journal(
+                            SORTIE,
+                            &format!(
+                                "voie {s} : fin déchirée retirée, {} jetons gardés",
+                                consommes.len()
+                            ),
+                        );
                     }
                     return Ok(consommes);
                 }
@@ -1144,12 +1318,17 @@ impl DemonSortie {
     /// les ajouts suivants restent alignés. Si même ce retrait échoue, la
     /// session est close (plus aucune réponse jusqu'à une session neuve).
     fn persister_jeton(&self, s: &IdService, empreinte: &Empreinte) -> std::io::Result<()> {
-        let mut f =
-            std::fs::OpenOptions::new().append(true).custom_flags(libc::O_NOFOLLOW).open(self.chemin_jetons(s))?;
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .custom_flags(libc::O_NOFOLLOW)
+            .open(self.chemin_jetons(s))?;
         let avant = f.metadata()?.len();
         if avant < 36 || (avant - 36) % 32 != 0 {
             let _ = self.portail.fermer_session(s);
-            return Err(std::io::Error::new(std::io::ErrorKind::InvalidData, "fichier de jetons désaligné"));
+            return Err(std::io::Error::new(
+                std::io::ErrorKind::InvalidData,
+                "fichier de jetons désaligné",
+            ));
         }
         let ecrit = f.write_all(empreinte).and_then(|()| f.sync_data());
         if ecrit.is_err() && f.set_len(avant).and_then(|()| f.sync_data()).is_err() {
@@ -1168,26 +1347,31 @@ impl DemonSortie {
         };
         let mut retenus: BTreeSet<IdService> = BTreeSet::new();
         for e in elements {
-            let Some((service, quota)) =
-                e.service.as_ref().and_then(|s| self.connus.get(s).map(|(_, d)| (s.clone(), d.contrat.quota_file)))
-            else {
+            let Some((service, quota)) = e.service.as_ref().and_then(|s| {
+                self.connus
+                    .get(s)
+                    .map(|(_, d)| (s.clone(), d.contrat.quota_file))
+            }) else {
                 let _ = self.reponses.retirer(&e.nom);
                 b.refuses += 1;
                 journal(SORTIE, &format!("élément {} refusé (voie inconnue)", e.nom));
                 continue;
             };
             if retenus.contains(&service)
-                || en_attente(&self.publication, self.emis.entry(service.clone()).or_default()) >= quota
+                || en_attente(
+                    &self.publication,
+                    self.emis.entry(service.clone()).or_default(),
+                ) >= quota
             {
                 retenus.insert(service);
                 b.retenus += 1;
                 continue;
             }
-            let resultat =
-                self.reponses.lire(&e.nom, TAILLE_MAX_ENVELOPPE).map_err(|x| x.to_string()).and_then(|octets| match e
-                    .extension
-                    .as_str()
-                {
+            let resultat = self
+                .reponses
+                .lire(&e.nom, TAILLE_MAX_ENVELOPPE)
+                .map_err(|x| x.to_string())
+                .and_then(|octets| match e.extension.as_str() {
                     EXT_REPONSE => self.repondre(&service, &octets),
                     EXT_PUBLICATION => self.publier_h1(&service, &octets),
                     // Trame déposée, déclaration admise… : la sortie ne relève rien.
@@ -1212,7 +1396,9 @@ impl DemonSortie {
         if r.jeton.service() != s {
             return Err(ErreurPortail::JetonInvalide.to_string());
         }
-        self.portail.repondre(s, &r.jeton, r.publications()).map_err(|e| e.to_string())?;
+        self.portail
+            .repondre(s, &r.jeton, r.publications())
+            .map_err(|e| e.to_string())?;
         // Usage unique tenu au-delà d'un redémarrage : jeton et séquence
         // persistés AVANT d'écrire la moindre publication.
         let persiste = self
@@ -1231,7 +1417,9 @@ impl DemonSortie {
         if &p.message.service != s {
             return Err(ErreurPortail::VoieNonDeclaree.to_string());
         }
-        self.portail.publier_h1(s, p.publication()).map_err(|e| e.to_string())?;
+        self.portail
+            .publier_h1(s, p.publication())
+            .map_err(|e| e.to_string())?;
         if let Err(e) = self.persister_courant(s) {
             self.jeter_publications(s);
             return Err(format!("état non persisté, publication retenue : {e}"));
@@ -1336,7 +1524,10 @@ pub mod cli {
                 }
             }
         }
-        if cles.iter().any(|c| !a.chemins.contains_key(*c)) || a.interdits.is_empty() || (a.une_passe && a.verifier) {
+        if cles.iter().any(|c| !a.chemins.contains_key(*c))
+            || a.interdits.is_empty()
+            || (a.une_passe && a.verifier)
+        {
             return None;
         }
         Some(a)
@@ -1418,7 +1609,10 @@ pub mod cli {
         if let Err(e) = demon.verifier_au_demarrage() {
             return code_erreur(P, &e);
         }
-        journal(P, "démarré : réponses à jeton et publications H1 seules, aucune capacité de relever");
+        journal(
+            P,
+            "démarré : réponses à jeton et publications H1 seules, aucune capacité de relever",
+        );
         loop {
             demon.une_passe();
             if a.une_passe {
@@ -1431,7 +1625,10 @@ pub mod cli {
     fn verifier(processus: &str, interdits: &[PathBuf]) -> i32 {
         match super::verifier_cloisonnement(interdits) {
             Ok(()) => {
-                journal(processus, "cloisonnement vérifié : aucune écriture possible dans les files interdites");
+                journal(
+                    processus,
+                    "cloisonnement vérifié : aucune écriture possible dans les files interdites",
+                );
                 SORTIE_OK
             }
             Err(e) => {

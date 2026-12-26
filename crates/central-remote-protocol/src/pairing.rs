@@ -165,7 +165,8 @@ mod tests {
 
     #[test]
     fn legacy_request_without_version_refused() {
-        let v1 = br#"{"device_id":"d","device_name":"x","mode":"whitelist","e2e_identity_key":"aa"}"#;
+        let v1 =
+            br#"{"device_id":"d","device_name":"x","mode":"whitelist","e2e_identity_key":"aa"}"#;
         assert_eq!(check_pairing_version(v1), Err(1));
         assert_eq!(check_pairing_version(br#"{"pairing_version":3}"#), Err(3));
         assert_eq!(check_pairing_version(b"not json"), Err(0));
@@ -181,7 +182,8 @@ mod tests {
         .unwrap();
         assert_eq!(c.commit_signature, "");
         let r: PairRevealRequest =
-            serde_json::from_str(r#"{"pairing_version":2,"device_id":"d","device_nonce":"cc"}"#).unwrap();
+            serde_json::from_str(r#"{"pairing_version":2,"device_id":"d","device_nonce":"cc"}"#)
+                .unwrap();
         assert_eq!(r.reveal_signature, "");
     }
 
@@ -190,6 +192,9 @@ mod tests {
         let r = PairStatusResponse {
             status: PairingStatus::Revealed,
         };
-        assert_eq!(serde_json::to_string(&r).unwrap(), r#"{"status":"revealed"}"#);
+        assert_eq!(
+            serde_json::to_string(&r).unwrap(),
+            r#"{"status":"revealed"}"#
+        );
     }
 }

@@ -13,8 +13,8 @@ use std::net::IpAddr;
 use borderguard::{Frontiere, Protocole, Zone};
 use commun::*;
 use miyudouane::{
-    canal_evenements, DecisionSentinelle, EvenementDouane, Gravite, InstanceDouane, MetaFlux, MoteurIps,
-    NatureEvenement, Verdict,
+    canal_evenements, DecisionSentinelle, EvenementDouane, Gravite, InstanceDouane, MetaFlux,
+    MoteurIps, NatureEvenement, Verdict,
 };
 use std::sync::mpsc::Receiver;
 
@@ -48,12 +48,24 @@ fn flux_declare_autorise_et_suivi() {
     let (mut m, rx) = moteur(&arrete_portail(1));
     let t = T0 + 10;
     // jayoffice zone COG (10.77.0.10) → portail (10.77.0.253:7443).
-    assert!(matches!(m.evaluer(&meta(t, "10.77.0.10", 40000, "10.77.0.253", 7443, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.0.10", 40000, "10.77.0.253", 7443, true)),
+        Verdict::Autoriser { .. }
+    ));
     // Réponse de la même connexion (sens inverse) : suivie.
-    assert!(matches!(m.evaluer(&meta(t, "10.77.0.253", 7443, "10.77.0.10", 40000, false)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.0.253", 7443, "10.77.0.10", 40000, false)),
+        Verdict::Autoriser { .. }
+    ));
     // Second tronçon : portail → relais Franche.
-    assert!(matches!(m.evaluer(&meta(t, "10.77.1.253", 50000, "10.77.1.10", 7443, true)), Verdict::Autoriser { .. }));
-    assert!(rx.try_recv().is_err(), "aucun événement pour un flux déclaré");
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.1.253", 50000, "10.77.1.10", 7443, true)),
+        Verdict::Autoriser { .. }
+    ));
+    assert!(
+        rx.try_recv().is_err(),
+        "aucun événement pour un flux déclaré"
+    );
 }
 
 #[test]
@@ -87,24 +99,44 @@ fn flux_non_declare_bloque_evenement_critique() {
 fn externe_liste_blanche_et_bannissement() {
     let (mut m, rx) = moteur(&arrete_externe(1));
     let t = T0 + 10;
-    assert!(matches!(m.evaluer(&meta(t, "203.0.113.9", 40000, "10.77.1.11", 443, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "203.0.113.9", 40000, "10.77.1.11", 443, true)),
+        Verdict::Autoriser { .. }
+    ));
     // Hors liste blanche.
     for k in 0..5 {
         let v = m.evaluer(&meta(t, "192.0.2.66", 40000 + k, "10.77.1.11", 443, true));
         assert_eq!(v, Verdict::Bloquer(NatureEvenement::FluxNonDeclare));
     }
     let evs: Vec<_> = rx.try_iter().collect();
-    assert_eq!(evs.iter().filter(|e| e.nature == NatureEvenement::FluxNonDeclare).count(), 5);
-    assert!(evs.iter().any(|e| matches!(e.nature, NatureEvenement::Bannissement { .. })));
+    assert_eq!(
+        evs.iter()
+            .filter(|e| e.nature == NatureEvenement::FluxNonDeclare)
+            .count(),
+        5
+    );
+    assert!(evs
+        .iter()
+        .any(|e| matches!(e.nature, NatureEvenement::Bannissement { .. })));
     // Banni : même un flux de la liste blanche d'une autre source reste permis, la source bannie non.
     assert_eq!(
         m.evaluer(&meta(t + 1, "192.0.2.66", 41000, "10.77.1.11", 443, true)),
         Verdict::Bloquer(NatureEvenement::SourceBannie)
     );
-    assert!(matches!(m.evaluer(&meta(t + 1, "203.0.113.10", 40000, "10.77.1.11", 443, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t + 1, "203.0.113.10", 40000, "10.77.1.11", 443, true)),
+        Verdict::Autoriser { .. }
+    ));
     // Fin du bannissement.
     assert_eq!(
-        m.evaluer(&meta(t + 2_000, "192.0.2.66", 41001, "10.77.1.11", 443, true)),
+        m.evaluer(&meta(
+            t + 2_000,
+            "192.0.2.66",
+            41001,
+            "10.77.1.11",
+            443,
+            true
+        )),
         Verdict::Bloquer(NatureEvenement::FluxNonDeclare)
     );
 }
@@ -115,9 +147,15 @@ fn taille_et_debit() {
     let t = T0 + 10;
     let mut gros = meta(t, "10.77.0.10", 40000, "10.77.0.253", 7443, true);
     gros.taille = 1401;
-    assert_eq!(m.evaluer(&gros), Verdict::Bloquer(NatureEvenement::TailleDepassee));
+    assert_eq!(
+        m.evaluer(&gros),
+        Verdict::Bloquer(NatureEvenement::TailleDepassee)
+    );
     assert_eq!(rx.try_recv().unwrap().gravite, Gravite::Elevee);
-    assert!(matches!(m.evaluer(&meta(t, "10.77.0.10", 40000, "10.77.0.253", 7443, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.0.10", 40000, "10.77.0.253", 7443, true)),
+        Verdict::Autoriser { .. }
+    ));
     // 512 Kio/s : ~5 000 paquets de 100 o dépassent le plafond dans la même seconde.
     let mut bloque = false;
     for _ in 0..6_000 {
@@ -130,14 +168,27 @@ fn taille_et_debit() {
     }
     assert!(bloque);
     // Seconde suivante : à nouveau permis.
-    assert!(matches!(m.evaluer(&meta(t + 1, "10.77.0.10", 40000, "10.77.0.253", 7443, false)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(
+            t + 1,
+            "10.77.0.10",
+            40000,
+            "10.77.0.253",
+            7443,
+            false
+        )),
+        Verdict::Autoriser { .. }
+    ));
 }
 
 #[test]
 fn coupure_de_voie_sans_impact_sur_les_autres() {
     let (mut m, rx) = moteur(&arrete_portail(1));
     let t = T0 + 10;
-    assert!(matches!(m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, true)),
+        Verdict::Autoriser { .. }
+    ));
     m.appliquer(DecisionSentinelle::CouperVoie("jayoffice".into()), t);
     assert_eq!(rx.try_recv().unwrap().nature, NatureEvenement::VoieCoupee);
     assert_eq!(
@@ -145,20 +196,39 @@ fn coupure_de_voie_sans_impact_sur_les_autres() {
         Verdict::Bloquer(NatureEvenement::VoieCoupee)
     );
     // La voie « site » continue, connexion en cours comprise.
-    assert!(matches!(m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, false)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, false)),
+        Verdict::Autoriser { .. }
+    ));
     m.appliquer(DecisionSentinelle::RetablirVoie("jayoffice".into()), t);
-    assert!(matches!(m.evaluer(&meta(t, "10.77.0.10", 40000, "10.77.0.253", 7443, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.0.10", 40000, "10.77.0.253", 7443, true)),
+        Verdict::Autoriser { .. }
+    ));
     // Gel : tout bloqué.
     m.appliquer(DecisionSentinelle::Geler, t);
-    assert_eq!(m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, true)), Verdict::Bloquer(NatureEvenement::Gel));
+    assert_eq!(
+        m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, true)),
+        Verdict::Bloquer(NatureEvenement::Gel)
+    );
     m.appliquer(DecisionSentinelle::Degeler, t);
-    assert!(matches!(m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.0.12", 40000, "10.77.0.253", 7080, true)),
+        Verdict::Autoriser { .. }
+    ));
 }
 
 #[test]
 fn arrete_expire_tout_bloque() {
     let (mut m, rx) = moteur(&arrete_portail(1));
-    let v = m.evaluer(&meta(T0 + 31 * 86_400, "10.77.0.10", 40000, "10.77.0.253", 7443, true));
+    let v = m.evaluer(&meta(
+        T0 + 31 * 86_400,
+        "10.77.0.10",
+        40000,
+        "10.77.0.253",
+        7443,
+        true,
+    ));
     assert_eq!(v, Verdict::Bloquer(NatureEvenement::ArreteHorsVigueur));
     assert_eq!(rx.try_recv().unwrap().gravite, Gravite::Critique);
 }
@@ -169,7 +239,10 @@ fn vigies_absentes_douane_aveugle_tout_bloque() {
     drop(rx);
     let t = T0 + 10;
     // Premier blocage : l'émission échoue, la Douane passe aveugle.
-    assert!(matches!(m.evaluer(&meta(t, "10.77.1.10", 1, "10.77.0.253", 7443, true)), Verdict::Bloquer(_)));
+    assert!(matches!(
+        m.evaluer(&meta(t, "10.77.1.10", 1, "10.77.0.253", 7443, true)),
+        Verdict::Bloquer(_)
+    ));
     assert!(m.est_aveugle());
     // Même un flux déclaré est désormais bloqué.
     assert_eq!(
@@ -189,7 +262,10 @@ fn source_interchangeable() {
     .into_iter();
     let verdicts = m.traiter(&mut source);
     assert!(matches!(verdicts[0], Verdict::Autoriser { .. }));
-    assert_eq!(verdicts[1], Verdict::Bloquer(NatureEvenement::SortieZoneCog));
+    assert_eq!(
+        verdicts[1],
+        Verdict::Bloquer(NatureEvenement::SortieZoneCog)
+    );
 }
 
 /// Usurpation : des paquets hors connexion à source usurpée ne comptent pas
@@ -202,7 +278,9 @@ fn bannissement_ignore_les_paquets_hors_connexion() {
         let v = m.evaluer(&meta(t, "192.0.2.66", 40000 + k, "10.77.1.11", 443, false));
         assert_eq!(v, Verdict::Bloquer(NatureEvenement::HorsEtat));
     }
-    assert!(!rx.try_iter().any(|e| matches!(e.nature, NatureEvenement::Bannissement { .. })));
+    assert!(!rx
+        .try_iter()
+        .any(|e| matches!(e.nature, NatureEvenement::Bannissement { .. })));
     // La source n'est pas bannie : ses tentatives restent jugées sur l'arrêté.
     assert_eq!(
         m.evaluer(&meta(t, "192.0.2.66", 41000, "10.77.1.11", 443, true)),
@@ -222,7 +300,12 @@ fn pair_en_liste_blanche_jamais_banni_automatiquement() {
         let v = m.evaluer(&meta(t, "203.0.113.9", 40000 + k, "10.77.1.11", 22, true));
         assert_eq!(v, Verdict::Bloquer(NatureEvenement::FluxNonDeclare));
     }
-    assert!(!rx.try_iter().any(|e| matches!(e.nature, NatureEvenement::Bannissement { .. })));
+    assert!(!rx
+        .try_iter()
+        .any(|e| matches!(e.nature, NatureEvenement::Bannissement { .. })));
     // Sa voie déclarée reste ouverte.
-    assert!(matches!(m.evaluer(&meta(t, "203.0.113.9", 42000, "10.77.1.11", 443, true)), Verdict::Autoriser { .. }));
+    assert!(matches!(
+        m.evaluer(&meta(t, "203.0.113.9", 42000, "10.77.1.11", 443, true)),
+        Verdict::Autoriser { .. }
+    ));
 }

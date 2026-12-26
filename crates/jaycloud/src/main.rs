@@ -34,9 +34,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         ?config,
         "jaycloud P2 skeleton — service de sauvegarde cloud (charpente uniquement)"
     );
-    tracing::warn!(
-        "Pas d'écoute HTTP encore. PR-3 (P3.c) introduira axum + WebDAV (dav-server)."
-    );
+    tracing::warn!("Pas d'écoute HTTP encore. PR-3 (P3.c) introduira axum + WebDAV (dav-server).");
 
     Ok(())
 }

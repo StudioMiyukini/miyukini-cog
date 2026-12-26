@@ -98,7 +98,8 @@ impl Meeting {
 
     pub fn join(&mut self, participant: MeetingParticipant) {
         // Si l'user est déjà dans la liste (rejoint à nouveau), on met à jour
-        self.participants.retain(|p| p.user_id != participant.user_id);
+        self.participants
+            .retain(|p| p.user_id != participant.user_id);
         self.participants.push(participant);
     }
 
@@ -110,7 +111,10 @@ impl Meeting {
 
     /// Nombre de participants actifs (non partis).
     pub fn active_count(&self) -> usize {
-        self.participants.iter().filter(|p| p.left_at.is_none()).count()
+        self.participants
+            .iter()
+            .filter(|p| p.left_at.is_none())
+            .count()
     }
 }
 

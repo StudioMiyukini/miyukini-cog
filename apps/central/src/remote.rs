@@ -7,14 +7,12 @@
 //! @human  Gère le cycle de vie du serveur CentralRemote et la synchronisation
 //! entre l'état Dioxus de Central et le bridge remote.
 
-use central_remote::bridge::RemoteBridge;
-use central_remote::pairing::PairingManager;
-use central_remote::protocol::{
-    RemoteCommand, RemoteServiceInfo, RemoteSnapshot, RemoteTab,
-};
-use central_remote::server::{RemoteServerConfig, RemoteServerHandle, start_remote_server};
 use crate::data::profile_display_name;
 use crate::state::{AppContext, AppState, ServiceType};
+use central_remote::bridge::RemoteBridge;
+use central_remote::pairing::PairingManager;
+use central_remote::protocol::{RemoteCommand, RemoteServiceInfo, RemoteSnapshot, RemoteTab};
+use central_remote::server::{start_remote_server, RemoteServerConfig, RemoteServerHandle};
 use dioxus::prelude::*;
 use std::sync::{Arc, Mutex};
 use tracing::{info, warn};

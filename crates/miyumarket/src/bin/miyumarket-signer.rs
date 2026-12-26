@@ -64,7 +64,9 @@ fn lire_cle(chemin: &Path) -> Result<CleSignature, String> {
         .map_err(|e| format!("lecture de la clé {} : {e}", chemin.display()))?;
     let graine: [u8; 32] = hex_decoder(&texte)
         .and_then(|v| v.try_into().ok())
-        .ok_or_else(|| "fichier de clé invalide (64 caractères hexadécimaux attendus)".to_string())?;
+        .ok_or_else(|| {
+            "fichier de clé invalide (64 caractères hexadécimaux attendus)".to_string()
+        })?;
     Ok(CleSignature::depuis_graine(&graine))
 }
 
@@ -103,7 +105,10 @@ fn executer(args: &[String]) -> Result<(), String> {
             let paquet = signer_paquet(&archive, id, version, binaire, &cle)
                 .map_err(|e| format!("signature : {e}"))?;
             std::fs::write(sortie, paquet).map_err(|e| format!("écriture de {sortie} : {e}"))?;
-            println!("paquet signé : {sortie} (éditeur {})", hex_encoder(&cle.cle_publique()));
+            println!(
+                "paquet signé : {sortie} (éditeur {})",
+                hex_encoder(&cle.cle_publique())
+            );
             Ok(())
         }
         _ => Err(String::new()),

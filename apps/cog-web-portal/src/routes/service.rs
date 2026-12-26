@@ -6,14 +6,14 @@
 //! @layer app
 //! @human  Routes service Portal — page d'accueil service et page par slug.
 
-use axum::Extension;
 use axum::extract::{Path, State};
 use axum::http::StatusCode;
 use axum::response::Html;
+use axum::Extension;
 
-use crate::AppState;
 use crate::security_headers::CspNonce;
 use crate::templates::{render_error, render_service_home, render_service_page};
+use crate::AppState;
 
 /// Handler GET /:service — page d'accueil du service.
 pub async fn service_home(
@@ -27,7 +27,9 @@ pub async fn service_home(
         .find(|s| s.service_slug() == service_slug)
         .ok_or(StatusCode::NOT_FOUND)?;
 
-    let pages = svc.public_pages().map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
+    let pages = svc
+        .public_pages()
+        .map_err(|_| StatusCode::INTERNAL_SERVER_ERROR)?;
 
     Ok(Html(render_service_home(
         svc.service_name(),
@@ -43,7 +45,10 @@ pub async fn service_page(
     Extension(CspNonce(nonce)): Extension<CspNonce>,
     Path((service_slug, page_slug)): Path<(String, String)>,
 ) -> Html<String> {
-    let svc = state.services.iter().find(|s| s.service_slug() == service_slug);
+    let svc = state
+        .services
+        .iter()
+        .find(|s| s.service_slug() == service_slug);
     let Some(svc) = svc else {
         return Html(render_error(404, "Service introuvable", &nonce));
     };

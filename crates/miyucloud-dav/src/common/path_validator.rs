@@ -84,7 +84,10 @@ mod tests {
 
     #[test]
     fn test_valid_path() {
-        assert_eq!(validate_dav_path("/files/doc.txt").unwrap(), "/files/doc.txt");
+        assert_eq!(
+            validate_dav_path("/files/doc.txt").unwrap(),
+            "/files/doc.txt"
+        );
     }
 
     #[test]
@@ -105,7 +108,10 @@ mod tests {
 
     #[test]
     fn test_normalize_double_slash() {
-        assert_eq!(validate_dav_path("/files//doc.txt").unwrap(), "/files/doc.txt");
+        assert_eq!(
+            validate_dav_path("/files//doc.txt").unwrap(),
+            "/files/doc.txt"
+        );
     }
 
     #[test]

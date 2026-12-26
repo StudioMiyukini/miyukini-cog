@@ -37,9 +37,9 @@ pub fn ecrire_secret(chemin: &Path, contenu: &[u8]) -> std::io::Result<()> {
     if !parent.exists() {
         creer_dossier_prive(parent)?;
     }
-    let nom = chemin
-        .file_name()
-        .ok_or_else(|| std::io::Error::new(std::io::ErrorKind::InvalidInput, "nom de fichier absent"))?;
+    let nom = chemin.file_name().ok_or_else(|| {
+        std::io::Error::new(std::io::ErrorKind::InvalidInput, "nom de fichier absent")
+    })?;
     let mut nom_tmp = std::ffi::OsString::from(".");
     nom_tmp.push(nom);
     nom_tmp.push(format!(".tmp-{}", std::process::id()));
@@ -115,7 +115,11 @@ mod tests {
     }
 
     fn tmp(tag: &str) -> std::path::PathBuf {
-        let d = std::env::temp_dir().join(format!("miyu-secret-{tag}-{}-{}", std::process::id(), rand::random::<u64>()));
+        let d = std::env::temp_dir().join(format!(
+            "miyu-secret-{tag}-{}-{}",
+            std::process::id(),
+            rand::random::<u64>()
+        ));
         std::fs::create_dir_all(&d).unwrap();
         d
     }

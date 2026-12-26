@@ -84,9 +84,9 @@
 
 use miyauth::CogId;
 use miyusceau::{
-    decoder_titre, empreinte_cle, sceller, verifier, verifier_delegation, AncresDeConfiance, CleSignature,
-    DelegationCle, EcrivainTlv, ErreurSceau, LecteurTlv, NiveauConfiance, Sceau, Titre, TypeSceau,
-    TOLERANCE_HORLOGE_SECS,
+    decoder_titre, empreinte_cle, sceller, verifier, verifier_delegation, AncresDeConfiance,
+    CleSignature, DelegationCle, EcrivainTlv, ErreurSceau, LecteurTlv, NiveauConfiance, Sceau,
+    Titre, TypeSceau, TOLERANCE_HORLOGE_SECS,
 };
 use sha2::{Digest, Sha256};
 
@@ -190,7 +190,11 @@ impl Relation {
                 Ok(n)
             }
         };
-        Ok(Self { sujet: terme(sujet)?, predicat: terme(predicat)?, objet: terme(objet)? })
+        Ok(Self {
+            sujet: terme(sujet)?,
+            predicat: terme(predicat)?,
+            objet: terme(objet)?,
+        })
     }
 }
 
@@ -234,7 +238,9 @@ impl Reprise {
 /// (`cog`, `id`), ni même empreinte (F2).
 pub(crate) fn reprises_distinctes(reprises: &[Reprise]) -> bool {
     reprises.iter().enumerate().all(|(i, a)| {
-        reprises[i + 1..].iter().all(|b| (a.cog != b.cog || a.id != b.id) && a.empreinte != b.empreinte)
+        reprises[i + 1..]
+            .iter()
+            .all(|b| (a.cog != b.cog || a.id != b.id) && a.empreinte != b.empreinte)
     })
 }
 
@@ -304,19 +310,27 @@ fn champ(ok: bool, nom: &'static str) -> Result<(), ErreurSceau> {
 }
 
 fn id_valide(id: &str) -> bool {
-    (1..=64).contains(&id.len()) && id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
+    (1..=64).contains(&id.len())
+        && id
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b"._-".contains(&b))
 }
 
 fn langue_valide(l: &str) -> bool {
     let mut parts = l.splitn(2, '-');
     let primaire = parts.next().unwrap_or("");
-    let ok_primaire = (2..=3).contains(&primaire.len()) && primaire.bytes().all(|b| b.is_ascii_lowercase());
-    let ok_region = parts.next().is_none_or(|r| (2..=8).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric()));
+    let ok_primaire =
+        (2..=3).contains(&primaire.len()) && primaire.bytes().all(|b| b.is_ascii_lowercase());
+    let ok_region = parts
+        .next()
+        .is_none_or(|r| (2..=8).contains(&r.len()) && r.bytes().all(|b| b.is_ascii_alphanumeric()));
     ok_primaire && ok_region
 }
 
 fn licence_valide(l: &str) -> bool {
-    (1..=64).contains(&l.len()) && l.bytes().all(|b| b.is_ascii_alphanumeric() || b".+-".contains(&b))
+    (1..=64).contains(&l.len())
+        && l.bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b".+-".contains(&b))
 }
 
 fn borne(texte: &str, max: usize) -> bool {
@@ -347,7 +361,9 @@ fn decoder_liste(tag: u8, octets: &[u8], max: usize) -> Result<Vec<&[u8]>, Erreu
     for _ in 0..n {
         let l = octets.get(pos..pos + 2).ok_or_else(|| invalide.clone())?;
         let l = usize::from(u16::from_be_bytes([l[0], l[1]]));
-        let e = octets.get(pos + 2..pos + 2 + l).ok_or_else(|| invalide.clone())?;
+        let e = octets
+            .get(pos + 2..pos + 2 + l)
+            .ok_or_else(|| invalide.clone())?;
         sortie.push(e);
         pos += 2 + l;
     }
@@ -358,30 +374,54 @@ fn decoder_liste(tag: u8, octets: &[u8], max: usize) -> Result<Vec<&[u8]>, Erreu
 }
 
 fn texte_de(tag: u8, octets: &[u8]) -> Result<String, ErreurSceau> {
-    std::str::from_utf8(octets).map(str::to_string).map_err(|_| ErreurSceau::ValeurInvalide(tag))
+    std::str::from_utf8(octets)
+        .map(str::to_string)
+        .map_err(|_| ErreurSceau::ValeurInvalide(tag))
 }
 
 impl Fiche {
     /// Contrôle des bornes et alphabets (à l'encodage comme au décodage).
     fn controler(&self) -> Result<(), ErreurSceau> {
         champ(id_valide(&self.id), "id")?;
-        champ(!self.sujet.is_empty() && borne(&self.sujet, MAX_SUJET), "sujet")?;
-        champ(!self.texte.is_empty() && self.texte.len() <= 4 * MAX_TEXTE, "texte")?;
+        champ(
+            !self.sujet.is_empty() && borne(&self.sujet, MAX_SUJET),
+            "sujet",
+        )?;
+        champ(
+            !self.texte.is_empty() && self.texte.len() <= 4 * MAX_TEXTE,
+            "texte",
+        )?;
         champ(self.relations.len() <= MAX_RELATIONS, "relations")?;
         champ(
             self.relations.iter().all(|r| {
-                [&r.sujet, &r.predicat, &r.objet].iter().all(|t| !t.is_empty() && borne(t, MAX_TERME))
+                [&r.sujet, &r.predicat, &r.objet]
+                    .iter()
+                    .all(|t| !t.is_empty() && borne(t, MAX_TERME))
             }),
             "relations",
         )?;
-        champ(self.sources.len() <= MAX_SOURCES && self.sources.iter().all(|s| !s.is_empty() && borne(s, MAX_TERME)), "sources")?;
+        champ(
+            self.sources.len() <= MAX_SOURCES
+                && self
+                    .sources
+                    .iter()
+                    .all(|s| !s.is_empty() && borne(s, MAX_TERME)),
+            "sources",
+        )?;
         champ(self.version >= 1, "version")?;
         champ(langue_valide(&self.langue), "langue")?;
         champ(licence_valide(&self.licence), "licence")?;
         if let Audience::Nommes(cogs) = &self.audience {
             champ(!cogs.is_empty() && cogs.len() <= MAX_NOMMES, "audience")?;
         }
-        champ(self.reprises.len() <= MAX_REPRISES && self.reprises.iter().all(|r| id_valide(&r.id) && r.version >= 1), "reprises")?;
+        champ(
+            self.reprises.len() <= MAX_REPRISES
+                && self
+                    .reprises
+                    .iter()
+                    .all(|r| id_valide(&r.id) && r.version >= 1),
+            "reprises",
+        )?;
         // Revue de sécurité du lot 7 (F2) : une reprise en double masquerait une
         // reprise jamais vérifiée (cardinalités égales, inclusion seulement).
         champ(reprises_distinctes(&self.reprises), "reprises")?;
@@ -406,7 +446,12 @@ impl Fiche {
             .reprises
             .iter()
             .map(|r| {
-                encoder_liste(&[r.cog.as_str().as_bytes(), r.id.as_bytes(), &r.version.to_be_bytes(), &r.empreinte])
+                encoder_liste(&[
+                    r.cog.as_str().as_bytes(),
+                    r.id.as_bytes(),
+                    &r.version.to_be_bytes(),
+                    &r.empreinte,
+                ])
             })
             .collect::<Result<_, _>>()?;
         let elements: Vec<&[u8]> = elements.iter().map(Vec::as_slice).collect();
@@ -427,9 +472,14 @@ impl Fiche {
                     return Err(invalide());
                 };
                 Ok(Reprise {
-                    cog: std::str::from_utf8(cog).ok().and_then(CogId::new).ok_or_else(invalide)?,
+                    cog: std::str::from_utf8(cog)
+                        .ok()
+                        .and_then(CogId::new)
+                        .ok_or_else(invalide)?,
                     id: texte_de(TAG_REPRISES, id)?,
-                    version: u64::from_be_bytes(<[u8; 8]>::try_from(*version).map_err(|_| invalide())?),
+                    version: u64::from_be_bytes(
+                        <[u8; 8]>::try_from(*version).map_err(|_| invalide())?,
+                    ),
                     empreinte: <[u8; 32]>::try_from(*empreinte).map_err(|_| invalide())?,
                 })
             })
@@ -444,7 +494,12 @@ impl Fiche {
             Some((3, reste)) => {
                 let cogs = decoder_liste(TAG_AUDIENCE, reste, MAX_NOMMES)?
                     .into_iter()
-                    .map(|e| std::str::from_utf8(e).ok().and_then(CogId::new).ok_or_else(|| invalide.clone()))
+                    .map(|e| {
+                        std::str::from_utf8(e)
+                            .ok()
+                            .and_then(CogId::new)
+                            .ok_or_else(|| invalide.clone())
+                    })
                     .collect::<Result<Vec<_>, _>>()?;
                 Ok(Audience::Nommes(cogs))
             }
@@ -460,7 +515,13 @@ impl Fiche {
         let relations: Vec<Vec<u8>> = self
             .relations
             .iter()
-            .map(|r| encoder_liste(&[r.sujet.as_bytes(), r.predicat.as_bytes(), r.objet.as_bytes()]))
+            .map(|r| {
+                encoder_liste(&[
+                    r.sujet.as_bytes(),
+                    r.predicat.as_bytes(),
+                    r.objet.as_bytes(),
+                ])
+            })
             .collect::<Result<_, _>>()?;
         let relations: Vec<&[u8]> = relations.iter().map(Vec::as_slice).collect();
         let sources: Vec<&[u8]> = self.sources.iter().map(String::as_bytes).collect();
@@ -515,7 +576,11 @@ impl Fiche {
         let langue = l.exiger_texte(TAG_LANGUE)?.to_string();
         let licence = l.exiger_texte(TAG_LICENCE)?.to_string();
         let audience = Self::decoder_audience(l.exiger(TAG_AUDIENCE)?)?;
-        let reprises = l.optionnel(TAG_REPRISES)?.map(Self::decoder_reprises).transpose()?.unwrap_or_default();
+        let reprises = l
+            .optionnel(TAG_REPRISES)?
+            .map(Self::decoder_reprises)
+            .transpose()?
+            .unwrap_or_default();
         let fiche = Self {
             id,
             emetteur,
@@ -602,12 +667,22 @@ pub fn sceller_fiche(fiche: &Fiche, identite: &CleSignature) -> Result<Vec<u8>, 
 
 /// Délégation `0x45` de clé `fiches` vérifiée contre l'identité `emetteur` à
 /// l'instant `instant` (fenêtre comprise), indice [`INDICE_FICHES`] exigé.
-fn delegation_fiches(octets: &[u8], emetteur: &[u8; 32], instant: u64) -> Result<DelegationCle, ErreurFederee> {
+fn delegation_fiches(
+    octets: &[u8],
+    emetteur: &[u8; 32],
+    instant: u64,
+) -> Result<DelegationCle, ErreurFederee> {
     let d = verifier_delegation(octets, emetteur, NiveauConfiance::Reconnu, instant)
-        .map_err(|_| ErreurFederee::Delegation("délégation 0x45 invalide, expirée ou non signée par l'émetteur"))?
+        .map_err(|_| {
+            ErreurFederee::Delegation(
+                "délégation 0x45 invalide, expirée ou non signée par l'émetteur",
+            )
+        })?
         .into_titre();
     if d.indice() != INDICE_FICHES {
-        return Err(ErreurFederee::Delegation("délégation d'un autre usage que « fiches »"));
+        return Err(ErreurFederee::Delegation(
+            "délégation d'un autre usage que « fiches »",
+        ));
     }
     Ok(d)
 }
@@ -650,14 +725,24 @@ impl SignataireFiches {
         cog_de_cle(&identite).ok_or(ErreurFederee::EmetteurIncoherent)?;
         let d = delegation_fiches(&delegation, &identite, maintenant)?;
         if d.cle_publique() != &cle.cle_publique() {
-            return Err(ErreurFederee::Delegation("la délégation certifie une autre clé"));
+            return Err(ErreurFederee::Delegation(
+                "la délégation certifie une autre clé",
+            ));
         }
-        Ok(Self { cle, emetteur: identite, delegation: Some((delegation, d)) })
+        Ok(Self {
+            cle,
+            emetteur: identite,
+            delegation: Some((delegation, d)),
+        })
     }
 
     /// Clé d'identité du COG (**transition** jusqu'à la clé `fiches`).
     pub fn identite(cle: CleSignature) -> Self {
-        Self { emetteur: cle.cle_publique(), cle, delegation: None }
+        Self {
+            emetteur: cle.cle_publique(),
+            cle,
+            delegation: None,
+        }
     }
 
     /// Clé publique d'identité du COG (champ `emetteur` des Fiches).
@@ -691,9 +776,14 @@ impl SignataireFiches {
             None => sceller_fiche(fiche, &self.cle),
             Some((octets, d)) => {
                 if !d.couvre(maintenant) || !d.couvre(fiche.date) {
-                    return Err(ErreurFederee::Delegation("délégation « fiches » hors de sa fenêtre de validité"));
+                    return Err(ErreurFederee::Delegation(
+                        "délégation « fiches » hors de sa fenêtre de validité",
+                    ));
                 }
-                let titre = FicheScellee { fiche: fiche.clone(), delegation: Some(octets.clone()) };
+                let titre = FicheScellee {
+                    fiche: fiche.clone(),
+                    delegation: Some(octets.clone()),
+                };
                 Ok(sceller(&titre, &self.cle)?)
             }
         }
@@ -770,14 +860,21 @@ fn normaliser_fiche(mut f: Fiche) -> Result<Fiche, ErreurFederee> {
     f.sujet = normaliser_ligne(&f.sujet);
     f.texte = normaliser(&f.texte);
     if f.sujet.is_empty() || f.texte.is_empty() || f.texte.chars().count() > MAX_TEXTE {
-        return Err(ErreurFederee::ChampInvalide("texte ou sujet après normalisation"));
+        return Err(ErreurFederee::ChampInvalide(
+            "texte ou sujet après normalisation",
+        ));
     }
     f.relations = f
         .relations
         .iter()
         .map(|r| Relation::normalisee(&r.sujet, &r.predicat, &r.objet))
         .collect::<Result<_, _>>()?;
-    f.sources = f.sources.iter().map(|s| normaliser_ligne(s)).filter(|s| !s.is_empty()).collect();
+    f.sources = f
+        .sources
+        .iter()
+        .map(|s| normaliser_ligne(s))
+        .filter(|s| !s.is_empty())
+        .collect();
     Ok(f)
 }
 
@@ -819,10 +916,18 @@ pub fn relire_fiche(octets: &[u8], maintenant: u64) -> Result<FicheVerifiee, Err
     verifier_fiche_selon(octets, maintenant, Controle::Relecture)
 }
 
-fn verifier_fiche_selon(octets: &[u8], maintenant: u64, controle: Controle) -> Result<FicheVerifiee, ErreurFederee> {
+fn verifier_fiche_selon(
+    octets: &[u8],
+    maintenant: u64,
+    controle: Controle,
+) -> Result<FicheVerifiee, ErreurFederee> {
     let sceau = Sceau::decoder(octets)?;
     if sceau.type_sceau != TypeSceau::Fiche {
-        return Err(ErreurSceau::TypeInattendu { attendu: TYPE_FICHE, trouve: sceau.type_sceau as u8 }.into());
+        return Err(ErreurSceau::TypeInattendu {
+            attendu: TYPE_FICHE,
+            trouve: sceau.type_sceau as u8,
+        }
+        .into());
     }
     let brute = decoder_titre::<FicheScellee>(&sceau.charge)?;
     let emetteur = brute.fiche.emetteur;
@@ -838,7 +943,9 @@ fn verifier_fiche_selon(octets: &[u8], maintenant: u64, controle: Controle) -> R
                 Controle::Admission => {
                     let d = delegation_fiches(d, &emetteur, maintenant)?;
                     if !d.couvre(date) {
-                        return Err(ErreurFederee::Delegation("date de la Fiche hors de la fenêtre de sa délégation"));
+                        return Err(ErreurFederee::Delegation(
+                            "date de la Fiche hors de la fenêtre de sa délégation",
+                        ));
                     }
                     if maintenant.saturating_sub(date) > FRAICHEUR_ADMISSION_SECS {
                         return Err(ErreurFederee::FichePerimee);
@@ -856,7 +963,9 @@ fn verifier_fiche_selon(octets: &[u8], maintenant: u64, controle: Controle) -> R
         }
     };
     let mut ancres = AncresDeConfiance::new();
-    ancres.ajouter(&signataire, NiveauConfiance::Reconnu).map_err(|_| ErreurFederee::EmetteurIncoherent)?;
+    ancres
+        .ajouter(&signataire, NiveauConfiance::Reconnu)
+        .map_err(|_| ErreurFederee::EmetteurIncoherent)?;
     let verifiee = verifier::<FicheScellee>(octets, &ancres, maintenant)?;
     if verifiee.signataires() != [empreinte_cle(&signataire)] {
         return Err(ErreurSceau::SignataireInconnu.into());
@@ -866,15 +975,26 @@ fn verifier_fiche_selon(octets: &[u8], maintenant: u64, controle: Controle) -> R
     let empreinte: [u8; 32] = Sha256::digest(sceau.octets_signes()).into();
     let normalisee = normaliser_fiche(fiche.clone())?;
     let canonique = normalisee == fiche;
-    Ok(FicheVerifiee { fiche: normalisee, cog, empreinte, canonique, signature })
+    Ok(FicheVerifiee {
+        fiche: normalisee,
+        cog,
+        empreinte,
+        canonique,
+        signature,
+    })
 }
 
 /// Comme [`verifier_fiche`] (admission), en **mode strict** : une Fiche signée par
 /// l'identité (format de transition) est refusée.
-pub fn verifier_fiche_deleguee(octets: &[u8], maintenant: u64) -> Result<FicheVerifiee, ErreurFederee> {
+pub fn verifier_fiche_deleguee(
+    octets: &[u8],
+    maintenant: u64,
+) -> Result<FicheVerifiee, ErreurFederee> {
     let f = verifier_fiche(octets, maintenant)?;
     if f.signature == SignatureFiche::Identite {
-        return Err(ErreurFederee::Delegation("Fiche signée par l'identité : délégation « fiches » exigée"));
+        return Err(ErreurFederee::Delegation(
+            "Fiche signée par l'identité : délégation « fiches » exigée",
+        ));
     }
     Ok(f)
 }
@@ -884,7 +1004,12 @@ pub(crate) mod essais {
     //! Fabrique de Fiches pour les tests de la crate.
     use super::*;
 
-    pub(crate) fn fiche(cle: &CleSignature, id: &str, texte: &str, relations: &[(&str, &str, &str)]) -> Fiche {
+    pub(crate) fn fiche(
+        cle: &CleSignature,
+        id: &str,
+        texte: &str,
+        relations: &[(&str, &str, &str)],
+    ) -> Fiche {
         Fiche {
             id: id.into(),
             emetteur: cle.cle_publique(),
@@ -893,7 +1018,11 @@ pub(crate) mod essais {
             texte: texte.into(),
             relations: relations
                 .iter()
-                .map(|(s, p, o)| Relation { sujet: (*s).into(), predicat: (*p).into(), objet: (*o).into() })
+                .map(|(s, p, o)| Relation {
+                    sujet: (*s).into(),
+                    predicat: (*p).into(),
+                    objet: (*o).into(),
+                })
                 .collect(),
             sources: vec!["https://exemple.org/geographie".into()],
             date: 1_800_000_000,
@@ -920,10 +1049,22 @@ mod tests {
         use ed25519_dalek::Signer as _;
         let mut e = EcrivainTlv::new();
         titre.encoder(&mut e).unwrap();
-        let mut sceau = Sceau { algorithme: Algorithme::Ed25519, type_sceau: TypeSceau::Fiche, charge: e.finir(), signatures: Vec::new() };
-        let octets = ed25519_dalek::SigningKey::from_bytes(graine).sign(&sceau.octets_signes()).to_bytes().to_vec();
+        let mut sceau = Sceau {
+            algorithme: Algorithme::Ed25519,
+            type_sceau: TypeSceau::Fiche,
+            charge: e.finir(),
+            signatures: Vec::new(),
+        };
+        let octets = ed25519_dalek::SigningKey::from_bytes(graine)
+            .sign(&sceau.octets_signes())
+            .to_bytes()
+            .to_vec();
         let kid = CleSignature::depuis_graine(graine).kid();
-        sceau.signatures.push(SignatureSceau { kid, algorithme: Algorithme::Ed25519, octets });
+        sceau.signatures.push(SignatureSceau {
+            kid,
+            algorithme: Algorithme::Ed25519,
+            octets,
+        });
         sceau.encoder_brut()
     }
 
@@ -932,14 +1073,24 @@ mod tests {
     #[test]
     fn aller_retour_et_normalisation() {
         let cle = CleSignature::generer();
-        let mut f = fiche(&cle, "geo.paris", "P\u{0430}ris\u{200B} est la capitale.", &[("Paris", "capitale de", "France")]);
-        f.audience = Audience::Nommes(vec![CogId::new(&miyuracine::cog_id_depuis_cle(&[9; 32])).unwrap()]);
+        let mut f = fiche(
+            &cle,
+            "geo.paris",
+            "P\u{0430}ris\u{200B} est la capitale.",
+            &[("Paris", "capitale de", "France")],
+        );
+        f.audience = Audience::Nommes(vec![
+            CogId::new(&miyuracine::cog_id_depuis_cle(&[9; 32])).unwrap()
+        ]);
         let octets = sceller_fiche(&f, &cle).unwrap();
         assert_eq!(octets[6], TYPE_FICHE);
         assert_eq!(TYPE_FICHE, 0x09);
         let v = verifier_fiche(&octets, T).unwrap();
         assert_eq!(v.fiche().texte, "Paris est la capitale.");
-        assert_eq!(v.cog().as_str(), miyuracine::cog_id_depuis_cle(&cle.cle_publique()));
+        assert_eq!(
+            v.cog().as_str(),
+            miyuracine::cog_id_depuis_cle(&cle.cle_publique())
+        );
         assert_eq!(v.fiche().audience, f.audience);
     }
 
@@ -948,10 +1099,16 @@ mod tests {
         let cle = CleSignature::generer();
         let autre = CleSignature::generer();
         let f = fiche(&cle, "a", "texte", &[]);
-        assert_eq!(sceller_fiche(&f, &autre).unwrap_err(), ErreurFederee::EmetteurIncoherent);
+        assert_eq!(
+            sceller_fiche(&f, &autre).unwrap_err(),
+            ErreurFederee::EmetteurIncoherent
+        );
         // Forgé directement (contourne `sceller_fiche`) : signature inconnue.
         let forge = sceller(&f, &autre).unwrap();
-        assert!(matches!(verifier_fiche(&forge, T), Err(ErreurFederee::Sceau(ErreurSceau::SignataireInconnu))));
+        assert!(matches!(
+            verifier_fiche(&forge, T),
+            Err(ErreurFederee::Sceau(ErreurSceau::SignataireInconnu))
+        ));
     }
 
     #[test]
@@ -971,7 +1128,10 @@ mod tests {
         }
         let cle = CleSignature::depuis_graine(&GRAINE);
         let octets = forger_brut(&FicheEtendue(fiche(&cle, "a", "texte", &[])), &GRAINE);
-        assert!(matches!(verifier_fiche(&octets, T), Err(ErreurFederee::Sceau(ErreurSceau::ChampInconnu(0x0F)))));
+        assert!(matches!(
+            verifier_fiche(&octets, T),
+            Err(ErreurFederee::Sceau(ErreurSceau::ChampInconnu(0x0F)))
+        ));
         // Tag 0x0E (délégation) porteur d'un texte quelconque : délégation refusée.
         struct FausseDelegation(Fiche);
         impl Titre for FausseDelegation {
@@ -986,15 +1146,25 @@ mod tests {
             }
         }
         let octets = forger_brut(&FausseDelegation(fiche(&cle, "a", "texte", &[])), &GRAINE);
-        assert!(matches!(verifier_fiche(&octets, T), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            verifier_fiche(&octets, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
     }
 
     #[test]
     fn reprises_aller_retour_et_liste_vide_refusee() {
         let cle = CleSignature::depuis_graine(&GRAINE);
         let src_cle = CleSignature::generer();
-        let source = verifier_fiche(&sceller_fiche(&fiche(&src_cle, "s", "t", &[]), &src_cle).unwrap(), T).unwrap();
-        let f = Fiche { reprises: vec![Reprise::de(&source)], ..fiche(&cle, "r", "t", &[]) };
+        let source = verifier_fiche(
+            &sceller_fiche(&fiche(&src_cle, "s", "t", &[]), &src_cle).unwrap(),
+            T,
+        )
+        .unwrap();
+        let f = Fiche {
+            reprises: vec![Reprise::de(&source)],
+            ..fiche(&cle, "r", "t", &[])
+        };
         let v = verifier_fiche(&sceller_fiche(&f, &cle).unwrap(), T).unwrap();
         assert!(v.est_reprise());
         assert_eq!(v.fiche().reprises, f.reprises);
@@ -1012,7 +1182,12 @@ mod tests {
             }
         }
         let octets = forger_brut(&ReprisesVides(fiche(&cle, "r", "t", &[])), &GRAINE);
-        assert!(matches!(verifier_fiche(&octets, T), Err(ErreurFederee::Sceau(ErreurSceau::ValeurInvalide(TAG_REPRISES)))));
+        assert!(matches!(
+            verifier_fiche(&octets, T),
+            Err(ErreurFederee::Sceau(ErreurSceau::ValeurInvalide(
+                TAG_REPRISES
+            )))
+        ));
     }
 
     #[test]
@@ -1020,12 +1195,29 @@ mod tests {
         // F2 : une reprise en double ne se scelle pas et ne se décode pas.
         let cle = CleSignature::depuis_graine(&GRAINE);
         let src_cle = CleSignature::generer();
-        let source = verifier_fiche(&sceller_fiche(&fiche(&src_cle, "s", "t", &[]), &src_cle).unwrap(), T).unwrap();
+        let source = verifier_fiche(
+            &sceller_fiche(&fiche(&src_cle, "s", "t", &[]), &src_cle).unwrap(),
+            T,
+        )
+        .unwrap();
         let r = Reprise::de(&source);
-        let doubles = Fiche { reprises: vec![r.clone(), r.clone()], ..fiche(&cle, "r", "t", &[]) };
+        let doubles = Fiche {
+            reprises: vec![r.clone(), r.clone()],
+            ..fiche(&cle, "r", "t", &[])
+        };
         assert!(sceller_fiche(&doubles, &cle).is_err());
         // Même Fiche source, autre version annoncée : même (cog, id) ⇒ refus.
-        let meme_id = Fiche { reprises: vec![r.clone(), Reprise { version: 2, empreinte: [9; 32], ..r.clone() }], ..fiche(&cle, "r", "t", &[]) };
+        let meme_id = Fiche {
+            reprises: vec![
+                r.clone(),
+                Reprise {
+                    version: 2,
+                    empreinte: [9; 32],
+                    ..r.clone()
+                },
+            ],
+            ..fiche(&cle, "r", "t", &[])
+        };
         assert!(sceller_fiche(&meme_id, &cle).is_err());
         struct ReprisesDoubles(Fiche, Vec<u8>);
         impl Titre for ReprisesDoubles {
@@ -1040,32 +1232,64 @@ mod tests {
             }
         }
         let charge = doubles.encoder_reprises().unwrap();
-        let octets = forger_brut(&ReprisesDoubles(fiche(&cle, "r", "t", &[]), charge), &GRAINE);
-        assert!(matches!(verifier_fiche(&octets, T), Err(ErreurFederee::Sceau(ErreurSceau::ValeurInvalide(TAG_REPRISES)))));
+        let octets = forger_brut(
+            &ReprisesDoubles(fiche(&cle, "r", "t", &[]), charge),
+            &GRAINE,
+        );
+        assert!(matches!(
+            verifier_fiche(&octets, T),
+            Err(ErreurFederee::Sceau(ErreurSceau::ValeurInvalide(
+                TAG_REPRISES
+            )))
+        ));
     }
 
     #[test]
     fn bornes_et_alphabets() {
         let cle = CleSignature::generer();
         for f in [
-            Fiche { id: "Majuscule".into(), ..fiche(&cle, "a", "t", &[]) },
-            Fiche { langue: "fr; drop".into(), ..fiche(&cle, "a", "t", &[]) },
-            Fiche { version: 0, ..fiche(&cle, "a", "t", &[]) },
-            Fiche { texte: "x".repeat(4 * MAX_TEXTE + 1), ..fiche(&cle, "a", "t", &[]) },
+            Fiche {
+                id: "Majuscule".into(),
+                ..fiche(&cle, "a", "t", &[])
+            },
+            Fiche {
+                langue: "fr; drop".into(),
+                ..fiche(&cle, "a", "t", &[])
+            },
+            Fiche {
+                version: 0,
+                ..fiche(&cle, "a", "t", &[])
+            },
+            Fiche {
+                texte: "x".repeat(4 * MAX_TEXTE + 1),
+                ..fiche(&cle, "a", "t", &[])
+            },
         ] {
             assert!(sceller_fiche(&f, &cle).is_err());
         }
         // Texte d'apparence courte mais trop long une fois normalisé : refusé (jamais tronqué).
-        let long = Fiche { texte: "y".repeat(MAX_TEXTE + 1), ..fiche(&cle, "a", "t", &[]) };
+        let long = Fiche {
+            texte: "y".repeat(MAX_TEXTE + 1),
+            ..fiche(&cle, "a", "t", &[])
+        };
         let octets = sceller_fiche(&long, &cle).unwrap();
-        assert!(matches!(verifier_fiche(&octets, T), Err(ErreurFederee::ChampInvalide(_))));
+        assert!(matches!(
+            verifier_fiche(&octets, T),
+            Err(ErreurFederee::ChampInvalide(_))
+        ));
     }
 
     #[test]
     fn date_future_refusee_et_type_inattendu() {
         let cle = CleSignature::generer();
-        let f = Fiche { date: T + 10_000, ..fiche(&cle, "a", "t", &[]) };
-        assert_eq!(verifier_fiche(&sceller_fiche(&f, &cle).unwrap(), T).unwrap_err(), ErreurFederee::DateFuture);
+        let f = Fiche {
+            date: T + 10_000,
+            ..fiche(&cle, "a", "t", &[])
+        };
+        assert_eq!(
+            verifier_fiche(&sceller_fiche(&f, &cle).unwrap(), T).unwrap_err(),
+            ErreurFederee::DateFuture
+        );
         let mut octets = sceller_fiche(&fiche(&cle, "a", "t", &[]), &cle).unwrap();
         octets[6] = 0x08; // déclaration de voie : inconnue de miyusceau
         assert!(verifier_fiche(&octets, T).is_err());
@@ -1073,9 +1297,18 @@ mod tests {
     // ── Clé `fiches` déléguée (A-022 §4, A-024) ──
 
     /// Délégation `0x45` de `fiches` (indice `indice`) par `identite`, sur [debut, fin].
-    fn deleguer(identite: &CleSignature, fiches: &CleSignature, indice: u32, debut: u64, fin: u64) -> Vec<u8> {
+    fn deleguer(
+        identite: &CleSignature,
+        fiches: &CleSignature,
+        indice: u32,
+        debut: u64,
+        fin: u64,
+    ) -> Vec<u8> {
         let cog = miyuracine::cog_id_depuis_cle(&identite.cle_publique());
-        DelegationCle::nouvelle(&cog, indice, 0, fiches.cle_publique(), debut, fin).unwrap().sceller(identite).unwrap()
+        DelegationCle::nouvelle(&cog, indice, 0, fiches.cle_publique(), debut, fin)
+            .unwrap()
+            .sceller(identite)
+            .unwrap()
     }
 
     const JOUR: u64 = 86_400;
@@ -1088,13 +1321,24 @@ mod tests {
         let s = SignataireFiches::deleguee(fiches, identite.cle_publique(), d, T).unwrap();
         assert!(s.est_deleguee());
         assert_eq!(s.fin_delegation(), Some(T + 30 * JOUR));
-        let octets = s.sceller(&fiche(&identite, "geo.paris", "Paris.", &[]), T).unwrap();
+        let octets = s
+            .sceller(&fiche(&identite, "geo.paris", "Paris.", &[]), T)
+            .unwrap();
         let v = verifier_fiche(&octets, T).unwrap();
-        assert_eq!(v.cog().as_str(), miyuracine::cog_id_depuis_cle(&identite.cle_publique()));
-        assert!(matches!(v.signature(), SignatureFiche::Deleguee { generation: 0, .. }));
+        assert_eq!(
+            v.cog().as_str(),
+            miyuracine::cog_id_depuis_cle(&identite.cle_publique())
+        );
+        assert!(matches!(
+            v.signature(),
+            SignatureFiche::Deleguee { generation: 0, .. }
+        ));
         assert!(verifier_fiche_deleguee(&octets, T).is_ok());
         // Après l'expiration de la délégation : plus admissible, toujours relisible.
-        assert!(matches!(verifier_fiche(&octets, T + 200 * JOUR), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            verifier_fiche(&octets, T + 200 * JOUR),
+            Err(ErreurFederee::Delegation(_))
+        ));
         assert!(relire_fiche(&octets, T + 200 * JOUR).is_ok());
     }
 
@@ -1104,11 +1348,26 @@ mod tests {
         // la Fiche antidatée dans l'ancienne fenêtre se signe, mais n'est pas admise.
         let identite = CleSignature::generer();
         let fiches = CleSignature::generer();
-        let d = deleguer(&identite, &fiches, INDICE_FICHES, T - 30 * JOUR, T - 10 * JOUR);
-        let antidatee = Fiche { date: T - 20 * JOUR, ..fiche(&identite, "a", "t", &[]) };
+        let d = deleguer(
+            &identite,
+            &fiches,
+            INDICE_FICHES,
+            T - 30 * JOUR,
+            T - 10 * JOUR,
+        );
+        let antidatee = Fiche {
+            date: T - 20 * JOUR,
+            ..fiche(&identite, "a", "t", &[])
+        };
         let octets = forger(&antidatee, &fiches, d.clone());
-        assert!(matches!(verifier_fiche(&octets, T), Err(ErreurFederee::Delegation(_))));
-        assert!(matches!(verifier_fiche_deleguee(&octets, T), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            verifier_fiche(&octets, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
+        assert!(matches!(
+            verifier_fiche_deleguee(&octets, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
         // La relecture (Fiche déjà admise) ne regarde que la date : à réserver aux Fiches admises.
         assert!(relire_fiche(&octets, T).is_ok());
         // Le signataire honnête refuse, lui, d'être configuré avec une délégation expirée.
@@ -1120,14 +1379,29 @@ mod tests {
         // Délégation valide maintenant (90 j), Fiche antidatée dans sa fenêtre au-delà de la borne.
         let identite = CleSignature::generer();
         let fiches = CleSignature::generer();
-        let d = deleguer(&identite, &fiches, INDICE_FICHES, T - 60 * JOUR, T + 30 * JOUR);
+        let d = deleguer(
+            &identite,
+            &fiches,
+            INDICE_FICHES,
+            T - 60 * JOUR,
+            T + 30 * JOUR,
+        );
         let base = fiche(&identite, "a", "t", &[]);
-        let vieille = Fiche { date: T - FRAICHEUR_ADMISSION_SECS - 1, ..base.clone() };
+        let vieille = Fiche {
+            date: T - FRAICHEUR_ADMISSION_SECS - 1,
+            ..base.clone()
+        };
         let octets = forger(&vieille, &fiches, d.clone());
-        assert_eq!(verifier_fiche(&octets, T).unwrap_err(), ErreurFederee::FichePerimee);
+        assert_eq!(
+            verifier_fiche(&octets, T).unwrap_err(),
+            ErreurFederee::FichePerimee
+        );
         assert!(relire_fiche(&octets, T).is_ok());
         // À la borne exacte : admise.
-        let limite = Fiche { date: T - FRAICHEUR_ADMISSION_SECS, ..base };
+        let limite = Fiche {
+            date: T - FRAICHEUR_ADMISSION_SECS,
+            ..base
+        };
         assert!(verifier_fiche(&forger(&limite, &fiches, d), T).is_ok());
     }
 
@@ -1139,10 +1413,27 @@ mod tests {
         let d = deleguer(&identite, &fiches, INDICE_FICHES, T - JOUR, T + JOUR);
         let f = fiche(&identite, "a", "t", &[]);
         // Date hors fenêtre, signataire inconnu, date future : refus aussi en relecture.
-        assert!(relire_fiche(&forger(&Fiche { date: T - 10 * JOUR, ..f.clone() }, &fiches, d.clone()), T).is_err());
+        assert!(relire_fiche(
+            &forger(
+                &Fiche {
+                    date: T - 10 * JOUR,
+                    ..f.clone()
+                },
+                &fiches,
+                d.clone()
+            ),
+            T
+        )
+        .is_err());
         assert!(relire_fiche(&forger(&f, &autre, d.clone()), T).is_err());
-        let future = Fiche { date: T + 10_000, ..f };
-        assert_eq!(relire_fiche(&forger(&future, &fiches, d), T).unwrap_err(), ErreurFederee::DateFuture);
+        let future = Fiche {
+            date: T + 10_000,
+            ..f
+        };
+        assert_eq!(
+            relire_fiche(&forger(&future, &fiches, d), T).unwrap_err(),
+            ErreurFederee::DateFuture
+        );
     }
 
     #[test]
@@ -1153,18 +1444,36 @@ mod tests {
         assert_eq!(v.signature(), &SignatureFiche::Identite);
         let s = SignataireFiches::identite(identite);
         assert!(!s.est_deleguee());
-        assert_eq!(verifier_fiche(&s.sceller(&fiche_de(&s), T).unwrap(), T).unwrap().signature(), &SignatureFiche::Identite);
+        assert_eq!(
+            verifier_fiche(&s.sceller(&fiche_de(&s), T).unwrap(), T)
+                .unwrap()
+                .signature(),
+            &SignatureFiche::Identite
+        );
         // Mode strict : refus.
-        assert!(matches!(verifier_fiche_deleguee(&octets, T), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            verifier_fiche_deleguee(&octets, T),
+            Err(ErreurFederee::Delegation(_))
+        ));
     }
 
     fn fiche_de(s: &SignataireFiches) -> Fiche {
-        Fiche { emetteur: s.emetteur(), ..fiche(&CleSignature::generer(), "b", "t", &[]) }
+        Fiche {
+            emetteur: s.emetteur(),
+            ..fiche(&CleSignature::generer(), "b", "t", &[])
+        }
     }
 
     /// Fiche signée par `cle` portant la délégation brute `d` (contourne `SignataireFiches`).
     fn forger(f: &Fiche, cle: &CleSignature, d: Vec<u8>) -> Vec<u8> {
-        sceller(&FicheScellee { fiche: f.clone(), delegation: Some(d) }, cle).unwrap()
+        sceller(
+            &FicheScellee {
+                fiche: f.clone(),
+                delegation: Some(d),
+            },
+            cle,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -1174,12 +1483,24 @@ mod tests {
         let f = fiche(&identite, "a", "t", &[]);
         // Délégation d'un autre usage (visas, indice 5) : refus.
         let visas = deleguer(&identite, &fiches, 5, T - JOUR, T + JOUR);
-        assert!(matches!(verifier_fiche(&forger(&f, &fiches, visas.clone()), T), Err(ErreurFederee::Delegation(_))));
-        assert!(SignataireFiches::deleguee(CleSignature::depuis_graine(&[3; 32]), identite.cle_publique(), visas, T).is_err());
+        assert!(matches!(
+            verifier_fiche(&forger(&f, &fiches, visas.clone()), T),
+            Err(ErreurFederee::Delegation(_))
+        ));
+        assert!(SignataireFiches::deleguee(
+            CleSignature::depuis_graine(&[3; 32]),
+            identite.cle_publique(),
+            visas,
+            T
+        )
+        .is_err());
         // Délégation signée par une autre identité que l'émetteur : refus.
         let autre = CleSignature::generer();
         let d_autre = deleguer(&autre, &fiches, INDICE_FICHES, T - JOUR, T + JOUR);
-        assert!(matches!(verifier_fiche(&forger(&f, &fiches, d_autre.clone()), T), Err(ErreurFederee::Delegation(_))));
+        assert!(matches!(
+            verifier_fiche(&forger(&f, &fiches, d_autre.clone()), T),
+            Err(ErreurFederee::Delegation(_))
+        ));
         assert!(SignataireFiches::deleguee(
             CleSignature::depuis_graine(&fiches_graine()),
             identite.cle_publique(),
@@ -1196,21 +1517,41 @@ mod tests {
         // Fiche signée par l'identité mais annonçant la délégation : refus (seule la clé déléguée compte).
         assert!(verifier_fiche(&forger(&f, &identite, d.clone()), T).is_err());
         // Date de la Fiche hors de la fenêtre de la délégation : refus.
-        let ancienne = Fiche { date: T - 10 * JOUR, ..f.clone() };
-        assert!(matches!(verifier_fiche(&forger(&ancienne, &fiches, d.clone()), T), Err(ErreurFederee::Delegation(_))));
+        let ancienne = Fiche {
+            date: T - 10 * JOUR,
+            ..f.clone()
+        };
+        assert!(matches!(
+            verifier_fiche(&forger(&ancienne, &fiches, d.clone()), T),
+            Err(ErreurFederee::Delegation(_))
+        ));
         // Délégation d'une autre clé que celle du signataire : refusée à la configuration.
         assert!(matches!(
-            SignataireFiches::deleguee(CleSignature::generer(), identite.cle_publique(), d.clone(), T),
+            SignataireFiches::deleguee(
+                CleSignature::generer(),
+                identite.cle_publique(),
+                d.clone(),
+                T
+            ),
             Err(ErreurFederee::Delegation(_))
         ));
         // Délégation expirée : le signataire refuse de signer.
         let fiches2 = CleSignature::depuis_graine(&[21; 32]);
         let courte = deleguer(&identite, &fiches2, INDICE_FICHES, T - JOUR, T + 10);
         let s = SignataireFiches::deleguee(fiches2, identite.cle_publique(), courte, T).unwrap();
-        let plus_tard = Fiche { date: T + JOUR, ..f.clone() };
-        assert!(matches!(s.sceller(&plus_tard, T + JOUR), Err(ErreurFederee::Delegation(_))));
+        let plus_tard = Fiche {
+            date: T + JOUR,
+            ..f.clone()
+        };
+        assert!(matches!(
+            s.sceller(&plus_tard, T + JOUR),
+            Err(ErreurFederee::Delegation(_))
+        ));
         // Émetteur différent de l'identité du signataire : refus.
-        assert_eq!(s.sceller(&fiche(&autre, "a", "t", &[]), T), Err(ErreurFederee::EmetteurIncoherent));
+        assert_eq!(
+            s.sceller(&fiche(&autre, "a", "t", &[]), T),
+            Err(ErreurFederee::EmetteurIncoherent)
+        );
     }
 
     fn fiches_graine() -> [u8; 32] {

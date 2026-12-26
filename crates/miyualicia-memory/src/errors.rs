@@ -38,7 +38,9 @@ pub enum MemoryError {
     /// refusé, il ne serait pas réel (la donnée resterait lisible dans
     /// l'ancien fichier). Effacer la copie (`alicia-memoire-import` sans
     /// `--conserver-ancienne`) puis recommencer.
-    #[error("oubli refusé : copie héritée de la mémoire encore présente ({0}) ; l'effacer d'abord")]
+    #[error(
+        "oubli refusé : copie héritée de la mémoire encore présente ({0}) ; l'effacer d'abord"
+    )]
     LegacyCopyPresent(String),
 
     /// Ligne lue illisible (colonne absente, type inattendu, valeur inconnue).

@@ -14,7 +14,13 @@ use miyualicia_memory::{
 };
 use serde_json::json;
 
-fn record_ok(store: &MemoryStore, persona: &str, qid: &str, phrase: &str, params: serde_json::Value) {
+fn record_ok(
+    store: &MemoryStore,
+    persona: &str,
+    qid: &str,
+    phrase: &str,
+    params: serde_json::Value,
+) {
     let (service, intent) = qid.split_once('.').unwrap();
     store
         .record_episode(&Episode::new(
@@ -67,10 +73,7 @@ fn full_learning_cycle_propose_accept_lookup() {
     // ou lors d'un check périodique)
     let proposed = propose_from_pattern(&store, pattern).unwrap();
     assert_eq!(proposed.status, LearnedSkillStatus::Proposed);
-    assert_eq!(
-        store.pending_learned_skills("voice").unwrap().len(),
-        1
-    );
+    assert_eq!(store.pending_learned_skills("voice").unwrap().len(), 1);
 
     // Étape 4 : l'utilisateur accepte via le dialogue de promotion
     store.accept_learned_skill(proposed.id).unwrap();
@@ -83,7 +86,10 @@ fn full_learning_cycle_propose_accept_lookup() {
     assert!(active[0].accepted_at.is_some());
 
     // Le pending est désormais vide
-    assert_eq!(store.pending_learned_skills("voice").unwrap(), [] as [miyualicia_memory::LearnedSkill; 0]);
+    assert_eq!(
+        store.pending_learned_skills("voice").unwrap(),
+        [] as [miyualicia_memory::LearnedSkill; 0]
+    );
 
     // Étape 6 : le détecteur ne doit plus proposer la même chose
     let patterns_after = detect_repetitions(&store, "voice", &DetectorOptions::default()).unwrap();
@@ -135,7 +141,10 @@ fn personas_have_independent_learnings() {
     let v = propose_from_pattern(&store, &voice_patterns[0]).unwrap();
     store.accept_learned_skill(v.id).unwrap();
     assert_eq!(store.active_learned_skills("voice").unwrap().len(), 1);
-    assert_eq!(store.active_learned_skills("work").unwrap(), [] as [miyualicia_memory::LearnedSkill; 0]);
+    assert_eq!(
+        store.active_learned_skills("work").unwrap(),
+        [] as [miyualicia_memory::LearnedSkill; 0]
+    );
 }
 
 #[test]
@@ -148,5 +157,8 @@ fn high_threshold_filters_low_frequency_patterns() {
         threshold: 5,
         ..Default::default()
     };
-    assert_eq!(detect_repetitions(&store, "voice", &opts).unwrap(), [] as [miyualicia_memory::RepetitionPattern; 0]);
+    assert_eq!(
+        detect_repetitions(&store, "voice", &opts).unwrap(),
+        [] as [miyualicia_memory::RepetitionPattern; 0]
+    );
 }

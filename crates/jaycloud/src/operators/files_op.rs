@@ -86,8 +86,8 @@ impl FilesOp {
 
     /// Écrit un fichier (créé ou écrasé). Renvoie l'entrée stockée.
     pub fn put(&self, path: &str, content: &[u8], mtime: i64) -> Result<FileEntry, FilesOpError> {
-        let canonical = tree::canonical_path(path)
-            .map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
+        let canonical =
+            tree::canonical_path(path).map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
         let blob_hash = cas_kit::store(content, &self.cas_key, &self.cas_root, &self.cas_config)?;
         let entry = FileEntry {
             path: canonical.clone(),
@@ -96,14 +96,17 @@ impl FilesOp {
             mtime,
             is_dir: false,
         };
-        self.entries.write().unwrap_or_else(PoisonError::into_inner).insert(canonical, entry.clone());
+        self.entries
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(canonical, entry.clone());
         Ok(entry)
     }
 
     /// Lit le contenu d'un fichier.
     pub fn get(&self, path: &str) -> Result<Vec<u8>, FilesOpError> {
-        let canonical = tree::canonical_path(path)
-            .map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
+        let canonical =
+            tree::canonical_path(path).map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
         let entry = {
             let entries = self.entries.read().unwrap_or_else(PoisonError::into_inner);
             entries
@@ -119,8 +122,8 @@ impl FilesOp {
 
     /// Métadonnée d'une entrée.
     pub fn stat(&self, path: &str) -> Result<FileEntry, FilesOpError> {
-        let canonical = tree::canonical_path(path)
-            .map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
+        let canonical =
+            tree::canonical_path(path).map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
         self.entries
             .read()
             .unwrap_or_else(PoisonError::into_inner)
@@ -139,9 +142,13 @@ impl FilesOp {
 
     /// Supprime une entrée (sans GC du blob CAS — le snapshot_op fera le GC).
     pub fn delete(&self, path: &str) -> Result<(), FilesOpError> {
-        let canonical = tree::canonical_path(path)
-            .map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
-        let removed = self.entries.write().unwrap_or_else(PoisonError::into_inner).remove(&canonical);
+        let canonical =
+            tree::canonical_path(path).map_err(|e| FilesOpError::InvalidPath(e.to_string()))?;
+        let removed = self
+            .entries
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .remove(&canonical);
         if removed.is_none() {
             return Err(FilesOpError::NotFound(canonical));
         }

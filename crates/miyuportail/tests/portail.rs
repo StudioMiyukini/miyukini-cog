@@ -46,8 +46,14 @@ fn chemin_nominal_par_le_sas_reel() {
     assert_eq!(d.declaration.sequence, 1);
     assert_eq!(r[1].as_ref().unwrap().declaration.sequence, 2);
     let c = m.portail.compteurs(&s).unwrap();
-    assert_eq!((c.deposees, c.relevees, c.admises, c.refusees), (2, 2, 2, 0));
-    assert!(matches!(&m.registre.evenements()[0], Evenement::Entree { .. }));
+    assert_eq!(
+        (c.deposees, c.relevees, c.admises, c.refusees),
+        (2, 2, 2, 0)
+    );
+    assert!(matches!(
+        &m.registre.evenements()[0],
+        Evenement::Entree { .. }
+    ));
     // File vide : rien à relever.
     assert_eq!(m.portail.relever(&s, 10).unwrap(), Vec::new());
 }
@@ -56,41 +62,87 @@ fn chemin_nominal_par_le_sas_reel() {
 fn voie_non_declaree_refusee() {
     let m = rapide();
     let s = id("inconnu");
-    assert_eq!(m.portail.deposer(&s, m.trame(&s, 1)), Err(ErreurPortail::VoieNonDeclaree));
-    assert_eq!(m.portail.relever(&s, 1).unwrap_err(), ErreurPortail::VoieNonDeclaree);
-    let p = Publication { type_code: SORTANT, champs: vec![], etiquette: Sensibilite::Publiable, declencheur: Declencheur::Utilisateur };
-    assert_eq!(m.portail.publier(&s, p), Err(ErreurPortail::VoieNonDeclaree));
-    assert_eq!(m.portail.lire_publication(&s), Err(ErreurPortail::VoieNonDeclaree));
-    assert_eq!(m.portail.couper(&s, MotifCoupure::Anomalie), Err(ErreurPortail::VoieNonDeclaree));
+    assert_eq!(
+        m.portail.deposer(&s, m.trame(&s, 1)),
+        Err(ErreurPortail::VoieNonDeclaree)
+    );
+    assert_eq!(
+        m.portail.relever(&s, 1).unwrap_err(),
+        ErreurPortail::VoieNonDeclaree
+    );
+    let p = Publication {
+        type_code: SORTANT,
+        champs: vec![],
+        etiquette: Sensibilite::Publiable,
+        declencheur: Declencheur::Utilisateur,
+    };
+    assert_eq!(
+        m.portail.publier(&s, p),
+        Err(ErreurPortail::VoieNonDeclaree)
+    );
+    assert_eq!(
+        m.portail.lire_publication(&s),
+        Err(ErreurPortail::VoieNonDeclaree)
+    );
+    assert_eq!(
+        m.portail.couper(&s, MotifCoupure::Anomalie),
+        Err(ErreurPortail::VoieNonDeclaree)
+    );
 }
 
 #[test]
 fn exposition_desactivee_par_defaut_et_h0_interdit() {
     let m = rapide();
-    assert_eq!(m.portail.declarer(contrat("maia", ClasseExposition::H0)), Err(ErreurPortail::ClasseSansFacade));
+    assert_eq!(
+        m.portail.declarer(contrat("maia", ClasseExposition::H0)),
+        Err(ErreurPortail::ClasseSansFacade)
+    );
     let s = id("site");
-    m.portail.declarer(contrat("site", ClasseExposition::H2)).unwrap();
+    m.portail
+        .declarer(contrat("site", ClasseExposition::H2))
+        .unwrap();
     assert_eq!(m.portail.etat(&s).unwrap(), EtatVoie::Desactivee);
     let cle = m.facade.verifying_key().to_bytes();
     assert_eq!(
-        m.portail.ouvrir_session(&s, cle, vec![m.auteur.verifying_key().to_bytes()]),
+        m.portail
+            .ouvrir_session(&s, cle, vec![m.auteur.verifying_key().to_bytes()]),
         Err(ErreurPortail::VoieDesactivee)
     );
-    assert_eq!(m.portail.deposer(&s, m.trame(&s, 1)), Err(ErreurPortail::VoieDesactivee));
-    assert_eq!(m.portail.declarer(contrat("site", ClasseExposition::H2)), Err(ErreurPortail::VoieDejaDeclaree));
+    assert_eq!(
+        m.portail.deposer(&s, m.trame(&s, 1)),
+        Err(ErreurPortail::VoieDesactivee)
+    );
+    assert_eq!(
+        m.portail.declarer(contrat("site", ClasseExposition::H2)),
+        Err(ErreurPortail::VoieDejaDeclaree)
+    );
 }
 
 #[test]
 fn manifeste_tout_ou_rien() {
     let m = rapide();
-    let r = m.portail.declarer_manifeste(&[contrat("a", ClasseExposition::H2), contrat("b", ClasseExposition::H0)]);
+    let r = m.portail.declarer_manifeste(&[
+        contrat("a", ClasseExposition::H2),
+        contrat("b", ClasseExposition::H0),
+    ]);
     assert_eq!(r, Err(ErreurPortail::ClasseSansFacade));
-    assert_eq!(m.portail.etat(&id("a")), Err(ErreurPortail::VoieNonDeclaree));
-    m.portail.declarer_manifeste(&[contrat("a", ClasseExposition::H2), contrat("b", ClasseExposition::H1)]).unwrap();
+    assert_eq!(
+        m.portail.etat(&id("a")),
+        Err(ErreurPortail::VoieNonDeclaree)
+    );
+    m.portail
+        .declarer_manifeste(&[
+            contrat("a", ClasseExposition::H2),
+            contrat("b", ClasseExposition::H1),
+        ])
+        .unwrap();
     // Un H1 ne peut pas déclarer de type entrant.
     let mut c = contrat("c", ClasseExposition::H1);
     c.traite = traite();
-    assert!(matches!(m.portail.declarer(c), Err(ErreurPortail::ContratInvalide(_))));
+    assert!(matches!(
+        m.portail.declarer(c),
+        Err(ErreurPortail::ContratInvalide(_))
+    ));
 }
 
 #[test]
@@ -98,21 +150,44 @@ fn mauvais_sens_refuse() {
     let m = rapide();
     // H1 : voie publication seule, aucune entrée.
     let s = id("vitrine");
-    m.portail.declarer(contrat("vitrine", ClasseExposition::H1)).unwrap();
+    m.portail
+        .declarer(contrat("vitrine", ClasseExposition::H1))
+        .unwrap();
     m.portail.activer(&s).unwrap();
-    assert_eq!(m.portail.deposer(&s, m.trame(&s, 1)), Err(ErreurPortail::SensRefuse));
-    assert_eq!(m.portail.relever(&s, 1).unwrap_err(), ErreurPortail::SensRefuse);
     assert_eq!(
-        m.portail.ouvrir_session(&s, m.facade.verifying_key().to_bytes(), vec![m.auteur.verifying_key().to_bytes()]),
+        m.portail.deposer(&s, m.trame(&s, 1)),
+        Err(ErreurPortail::SensRefuse)
+    );
+    assert_eq!(
+        m.portail.relever(&s, 1).unwrap_err(),
+        ErreurPortail::SensRefuse
+    );
+    assert_eq!(
+        m.portail.ouvrir_session(
+            &s,
+            m.facade.verifying_key().to_bytes(),
+            vec![m.auteur.verifying_key().to_bytes()]
+        ),
         Err(ErreurPortail::SensRefuse)
     );
     // H2 : une trame « sortante » déposée sur la voie entrante est refusée.
     let s = m.voie_ouverte("docs");
-    let t = sceller(&declaration(&s, Sens::Sortante, SORTANT, 1, champs_simples()), &[&m.facade, &m.auteur]).unwrap();
+    let t = sceller(
+        &declaration(&s, Sens::Sortante, SORTANT, 1, champs_simples()),
+        &[&m.facade, &m.auteur],
+    )
+    .unwrap();
     m.portail.deposer(&s, t).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::Decodage(RefusDecodage::Sens)]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::Decodage(RefusDecodage::Sens)]
+    );
     // Type sortant présenté dans le sens entrant.
-    let t = sceller(&declaration(&s, Sens::Entrante, SORTANT, 2, champs_simples()), &[&m.facade, &m.auteur]).unwrap();
+    let t = sceller(
+        &declaration(&s, Sens::Entrante, SORTANT, 2, champs_simples()),
+        &[&m.facade, &m.auteur],
+    )
+    .unwrap();
     m.portail.deposer(&s, t).unwrap();
     assert_eq!(
         erreurs(m.portail.relever(&s, 1).unwrap()),
@@ -124,7 +199,10 @@ fn mauvais_sens_refuse() {
 fn liste_blanche_taille_quota_debit() {
     let m = rapide();
     let s = m.voie_ouverte("docs");
-    assert_eq!(m.portail.deposer(&s, b"GET / HTTP/1.1\r\n\r\n".to_vec()), Err(ErreurPortail::ProtocoleRefuse));
+    assert_eq!(
+        m.portail.deposer(&s, b"GET / HTTP/1.1\r\n\r\n".to_vec()),
+        Err(ErreurPortail::ProtocoleRefuse)
+    );
     let mut grand = b"MSCE".to_vec();
     grand.resize(8193, 0);
     assert_eq!(m.portail.deposer(&s, grand), Err(ErreurPortail::TropGrand));
@@ -135,35 +213,70 @@ fn liste_blanche_taille_quota_debit() {
     c.debit_max_par_minute = 2;
     m.portail.declarer(c).unwrap();
     m.portail.activer(&q).unwrap();
-    m.portail.ouvrir_session(&q, m.facade.verifying_key().to_bytes(), vec![m.auteur.verifying_key().to_bytes()]).unwrap();
+    m.portail
+        .ouvrir_session(
+            &q,
+            m.facade.verifying_key().to_bytes(),
+            vec![m.auteur.verifying_key().to_bytes()],
+        )
+        .unwrap();
     m.portail.deposer(&q, m.trame(&q, 1)).unwrap();
-    assert_eq!(m.portail.deposer(&q, m.trame(&q, 2)), Err(ErreurPortail::FilePleine));
+    assert_eq!(
+        m.portail.deposer(&q, m.trame(&q, 2)),
+        Err(ErreurPortail::FilePleine)
+    );
     m.portail.relever(&q, 1).unwrap();
     m.portail.deposer(&q, m.trame(&q, 2)).unwrap();
     m.portail.relever(&q, 1).unwrap();
-    assert_eq!(m.portail.deposer(&q, m.trame(&q, 3)), Err(ErreurPortail::DebitDepasse));
+    assert_eq!(
+        m.portail.deposer(&q, m.trame(&q, 3)),
+        Err(ErreurPortail::DebitDepasse)
+    );
 }
 
 #[test]
 fn session_requise_et_cles_controlees() {
     let m = rapide();
     let s = id("docs");
-    m.portail.declarer(contrat("docs", ClasseExposition::H2)).unwrap();
+    m.portail
+        .declarer(contrat("docs", ClasseExposition::H2))
+        .unwrap();
     m.portail.activer(&s).unwrap();
-    assert_eq!(m.portail.deposer(&s, m.trame(&s, 1)), Err(ErreurPortail::SessionAbsente));
-    assert_eq!(m.portail.relever(&s, 1).unwrap_err(), ErreurPortail::SessionAbsente);
+    assert_eq!(
+        m.portail.deposer(&s, m.trame(&s, 1)),
+        Err(ErreurPortail::SessionAbsente)
+    );
+    assert_eq!(
+        m.portail.relever(&s, 1).unwrap_err(),
+        ErreurPortail::SessionAbsente
+    );
     let f = m.facade.verifying_key().to_bytes();
-    assert_eq!(m.portail.ouvrir_session(&s, f, vec![]), Err(ErreurPortail::CleInvalide));
-    assert_eq!(m.portail.ouvrir_session(&s, f, vec![f]), Err(ErreurPortail::CleInvalide));
+    assert_eq!(
+        m.portail.ouvrir_session(&s, f, vec![]),
+        Err(ErreurPortail::CleInvalide)
+    );
+    assert_eq!(
+        m.portail.ouvrir_session(&s, f, vec![f]),
+        Err(ErreurPortail::CleInvalide)
+    );
     // Point de petit ordre (clé faible) refusé.
     let mut faible = [0u8; 32];
     faible[0] = 1;
-    assert_eq!(m.portail.ouvrir_session(&s, faible, vec![m.auteur.verifying_key().to_bytes()]), Err(ErreurPortail::CleInvalide));
+    assert_eq!(
+        m.portail
+            .ouvrir_session(&s, faible, vec![m.auteur.verifying_key().to_bytes()]),
+        Err(ErreurPortail::CleInvalide)
+    );
     // Fermeture : quarantaine purgée.
-    m.portail.ouvrir_session(&s, f, vec![m.auteur.verifying_key().to_bytes()]).unwrap();
+    m.portail
+        .ouvrir_session(&s, f, vec![m.auteur.verifying_key().to_bytes()])
+        .unwrap();
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
     m.portail.fermer_session(&s).unwrap();
-    assert_eq!(m.portail.relever(&s, 1).unwrap_err(), ErreurPortail::SessionAbsente);
+    assert_eq!(
+        m.portail.relever(&s, 1).unwrap_err(),
+        ErreurPortail::SessionAbsente
+    );
 }
 
 #[test]
@@ -185,8 +298,12 @@ fn signature_auteur_obligatoire() {
     let m = rapide();
     let s = m.voie_ouverte("docs");
     let d = declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples());
-    m.portail.deposer(&s, sceller(&d, &[&m.facade]).unwrap()).unwrap();
-    m.portail.deposer(&s, sceller(&d, &[&m.facade, &cle(11)]).unwrap()).unwrap();
+    m.portail
+        .deposer(&s, sceller(&d, &[&m.facade]).unwrap())
+        .unwrap();
+    m.portail
+        .deposer(&s, sceller(&d, &[&m.facade, &cle(11)]).unwrap())
+        .unwrap();
     assert_eq!(
         erreurs(m.portail.relever(&s, 10).unwrap()),
         vec![ErreurPortail::Decodage(RefusDecodage::Signataires); 2]
@@ -206,12 +323,24 @@ fn voie_coupee_refuse_les_autres_continuent() {
     let poignee: Box<dyn CoupureVoie> = Box::new(m.portail.poignee_coupure());
     poignee.couper(&a, MotifCoupure::Anomalie).unwrap();
 
-    assert_eq!(m.portail.etat(&a).unwrap(), EtatVoie::Coupee(MotifCoupure::Anomalie));
-    assert_eq!(m.portail.deposer(&a, m.trame(&a, 2)), Err(ErreurPortail::VoieCoupee));
-    assert_eq!(m.portail.relever(&a, 1).unwrap_err(), ErreurPortail::VoieCoupee);
+    assert_eq!(
+        m.portail.etat(&a).unwrap(),
+        EtatVoie::Coupee(MotifCoupure::Anomalie)
+    );
+    assert_eq!(
+        m.portail.deposer(&a, m.trame(&a, 2)),
+        Err(ErreurPortail::VoieCoupee)
+    );
+    assert_eq!(
+        m.portail.relever(&a, 1).unwrap_err(),
+        ErreurPortail::VoieCoupee
+    );
     let p = || Publication {
         type_code: SORTANT,
-        champs: vec![Champ { tag: 1, valeur: Valeur::Texte("x".into()) }],
+        champs: vec![Champ {
+            tag: 1,
+            valeur: Valeur::Texte("x".into()),
+        }],
         etiquette: Sensibilite::Publiable,
         declencheur: Declencheur::Utilisateur,
     };
@@ -223,10 +352,10 @@ fn voie_coupee_refuse_les_autres_continuent() {
     assert!(m.portail.relever(&b, 1).unwrap()[0].is_ok());
     assert!(m.portail.publier(&b, p()).is_ok());
 
-    assert!(m
-        .registre
-        .evenements()
-        .contains(&Evenement::Coupure { service: a.clone(), motif: MotifCoupure::Anomalie }));
+    assert!(m.registre.evenements().contains(&Evenement::Coupure {
+        service: a.clone(),
+        motif: MotifCoupure::Anomalie
+    }));
 
     // Rétablissement explicite : désactivée, nouvelle clé de publication, nouvelle session requise.
     let ancienne = m.portail.cle_publication(&a).unwrap();
@@ -235,7 +364,10 @@ fn voie_coupee_refuse_les_autres_continuent() {
     assert_eq!(m.portail.etat(&a).unwrap(), EtatVoie::Desactivee);
     assert_ne!(m.portail.cle_publication(&a).unwrap(), ancienne);
     m.portail.activer(&a).unwrap();
-    assert_eq!(m.portail.deposer(&a, m.trame(&a, 2)), Err(ErreurPortail::SessionAbsente));
+    assert_eq!(
+        m.portail.deposer(&a, m.trame(&a, 2)),
+        Err(ErreurPortail::SessionAbsente)
+    );
 }
 
 /// Décodeur qui coupe la voie pendant le décodage : le lot en cours est refusé.
@@ -255,18 +387,27 @@ impl DecodeurIsole for CoupeEnRoute {
 
 #[test]
 fn coupure_pendant_le_decodage() {
-    let decodeur = Arc::new(CoupeEnRoute { poignee: Mutex::new(None), service: id("docs") });
+    let decodeur = Arc::new(CoupeEnRoute {
+        poignee: Mutex::new(None),
+        service: id("docs"),
+    });
     struct Partage(Arc<CoupeEnRoute>);
     impl DecodeurIsole for Partage {
         fn decoder_lot(&self, r: &RequeteSas) -> Result<Vec<ResultatTrame>, ErreurSas> {
             self.0.decoder_lot(r)
         }
     }
-    let m = monde(Box::new(Partage(decodeur.clone())), Box::new(RefusParDefaut));
+    let m = monde(
+        Box::new(Partage(decodeur.clone())),
+        Box::new(RefusParDefaut),
+    );
     let s = m.voie_ouverte("docs");
     *decodeur.poignee.lock().unwrap() = Some(m.portail.poignee_coupure());
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::VoieCoupee]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::VoieCoupee]
+    );
 }
 
 // ---------------------------------------------------------------- sas (EX-46)
@@ -275,7 +416,9 @@ fn coupure_pendant_le_decodage() {
 fn sas_refuse_entree_malformee_ou_surdimensionnee() {
     let m = reel();
     let s = m.voie_ouverte("docs");
-    m.portail.deposer(&s, b"MSCE\x02\x01\x08\xff\xff\xff\xff".to_vec()).unwrap();
+    m.portail
+        .deposer(&s, b"MSCE\x02\x01\x08\xff\xff\xff\xff".to_vec())
+        .unwrap();
     m.portail.deposer(&s, b"MSCE".to_vec()).unwrap();
     let mut t = m.trame(&s, 1);
     t.push(0);
@@ -298,11 +441,17 @@ fn sas_refuse_entree_malformee_ou_surdimensionnee() {
 #[cfg(debug_assertions)]
 #[test]
 fn sas_plantage_refuse_le_lot() {
-    let m = monde(Box::new(sas_reel().avec_essai(Essai::Plantage)), Box::new(RefusParDefaut));
+    let m = monde(
+        Box::new(sas_reel().avec_essai(Essai::Plantage)),
+        Box::new(RefusParDefaut),
+    );
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
     m.portail.deposer(&s, m.trame(&s, 2)).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 10).unwrap()), vec![ErreurPortail::Sas(ErreurSas::FinAnormale); 2]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 10).unwrap()),
+        vec![ErreurPortail::Sas(ErreurSas::FinAnormale); 2]
+    );
     assert_eq!(m.portail.compteurs(&s).unwrap().refusees, 2);
 }
 
@@ -310,12 +459,17 @@ fn sas_plantage_refuse_le_lot() {
 #[cfg(debug_assertions)]
 #[test]
 fn sas_delai_depasse_tue_et_refuse() {
-    let sas = sas_reel().avec_essai(Essai::Boucle).avec_delai(Duration::from_millis(300));
+    let sas = sas_reel()
+        .avec_essai(Essai::Boucle)
+        .avec_delai(Duration::from_millis(300));
     let m = monde(Box::new(sas), Box::new(RefusParDefaut));
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
     let debut = Instant::now();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::Sas(ErreurSas::Delai)]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::Sas(ErreurSas::Delai)]
+    );
     assert!(debut.elapsed() < Duration::from_secs(3));
 }
 
@@ -323,10 +477,16 @@ fn sas_delai_depasse_tue_et_refuse() {
 #[cfg(debug_assertions)]
 #[test]
 fn deuxieme_validation_divergente_refusee() {
-    let m = monde(Box::new(sas_reel().avec_essai(Essai::Divergence)), Box::new(RefusParDefaut));
+    let m = monde(
+        Box::new(sas_reel().avec_essai(Essai::Divergence)),
+        Box::new(RefusParDefaut),
+    );
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::ValidationDivergente]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::ValidationDivergente]
+    );
     assert_eq!(m.registre.evenements(), Vec::new());
 }
 
@@ -335,8 +495,18 @@ struct SasComplaisant;
 
 impl DecodeurIsole for SasComplaisant {
     fn decoder_lot(&self, requete: &RequeteSas) -> Result<Vec<ResultatTrame>, ErreurSas> {
-        let d = declaration(&requete.service, Sens::Entrante, ENTRANT, 1, champs_simples());
-        Ok(requete.trames.iter().map(|_| Ok(miyuportail::msce::encoder_interne(&d))).collect())
+        let d = declaration(
+            &requete.service,
+            Sens::Entrante,
+            ENTRANT,
+            1,
+            champs_simples(),
+        );
+        Ok(requete
+            .trames
+            .iter()
+            .map(|_| Ok(miyuportail::msce::encoder_interne(&d)))
+            .collect())
     }
 }
 
@@ -344,8 +514,13 @@ impl DecodeurIsole for SasComplaisant {
 fn sas_compromis_contredit_par_la_zone_cog() {
     let m = monde(Box::new(SasComplaisant), Box::new(RefusParDefaut));
     let s = m.voie_ouverte("docs");
-    m.portail.deposer(&s, b"MSCE n'importe quoi".to_vec()).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::ValidationDivergente]);
+    m.portail
+        .deposer(&s, b"MSCE n'importe quoi".to_vec())
+        .unwrap();
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::ValidationDivergente]
+    );
 }
 
 /// Sas qui renvoie un nombre de résultats incohérent.
@@ -362,15 +537,24 @@ fn sas_reponse_incoherente_refusee() {
     let m = monde(Box::new(SasIncoherent), Box::new(RefusParDefaut));
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::Sas(ErreurSas::Reponse)]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::Sas(ErreurSas::Reponse)]
+    );
 }
 
 #[test]
 fn sas_binaire_absent_refuse() {
-    let m = monde(Box::new(SasProcessus::new("/nonexistent/portail-sas")), Box::new(RefusParDefaut));
+    let m = monde(
+        Box::new(SasProcessus::new("/nonexistent/portail-sas")),
+        Box::new(RefusParDefaut),
+    );
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::Sas(ErreurSas::Lancement)]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::Sas(ErreurSas::Lancement)]
+    );
 }
 
 /// Noyau sans Landlock : le sas sort avec `SORTIE_LANDLOCK` ; le parent
@@ -379,27 +563,44 @@ fn sas_binaire_absent_refuse() {
 #[test]
 fn sas_sans_landlock_refuse_le_lot() {
     use std::os::unix::fs::PermissionsExt;
-    let dossier = std::env::temp_dir().join(format!("miyuportail-sans-landlock-{}", std::process::id()));
+    let dossier =
+        std::env::temp_dir().join(format!("miyuportail-sans-landlock-{}", std::process::id()));
     std::fs::create_dir_all(&dossier).unwrap();
     let script = dossier.join("portail-sas");
-    std::fs::write(&script, format!("#!/bin/sh\nexit {}\n", miyuportail::sas::SORTIE_LANDLOCK)).unwrap();
+    std::fs::write(
+        &script,
+        format!("#!/bin/sh\nexit {}\n", miyuportail::sas::SORTIE_LANDLOCK),
+    )
+    .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let m = monde(Box::new(SasProcessus::new(&script)), Box::new(RefusParDefaut));
+    let m = monde(
+        Box::new(SasProcessus::new(&script)),
+        Box::new(RefusParDefaut),
+    );
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
     m.portail.deposer(&s, m.trame(&s, 2)).unwrap();
     let r = erreurs(m.portail.relever(&s, 2).unwrap());
     std::fs::remove_dir_all(&dossier).unwrap();
-    assert_eq!(r, vec![ErreurPortail::Sas(ErreurSas::LandlockIndisponible); 2]);
+    assert_eq!(
+        r,
+        vec![ErreurPortail::Sas(ErreurSas::LandlockIndisponible); 2]
+    );
 }
 
 /// B8 : chemin du binaire non absolu ⇒ refus (aucune résolution par `PATH`).
 #[test]
 fn sas_chemin_relatif_refuse() {
-    let m = monde(Box::new(SasProcessus::new("portail-sas")), Box::new(RefusParDefaut));
+    let m = monde(
+        Box::new(SasProcessus::new("portail-sas")),
+        Box::new(RefusParDefaut),
+    );
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
-    assert_eq!(erreurs(m.portail.relever(&s, 1).unwrap()), vec![ErreurPortail::Sas(ErreurSas::CheminRelatif)]);
+    assert_eq!(
+        erreurs(m.portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::Sas(ErreurSas::CheminRelatif)]
+    );
 }
 
 /// M1 : un intermédiaire transmet un descripteur (5) au sas ; le sas refuse
@@ -408,13 +609,23 @@ fn sas_chemin_relatif_refuse() {
 #[test]
 fn sas_descripteur_herite_refuse_le_lot() {
     use std::os::unix::fs::PermissionsExt;
-    let dossier = std::env::temp_dir().join(format!("miyuportail-fd-herite-{}", std::process::id()));
+    let dossier =
+        std::env::temp_dir().join(format!("miyuportail-fd-herite-{}", std::process::id()));
     std::fs::create_dir_all(&dossier).unwrap();
     let script = dossier.join("portail-sas");
-    std::fs::write(&script, format!("#!/bin/sh\nexec 5</dev/null\nexec {}\n", env!("CARGO_BIN_EXE_portail-sas")))
-        .unwrap();
+    std::fs::write(
+        &script,
+        format!(
+            "#!/bin/sh\nexec 5</dev/null\nexec {}\n",
+            env!("CARGO_BIN_EXE_portail-sas")
+        ),
+    )
+    .unwrap();
     std::fs::set_permissions(&script, std::fs::Permissions::from_mode(0o700)).unwrap();
-    let m = monde(Box::new(SasProcessus::new(&script)), Box::new(RefusParDefaut));
+    let m = monde(
+        Box::new(SasProcessus::new(&script)),
+        Box::new(RefusParDefaut),
+    );
     let s = m.voie_ouverte("docs");
     m.portail.deposer(&s, m.trame(&s, 1)).unwrap();
     let r = erreurs(m.portail.relever(&s, 1).unwrap());
@@ -437,14 +648,21 @@ fn inscription_lente_ne_bloque_pas_les_autres_voies() {
             if matches!(e, Evenement::Entree { .. }) {
                 let _ = self.entree.lock().unwrap().send(());
                 // Borne : jamais de blocage infini si le verrou global était tenu.
-                let _ = self.reprise.lock().unwrap().recv_timeout(Duration::from_secs(5));
+                let _ = self
+                    .reprise
+                    .lock()
+                    .unwrap()
+                    .recv_timeout(Duration::from_secs(5));
             }
             Ok(())
         }
     }
     let (tx_entree, rx_entree) = mpsc::channel();
     let (tx_reprise, rx_reprise) = mpsc::channel();
-    let registre = Arc::new(RegistreLent { entree: Mutex::new(tx_entree), reprise: Mutex::new(rx_reprise) });
+    let registre = Arc::new(RegistreLent {
+        entree: Mutex::new(tx_entree),
+        reprise: Mutex::new(rx_reprise),
+    });
     let m = Monde {
         portail: PortailInterne::new(Box::new(SasEnProcessus), Box::new(RefusParDefaut), registre),
         registre: Arc::new(RegistreMemoire::new()),
@@ -461,7 +679,10 @@ fn inscription_lente_ne_bloque_pas_les_autres_voies() {
         let debut = Instant::now();
         m.portail.deposer(&autre, m.trame(&autre, 1)).unwrap();
         assert_eq!(m.portail.etat(&autre).unwrap(), EtatVoie::Active);
-        assert!(debut.elapsed() < Duration::from_secs(2), "voie « autre » bloquée par l'inscription");
+        assert!(
+            debut.elapsed() < Duration::from_secs(2),
+            "voie « autre » bloquée par l'inscription"
+        );
         tx_reprise.send(()).unwrap();
         let r = releve.join().unwrap().unwrap();
         assert_eq!(r.len(), 1);
@@ -506,7 +727,11 @@ mod seccomp {
     #[test]
     fn landlock_refuse_tout_acces_au_systeme_de_fichiers() {
         let code = lancer("--essai=landlock").code();
-        assert_eq!(code, Some(miyuportail::sas::SORTIE_OK), "code de sortie {code:?}");
+        assert_eq!(
+            code,
+            Some(miyuportail::sas::SORTIE_OK),
+            "code de sortie {code:?}"
+        );
         assert!(!std::path::Path::new("/tmp/portail-sas-essai-landlock").exists());
     }
 
@@ -514,7 +739,11 @@ mod seccomp {
     #[test]
     fn descripteur_herite_refuse_au_demarrage() {
         let statut = Command::new("/bin/sh")
-            .args(["-c", "exec 5</dev/null; exec \"$0\"", env!("CARGO_BIN_EXE_portail-sas")])
+            .args([
+                "-c",
+                "exec 5</dev/null; exec \"$0\"",
+                env!("CARGO_BIN_EXE_portail-sas"),
+            ])
             .env_clear()
             .stdin(Stdio::null())
             .stdout(Stdio::null())
@@ -526,7 +755,10 @@ mod seccomp {
 
     #[test]
     fn argument_inconnu_refuse() {
-        assert_eq!(lancer("--debug").code(), Some(miyuportail::sas::SORTIE_ARGUMENTS));
+        assert_eq!(
+            lancer("--debug").code(),
+            Some(miyuportail::sas::SORTIE_ARGUMENTS)
+        );
     }
 }
 
@@ -534,15 +766,24 @@ mod seccomp {
 
 fn trame_avec_document(m: &Monde, s: &IdService, seq: u64, doc: &[u8]) -> Vec<u8> {
     let mut c = champs_simples();
-    c.push(Champ { tag: 3, valeur: Valeur::Document(doc.to_vec()) });
-    sceller(&declaration(s, Sens::Entrante, ENTRANT, seq, c), &[&m.facade, &m.auteur]).unwrap()
+    c.push(Champ {
+        tag: 3,
+        valeur: Valeur::Document(doc.to_vec()),
+    });
+    sceller(
+        &declaration(s, Sens::Entrante, ENTRANT, seq, c),
+        &[&m.facade, &m.auteur],
+    )
+    .unwrap()
 }
 
 #[test]
 fn cdr_par_defaut_refuse_tout_document() {
     let m = rapide();
     let s = m.voie_ouverte("docs");
-    m.portail.deposer(&s, trame_avec_document(&m, &s, 1, b"%PDF-1.7 /JavaScript")).unwrap();
+    m.portail
+        .deposer(&s, trame_avec_document(&m, &s, 1, b"%PDF-1.7 /JavaScript"))
+        .unwrap();
     m.portail.deposer(&s, m.trame(&s, 2)).unwrap();
     let r = m.portail.relever(&s, 10).unwrap();
     assert_eq!(r[0], Err(ErreurPortail::Desarmement));
@@ -567,11 +808,18 @@ impl Desarmement for CdrEssai {
 fn cdr_branche_remplace_le_document() {
     let m = monde(Box::new(SasEnProcessus), Box::new(CdrEssai));
     let s = m.voie_ouverte("docs");
-    m.portail.deposer(&s, trame_avec_document(&m, &s, 1, b"texte")).unwrap();
-    m.portail.deposer(&s, trame_avec_document(&m, &s, 2, b"/JavaScript")).unwrap();
+    m.portail
+        .deposer(&s, trame_avec_document(&m, &s, 1, b"texte"))
+        .unwrap();
+    m.portail
+        .deposer(&s, trame_avec_document(&m, &s, 2, b"/JavaScript"))
+        .unwrap();
     let r = m.portail.relever(&s, 10).unwrap();
     let d = &r[0].as_ref().unwrap().declaration;
-    assert_eq!(d.champs[2].valeur, Valeur::Document(b"RECONSTRUIT:texte".to_vec()));
+    assert_eq!(
+        d.champs[2].valeur,
+        Valeur::Document(b"RECONSTRUIT:texte".to_vec())
+    );
     assert_eq!(r[1], Err(ErreurPortail::Desarmement));
 }
 
@@ -583,42 +831,73 @@ fn publication_controlee_et_reencodee() {
     let s = m.voie_ouverte("docs");
     let p = |etiquette, declencheur| Publication {
         type_code: SORTANT,
-        champs: vec![Champ { tag: 1, valeur: Valeur::Texte("compte rendu".into()) }],
+        champs: vec![Champ {
+            tag: 1,
+            valeur: Valeur::Texte("compte rendu".into()),
+        }],
         etiquette,
         declencheur,
     };
     assert_eq!(
-        m.portail.publier(&s, p(Sensibilite::Nationale, Declencheur::Utilisateur)),
+        m.portail
+            .publier(&s, p(Sensibilite::Nationale, Declencheur::Utilisateur)),
         Err(ErreurPortail::SortieNationale)
     );
     assert_eq!(
-        m.portail.publier(&s, p(Sensibilite::Publiable, Declencheur::Maia)),
+        m.portail
+            .publier(&s, p(Sensibilite::Publiable, Declencheur::Maia)),
         Err(ErreurPortail::ActionUtilisateurRequise)
     );
     assert_eq!(
-        m.portail.publier(&s, p(Sensibilite::Session, Declencheur::Service)),
+        m.portail
+            .publier(&s, p(Sensibilite::Session, Declencheur::Service)),
         Err(ErreurPortail::ActionUtilisateurRequise)
     );
     let mut hors_traite = p(Sensibilite::Publiable, Declencheur::Utilisateur);
     hors_traite.type_code = ENTRANT;
-    assert_eq!(m.portail.publier(&s, hors_traite), Err(ErreurPortail::Decodage(RefusDecodage::TypeDeclaration)));
+    assert_eq!(
+        m.portail.publier(&s, hors_traite),
+        Err(ErreurPortail::Decodage(RefusDecodage::TypeDeclaration))
+    );
     let mut doc = p(Sensibilite::Publiable, Declencheur::Utilisateur);
-    doc.champs.push(Champ { tag: 2, valeur: Valeur::Document(b"png".to_vec()) });
+    doc.champs.push(Champ {
+        tag: 2,
+        valeur: Valeur::Document(b"png".to_vec()),
+    });
     assert_eq!(m.portail.publier(&s, doc), Err(ErreurPortail::Desarmement));
 
-    assert_eq!(m.portail.publier(&s, p(Sensibilite::Session, Declencheur::Utilisateur)), Ok(1));
-    assert_eq!(m.portail.publier(&s, p(Sensibilite::Publiable, Declencheur::Utilisateur)), Ok(2));
+    assert_eq!(
+        m.portail
+            .publier(&s, p(Sensibilite::Session, Declencheur::Utilisateur)),
+        Ok(1)
+    );
+    assert_eq!(
+        m.portail
+            .publier(&s, p(Sensibilite::Publiable, Declencheur::Utilisateur)),
+        Ok(2)
+    );
 
     // La façade lit une trame MSCE neuve, signée par la seule clé de la voie.
     let trame = m.portail.lire_publication(&s).unwrap().unwrap();
     let traite = traite();
-    let ancres = Ancres { emetteur: m.portail.cle_publication(&s).unwrap(), auteurs: vec![] };
-    let ctx = Contexte { service: &s, sens: Sens::Sortante, traite: &traite, ancres: &ancres };
+    let ancres = Ancres {
+        emetteur: m.portail.cle_publication(&s).unwrap(),
+        auteurs: vec![],
+    };
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Sortante,
+        traite: &traite,
+        ancres: &ancres,
+    };
     let d = decoder_trame(&trame, &ctx).unwrap();
     assert_eq!(d.sequence, 1);
     assert_eq!(d.champs[0].valeur, Valeur::Texte("compte rendu".into()));
     assert_eq!(m.portail.compteurs(&s).unwrap().lues, 1);
-    assert!(matches!(m.registre.evenements()[0], Evenement::Publication { .. }));
+    assert!(matches!(
+        m.registre.evenements()[0],
+        Evenement::Publication { .. }
+    ));
 }
 
 // ---------------------------------------------------------------- registre
@@ -633,18 +912,43 @@ impl Inscription for RegistreEnPanne {
 
 #[test]
 fn inscription_impossible_refuse_le_passage() {
-    let portail = PortailInterne::new(Box::new(SasEnProcessus), Box::new(RefusParDefaut), Arc::new(RegistreEnPanne));
+    let portail = PortailInterne::new(
+        Box::new(SasEnProcessus),
+        Box::new(RefusParDefaut),
+        Arc::new(RegistreEnPanne),
+    );
     let (f, a) = (cle(7), cle(9));
     let s = id("docs");
-    portail.declarer(contrat("docs", ClasseExposition::H2)).unwrap();
+    portail
+        .declarer(contrat("docs", ClasseExposition::H2))
+        .unwrap();
     portail.activer(&s).unwrap();
-    portail.ouvrir_session(&s, f.verifying_key().to_bytes(), vec![a.verifying_key().to_bytes()]).unwrap();
-    let t = sceller(&declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()), &[&f, &a]).unwrap();
+    portail
+        .ouvrir_session(
+            &s,
+            f.verifying_key().to_bytes(),
+            vec![a.verifying_key().to_bytes()],
+        )
+        .unwrap();
+    let t = sceller(
+        &declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()),
+        &[&f, &a],
+    )
+    .unwrap();
     portail.deposer(&s, t).unwrap();
-    assert_eq!(erreurs(portail.relever(&s, 1).unwrap()), vec![ErreurPortail::Inscription]);
+    assert_eq!(
+        erreurs(portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::Inscription]
+    );
     // La coupure reste effective même si l'incident ne peut pas être inscrit.
-    assert_eq!(portail.couper(&s, MotifCoupure::Decision), Err(ErreurPortail::Inscription));
-    assert_eq!(portail.etat(&s).unwrap(), EtatVoie::Coupee(MotifCoupure::Decision));
+    assert_eq!(
+        portail.couper(&s, MotifCoupure::Decision),
+        Err(ErreurPortail::Inscription)
+    );
+    assert_eq!(
+        portail.etat(&s).unwrap(),
+        EtatVoie::Coupee(MotifCoupure::Decision)
+    );
 }
 
 // ------------------------------------------- voie supprimée puis redéclarée en vol
@@ -671,7 +975,9 @@ impl Desarmement for CdrEnVol {
         if let Some(action) = self.0.lock().unwrap().take() {
             action();
         }
-        Ok(ObjetDesarme { octets: o.octets.to_vec() })
+        Ok(ObjetDesarme {
+            octets: o.octets.to_vec(),
+        })
     }
 }
 
@@ -690,8 +996,13 @@ fn voie_redeclaree_pendant_la_releve_refuse_le_lot() {
     // Monde de service : clés et trames seulement.
     let m = rapide();
     let s = id("docs");
-    let (facade, auteur) = (m.facade.verifying_key().to_bytes(), m.auteur.verifying_key().to_bytes());
-    portail.declarer(contrat("docs", ClasseExposition::H2)).unwrap();
+    let (facade, auteur) = (
+        m.facade.verifying_key().to_bytes(),
+        m.auteur.verifying_key().to_bytes(),
+    );
+    portail
+        .declarer(contrat("docs", ClasseExposition::H2))
+        .unwrap();
     portail.activer(&s).unwrap();
     portail.ouvrir_session(&s, facade, vec![auteur]).unwrap();
     portail.deposer(&s, m.trame(&s, 1)).unwrap();
@@ -704,7 +1015,10 @@ fn voie_redeclaree_pendant_la_releve_refuse_le_lot() {
         p.activer(&s2).unwrap();
         p.ouvrir_session(&s2, facade, vec![auteur]).unwrap();
     }));
-    assert_eq!(erreurs(portail.relever(&s, 1).unwrap()), vec![ErreurPortail::VoieCoupee]);
+    assert_eq!(
+        erreurs(portail.relever(&s, 1).unwrap()),
+        vec![ErreurPortail::VoieCoupee]
+    );
     assert_eq!(portail.compteurs(&s).unwrap().admises, 0);
 }
 
@@ -719,7 +1033,9 @@ fn voie_redeclaree_pendant_la_publication_refuse() {
         Arc::new(RegistreMemoire::new()),
     ));
     let s = id("docs");
-    portail.declarer(contrat("docs", ClasseExposition::H2)).unwrap();
+    portail
+        .declarer(contrat("docs", ClasseExposition::H2))
+        .unwrap();
     portail.activer(&s).unwrap();
 
     let p = Arc::clone(&portail);
@@ -727,19 +1043,31 @@ fn voie_redeclaree_pendant_la_publication_refuse() {
     *en_vol.lock().unwrap() = Some(Box::new(move || {
         p.supprimer(&s2).unwrap();
         let mut sans_sortant = contrat("docs", ClasseExposition::H2);
-        sans_sortant.traite.types.retain(|t| t.sens == Sens::Entrante);
+        sans_sortant
+            .traite
+            .types
+            .retain(|t| t.sens == Sens::Entrante);
         p.declarer(sans_sortant).unwrap();
         p.activer(&s2).unwrap();
     }));
     let publication = Publication {
         type_code: SORTANT,
         champs: vec![
-            Champ { tag: 1, valeur: Valeur::Texte("compte rendu".into()) },
-            Champ { tag: 2, valeur: Valeur::Document(b"png".to_vec()) },
+            Champ {
+                tag: 1,
+                valeur: Valeur::Texte("compte rendu".into()),
+            },
+            Champ {
+                tag: 2,
+                valeur: Valeur::Document(b"png".to_vec()),
+            },
         ],
         etiquette: Sensibilite::Publiable,
         declencheur: Declencheur::Utilisateur,
     };
-    assert_eq!(portail.publier(&s, publication), Err(ErreurPortail::VoieCoupee));
+    assert_eq!(
+        portail.publier(&s, publication),
+        Err(ErreurPortail::VoieCoupee)
+    );
     assert_eq!(portail.lire_publication(&s), Ok(None));
 }

@@ -47,7 +47,10 @@ pub enum SecurityConfigError {
 ///
 /// - Adresse non analysable comme `IP:port` → refus (pas de resolution DNS).
 /// - Adresse non-loopback sans appelant epingle → refus.
-pub(crate) fn check_bind(bind_addr: &str, garde: &GardeSignee) -> Result<SocketAddr, SecurityConfigError> {
+pub(crate) fn check_bind(
+    bind_addr: &str,
+    garde: &GardeSignee,
+) -> Result<SocketAddr, SecurityConfigError> {
     let addr: SocketAddr = bind_addr
         .parse()
         .map_err(|_| SecurityConfigError::InvalidBind(bind_addr.to_string()))?;

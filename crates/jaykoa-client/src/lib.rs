@@ -22,7 +22,6 @@
 //! moins exposée à la gate cores.
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaykoa-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -122,13 +121,13 @@ impl JayKoaClient {
     fn parse_date(value: &Value, key: &str) -> Result<Option<NaiveDate>, JayKoaError> {
         match value.get(key) {
             None | Some(Value::Null) => Ok(None),
-            Some(Value::String(s)) => NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                .map(Some)
-                .map_err(|e| {
-                    JayKoaError::InvalidParam(format!(
-                        "{key} doit être YYYY-MM-DD ({e})"
-                    ))
-                }),
+            Some(Value::String(s)) => {
+                NaiveDate::parse_from_str(s, "%Y-%m-%d")
+                    .map(Some)
+                    .map_err(|e| {
+                        JayKoaError::InvalidParam(format!("{key} doit être YYYY-MM-DD ({e})"))
+                    })
+            }
             Some(other) => Err(JayKoaError::InvalidParam(format!(
                 "{key} doit être une chaîne YYYY-MM-DD, reçu {other}"
             ))),
@@ -149,9 +148,7 @@ impl JayKoaClient {
             Err(e) => return ServiceCallResult::fail(e.to_string()),
         };
         if to < from {
-            return ServiceCallResult::fail(format!(
-                "to ({to}) est antérieur à from ({from})"
-            ));
+            return ServiceCallResult::fail(format!("to ({to}) est antérieur à from ({from})"));
         }
         match self.backend.list_events(from, to).await {
             Ok(events) => {
@@ -164,9 +161,7 @@ impl JayKoaClient {
                         "to": to.to_string(),
                         "count": count,
                     }),
-                    message: Some(format!(
-                        "{count} événement(s) entre {from} et {to}"
-                    )),
+                    message: Some(format!("{count} événement(s) entre {from} et {to}")),
                 }
             }
             Err(e) => ServiceCallResult::fail(e.to_string()),
@@ -216,9 +211,7 @@ impl ServiceClient for JayKoaClient {
         match intent.as_str() {
             "list_events" => self.handle_list_events(params).await,
             "next_event" => self.handle_next_event(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent JayKoa non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent JayKoa non supporté : '{other}'")),
         }
     }
 }
@@ -270,12 +263,18 @@ impl FakeJayKoaBackend {
 
     /// Définit l'événement renvoyé par `next_event`.
     pub fn set_next(&self, ev: Option<EventSummary>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).next = ev;
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .next = ev;
     }
 
     /// Force toutes les méthodes à renvoyer une erreur backend.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 }
 

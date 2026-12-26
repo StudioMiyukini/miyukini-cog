@@ -27,9 +27,7 @@ use crate::errors::ApiError;
 use crate::router::AppState;
 
 /// Récupère le `CapabilitiesRuntime` actif ou renvoie 503.
-async fn capabilities_or_503(
-    state: &Arc<AppState>,
-) -> Result<Arc<CapabilitiesRuntime>, ApiError> {
+async fn capabilities_or_503(state: &Arc<AppState>) -> Result<Arc<CapabilitiesRuntime>, ApiError> {
     state.alicia.capabilities().await.ok_or_else(|| {
         ApiError::InternalError(
             "sous-système capacités désactivé (enable_capabilities_runtime non appelé)".into(),
@@ -233,11 +231,20 @@ pub async fn dispatch(
     let runtime = capabilities_or_503(&state).await?;
     let persona = resolve_persona(&claims, body.persona.as_deref(), &runtime, "dispatch")?;
     let outcome = runtime
-        .dispatch_and_queue(&body.qualified_id, &body.params, &persona, &body.user_phrase)
+        .dispatch_and_queue(
+            &body.qualified_id,
+            &body.params,
+            &persona,
+            &body.user_phrase,
+        )
         .await?;
     Ok(Json(match outcome {
         QueuedDispatch::Executed(r) => executed_to_json(&r),
-        QueuedDispatch::Queued { id, qualified_id, prompt } => serde_json::json!({
+        QueuedDispatch::Queued {
+            id,
+            qualified_id,
+            prompt,
+        } => serde_json::json!({
             "kind": "pending_confirmation",
             "id": id.to_string(),
             "qualified_id": qualified_id,
@@ -417,7 +424,9 @@ pub async fn persona_activate(
         .memory()
         .set_active_persona(&id)
         .map_err(|e| match e {
-            miyualicia_memory::MemoryError::UnknownPersona(p) => ApiError::NotFound(format!("persona '{p}'")),
+            miyualicia_memory::MemoryError::UnknownPersona(p) => {
+                ApiError::NotFound(format!("persona '{p}'"))
+            }
             other => ApiError::InternalError(format!("memory: {other}")),
         })?;
     Ok(StatusCode::NO_CONTENT)
@@ -503,11 +512,20 @@ pub async fn dispatch_and_queue(
     let runtime = capabilities_or_503(&state).await?;
     let persona = resolve_persona(&claims, body.persona.as_deref(), &runtime, "dispatch")?;
     let outcome = runtime
-        .dispatch_and_queue(&body.qualified_id, &body.params, &persona, &body.user_phrase)
+        .dispatch_and_queue(
+            &body.qualified_id,
+            &body.params,
+            &persona,
+            &body.user_phrase,
+        )
         .await?;
     let body = match outcome {
         QueuedDispatch::Executed(r) => executed_to_json(&r),
-        QueuedDispatch::Queued { id, qualified_id, prompt } => serde_json::json!({
+        QueuedDispatch::Queued {
+            id,
+            qualified_id,
+            prompt,
+        } => serde_json::json!({
             "kind": "queued",
             "id": id.to_string(),
             "qualified_id": qualified_id,

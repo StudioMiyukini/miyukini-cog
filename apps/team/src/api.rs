@@ -36,8 +36,7 @@ fn node_fields_within_bounds(info: &NodeInfo) -> bool {
         info.model_active.as_deref(),
         info.persona.as_deref(),
     ];
-    !info.id.trim().is_empty()
-        && short.iter().flatten().all(|f| f.len() <= MAX_FIELD_LEN)
+    !info.id.trim().is_empty() && short.iter().flatten().all(|f| f.len() <= MAX_FIELD_LEN)
 }
 
 fn bad_request(msg: &str) -> axum::response::Response {
@@ -124,7 +123,11 @@ pub async fn node_heartbeat(
         .registry
         .heartbeat_signed(&req.id, signataire, health, req.model_active, req.persona)
     {
-        return (StatusCode::NOT_FOUND, Json(json!({ "error": "nœud inconnu pour cette clé" }))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "nœud inconnu pour cette clé" })),
+        )
+            .into_response();
     }
     tracing::debug!("Heartbeat reçu : {}", req.id);
     Json(json!({ "ack": true })).into_response()
@@ -137,7 +140,11 @@ pub async fn unregister_node(
     Path(node_id): Path<String>,
 ) -> axum::response::Response {
     if !state.registry.unregister_signed(&node_id, signataire) {
-        return (StatusCode::NOT_FOUND, Json(json!({ "error": "nœud inconnu pour cette clé" }))).into_response();
+        return (
+            StatusCode::NOT_FOUND,
+            Json(json!({ "error": "nœud inconnu pour cette clé" })),
+        )
+            .into_response();
     }
     tracing::info!("Nœud désenregistré : {node_id}");
     Json(json!({ "unregistered": true })).into_response()

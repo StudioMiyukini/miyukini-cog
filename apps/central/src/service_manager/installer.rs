@@ -19,10 +19,10 @@
 
 use std::io::Read;
 
-#[cfg(debug_assertions)]
-use super::registry::service_install_dir;
 use super::gouvernance::{ActionMarket, GouvernanceMarket, OperationMarket};
 use super::launcher::Provenance;
+#[cfg(debug_assertions)]
+use super::registry::service_install_dir;
 use super::registry::{InstalledService, ServiceRegistryData};
 use miyumarket::manifest::ServiceManifest;
 use miyumarket::signature::{
@@ -109,9 +109,16 @@ pub fn verifier_paquet_market(
     maintenant_secs: u64,
     dev_non_signe: bool,
 ) -> Result<PaquetAccepte, String> {
-    match verifier_paquet(octets, id_attendu, version_attendue, ancres, maintenant_secs) {
-        Ok(p) if crate::service_manager::confiance::id_reserve_officiel(id_attendu)
-            && p.niveau() != miyusceau::NiveauConfiance::Souverain =>
+    match verifier_paquet(
+        octets,
+        id_attendu,
+        version_attendue,
+        ancres,
+        maintenant_secs,
+    ) {
+        Ok(p)
+            if crate::service_manager::confiance::id_reserve_officiel(id_attendu)
+                && p.niveau() != miyusceau::NiveauConfiance::Souverain =>
         {
             Err(format!(
                 "Paquet '{id_attendu}' refusé : identifiant réservé aux éditeurs officiels"
@@ -126,7 +133,9 @@ pub fn verifier_paquet_market(
             Ok(PaquetAccepte::Signe(p))
         }
         Err(ErreurSignaturePaquet::NonSigne | ErreurSignaturePaquet::AucuneAncre)
-            if dev_non_signe && cfg!(debug_assertions) && !miyumarket::signature::est_paquet_signe(octets) =>
+            if dev_non_signe
+                && cfg!(debug_assertions)
+                && !miyumarket::signature::est_paquet_signe(octets) =>
         {
             #[cfg(debug_assertions)]
             {
@@ -212,7 +221,9 @@ fn safe_entry_path(
             .components()
             .any(|c| matches!(c, std::path::Component::ParentDir))
     {
-        return Err(format!("Chemin hors du répertoire d'installation : '{raw}'"));
+        return Err(format!(
+            "Chemin hors du répertoire d'installation : '{raw}'"
+        ));
     }
     Ok(out)
 }
@@ -291,8 +302,21 @@ pub fn installer_depuis_canal(
     let operation = OperationMarket::MettreAJourCanal;
     let action = paquet.action_market(operation, service_id, Some(&version));
     gouvernance.executer_action_market(&action, |_jeton| arreter())??;
-    let contexte = ContexteVerification { ancres, maintenant_secs, dev_non_signe: false };
-    verifier_puis_installer(octets, service_id, Some(&version), contexte, gouvernance, operation, registry, root)
+    let contexte = ContexteVerification {
+        ancres,
+        maintenant_secs,
+        dev_non_signe: false,
+    };
+    verifier_puis_installer(
+        octets,
+        service_id,
+        Some(&version),
+        contexte,
+        gouvernance,
+        operation,
+        registry,
+        root,
+    )
 }
 
 /// Écriture d'un paquet vérifié. N'est appelée que dans la fermeture autorisée de
@@ -634,7 +658,8 @@ mod tests {
     fn ancres(cle: &miyusceau::CleSignature) -> AncresDeConfiance {
         let mut a = AncresDeConfiance::new();
         // Éditeur officiel (Souverain) : seuls les officiels installent (décision 2026-10-24).
-        a.ajouter(&cle.cle_publique(), miyusceau::NiveauConfiance::Souverain).unwrap();
+        a.ajouter(&cle.cle_publique(), miyusceau::NiveauConfiance::Souverain)
+            .unwrap();
         a
     }
 
@@ -643,19 +668,32 @@ mod tests {
     }
 
     /// Signe l'archive pour `expected` (clé de test épinglée) puis vérifie et installe.
-    fn try_install(entries: &[(&str, &[u8])], expected: &str, tag: &str) -> (Result<String, String>, std::path::PathBuf) {
+    fn try_install(
+        entries: &[(&str, &[u8])],
+        expected: &str,
+        tag: &str,
+    ) -> (Result<String, String>, std::path::PathBuf) {
         let root = tmp_root(tag);
         let cle = cle_test();
         let bytes = signer(&build_zip(entries), expected, None, &cle);
         let mut reg = ServiceRegistryData::default();
-        let r = vpi(&bytes, expected, Some("1.0.0"), &ancres(&cle), false, &mut reg, &root);
+        let r = vpi(
+            &bytes,
+            expected,
+            Some("1.0.0"),
+            &ancres(&cle),
+            false,
+            &mut reg,
+            &root,
+        );
         (r, root)
     }
 
     /// Politiques StrongFather de base du dépôt.
     fn gouvernance_base() -> GouvernanceMarket {
         GouvernanceMarket::depuis_fichier(
-            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/strongfather/market.toml"),
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../config/strongfather/market.toml"),
         )
     }
 
@@ -669,8 +707,21 @@ mod tests {
         reg: &mut ServiceRegistryData,
         root: &std::path::Path,
     ) -> Result<String, String> {
-        let contexte = ContexteVerification { ancres, maintenant_secs: 0, dev_non_signe };
-        verifier_puis_installer(octets, id, version, contexte, &gouvernance_base(), OperationMarket::Installer, reg, root)
+        let contexte = ContexteVerification {
+            ancres,
+            maintenant_secs: 0,
+            dev_non_signe,
+        };
+        verifier_puis_installer(
+            octets,
+            id,
+            version,
+            contexte,
+            &gouvernance_base(),
+            OperationMarket::Installer,
+            reg,
+            root,
+        )
     }
 
     fn racine_vide(root: &std::path::Path) -> bool {
@@ -683,7 +734,15 @@ mod tests {
         let zip = build_zip(&[("service.manifest.json", m.as_bytes()), ("bin/svc", b"x")]);
         let root = tmp_root("nonsigne");
         let mut reg = ServiceRegistryData::default();
-        let r = vpi(&zip, "svc", Some("1.0.0"), &ancres(&cle_test()), false, &mut reg, &root);
+        let r = vpi(
+            &zip,
+            "svc",
+            Some("1.0.0"),
+            &ancres(&cle_test()),
+            false,
+            &mut reg,
+            &root,
+        );
         assert!(r.unwrap_err().contains("non signé"));
         assert!(racine_vide(&root), "rien ne doit être écrit");
         assert!(reg.services.is_empty());
@@ -704,7 +763,15 @@ mod tests {
         paquet[n - 30] ^= 0xff;
         let root = tmp_root("altere");
         let mut reg = ServiceRegistryData::default();
-        let r = vpi(&paquet, "svc", Some("1.0.0"), &ancres(&cle), false, &mut reg, &root);
+        let r = vpi(
+            &paquet,
+            "svc",
+            Some("1.0.0"),
+            &ancres(&cle),
+            false,
+            &mut reg,
+            &root,
+        );
         assert!(r.is_err());
         assert!(racine_vide(&root));
         let _ = std::fs::remove_dir_all(&root);
@@ -722,11 +789,27 @@ mod tests {
         );
         let root = tmp_root("editeur");
         let mut reg = ServiceRegistryData::default();
-        let r = vpi(&paquet, "svc", Some("1.0.0"), &ancres(&cle_test()), false, &mut reg, &root);
+        let r = vpi(
+            &paquet,
+            "svc",
+            Some("1.0.0"),
+            &ancres(&cle_test()),
+            false,
+            &mut reg,
+            &root,
+        );
         assert!(r.is_err());
         assert!(racine_vide(&root));
         // Aucune ancre : refus aussi.
-        let r = vpi(&paquet, "svc", None, &AncresDeConfiance::new(), false, &mut reg, &root);
+        let r = vpi(
+            &paquet,
+            "svc",
+            None,
+            &AncresDeConfiance::new(),
+            false,
+            &mut reg,
+            &root,
+        );
         assert!(r.is_err());
         assert!(racine_vide(&root));
         let _ = std::fs::remove_dir_all(&root);
@@ -737,10 +820,23 @@ mod tests {
         // Signature pour binary_name absent, manifeste embarqué déclarant un autre binaire.
         let m = manifest_json("svc", Some("autre.bin"));
         let cle = cle_test();
-        let paquet = signer(&build_zip(&[("service.manifest.json", m.as_bytes())]), "svc", None, &cle);
+        let paquet = signer(
+            &build_zip(&[("service.manifest.json", m.as_bytes())]),
+            "svc",
+            None,
+            &cle,
+        );
         let root = tmp_root("incoherent");
         let mut reg = ServiceRegistryData::default();
-        let r = vpi(&paquet, "svc", Some("1.0.0"), &ancres(&cle), false, &mut reg, &root);
+        let r = vpi(
+            &paquet,
+            "svc",
+            Some("1.0.0"),
+            &ancres(&cle),
+            false,
+            &mut reg,
+            &root,
+        );
         assert!(r.unwrap_err().contains("incohérent"));
         assert!(racine_vide(&root));
         let _ = std::fs::remove_dir_all(&root);
@@ -758,10 +854,25 @@ mod tests {
         );
         let root = tmp_root("sceau");
         let mut reg = ServiceRegistryData::default();
-        vpi(&paquet, "svc", Some("1.0.0"), &ancres(&cle), false, &mut reg, &root).unwrap();
-        let sceau = reg.services["svc"].sceau_paquet.clone().expect("sceau conservé");
+        vpi(
+            &paquet,
+            "svc",
+            Some("1.0.0"),
+            &ancres(&cle),
+            false,
+            &mut reg,
+            &root,
+        )
+        .unwrap();
+        let sceau = reg.services["svc"]
+            .sceau_paquet
+            .clone()
+            .expect("sceau conservé");
         let octets = miyumarket::signature::hex_decoder(&sceau).unwrap();
-        assert!(miyumarket::signature::verifier_sceau_installe(&octets, "svc", &ancres(&cle), 0).is_ok());
+        assert!(
+            miyumarket::signature::verifier_sceau_installe(&octets, "svc", &ancres(&cle), 0)
+                .is_ok()
+        );
         let _ = std::fs::remove_dir_all(&root);
     }
 
@@ -772,13 +883,29 @@ mod tests {
         let zip = build_zip(&[("service.manifest.json", m.as_bytes()), ("bin/svc", b"x")]);
         let root = tmp_root("dev");
         let mut reg = ServiceRegistryData::default();
-        let r = vpi(&zip, "svc", None, &AncresDeConfiance::new(), true, &mut reg, &root);
+        let r = vpi(
+            &zip,
+            "svc",
+            None,
+            &AncresDeConfiance::new(),
+            true,
+            &mut reg,
+            &root,
+        );
         assert_eq!(r.unwrap(), "svc");
         assert!(reg.services["svc"].sceau_paquet.is_none());
         // Un paquet signé par un éditeur inconnu reste refusé même avec la dérogation.
         let autre = miyusceau::CleSignature::depuis_graine(&[9u8; 32]);
         let paquet = signer(&zip, "svc", None, &autre);
-        let r = vpi(&paquet, "svc", None, &ancres(&cle_test()), true, &mut reg, &root);
+        let r = vpi(
+            &paquet,
+            "svc",
+            None,
+            &ancres(&cle_test()),
+            true,
+            &mut reg,
+            &root,
+        );
         assert!(r.is_err());
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -814,7 +941,10 @@ mod tests {
     fn zip_chemin_absolu_refuse() {
         let m = manifest_json("svc", None);
         let (r, root) = try_install(
-            &[("service.manifest.json", m.as_bytes()), ("/tmp/miyu-evil-abs", b"x")],
+            &[
+                ("service.manifest.json", m.as_bytes()),
+                ("/tmp/miyu-evil-abs", b"x"),
+            ],
             "svc",
             "abs",
         );
@@ -846,7 +976,10 @@ mod tests {
     #[test]
     fn binary_name_invalide_refuse() {
         for bad in ["../x", "a/b", "a\\b", "..", "", "C:x"] {
-            assert!(validate_binary_name(bad).is_err(), "{bad:?} devrait être refusé");
+            assert!(
+                validate_binary_name(bad).is_err(),
+                "{bad:?} devrait être refusé"
+            );
         }
         assert!(validate_binary_name("svc.exe").is_ok());
         let m = manifest_json("svc", Some("../../evil"));
@@ -875,12 +1008,26 @@ mod tests {
             &cle,
         );
         let a = ancres(&cle);
-        let contexte = ContexteVerification { ancres: &a, maintenant_secs: 0, dev_non_signe: false };
+        let contexte = ContexteVerification {
+            ancres: &a,
+            maintenant_secs: 0,
+            dev_non_signe: false,
+        };
         // Porte absente (fichier manquant) : refus fail-closed.
-        let absente = GouvernanceMarket::depuis_fichier(std::path::Path::new("/inexistant/market.toml"));
+        let absente =
+            GouvernanceMarket::depuis_fichier(std::path::Path::new("/inexistant/market.toml"));
         let root = tmp_root("sf-absente");
         let mut reg = ServiceRegistryData::default();
-        let r = verifier_puis_installer(&paquet, "svc", Some("1.0.0"), contexte, &absente, OperationMarket::Installer, &mut reg, &root);
+        let r = verifier_puis_installer(
+            &paquet,
+            "svc",
+            Some("1.0.0"),
+            contexte,
+            &absente,
+            OperationMarket::Installer,
+            &mut reg,
+            &root,
+        );
         assert!(r.unwrap_err().contains("refusée"));
         assert!(racine_vide(&root) && reg.services.is_empty());
         // Politique qui n'autorise que la désinstallation : l'installation reste refusée.
@@ -888,12 +1035,32 @@ mod tests {
             "version = 1\n[[policy]]\nid = \"seulement-desinstaller\"\ntype = \"permission\"\neffect = \"authorize\"\nrule = \"data.operation == 'desinstaller'\"\n",
         )
         .unwrap();
-        let g = GouvernanceMarket::depuis_porte(bondingbrother::PorteStrongFather::depuis_politiques(restrictive).unwrap());
-        let r = verifier_puis_installer(&paquet, "svc", Some("1.0.0"), contexte, &g, OperationMarket::Installer, &mut reg, &root);
+        let g = GouvernanceMarket::depuis_porte(
+            bondingbrother::PorteStrongFather::depuis_politiques(restrictive).unwrap(),
+        );
+        let r = verifier_puis_installer(
+            &paquet,
+            "svc",
+            Some("1.0.0"),
+            contexte,
+            &g,
+            OperationMarket::Installer,
+            &mut reg,
+            &root,
+        );
         assert!(r.unwrap_err().contains("StrongFather"));
         assert!(racine_vide(&root) && reg.services.is_empty());
         // Politique de base : installation autorisée (éditeur épinglé localement).
-        let r = verifier_puis_installer(&paquet, "svc", Some("1.0.0"), contexte, &gouvernance_base(), OperationMarket::MettreAJour, &mut reg, &root);
+        let r = verifier_puis_installer(
+            &paquet,
+            "svc",
+            Some("1.0.0"),
+            contexte,
+            &gouvernance_base(),
+            OperationMarket::MettreAJour,
+            &mut reg,
+            &root,
+        );
         assert_eq!(r.unwrap(), "svc");
         let _ = std::fs::remove_dir_all(&root);
     }
@@ -902,9 +1069,17 @@ mod tests {
     fn action_market_reflete_le_paquet_verifie() {
         let m = manifest_json("svc", None);
         let cle = cle_test();
-        let paquet = signer(&build_zip(&[("service.manifest.json", m.as_bytes())]), "svc", None, &cle);
-        let p = verifier_paquet_market(&paquet, "svc", Some("1.0.0"), &ancres(&cle), 0, false).unwrap();
-        let i = p.action_market(OperationMarket::Installer, "svc", Some("1.0.0")).intention();
+        let paquet = signer(
+            &build_zip(&[("service.manifest.json", m.as_bytes())]),
+            "svc",
+            None,
+            &cle,
+        );
+        let p =
+            verifier_paquet_market(&paquet, "svc", Some("1.0.0"), &ancres(&cle), 0, false).unwrap();
+        let i = p
+            .action_market(OperationMarket::Installer, "svc", Some("1.0.0"))
+            .intention();
         assert_eq!(i.data.content["provenance"], "signee_officielle");
         assert_eq!(i.data.content["niveau_confiance"], "souverain");
         assert_eq!(i.data.content["version"], "1.0.0");

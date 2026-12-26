@@ -223,7 +223,10 @@ mod tests {
     #[test]
     fn indices_visas_fiches_a022() {
         assert_eq!(Usage::Visas.chemin_texte(0).unwrap(), "m/1296256839'/5'/0'");
-        assert_eq!(Usage::Fiches.chemin_texte(3).unwrap(), "m/1296256839'/6'/3'");
+        assert_eq!(
+            Usage::Fiches.chemin_texte(3).unwrap(),
+            "m/1296256839'/6'/3'"
+        );
         assert!(Usage::Visas.a_generations() && Usage::Fiches.a_generations());
         assert_eq!("visas".parse::<Usage>().unwrap(), Usage::Visas);
         assert_eq!("fiches".parse::<Usage>().unwrap(), Usage::Fiches);

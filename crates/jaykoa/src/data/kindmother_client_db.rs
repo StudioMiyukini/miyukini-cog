@@ -26,8 +26,7 @@
 use crate::data::types::{Agenda, TemporalConflict, TemporalEntry, UserSettings};
 use kindmother::{InstanceIdentity, InstanceType};
 use kindmother_client::{
-    ClientError, IntentOutcome, KindMotherClient, OperatorCredential, TypedSelect,
-    TypedWriteIntent,
+    ClientError, IntentOutcome, KindMotherClient, OperatorCredential, TypedSelect, TypedWriteIntent,
 };
 use std::collections::HashMap;
 use std::future::Future;

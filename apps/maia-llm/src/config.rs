@@ -136,7 +136,8 @@ pub fn cles_appelants(cfg: &MaiaLlmConfig) -> Result<ClesAppelants, String> {
 /// Valide la combinaison bind/appelants : clés bien formées, et pas de bind
 /// non-loopback sans appelant épinglé.
 pub fn validate_bind(cfg: &MaiaLlmConfig) -> Result<(), String> {
-    let (inference, modeles) = cles_appelants(cfg).map_err(|e| format!("Refus de démarrer : {e}"))?;
+    let (inference, modeles) =
+        cles_appelants(cfg).map_err(|e| format!("Refus de démarrer : {e}"))?;
     if !is_loopback_bind(&cfg.bind_addr) && inference.is_empty() && modeles.is_empty() {
         return Err(format!(
             "Refus de démarrer : bind_addr={} n'est pas loopback et aucun appelant n'est \
@@ -155,9 +156,13 @@ pub fn build_cors(origins: &[String]) -> tower_http::cors::CorsLayer {
     let values: Vec<HeaderValue> = origins
         .iter()
         .filter(|o| o.trim() != "*")
-        .filter_map(|o| if let Ok(v) = HeaderValue::from_str(o.trim()) { Some(v) } else {
-            tracing::warn!("Origine CORS invalide ignorée : {o}");
-            None
+        .filter_map(|o| {
+            if let Ok(v) = HeaderValue::from_str(o.trim()) {
+                Some(v)
+            } else {
+                tracing::warn!("Origine CORS invalide ignorée : {o}");
+                None
+            }
         })
         .collect();
     if values.len() != origins.len() {

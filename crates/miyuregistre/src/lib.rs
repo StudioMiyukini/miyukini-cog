@@ -68,13 +68,15 @@ pub mod temps;
 pub use entree::{identite_sceau, Categorie, Cible, Corps, EntreeRegistre, Publication};
 pub use erreurs::{ErreurJournal, ErreurStockage, ErreurTemps};
 pub use federal::{verifier_temoins, RegistreFederal, TEMOINS_MIN};
+pub use journal::{controler_structure_entree, Journal};
 #[cfg(feature = "miyauth")]
-pub use revocation::{cible_serie, controler_fraicheur, RevocationsRegistre, FRAICHEUR_REVOCATIONS_SECS};
+pub use revocation::{
+    cible_serie, controler_fraicheur, RevocationsRegistre, FRAICHEUR_REVOCATIONS_SECS,
+};
+pub use stockage::{Stockage, StockageFichier, StockageMemoire, TAILLE_MAX_ENREGISTREMENT};
+pub use suivi::{MiroirRegistre, SuiviTetes, SynchroPreparee, TetePreparee};
 #[cfg(feature = "miyauth")]
 pub use suivi_revocations::{
     Application, RefusSuivi, SuiviRevocationsRegistre, MAX_ENTREES_SUIVI, MAX_OCTETS_SUIVI,
 };
-pub use journal::{controler_structure_entree, Journal};
-pub use stockage::{Stockage, StockageFichier, StockageMemoire, TAILLE_MAX_ENREGISTREMENT};
-pub use suivi::{MiroirRegistre, SuiviTetes, SynchroPreparee, TetePreparee};
 pub use temps::{HorlogeConfiance, TempsMedian, FENETRE_MTP};

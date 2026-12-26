@@ -118,11 +118,12 @@ impl Dispatcher {
                 .clone()
                 .unwrap_or_else(|| capability.intent.clone());
             // L'utilisateur confirme ce qui sera réellement fait (R-018).
-            let prompt = match service_client.confirmation_preview(&capability.qualified_id(), params) {
-                None => description,
-                Some(Ok(apercu)) => format!("{description}\n{apercu}"),
-                Some(Err(motif)) => return Err(DispatchError::ParamsRefused(motif)),
-            };
+            let prompt =
+                match service_client.confirmation_preview(&capability.qualified_id(), params) {
+                    None => description,
+                    Some(Ok(apercu)) => format!("{description}\n{apercu}"),
+                    Some(Err(motif)) => return Err(DispatchError::ParamsRefused(motif)),
+                };
             return Ok(Decision::PendingConfirmation {
                 qualified_id: capability.qualified_id(),
                 prompt,
@@ -183,10 +184,8 @@ impl Dispatcher {
         user_phrase: &str,
         memory: &MemoryStore,
     ) -> Result<(), DispatchError> {
-        let (service_id, intent) =
-            miyualicia_skills::split_qualified_id(qualified_id).map_err(|_| {
-                DispatchError::UnknownCapability(qualified_id.to_string())
-            })?;
+        let (service_id, intent) = miyualicia_skills::split_qualified_id(qualified_id)
+            .map_err(|_| DispatchError::UnknownCapability(qualified_id.to_string()))?;
         let ep = Episode::new(
             persona.to_string(),
             service_id,

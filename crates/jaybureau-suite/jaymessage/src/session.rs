@@ -124,8 +124,8 @@ fn transcript(
 }
 
 fn decode_32(hex_str: &str, what: &str) -> Result<[u8; 32]> {
-    let bytes = hex::decode(hex_str)
-        .map_err(|e| JayMessageError::Crypto(format!("{what} hex: {e}")))?;
+    let bytes =
+        hex::decode(hex_str).map_err(|e| JayMessageError::Crypto(format!("{what} hex: {e}")))?;
     bytes
         .as_slice()
         .try_into()
@@ -151,7 +151,12 @@ impl PendingHandshake {
         let ephemeral = EphemeralSecret::random_from_rng(rand::rngs::OsRng);
         let ephemeral_public = *PublicKey::from(&ephemeral).as_bytes();
 
-        let msg = transcript(&local.user_id, &local_identity, &peer_identity, &ephemeral_public);
+        let msg = transcript(
+            &local.user_id,
+            &local_identity,
+            &peer_identity,
+            &ephemeral_public,
+        );
         let signature = local.sign(&msg);
 
         let offer = HandshakeOffer {
@@ -210,7 +215,9 @@ impl PendingHandshake {
         );
         self.peer.verify(&msg, &signature)?;
 
-        let shared = self.ephemeral.diffie_hellman(&PublicKey::from(peer_ephemeral));
+        let shared = self
+            .ephemeral
+            .diffie_hellman(&PublicKey::from(peer_ephemeral));
         if !shared.was_contributory() {
             return Err(JayMessageError::Crypto("cle ephemere faible".into()));
         }
@@ -219,9 +226,19 @@ impl PendingHandshake {
         // cotes derivent les memes cles et choisissent le meme sens.
         let local_first = self.local_identity < self.peer_identity;
         let (first_id, first_eph, second_id, second_eph) = if local_first {
-            (self.local_identity, self.ephemeral_public, self.peer_identity, peer_ephemeral)
+            (
+                self.local_identity,
+                self.ephemeral_public,
+                self.peer_identity,
+                peer_ephemeral,
+            )
         } else {
-            (self.peer_identity, peer_ephemeral, self.local_identity, self.ephemeral_public)
+            (
+                self.peer_identity,
+                peer_ephemeral,
+                self.local_identity,
+                self.ephemeral_public,
+            )
         };
         let mut info = Vec::with_capacity(SESSION_KDF_INFO.len() + 128);
         info.extend_from_slice(SESSION_KDF_INFO);
@@ -419,8 +436,12 @@ mod tests {
         let b_keys = b_pending.complete(&a_offer).unwrap();
         let alice_store = SessionStore::new();
         let bob_store = SessionStore::new();
-        alice_store.register("conv-1".into(), "bob".into(), a_keys).unwrap();
-        bob_store.register("conv-1".into(), "alice".into(), b_keys).unwrap();
+        alice_store
+            .register("conv-1".into(), "bob".into(), a_keys)
+            .unwrap();
+        bob_store
+            .register("conv-1".into(), "alice".into(), b_keys)
+            .unwrap();
         (alice_store, bob_store)
     }
 
@@ -452,7 +473,9 @@ mod tests {
         // d'Alice cote Alice (reflexion) : les deux sens ont des cles distinctes.
         let (alice_store, _bob_store) = established();
         let (nonce, ct) = alice_store.encrypt_for("conv-1", "bob", b"x").unwrap();
-        assert!(alice_store.decrypt_from("conv-1", "bob", &nonce, &ct).is_err());
+        assert!(alice_store
+            .decrypt_from("conv-1", "bob", &nonce, &ct)
+            .is_err());
     }
 
     #[test]

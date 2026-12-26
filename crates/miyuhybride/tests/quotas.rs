@@ -8,13 +8,21 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Barrier};
 use std::thread;
 
-use miyuhybride::{DbSecondaire, ErreurHybride, QuotasService, Ressource, Ressources, SessionsClients};
+use miyuhybride::{
+    DbSecondaire, ErreurHybride, QuotasService, Ressource, Ressources, SessionsClients,
+};
 
 const TACHES: usize = 16;
 const ESSAIS: usize = 500;
 
 fn quotas(disque_mio: u32, sessions_max: u32, taches_max: u32) -> QuotasService {
-    QuotasService::depuis(&Ressources { cpu_pourcent: 10, memoire_mio: 64, disque_mio, taches_max, sessions_max })
+    QuotasService::depuis(&Ressources {
+        cpu_pourcent: 10,
+        memoire_mio: 64,
+        disque_mio,
+        taches_max,
+        sessions_max,
+    })
 }
 
 #[test]
@@ -72,7 +80,9 @@ fn ouvertures_simultanees_exactement_a_la_limite() {
             thread::spawn(move || {
                 let mut s = SessionsClients::new(q, 60);
                 barriere.wait();
-                let accordees = (0..4u32).filter(|k| s.toucher(&(i as u32 * 100 + k), 1_000).is_ok()).count();
+                let accordees = (0..4u32)
+                    .filter(|k| s.toucher(&(i as u32 * 100 + k), 1_000).is_ok())
+                    .count();
                 (accordees, s)
             })
         })
@@ -105,7 +115,11 @@ fn ecritures_concurrentes_sous_quota_disque() {
                     let cle = (i % 64).to_be_bytes();
                     if let Err(e) = db.ecrire("t", &cle, vec![0; 4096]) {
                         assert!(
-                            matches!(e, ErreurHybride::QuotaDepasse(Ressource::Disque) | ErreurHybride::BaseSecondairePleine),
+                            matches!(
+                                e,
+                                ErreurHybride::QuotaDepasse(Ressource::Disque)
+                                    | ErreurHybride::BaseSecondairePleine
+                            ),
                             "refus inattendu : {e}"
                         );
                     }
@@ -120,8 +134,16 @@ fn ecritures_concurrentes_sous_quota_disque() {
         .collect();
     let bases: Vec<DbSecondaire> = fils.into_iter().map(|f| f.join().unwrap()).collect();
     let somme: u64 = bases.iter().map(|b| b.utilise() as u64).sum();
-    assert_eq!(q.disque().utilise(), somme, "compteur = octets réellement écrits");
+    assert_eq!(
+        q.disque().utilise(),
+        somme,
+        "compteur = octets réellement écrits"
+    );
     assert!(somme <= limite);
     drop(bases);
-    assert_eq!(q.disque().utilise(), 0, "destruction des façades : disque rendu");
+    assert_eq!(
+        q.disque().utilise(),
+        0,
+        "destruction des façades : disque rendu"
+    );
 }

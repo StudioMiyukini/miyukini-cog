@@ -298,7 +298,12 @@ impl OubliRejouable {
         };
         let lignes = i64::try_from(id.lignes)
             .map_err(|_| ServiceError::Internal("erasure row count out of range".to_string()))?;
-        Ok(Some((enc(&id.colonnes)?, enc(&id.types)?, enc(&id.identites)?, lignes)))
+        Ok(Some((
+            enc(&id.colonnes)?,
+            enc(&id.types)?,
+            enc(&id.identites)?,
+            lignes,
+        )))
     }
 
     /// Empreinte de la ligne du registre (portée par le détail de l'entrée chaînée) :
@@ -308,7 +313,11 @@ impl OubliRejouable {
         let identite = self.identite_json()?;
         push_len_prefixed(
             &mut buf,
-            if identite.is_some() { DOMAINE_REGISTRE_OUBLI_V2 } else { DOMAINE_REGISTRE_OUBLI },
+            if identite.is_some() {
+                DOMAINE_REGISTRE_OUBLI_V2
+            } else {
+                DOMAINE_REGISTRE_OUBLI
+            },
         );
         for champ in [
             self.database.as_str(),
@@ -529,9 +538,13 @@ impl AuditJournal {
                 ));
             }
         } else {
-            return Err(ServiceError::Validation("label intent id required".to_string()));
+            return Err(ServiceError::Validation(
+                "label intent id required".to_string(),
+            ));
         }
-        if let Some((_, _, detail)) = dernier_evenement_etiquette_on(&inner.conn, &record.params_hash)? {
+        if let Some((_, _, detail)) =
+            dernier_evenement_etiquette_on(&inner.conn, &record.params_hash)?
+        {
             match horodatage_de(&detail) {
                 Some(precedent) if horodatage > precedent => {}
                 _ => {
@@ -589,7 +602,12 @@ impl AuditJournal {
 
     /// Numéros des entrées dont le registre des créations contient `identite` pour la
     /// table `table` de `database`.
-    pub fn entrees_de_creation(&self, database: &str, table: &str, identite: &str) -> Result<Vec<i64>, ServiceError> {
+    pub fn entrees_de_creation(
+        &self,
+        database: &str,
+        table: &str,
+        identite: &str,
+    ) -> Result<Vec<i64>, ServiceError> {
         let inner = self.lock()?;
         let mut stmt = inner
             .conn
@@ -599,7 +617,10 @@ impl AuditJournal {
             )
             .map_err(|e| ServiceError::Internal(format!("Creation registry read failed: {e}")))?;
         let lignes = stmt
-            .query_map(params![database, table.to_ascii_lowercase(), identite], |r| r.get::<_, i64>(0))
+            .query_map(
+                params![database, table.to_ascii_lowercase(), identite],
+                |r| r.get::<_, i64>(0),
+            )
             .map_err(|e| ServiceError::Internal(format!("Creation registry read failed: {e}")))?;
         lignes
             .collect::<Result<Vec<_>, _>>()
@@ -615,7 +636,13 @@ impl AuditJournal {
             .prepare("SELECT database_name, table_name, identite FROM creations WHERE seq = ?1")
             .map_err(|e| ServiceError::Internal(format!("Creation registry read failed: {e}")))?;
         let lignes = stmt
-            .query_map([seq], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)))
+            .query_map([seq], |r| {
+                Ok((
+                    r.get::<_, String>(0)?,
+                    r.get::<_, String>(1)?,
+                    r.get::<_, String>(2)?,
+                ))
+            })
             .map_err(|e| ServiceError::Internal(format!("Creation registry read failed: {e}")))?
             .collect::<Result<Vec<_>, _>>()
             .map_err(|e| ServiceError::Internal(format!("Creation registry read failed: {e}")))?;
@@ -627,7 +654,9 @@ impl AuditJournal {
                 identites: std::collections::BTreeSet::new(),
             });
             if c.database != database || c.table != table {
-                return Err(ServiceError::Internal("creation registry corrupt: mixed entry".to_string()));
+                return Err(ServiceError::Internal(
+                    "creation registry corrupt: mixed entry".to_string(),
+                ));
             }
             c.identites.insert(identite);
         }
@@ -635,7 +664,11 @@ impl AuditJournal {
     }
 }
 
-fn insert_creations(conn: &Connection, seq: i64, c: &CreationsIntention) -> Result<(), ServiceError> {
+fn insert_creations(
+    conn: &Connection,
+    seq: i64,
+    c: &CreationsIntention,
+) -> Result<(), ServiceError> {
     for identite in &c.identites {
         conn.execute(
             "INSERT INTO creations (seq, database_name, table_name, identite) VALUES (?1, ?2, ?3, ?4)",
@@ -703,20 +736,32 @@ fn read_oubli(conn: &Connection, seq: i64) -> Result<Option<OubliRejouable>, Ser
         )
         .optional()
         .map_err(|e| ServiceError::Internal(format!("Erasure registry read failed: {e}")))?;
-    let Some(((database, table, operation, colonnes, cle_empreinte, valeurs), identite)) = row else {
+    let Some(((database, table, operation, colonnes, cle_empreinte, valeurs), identite)) = row
+    else {
         return Ok(None);
     };
     let identite = match identite {
         (None, None, None, None) => None,
         (Some(c), Some(t), Some(i), Some(l)) => {
-            let colonnes: Vec<String> = serde_json::from_str(&c).map_err(|_| corrupt("identity columns"))?;
-            let types: Vec<String> = serde_json::from_str(&t).map_err(|_| corrupt("identity types"))?;
-            let identites: Vec<String> = serde_json::from_str(&i).map_err(|_| corrupt("identities"))?;
+            let colonnes: Vec<String> =
+                serde_json::from_str(&c).map_err(|_| corrupt("identity columns"))?;
+            let types: Vec<String> =
+                serde_json::from_str(&t).map_err(|_| corrupt("identity types"))?;
+            let identites: Vec<String> =
+                serde_json::from_str(&i).map_err(|_| corrupt("identities"))?;
             let lignes = u64::try_from(l).map_err(|_| corrupt("row count"))?;
-            if colonnes.is_empty() || colonnes.len() != types.len() || identites.len() as u64 != lignes {
+            if colonnes.is_empty()
+                || colonnes.len() != types.len()
+                || identites.len() as u64 != lignes
+            {
                 return Err(corrupt("identity"));
             }
-            Some(IdentiteOubli { colonnes, types, identites, lignes })
+            Some(IdentiteOubli {
+                colonnes,
+                types,
+                identites,
+                lignes,
+            })
         }
         _ => return Err(corrupt("partial identity")),
     };
@@ -823,7 +868,10 @@ fn open_journal(path: &Path, pragma_key: Option<&str>) -> Result<Connection, Ser
     // les lignes existantes, qui gardent leur empreinte `v1`).
     let presentes: Vec<String> = conn
         .prepare("SELECT name FROM pragma_table_info('oublis')")
-        .and_then(|mut s| s.query_map([], |r| r.get::<_, String>(0))?.collect::<Result<Vec<_>, _>>())
+        .and_then(|mut s| {
+            s.query_map([], |r| r.get::<_, String>(0))?
+                .collect::<Result<Vec<_>, _>>()
+        })
         .map_err(|e| ServiceError::Internal(format!("Cannot inspect erasure registry: {e}")))?;
     for (colonne, type_sql) in [
         ("identite_colonnes", "TEXT"),
@@ -832,8 +880,10 @@ fn open_journal(path: &Path, pragma_key: Option<&str>) -> Result<Connection, Ser
         ("lignes", "INTEGER"),
     ] {
         if !presentes.iter().any(|p| p == colonne) {
-            conn.execute_batch(&format!("ALTER TABLE oublis ADD COLUMN {colonne} {type_sql}"))
-                .map_err(|e| ServiceError::Internal(format!("Cannot upgrade erasure registry: {e}")))?;
+            conn.execute_batch(&format!(
+                "ALTER TABLE oublis ADD COLUMN {colonne} {type_sql}"
+            ))
+            .map_err(|e| ServiceError::Internal(format!("Cannot upgrade erasure registry: {e}")))?;
         }
     }
     Ok(conn)
@@ -864,7 +914,13 @@ fn dernier_evenement_etiquette_on(
           WHERE kind = 'etiquette' AND params_hash = ?1 AND verdict IN ('posee', 'retiree')
           ORDER BY seq DESC LIMIT 1",
         [ref_hex],
-        |r| Ok((r.get::<_, i64>(0)?, r.get::<_, String>(1)?, r.get::<_, String>(2)?)),
+        |r| {
+            Ok((
+                r.get::<_, i64>(0)?,
+                r.get::<_, String>(1)?,
+                r.get::<_, String>(2)?,
+            ))
+        },
     )
     .optional()
     .map_err(|e| ServiceError::Internal(format!("Audit lookup failed: {e}")))
@@ -935,8 +991,22 @@ fn read_entries(conn: &Connection) -> Result<Vec<AuditEntry>, ServiceError> {
         .map_err(|e| ServiceError::Internal(format!("Audit read failed: {e}")))?;
     let mut out = Vec::new();
     for row in rows {
-        let (seq, ts, kind, intent_id, operator_id, database, operation, table, verdict, digest, params_hash, detail, prev_hash, hash) =
-            row.map_err(|e| ServiceError::Internal(format!("Audit read failed: {e}")))?;
+        let (
+            seq,
+            ts,
+            kind,
+            intent_id,
+            operator_id,
+            database,
+            operation,
+            table,
+            verdict,
+            digest,
+            params_hash,
+            detail,
+            prev_hash,
+            hash,
+        ) = row.map_err(|e| ServiceError::Internal(format!("Audit read failed: {e}")))?;
         out.push(AuditEntry {
             seq,
             timestamp: ts,
@@ -1093,7 +1163,10 @@ mod tests {
         .expect("tamper");
         drop(conn);
         assert!(verify_journal_file(&path, None).is_err(), "contenu altéré");
-        assert!(AuditJournal::open(&d, None).is_err(), "refus d'ouvrir un journal rompu");
+        assert!(
+            AuditJournal::open(&d, None).is_err(),
+            "refus d'ouvrir un journal rompu"
+        );
 
         // Suppression d'une entrée au milieu : également détectée.
         let d2 = dir("gap");

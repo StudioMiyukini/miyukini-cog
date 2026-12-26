@@ -126,7 +126,13 @@ impl Titre for ManifestePaquet {
             Some(octets) => Some(octets.to_vec()),
             None => None,
         };
-        Ok(Self { service_id, version, sha256_archive, nom_binaire, contrat })
+        Ok(Self {
+            service_id,
+            version,
+            sha256_archive,
+            nom_binaire,
+            contrat,
+        })
     }
 }
 
@@ -221,17 +227,24 @@ pub fn separer_enveloppe(octets: &[u8]) -> Result<(&[u8], &[u8]), ErreurSignatur
         return Err(ErreurSignaturePaquet::EnveloppeInvalide("entête tronquée"));
     }
     if octets[4] != VERSION_ENVELOPPE {
-        return Err(ErreurSignaturePaquet::EnveloppeInvalide("version d'enveloppe inconnue"));
+        return Err(ErreurSignaturePaquet::EnveloppeInvalide(
+            "version d'enveloppe inconnue",
+        ));
     }
     let mut longueur_octets = [0u8; 4];
     longueur_octets.copy_from_slice(&octets[5..9]);
     let longueur = u32::from_be_bytes(longueur_octets) as usize;
     if longueur == 0 || longueur > TAILLE_MAX_SCEAU {
-        return Err(ErreurSignaturePaquet::EnveloppeInvalide("longueur de sceau hors bornes"));
+        return Err(ErreurSignaturePaquet::EnveloppeInvalide(
+            "longueur de sceau hors bornes",
+        ));
     }
-    let fin = TAILLE_ENTETE
-        .checked_add(longueur)
-        .ok_or(ErreurSignaturePaquet::EnveloppeInvalide("longueur de sceau hors bornes"))?;
+    let fin =
+        TAILLE_ENTETE
+            .checked_add(longueur)
+            .ok_or(ErreurSignaturePaquet::EnveloppeInvalide(
+                "longueur de sceau hors bornes",
+            ))?;
     let sceau = octets
         .get(TAILLE_ENTETE..fin)
         .ok_or(ErreurSignaturePaquet::EnveloppeInvalide("sceau tronqué"))?;
@@ -303,7 +316,11 @@ pub fn verifier_paquet(
             });
         }
     }
-    Ok(PaquetVerifie { manifeste, archive: archive.to_vec(), sceau: sceau.to_vec() })
+    Ok(PaquetVerifie {
+        manifeste,
+        archive: archive.to_vec(),
+        sceau: sceau.to_vec(),
+    })
 }
 
 /// Re-vérifie le sceau conservé d'un service installé (avant de lui remettre
@@ -365,7 +382,8 @@ mod tests {
 
     fn ancres_pour(cle: &CleSignature) -> AncresDeConfiance {
         let mut a = AncresDeConfiance::new();
-        a.ajouter(&cle.cle_publique(), NiveauConfiance::Reconnu).unwrap();
+        a.ajouter(&cle.cle_publique(), NiveauConfiance::Reconnu)
+            .unwrap();
         a
     }
 

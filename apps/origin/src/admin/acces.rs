@@ -35,10 +35,10 @@ use miyauth::titres::DUREE_MAX_VISA_SECS;
 use miyauth::{emettre_visa, CogId, DemandeVisa, Portees};
 
 use crate::config::OriginConfig;
-use crate::web::revocations::RevocationsReconnues;
 use crate::web::forum_auth::{
     identite_opaque, HoteForum, ParametresForum, DUREE_MAX_PASSEPORT_FORUM_SECS,
 };
+use crate::web::revocations::RevocationsReconnues;
 
 /// Audience des visas admin (et des défis de possession associés).
 pub const AUDIENCE_ADMIN: &str = "origin-admin";
@@ -119,7 +119,10 @@ impl AccesAdmin {
     /// est une erreur (fail-closed).
     ///
     /// `revocations` : suivi partagé des registres des COG reconnus (le même que le forum).
-    pub fn depuis_config(config: &OriginConfig, revocations: Arc<RevocationsReconnues>) -> Result<Option<Self>, String> {
+    pub fn depuis_config(
+        config: &OriginConfig,
+        revocations: Arc<RevocationsReconnues>,
+    ) -> Result<Option<Self>, String> {
         if config.admin.administrateurs.is_empty() {
             return Ok(None);
         }
@@ -240,11 +243,15 @@ mod tests {
     #[test]
     fn liste_vide_ou_entree_invalide() {
         let mut c = OriginConfig::default();
-        assert!(AccesAdmin::depuis_config(&c, Arc::default()).unwrap().is_none());
+        assert!(AccesAdmin::depuis_config(&c, Arc::default())
+            .unwrap()
+            .is_none());
         c.admin.administrateurs = vec!["pw:invalide".into()];
         assert!(AccesAdmin::depuis_config(&c, Arc::default()).is_err());
         // Liste valide mais clé d'hôte absente : désactivé.
         c.admin.administrateurs = vec![format!("pw:{}:{}", "a".repeat(26), "00".repeat(32))];
-        assert!(AccesAdmin::depuis_config(&c, Arc::default()).unwrap().is_none());
+        assert!(AccesAdmin::depuis_config(&c, Arc::default())
+            .unwrap()
+            .is_none());
     }
 }

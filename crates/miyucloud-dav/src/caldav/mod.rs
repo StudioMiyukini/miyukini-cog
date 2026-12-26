@@ -6,9 +6,9 @@
 
 pub mod handlers;
 pub mod ical;
+pub mod router;
+pub mod schema;
 pub mod service;
 pub mod types;
-pub mod schema;
-pub mod router;
 
 pub use router::caldav_router;

@@ -16,12 +16,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use commun::*;
 use ed25519_dalek::SigningKey;
 use miyuportail::demon::{
-    controler_repertoire, nom_cle_publication, verifier_cloisonnement, CheminsEntree, CheminsSortie, DemonEntree,
-    DemonSortie, ErreurDemon,
+    controler_repertoire, nom_cle_publication, verifier_cloisonnement, CheminsEntree,
+    CheminsSortie, DemonEntree, DemonSortie, ErreurDemon,
 };
 use miyuportail::files::{
-    ecrire_descripteur, Admise, DescripteurVoie, File, PublicationH1, Reponse, Role, SessionDecrite, EXT_ADMISE,
-    EXT_MSCE, EXT_PUBLICATION, EXT_REPONSE,
+    ecrire_descripteur, Admise, DescripteurVoie, File, PublicationH1, Reponse, Role,
+    SessionDecrite, EXT_ADMISE, EXT_MSCE, EXT_PUBLICATION, EXT_REPONSE,
 };
 use miyuportail::msce::{decoder_trame, sceller, Contexte};
 use miyuportail::*;
@@ -98,26 +98,39 @@ impl Banc {
     }
 
     /// Les Cores : un descripteur par moitié (graine des jetons à l'entrée seule).
-    fn cores(&self, contrat: ContratVoies, etat: EtatVoie, rotation: u64, session: Option<([u8; 32], &CleJetons)>) {
+    fn cores(
+        &self,
+        contrat: ContratVoies,
+        etat: EtatVoie,
+        rotation: u64,
+        session: Option<([u8; 32], &CleJetons)>,
+    ) {
         let h2 = contrat.classe != ClasseExposition::H1;
         let e = DescripteurVoie {
             role: Role::Entree,
             contrat: contrat.clone(),
             etat,
             rotation,
-            session: session.filter(|_| h2).map(|(id, j)| SessionDecrite::Entree {
-                id,
-                cle_facade: pk(&self.facade),
-                auteurs: vec![pk(&self.auteur)],
-                graine_jetons: j.graine(),
-            }),
+            session: session
+                .filter(|_| h2)
+                .map(|(id, j)| SessionDecrite::Entree {
+                    id,
+                    cle_facade: pk(&self.facade),
+                    auteurs: vec![pk(&self.auteur)],
+                    graine_jetons: j.graine(),
+                }),
         };
         let s = DescripteurVoie {
             role: Role::Sortie,
             contrat,
             etat,
             rotation,
-            session: session.filter(|_| h2).map(|(id, j)| SessionDecrite::Sortie { id, ancre_jetons: j.ancre() }),
+            session: session
+                .filter(|_| h2)
+                .map(|(id, j)| SessionDecrite::Sortie {
+                    id,
+                    ancre_jetons: j.ancre(),
+                }),
         };
         if h2 {
             ecrire_descripteur(&self.voies_e, &e, None).unwrap();
@@ -136,7 +149,13 @@ impl Banc {
     }
 
     fn noms(dir: &Path, ext: &str) -> Vec<String> {
-        File::new(dir).elements(10_000).unwrap().into_iter().filter(|e| e.extension == ext).map(|e| e.nom).collect()
+        File::new(dir)
+            .elements(10_000)
+            .unwrap()
+            .into_iter()
+            .filter(|e| e.extension == ext)
+            .map(|e| e.nom)
+            .collect()
     }
 
     /// Le moteur : relève les déclarations admises (et les retire de la file).
@@ -156,11 +175,24 @@ impl Banc {
     fn moteur_repondre(&self, jeton_octets: &[u8], texte: &str) {
         let jeton = JetonReponse::decoder(jeton_octets).unwrap();
         let s = jeton.service().clone();
-        let mut m =
-            declaration(&s, Sens::Sortante, SORTANT, 0, vec![Champ { tag: 1, valeur: Valeur::Texte(texte.into()) }]);
+        let mut m = declaration(
+            &s,
+            Sens::Sortante,
+            SORTANT,
+            0,
+            vec![Champ {
+                tag: 1,
+                valeur: Valeur::Texte(texte.into()),
+            }],
+        );
         m.emise_le = 0;
-        let r = Reponse { jeton, messages: vec![m] };
-        File::new(&self.reponses).ecrire(&s, EXT_REPONSE, &r.encoder().unwrap()).unwrap();
+        let r = Reponse {
+            jeton,
+            messages: vec![m],
+        };
+        File::new(&self.reponses)
+            .ecrire(&s, EXT_REPONSE, &r.encoder().unwrap())
+            .unwrap();
     }
 
     /// La façade : lit et vérifie les publications (clé publiée par la sortie).
@@ -171,9 +203,17 @@ impl Banc {
         for (i, o) in cle.iter_mut().enumerate() {
             *o = u8::from_str_radix(&cle_hex[2 * i..2 * i + 2], 16).unwrap();
         }
-        let ancres = Ancres { emetteur: cle, auteurs: Vec::new() };
+        let ancres = Ancres {
+            emetteur: cle,
+            auteurs: Vec::new(),
+        };
         let traite = traite();
-        let ctx = Contexte { service: s, sens: Sens::Sortante, traite: &traite, ancres: &ancres };
+        let ctx = Contexte {
+            service: s,
+            sens: Sens::Sortante,
+            traite: &traite,
+            ancres: &ancres,
+        };
         Self::noms(&self.publication, EXT_MSCE)
             .into_iter()
             .map(|n| {
@@ -194,7 +234,12 @@ impl Drop for Banc {
 fn voie_h2(b: &Banc, nom: &str) -> (IdService, CleJetons, [u8; 32]) {
     let jetons = CleJetons::generer();
     let id_session = [nom.len() as u8; 32];
-    b.cores(contrat(nom, ClasseExposition::H2), EtatVoie::Active, 0, Some((id_session, &jetons)));
+    b.cores(
+        contrat(nom, ClasseExposition::H2),
+        EtatVoie::Active,
+        0,
+        Some((id_session, &jetons)),
+    );
     (id(nom), jetons, id_session)
 }
 
@@ -211,11 +256,18 @@ fn bout_en_bout_par_les_files_a_sens_unique() {
     let trame = b.deposer(&s, 1);
     let bilan = e.une_passe();
     assert_eq!((bilan.recus, bilan.emis, bilan.refuses), (1, 1, 0));
-    assert!(Banc::noms(&b.depot, EXT_MSCE).is_empty(), "dépôt relevé (acquittement par disparition)");
+    assert!(
+        Banc::noms(&b.depot, EXT_MSCE).is_empty(),
+        "dépôt relevé (acquittement par disparition)"
+    );
     let admises = b.moteur_relever();
     assert_eq!(admises.len(), 1);
     assert_eq!(admises[0].declaration.sequence, 1);
-    assert_eq!(admises[0].jeton.empreinte(), &sha256(&trame), "jeton lié à la trame déposée");
+    assert_eq!(
+        admises[0].jeton.empreinte(),
+        &sha256(&trame),
+        "jeton lié à la trame déposée"
+    );
 
     b.moteur_repondre(admises[0].jeton.octets(), "créneau 10h");
     let bilan = so.une_passe();
@@ -249,25 +301,55 @@ fn l_entree_refuse_toute_tentative_de_publication() {
     // Une réponse valide, une publication H1 et une trame d'auteur glissées
     // dans le dépôt : l'entrée ne sait que relever des trames MSCE.
     let jeton = jetons.emettre(&s, &id_session, &[3; 32], 1);
-    let m = declaration(&s, Sens::Sortante, SORTANT, 0, vec![Champ { tag: 1, valeur: Valeur::Texte("x".into()) }]);
+    let m = declaration(
+        &s,
+        Sens::Sortante,
+        SORTANT,
+        0,
+        vec![Champ {
+            tag: 1,
+            valeur: Valeur::Texte("x".into()),
+        }],
+    );
     let mut m0 = m.clone();
     m0.emise_le = 0;
-    let rep = Reponse { jeton, messages: vec![m0.clone()] }.encoder().unwrap();
-    let pubh1 = PublicationH1 { etiquette: Sensibilite::Publiable, declencheur: Declencheur::Utilisateur, message: m0 }
-        .encoder()
-        .unwrap();
+    let rep = Reponse {
+        jeton,
+        messages: vec![m0.clone()],
+    }
+    .encoder()
+    .unwrap();
+    let pubh1 = PublicationH1 {
+        etiquette: Sensibilite::Publiable,
+        declencheur: Declencheur::Utilisateur,
+        message: m0,
+    }
+    .encoder()
+    .unwrap();
     let depot = File::new(&b.depot);
     depot.ecrire(&s, EXT_REPONSE, &rep).unwrap();
     depot.ecrire(&s, EXT_PUBLICATION, &pubh1).unwrap();
     depot.ecrire(&s, EXT_MSCE, &rep).unwrap(); // réponse déguisée en trame
     let bilan = e.une_passe();
     assert_eq!((bilan.recus, bilan.emis, bilan.refuses), (0, 0, 3));
-    assert!(std::fs::read_dir(&b.depot).unwrap().next().is_none(), "tout retiré du dépôt");
-    assert!(std::fs::read_dir(&b.admises).unwrap().next().is_none(), "rien remis au moteur");
-    assert!(std::fs::read_dir(&b.publication).unwrap().next().is_none(), "rien publié");
+    assert!(
+        std::fs::read_dir(&b.depot).unwrap().next().is_none(),
+        "tout retiré du dépôt"
+    );
+    assert!(
+        std::fs::read_dir(&b.admises).unwrap().next().is_none(),
+        "rien remis au moteur"
+    );
+    assert!(
+        std::fs::read_dir(&b.publication).unwrap().next().is_none(),
+        "rien publié"
+    );
 
     // L'entrée ne démarre pas si elle peut écrire dans une file de publication.
-    assert_eq!(e.verifier_cloisonnement(), Err(ErreurDemon::Cloisonnement(b.reponses.clone())));
+    assert_eq!(
+        e.verifier_cloisonnement(),
+        Err(ErreurDemon::Cloisonnement(b.reponses.clone()))
+    );
     if rustix::process::geteuid().as_raw() != 0 {
         for d in [&b.reponses, &b.publication] {
             std::fs::set_permissions(d, std::fs::Permissions::from_mode(0o500)).unwrap();
@@ -287,7 +369,11 @@ fn la_sortie_refuse_toute_releve() {
     so.une_passe();
 
     // Une trame d'auteur valide, une déclaration admise : la sortie n'en remet rien.
-    let t = sceller(&declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()), &[&b.facade, &b.auteur]).unwrap();
+    let t = sceller(
+        &declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()),
+        &[&b.facade, &b.auteur],
+    )
+    .unwrap();
     let admise = Admise {
         jeton: jetons.emettre(&s, &id_session, &[1; 32], 1),
         declaration: declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()),
@@ -300,10 +386,19 @@ fn la_sortie_refuse_toute_releve() {
     let bilan = so.une_passe();
     assert_eq!((bilan.recus, bilan.emis, bilan.refuses), (0, 0, 3));
     assert!(std::fs::read_dir(&b.reponses).unwrap().next().is_none());
-    assert!(std::fs::read_dir(&b.admises).unwrap().next().is_none(), "rien vers le moteur");
-    assert!(Banc::noms(&b.publication, EXT_MSCE).is_empty(), "rien publié");
+    assert!(
+        std::fs::read_dir(&b.admises).unwrap().next().is_none(),
+        "rien vers le moteur"
+    );
+    assert!(
+        Banc::noms(&b.publication, EXT_MSCE).is_empty(),
+        "rien publié"
+    );
 
-    assert_eq!(so.verifier_cloisonnement(), Err(ErreurDemon::Cloisonnement(b.depot.clone())));
+    assert_eq!(
+        so.verifier_cloisonnement(),
+        Err(ErreurDemon::Cloisonnement(b.depot.clone()))
+    );
 }
 
 // ---------------------------------------------------------------- jeton à usage unique
@@ -322,7 +417,11 @@ fn jeton_consomme_une_fois_meme_apres_redemarrage() {
     b.moteur_repondre(a.jeton.octets(), "un");
     b.moteur_repondre(a.jeton.octets(), "deux");
     let bilan = so.une_passe();
-    assert_eq!((bilan.recus, bilan.emis, bilan.refuses), (1, 1, 1), "second usage refusé");
+    assert_eq!(
+        (bilan.recus, bilan.emis, bilan.refuses),
+        (1, 1, 1),
+        "second usage refusé"
+    );
 
     // Redémarrage de la sortie : le jeton consommé le reste.
     drop(so);
@@ -341,15 +440,28 @@ fn jeton_verifie_par_la_sortie() {
     let registre = std::sync::Arc::new(RegistreMemoire::new());
     let sortie = PortailSortie::new(Box::new(RefusParDefaut), registre);
     let s = id("jayrdv");
-    sortie.declarer(contrat("jayrdv", ClasseExposition::H2)).unwrap();
+    sortie
+        .declarer(contrat("jayrdv", ClasseExposition::H2))
+        .unwrap();
     sortie.activer(&s).unwrap();
     let jetons = CleJetons::generer();
     let session = [5; 32];
-    sortie.ouvrir_session(&s, SessionSortie { id: session, ancre_jetons: jetons.ancre() }).unwrap();
+    sortie
+        .ouvrir_session(
+            &s,
+            SessionSortie {
+                id: session,
+                ancre_jetons: jetons.ancre(),
+            },
+        )
+        .unwrap();
     let p = || {
         vec![Publication {
             type_code: SORTANT,
-            champs: vec![Champ { tag: 1, valeur: Valeur::Texte("r".into()) }],
+            champs: vec![Champ {
+                tag: 1,
+                valeur: Valeur::Texte("r".into()),
+            }],
             etiquette: Sensibilite::Session,
             declencheur: Declencheur::Utilisateur,
         }]
@@ -357,36 +469,70 @@ fn jeton_verifie_par_la_sortie() {
 
     // Clé étrangère, autre session, autre service : refusés.
     let faux = CleJetons::generer().emettre(&s, &session, &[1; 32], 1);
-    assert_eq!(sortie.repondre(&s, &faux, p()), Err(ErreurPortail::JetonInvalide));
+    assert_eq!(
+        sortie.repondre(&s, &faux, p()),
+        Err(ErreurPortail::JetonInvalide)
+    );
     let autre_session = jetons.emettre(&s, &[6; 32], &[1; 32], 1);
-    assert_eq!(sortie.repondre(&s, &autre_session, p()), Err(ErreurPortail::JetonInvalide));
+    assert_eq!(
+        sortie.repondre(&s, &autre_session, p()),
+        Err(ErreurPortail::JetonInvalide)
+    );
     let autre_service = jetons.emettre(&id("autre"), &session, &[1; 32], 1);
-    assert_eq!(sortie.repondre(&s, &autre_service, p()), Err(ErreurPortail::JetonInvalide));
+    assert_eq!(
+        sortie.repondre(&s, &autre_service, p()),
+        Err(ErreurPortail::JetonInvalide)
+    );
 
     // Bon jeton : une fois.
     let bon = jetons.emettre(&s, &session, &[1; 32], 1);
     assert_eq!(sortie.repondre(&s, &bon, p()), Ok(vec![1]));
-    assert_eq!(sortie.repondre(&s, &bon, p()), Err(ErreurPortail::JetonDejaUtilise));
+    assert_eq!(
+        sortie.repondre(&s, &bon, p()),
+        Err(ErreurPortail::JetonDejaUtilise)
+    );
     let recopie = JetonReponse::decoder(bon.octets()).unwrap();
-    assert_eq!(sortie.repondre(&s, &recopie, p()), Err(ErreurPortail::JetonDejaUtilise));
+    assert_eq!(
+        sortie.repondre(&s, &recopie, p()),
+        Err(ErreurPortail::JetonDejaUtilise)
+    );
 
     // H2 : aucune publication sans jeton ; session close : jetons périmés.
-    assert_eq!(sortie.publier_h1(&s, p().remove(0)), Err(ErreurPortail::JetonRequis));
+    assert_eq!(
+        sortie.publier_h1(&s, p().remove(0)),
+        Err(ErreurPortail::JetonRequis)
+    );
     sortie.fermer_session(&s).unwrap();
     let apres = jetons.emettre(&s, &session, &[2; 32], 1);
-    assert_eq!(sortie.repondre(&s, &apres, p()), Err(ErreurPortail::JetonInvalide));
+    assert_eq!(
+        sortie.repondre(&s, &apres, p()),
+        Err(ErreurPortail::JetonInvalide)
+    );
     assert_eq!(sortie.compteurs(&s).unwrap().publiees, 1);
 }
 
 #[test]
 fn publication_h1_sans_jeton() {
     let b = Banc::new();
-    b.cores(contrat("site", ClasseExposition::H1), EtatVoie::Active, 0, None);
+    b.cores(
+        contrat("site", ClasseExposition::H1),
+        EtatVoie::Active,
+        0,
+        None,
+    );
     let s = id("site");
     let mut so = b.sortie();
     so.une_passe();
-    let mut m =
-        declaration(&s, Sens::Sortante, SORTANT, 0, vec![Champ { tag: 1, valeur: Valeur::Texte("page".into()) }]);
+    let mut m = declaration(
+        &s,
+        Sens::Sortante,
+        SORTANT,
+        0,
+        vec![Champ {
+            tag: 1,
+            valeur: Valeur::Texte("page".into()),
+        }],
+    );
     m.emise_le = 0;
     let f = File::new(&b.reponses);
     for (etiquette, declencheur) in [
@@ -394,8 +540,13 @@ fn publication_h1_sans_jeton() {
         (Sensibilite::Nationale, Declencheur::Utilisateur),
         (Sensibilite::Publiable, Declencheur::Maia),
     ] {
-        let p = PublicationH1 { etiquette, declencheur, message: m.clone() };
-        f.ecrire(&s, EXT_PUBLICATION, &p.encoder().unwrap()).unwrap();
+        let p = PublicationH1 {
+            etiquette,
+            declencheur,
+            message: m.clone(),
+        };
+        f.ecrire(&s, EXT_PUBLICATION, &p.encoder().unwrap())
+            .unwrap();
     }
     let bilan = so.une_passe();
     assert_eq!((bilan.recus, bilan.emis, bilan.refuses), (1, 1, 2));
@@ -429,7 +580,11 @@ fn la_panne_de_l_un_n_arrete_pas_l_autre() {
     File::new(&b.depot).ecrire(&s, EXT_MSCE, &t1).unwrap(); // rejeu d'une trame déjà admise
     b.deposer(&s, 3);
     let bilan = e.une_passe();
-    assert_eq!((bilan.recus, bilan.emis, bilan.refuses), (2, 1, 1), "marques persistées : rejeu refusé");
+    assert_eq!(
+        (bilan.recus, bilan.emis, bilan.refuses),
+        (2, 1, 1),
+        "marques persistées : rejeu refusé"
+    );
     assert_eq!(b.moteur_relever()[0].declaration.sequence, 3);
 
     // La sortie revient : la réponse en attente passe, avec la même clé.
@@ -438,7 +593,11 @@ fn la_panne_de_l_un_n_arrete_pas_l_autre() {
     b.moteur_repondre(admises[1].jeton.octets(), "b");
     assert_eq!(so.une_passe().emis, 1);
     let lues = b.facade_lire(&s);
-    assert_eq!(lues.iter().map(|d| d.sequence).collect::<Vec<_>>(), vec![1, 2], "séquence de publication continue");
+    assert_eq!(
+        lues.iter().map(|d| d.sequence).collect::<Vec<_>>(),
+        vec![1, 2],
+        "séquence de publication continue"
+    );
 }
 
 // ---------------------------------------------------------------- coupure, rétablissement
@@ -450,24 +609,41 @@ fn coupure_purge_et_rotation_de_cle() {
     let (mut e, mut so) = (b.entree(), b.sortie());
     so.une_passe();
     e.une_passe();
-    let cle_avant = File::new(&b.publication).lire(&nom_cle_publication(&s), 200).unwrap();
+    let cle_avant = File::new(&b.publication)
+        .lire(&nom_cle_publication(&s), 200)
+        .unwrap();
     b.deposer(&s, 1);
     e.une_passe();
     let a = b.moteur_relever().remove(0);
 
-    b.cores(contrat("jayrdv", ClasseExposition::H2), EtatVoie::Coupee(MotifCoupure::Anomalie), 0, None);
+    b.cores(
+        contrat("jayrdv", ClasseExposition::H2),
+        EtatVoie::Coupee(MotifCoupure::Anomalie),
+        0,
+        None,
+    );
     e.une_passe();
     so.une_passe();
     b.deposer(&s, 2);
     b.moteur_repondre(a.jeton.octets(), "après coupure");
     assert_eq!(e.une_passe().refuses, 1);
     assert_eq!(so.une_passe().refuses, 1);
-    assert!(!File::new(&b.publication).existe(&nom_cle_publication(&s)), "clé retirée à la coupure");
+    assert!(
+        !File::new(&b.publication).existe(&nom_cle_publication(&s)),
+        "clé retirée à la coupure"
+    );
 
     // Rétablie puis réactivée, même session : nouvelle clé, ancien jeton périmé (session neuve exigée).
-    b.cores(contrat("jayrdv", ClasseExposition::H2), EtatVoie::Active, 1, Some((id_session, &jetons)));
+    b.cores(
+        contrat("jayrdv", ClasseExposition::H2),
+        EtatVoie::Active,
+        1,
+        Some((id_session, &jetons)),
+    );
     so.une_passe();
-    let cle_apres = File::new(&b.publication).lire(&nom_cle_publication(&s), 200).unwrap();
+    let cle_apres = File::new(&b.publication)
+        .lire(&nom_cle_publication(&s), 200)
+        .unwrap();
     assert_ne!(cle_avant, cle_apres);
     let _ = jetons;
 }
@@ -479,10 +655,14 @@ fn repertoire_trop_ouvert_refuse_au_demarrage() {
     let b = Banc::new();
     std::fs::set_permissions(&b.admises, std::fs::Permissions::from_mode(0o3735)).unwrap();
     let e = b.entree();
-    assert!(matches!(e.verifier_au_demarrage(), Err(ErreurDemon::Permissions(p, _)) if p == b.admises));
+    assert!(
+        matches!(e.verifier_au_demarrage(), Err(ErreurDemon::Permissions(p, _)) if p == b.admises)
+    );
     std::fs::set_permissions(&b.admises, std::fs::Permissions::from_mode(0o3730)).unwrap();
     std::fs::set_permissions(&b.voies_s, std::fs::Permissions::from_mode(0o751)).unwrap();
-    assert!(matches!(b.sortie().verifier_au_demarrage(), Err(ErreurDemon::Permissions(p, _)) if p == b.voies_s));
+    assert!(
+        matches!(b.sortie().verifier_au_demarrage(), Err(ErreurDemon::Permissions(p, _)) if p == b.voies_s)
+    );
 
     // Mauvais propriétaire attendu, lien symbolique : refusés.
     let moi = std::fs::metadata(&b.etat_e).unwrap().uid();
@@ -517,12 +697,18 @@ fn descripteurs_illisibles_voies_conservees_et_etat_intact() {
     let a = b.moteur_relever().remove(0);
     let rejeu = b.etat_e.join("jayrdv.rejeu");
     let jetons = b.etat_s.join("jayrdv.jetons");
-    let (avant_e, avant_s) = (std::fs::read(&rejeu).unwrap(), std::fs::read(&jetons).unwrap());
+    let (avant_e, avant_s) = (
+        std::fs::read(&rejeu).unwrap(),
+        std::fs::read(&jetons).unwrap(),
+    );
 
     // Descripteur présent mais corrompu : voie conservée, état intact.
     let desc_e = b.voies_e.join("jayrdv.voie");
     let desc_s = b.voies_s.join("jayrdv.voie");
-    let (bon_e, bon_s) = (std::fs::read(&desc_e).unwrap(), std::fs::read(&desc_s).unwrap());
+    let (bon_e, bon_s) = (
+        std::fs::read(&desc_e).unwrap(),
+        std::fs::read(&desc_s).unwrap(),
+    );
     ecraser(&desc_e, b"illisible");
     ecraser(&desc_s, b"illisible");
     e.une_passe();
@@ -551,7 +737,11 @@ fn descripteurs_illisibles_voies_conservees_et_etat_intact() {
         }
     }
     // Rejeu de la trame 1 toujours refusé.
-    let t1 = sceller(&declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()), &[&b.facade, &b.auteur]).unwrap();
+    let t1 = sceller(
+        &declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()),
+        &[&b.facade, &b.auteur],
+    )
+    .unwrap();
     File::new(&b.depot).ecrire(&s, EXT_MSCE, &t1).unwrap();
     assert_eq!(e.une_passe().emis, 0);
 }
@@ -574,11 +764,19 @@ fn jetons_corrompus_session_refusee() {
     ecraser(&b.etat_s.join("jayrdv.jetons"), b"MPJ0-corrompu");
     let mut so = b.sortie();
     so.une_passe();
-    assert_eq!(so.portail().session(&s).unwrap(), None, "session non ouverte");
+    assert_eq!(
+        so.portail().session(&s).unwrap(),
+        None,
+        "session non ouverte"
+    );
     b.moteur_repondre(a.jeton.octets(), "rejeu");
     let bilan = so.une_passe();
     assert_eq!((bilan.emis, bilan.refuses), (0, 1));
-    assert_eq!(std::fs::read(b.etat_s.join("jayrdv.jetons")).unwrap(), b"MPJ0-corrompu", "aucune remise à zéro");
+    assert_eq!(
+        std::fs::read(b.etat_s.join("jayrdv.jetons")).unwrap(),
+        b"MPJ0-corrompu",
+        "aucune remise à zéro"
+    );
 }
 
 #[test]
@@ -604,12 +802,20 @@ fn jetons_fin_dechiree_enregistrements_complets_gardes() {
     ecraser(&chemin, &o);
     let mut so = b.sortie();
     so.une_passe();
-    assert_eq!(std::fs::read(&chemin).unwrap().len(), 36 + 32, "seule la fin déchirée est retirée");
+    assert_eq!(
+        std::fs::read(&chemin).unwrap().len(),
+        36 + 32,
+        "seule la fin déchirée est retirée"
+    );
     b.moteur_repondre(admises[0].jeton.octets(), "rejeu");
     assert_eq!(so.une_passe().refuses, 1, "jeton complet toujours consommé");
     b.moteur_repondre(admises[1].jeton.octets(), "deux");
     assert_eq!(so.une_passe().emis, 1);
-    assert_eq!(std::fs::read(&chemin).unwrap().len(), 36 + 64, "ajouts suivants alignés");
+    assert_eq!(
+        std::fs::read(&chemin).unwrap().len(),
+        36 + 64,
+        "ajouts suivants alignés"
+    );
 }
 
 #[test]
@@ -626,12 +832,24 @@ fn marques_corrompues_l_entree_refuse() {
     ecraser(&b.etat_e.join("jayrdv.rejeu"), b"MPM1court");
     let mut e = b.entree();
     e.une_passe();
-    assert_eq!(e.portail().session(&s).unwrap(), None, "session non ouverte");
+    assert_eq!(
+        e.portail().session(&s).unwrap(),
+        None,
+        "session non ouverte"
+    );
     File::new(&b.depot).ecrire(&s, EXT_MSCE, &t1).unwrap();
     b.deposer(&s, 2);
     let bilan = e.une_passe();
-    assert_eq!((bilan.emis, bilan.refuses), (0, 2), "rien admis, pas même le rejeu");
-    assert_eq!(std::fs::read(b.etat_e.join("jayrdv.rejeu")).unwrap(), b"MPM1court", "aucune remise à zéro");
+    assert_eq!(
+        (bilan.emis, bilan.refuses),
+        (0, 2),
+        "rien admis, pas même le rejeu"
+    );
+    assert_eq!(
+        std::fs::read(b.etat_e.join("jayrdv.rejeu")).unwrap(),
+        b"MPM1court",
+        "aucune remise à zéro"
+    );
 }
 
 #[test]
@@ -648,7 +866,12 @@ fn session_close_puis_reapparue_refusee() {
     // Les Cores passent à une session neuve, puis la voie est retirée.
     let id2 = [0x22; 32];
     let jetons2 = CleJetons::generer();
-    b.cores(contrat("jayrdv", ClasseExposition::H2), EtatVoie::Active, 0, Some((id2, &jetons2)));
+    b.cores(
+        contrat("jayrdv", ClasseExposition::H2),
+        EtatVoie::Active,
+        0,
+        Some((id2, &jetons2)),
+    );
     e.une_passe();
     so.une_passe();
     assert_eq!(e.portail().session(&s).unwrap(), Some(id2));
@@ -656,10 +879,18 @@ fn session_close_puis_reapparue_refusee() {
     std::fs::remove_file(b.voies_s.join("jayrdv.voie")).unwrap();
     e.une_passe();
     so.une_passe();
-    assert!(!b.etat_e.join("jayrdv.rejeu").exists(), "état supprimé, session inscrite close");
+    assert!(
+        !b.etat_e.join("jayrdv.rejeu").exists(),
+        "état supprimé, session inscrite close"
+    );
 
     // La session 1 réapparaît (descripteur rejoué) : refusée, même après redémarrage.
-    b.cores(contrat("jayrdv", ClasseExposition::H2), EtatVoie::Active, 0, Some((id1, &jetons)));
+    b.cores(
+        contrat("jayrdv", ClasseExposition::H2),
+        EtatVoie::Active,
+        0,
+        Some((id1, &jetons)),
+    );
     drop((e, so));
     let (mut e, mut so) = (b.entree(), b.sortie());
     so.une_passe();
@@ -667,16 +898,34 @@ fn session_close_puis_reapparue_refusee() {
     assert_eq!(e.portail().session(&s).unwrap(), None);
     assert_eq!(so.portail().session(&s).unwrap(), None);
     File::new(&b.depot).ecrire(&s, EXT_MSCE, &t1).unwrap();
-    assert_eq!(e.une_passe().emis, 0, "trame de la session close non rejouable");
+    assert_eq!(
+        e.une_passe().emis,
+        0,
+        "trame de la session close non rejouable"
+    );
     b.moteur_repondre(a.jeton.octets(), "rejeu");
-    assert_eq!(so.une_passe().emis, 0, "jeton de la session close non rejouable");
+    assert_eq!(
+        so.une_passe().emis,
+        0,
+        "jeton de la session close non rejouable"
+    );
 
     // La session 2 aussi est close (voie retirée) ; une session neuve passe.
-    b.cores(contrat("jayrdv", ClasseExposition::H2), EtatVoie::Active, 0, Some((id2, &jetons2)));
+    b.cores(
+        contrat("jayrdv", ClasseExposition::H2),
+        EtatVoie::Active,
+        0,
+        Some((id2, &jetons2)),
+    );
     e.une_passe();
     assert_eq!(e.portail().session(&s).unwrap(), None);
     let id3 = [0x33; 32];
-    b.cores(contrat("jayrdv", ClasseExposition::H2), EtatVoie::Active, 0, Some((id3, &CleJetons::generer())));
+    b.cores(
+        contrat("jayrdv", ClasseExposition::H2),
+        EtatVoie::Active,
+        0,
+        Some((id3, &CleJetons::generer())),
+    );
     e.une_passe();
     so.une_passe();
     assert_eq!(e.portail().session(&s).unwrap(), Some(id3));

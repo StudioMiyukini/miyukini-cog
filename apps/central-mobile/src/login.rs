@@ -60,16 +60,24 @@ impl LoginError {
 ///
 /// Retourne le nom affiché du titulaire.
 pub async fn login<C: AuthChannel>(channel: &C) -> Result<String, LoginError> {
-    channel.negotiate_e2e().await.map_err(LoginError::E2eFailed)?;
+    channel
+        .negotiate_e2e()
+        .await
+        .map_err(LoginError::E2eFailed)?;
     if !channel.e2e_active().await {
         return Err(LoginError::E2eInactive);
     }
-    channel.open_device_session().await.map_err(LoginError::Rejected)
+    channel
+        .open_device_session()
+        .await
+        .map_err(LoginError::Rejected)
 }
 
 impl AuthChannel for CogBridge {
     async fn negotiate_e2e(&self) -> Result<(), String> {
-        CogBridge::negotiate_e2e(self).await.map_err(|e| e.to_string())
+        CogBridge::negotiate_e2e(self)
+            .await
+            .map_err(|e| e.to_string())
     }
 
     async fn e2e_active(&self) -> bool {
@@ -91,10 +99,9 @@ impl AuthChannel for CogBridge {
 /// Sans clé épinglée (appairage antérieur au E2E v2) ou mode « clé API »
 /// (retiré) : ré-appairage requis.
 pub fn build_bridge(saved: &SavedConnection, device: E2eIdentity) -> Result<CogBridge, String> {
-    let cog_key_hex = saved
-        .cog_identity_key
-        .as_deref()
-        .ok_or_else(|| "Appairage E2E absent : ré-appairez l'appareil avec le COG Host.".to_string())?;
+    let cog_key_hex = saved.cog_identity_key.as_deref().ok_or_else(|| {
+        "Appairage E2E absent : ré-appairez l'appareil avec le COG Host.".to_string()
+    })?;
     let cog_key = parse_identity_key_hex(cog_key_hex)
         .map_err(|_| "Clé du COG Host invalide : ré-appairez l'appareil.".to_string())?;
     let mode = match saved.mode.as_str() {
@@ -104,7 +111,9 @@ pub fn build_bridge(saved: &SavedConnection, device: E2eIdentity) -> Result<CogB
             device_id: saved.credential.clone(),
         },
         "apikey" => {
-            return Err("Mode clé API retiré : ré-appairez l'appareil avec le COG Host.".to_string())
+            return Err(
+                "Mode clé API retiré : ré-appairez l'appareil avec le COG Host.".to_string(),
+            )
         }
         other => return Err(format!("Mode {other} pas encore supporté")),
     };
@@ -218,12 +227,19 @@ mod tests {
             .err()
             .unwrap();
         assert!(err.contains("ré-appairez"));
-        let err = build_bridge(&saved(Some("zz".into()), "whitelist"), E2eIdentity::generate())
-            .err()
-            .unwrap();
+        let err = build_bridge(
+            &saved(Some("zz".into()), "whitelist"),
+            E2eIdentity::generate(),
+        )
+        .err()
+        .unwrap();
         assert!(err.contains("invalide"));
         let cog = hex::encode(E2eIdentity::generate().public_key_bytes());
-        assert!(build_bridge(&saved(Some(cog.clone()), "whitelist"), E2eIdentity::generate()).is_ok());
+        assert!(build_bridge(
+            &saved(Some(cog.clone()), "whitelist"),
+            E2eIdentity::generate()
+        )
+        .is_ok());
         assert!(build_bridge(&saved(Some(cog.clone()), "ssh"), E2eIdentity::generate()).is_err());
         let err = build_bridge(&saved(Some(cog), "apikey"), E2eIdentity::generate())
             .err()

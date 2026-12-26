@@ -139,12 +139,15 @@ impl JoinToken {
         let user_id = user_id.into();
         let doc_id = doc_id.into();
         if !valid_id(&audience) || !valid_id(&user_id) || doc_id.len() > MAX_ID_LEN {
-            return Err(CollabError::AuthInvalid("identifiant vide ou trop long".into()));
+            return Err(CollabError::AuthInvalid(
+                "identifiant vide ou trop long".into(),
+            ));
         }
         let mut nonce = [0u8; TOKEN_NONCE_LEN];
         rand::rngs::OsRng.fill_bytes(&mut nonce);
-        let sig: Signature =
-            signing_key.sign(&token_message(&audience, &user_id, &doc_id, issued_at, &nonce));
+        let sig: Signature = signing_key.sign(&token_message(
+            &audience, &user_id, &doc_id, issued_at, &nonce,
+        ));
         Ok(Self {
             audience,
             user_id,
@@ -214,7 +217,9 @@ impl KeyDirectory {
     pub fn new(audience: impl Into<String>) -> Result<Self, CollabError> {
         let audience = audience.into();
         if !valid_id(&audience) {
-            return Err(CollabError::AuthInvalid("audience vide ou trop longue".into()));
+            return Err(CollabError::AuthInvalid(
+                "audience vide ou trop longue".into(),
+            ));
         }
         Ok(Self {
             audience,
@@ -241,7 +246,9 @@ impl KeyDirectory {
     /// Enregistre (ou remplace) la clé publique d'un utilisateur.
     pub fn register(&self, user_id: UserId, key: VerifyingKey) -> Result<(), CollabError> {
         if !valid_id(&user_id) {
-            return Err(CollabError::AuthInvalid("identifiant vide ou trop long".into()));
+            return Err(CollabError::AuthInvalid(
+                "identifiant vide ou trop long".into(),
+            ));
         }
         let mut keys = self
             .keys
@@ -256,7 +263,9 @@ impl KeyDirectory {
         let bytes: [u8; 32] = hex::decode(public_key_hex)
             .ok()
             .and_then(|b| b.as_slice().try_into().ok())
-            .ok_or_else(|| CollabError::AuthInvalid("clé publique: 32 octets hex attendus".into()))?;
+            .ok_or_else(|| {
+                CollabError::AuthInvalid("clé publique: 32 octets hex attendus".into())
+            })?;
         let key = VerifyingKey::from_bytes(&bytes)
             .map_err(|_| CollabError::AuthInvalid("clé publique invalide".into()))?;
         self.register(user_id, key)
@@ -290,13 +299,17 @@ impl KeyDirectory {
             || token.doc_id.len() > MAX_ID_LEN
             || token.audience.len() > MAX_ID_LEN
         {
-            return Err(CollabError::AuthInvalid("identifiant vide ou trop long".into()));
+            return Err(CollabError::AuthInvalid(
+                "identifiant vide ou trop long".into(),
+            ));
         }
         if token.audience != self.audience {
             return Err(CollabError::WrongAudience);
         }
         if token.doc_id != expected_doc {
-            return Err(CollabError::AuthInvalid("jeton émis pour un autre document".into()));
+            return Err(CollabError::AuthInvalid(
+                "jeton émis pour un autre document".into(),
+            ));
         }
         if token.issued_at > now.saturating_add(MAX_CLOCK_SKEW_SECS)
             || now.saturating_sub(token.issued_at) > MAX_TOKEN_AGE_SECS
@@ -308,7 +321,9 @@ impl KeyDirectory {
                 .keys
                 .read()
                 .map_err(|_| CollabError::AuthInvalid("annuaire verrouillé".into()))?;
-            *keys.get(&token.user_id).ok_or(CollabError::UnknownIdentity)?
+            *keys
+                .get(&token.user_id)
+                .ok_or(CollabError::UnknownIdentity)?
         };
         // Hex canonique minuscule exigé : un même nonce ne doit avoir qu'une
         // seule représentation (sinon rejeu par changement de casse).
@@ -417,7 +432,12 @@ pub(crate) mod tests {
         JoinToken::sign(k, AUD, user, doc, at).unwrap()
     }
 
-    fn verify(dir: &KeyDirectory, t: &JoinToken, doc: &str, now: i64) -> Result<UserId, CollabError> {
+    fn verify(
+        dir: &KeyDirectory,
+        t: &JoinToken,
+        doc: &str,
+        now: i64,
+    ) -> Result<UserId, CollabError> {
         dir.verify_at(t, doc, now, &allow)
     }
 
@@ -430,7 +450,10 @@ pub(crate) mod tests {
         let t = sign(&k, "alice", "doc-1", now);
         assert_eq!(verify(&dir, &t, "doc-1", now).unwrap(), "alice");
         // Rejeu refusé
-        assert!(matches!(verify(&dir, &t, "doc-1", now), Err(CollabError::TokenReplayed)));
+        assert!(matches!(
+            verify(&dir, &t, "doc-1", now),
+            Err(CollabError::TokenReplayed)
+        ));
     }
 
     #[test]
@@ -471,7 +494,10 @@ pub(crate) mod tests {
         let mut r2 = t2.clone();
         r2.nonce = r2.nonce.to_uppercase();
         assert!(verify(&dir, &r2, "doc-1", now).is_err());
-        assert!(matches!(verify(&dir, &t2, "doc-1", now), Err(CollabError::TokenReplayed)));
+        assert!(matches!(
+            verify(&dir, &t2, "doc-1", now),
+            Err(CollabError::TokenReplayed)
+        ));
     }
 
     #[test]
@@ -489,7 +515,10 @@ pub(crate) mod tests {
         assert!(verify(&dir, &t2, "doc-1", later).is_ok());
         assert_eq!(dir.replay_cache_len(), 1);
         // Et le vieux jeton reste refusé (expiré).
-        assert!(matches!(verify(&dir, &t, "doc-1", later), Err(CollabError::TokenExpired)));
+        assert!(matches!(
+            verify(&dir, &t, "doc-1", later),
+            Err(CollabError::TokenExpired)
+        ));
     }
 
     #[test]
@@ -498,7 +527,10 @@ pub(crate) mod tests {
         let k = new_key();
         let now = unix_now().unwrap();
         let t = sign(&k, "mallory", "doc-1", now);
-        assert!(matches!(verify(&dir, &t, "doc-1", now), Err(CollabError::UnknownIdentity)));
+        assert!(matches!(
+            verify(&dir, &t, "doc-1", now),
+            Err(CollabError::UnknownIdentity)
+        ));
         assert_eq!(dir.replay_cache_len(), 0);
     }
 
@@ -520,7 +552,8 @@ pub(crate) mod tests {
         let dir = new_dir();
         let k = new_key();
         dir.register("alice".into(), k.verifying_key()).unwrap();
-        dir.register("bob".into(), new_key().verifying_key()).unwrap();
+        dir.register("bob".into(), new_key().verifying_key())
+            .unwrap();
         let now = unix_now().unwrap();
         let mut t = sign(&k, "alice", "doc-1", now);
         t.user_id = "bob".into();
@@ -544,9 +577,15 @@ pub(crate) mod tests {
         dir.register("alice".into(), k.verifying_key()).unwrap();
         let now = unix_now().unwrap();
         let t = sign(&k, "alice", "doc-1", now - MAX_TOKEN_AGE_SECS - 1);
-        assert!(matches!(verify(&dir, &t, "doc-1", now), Err(CollabError::TokenExpired)));
+        assert!(matches!(
+            verify(&dir, &t, "doc-1", now),
+            Err(CollabError::TokenExpired)
+        ));
         let t = sign(&k, "alice", "doc-1", now + MAX_CLOCK_SKEW_SECS + 60);
-        assert!(matches!(verify(&dir, &t, "doc-1", now), Err(CollabError::TokenExpired)));
+        assert!(matches!(
+            verify(&dir, &t, "doc-1", now),
+            Err(CollabError::TokenExpired)
+        ));
     }
 
     #[test]
@@ -566,11 +605,16 @@ pub(crate) mod tests {
     fn token_for_other_audience_refused() {
         let server_a = new_dir();
         let k = new_key();
-        server_a.register("alice".into(), k.verifying_key()).unwrap();
+        server_a
+            .register("alice".into(), k.verifying_key())
+            .unwrap();
         let now = unix_now().unwrap();
         // Jeton émis pour le serveur B, relayé vers le serveur A.
         let t = JoinToken::sign(&k, "server-b", "alice", "doc-1", now).unwrap();
-        assert!(matches!(verify(&server_a, &t, "doc-1", now), Err(CollabError::WrongAudience)));
+        assert!(matches!(
+            verify(&server_a, &t, "doc-1", now),
+            Err(CollabError::WrongAudience)
+        ));
         // Réécrire l'audience casse la signature.
         let mut relabeled = t.clone();
         relabeled.audience = AUD.into();
@@ -581,7 +625,9 @@ pub(crate) mod tests {
         assert_eq!(server_a.replay_cache_len(), 0);
         // Le même jeton reste valable pour le serveur B.
         let server_b = KeyDirectory::new("server-b").unwrap();
-        server_b.register("alice".into(), k.verifying_key()).unwrap();
+        server_b
+            .register("alice".into(), k.verifying_key())
+            .unwrap();
         assert!(verify(&server_b, &t, "doc-1", now).is_ok());
     }
 
@@ -615,10 +661,16 @@ pub(crate) mod tests {
         });
         let mut t: JoinToken = serde_json::from_value(json).unwrap();
         assert_eq!(t.audience, "");
-        assert!(matches!(verify(&dir, &t, "doc-1", now), Err(CollabError::AuthInvalid(_))));
+        assert!(matches!(
+            verify(&dir, &t, "doc-1", now),
+            Err(CollabError::AuthInvalid(_))
+        ));
         // Même en ajoutant l'audience attendue, la signature v1 ne vaut rien.
         t.audience = AUD.into();
-        assert!(matches!(verify(&dir, &t, "doc-1", now), Err(CollabError::AuthInvalid(_))));
+        assert!(matches!(
+            verify(&dir, &t, "doc-1", now),
+            Err(CollabError::AuthInvalid(_))
+        ));
         assert_eq!(dir.replay_cache_len(), 0);
     }
 
@@ -666,7 +718,8 @@ pub(crate) mod tests {
         let dir = new_dir().with_replay_limits(MAX_NONCES_PER_USER, MAX_NONCES_PER_USER * 2);
         let mallory = new_key();
         let bob = new_key();
-        dir.register("mallory".into(), mallory.verifying_key()).unwrap();
+        dir.register("mallory".into(), mallory.verifying_key())
+            .unwrap();
         dir.register("bob".into(), bob.verifying_key()).unwrap();
         let now = unix_now().unwrap();
         let mut refused = 0;

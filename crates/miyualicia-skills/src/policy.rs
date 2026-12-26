@@ -122,11 +122,7 @@ impl AliciaPolicy {
     /// - `UserPreference` → laissé au caller (préférence stockée), default
     ///   conservateur = `true`
     #[must_use]
-    pub fn requires_user_confirmation(
-        &self,
-        default: ConfirmationPolicy,
-        writes: bool,
-    ) -> bool {
+    pub fn requires_user_confirmation(&self, default: ConfirmationPolicy, writes: bool) -> bool {
         if self.bypass_user_confirmations {
             return false;
         }

@@ -70,7 +70,10 @@ impl ModelStore {
                 tracing::warn!("Impossible de créer le dossier modèles {dir:?} : {e}");
             }
         }
-        Self { models_dir: dir, cache: Arc::new(Mutex::new(None)) }
+        Self {
+            models_dir: dir,
+            cache: Arc::new(Mutex::new(None)),
+        }
     }
 
     /// Invalide le cache manuellement (ex: après ajout/suppression de modèle).
@@ -163,14 +166,19 @@ impl ModelStore {
             return Some(m.clone());
         }
         // 3. Match partiel (insensible à la casse)
-        models.into_iter().find(|m| m.filename.to_lowercase().contains(&q))
+        models
+            .into_iter()
+            .find(|m| m.filename.to_lowercase().contains(&q))
     }
 
     /// Recommande le modèle le plus grand tenant dans `ram_mb` Mo.
     pub fn recommend_for_ram(&self, ram_mb: u64) -> Option<GgufModel> {
         let models = self.scan();
         let usable_bytes = ram_mb * 1024 * 1024 * 3 / 4; // 75% de la RAM
-        models.into_iter().rev().find(|m| m.size_bytes < usable_bytes)
+        models
+            .into_iter()
+            .rev()
+            .find(|m| m.size_bytes < usable_bytes)
     }
 
     /// Chemin du dossier modèles.
