@@ -41,7 +41,15 @@ jobs:
       - name: téléchargement des dépendances
         run: cargo fetch --locked
       - name: tests
-        run: cargo test --workspace --exclude maia-llm --locked
+        shell: bash
+        run: |
+          # Le lanceur GitHub transmet des descripteurs ouverts ; le sas de miyuportail refuse,
+          # à raison, de démarrer s'il en hérite. On ferme tout au-delà de 2 avant les tests.
+          for d in /proc/$$/fd/*; do
+            n=${d##*/}
+            if [ "$n" -gt 2 ] && [ "$n" -ne 255 ]; then eval "exec $n>&-"; fi
+          done
+          cargo test --workspace --exclude maia-llm --locked --no-fail-fast
 
   clippy-securite:
     # C-03 : -D warnings sur les crates de sécurité ; la liste s'étend à chaque crate mise au propre.

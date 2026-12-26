@@ -37,7 +37,13 @@ jobs:
         env:
           SEUIL_COUVERTURE: ${{ github.event.inputs.seuil || '80' }}
           COUV_TARGET_DIR: ${{ runner.temp }}/mcog-cov-target
+        shell: bash
         run: |
+          # Descripteurs transmis par le lanceur GitHub : voir cog-ci.yml.
+          for d in /proc/$$/fd/*; do
+            n=${d##*/}
+            if [ "$n" -gt 2 ] && [ "$n" -ne 255 ]; then eval "exec $n>&-"; fi
+          done
           set -o pipefail
           scripts/couverture-securite.sh --detail | tee couverture.txt
       - name: résumé
