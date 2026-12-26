@@ -73,7 +73,6 @@ use miyuportail::{
     ClasseExposition, ContratVoies, Declaration, EtatVoie, IdService, PortailInterne, Traite,
 };
 use miyusceau::CleSignature;
-use rand_core::OsRng;
 use sha2::{Digest, Sha256};
 
 use crate::erreurs::{ErreurHybride, ErreurTraite};

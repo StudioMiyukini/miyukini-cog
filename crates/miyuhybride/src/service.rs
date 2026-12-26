@@ -30,7 +30,6 @@ use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 use ed25519_dalek::SigningKey;
 use getrandom::{rand_core::UnwrapErr, SysRng};
 use miyuportail::{ClasseExposition, ErreurPortail, EtatVoie, IdService, PortailInterne, Traite};
-use rand_core::OsRng;
 
 use crate::db_secondaire::DbSecondaire;
 use crate::erreurs::ErreurHybride;

@@ -43,7 +43,6 @@ use std::sync::Arc;
 
 use ed25519_dalek::SigningKey;
 use getrandom::{rand_core::UnwrapErr, SysRng};
-use rand_core::OsRng;
 
 use crate::cdr::Desarmement;
 use crate::erreurs::ErreurPortail;

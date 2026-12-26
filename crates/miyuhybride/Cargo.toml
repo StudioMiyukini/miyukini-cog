@@ -18,7 +18,6 @@ miyusceau = { path = "../miyusceau" }
 ed25519-dalek = { version = "3", features = ["rand_core"] }
 # Aléa du système (successeur d'OsRng) attendu par les crates dalek 3.
 getrandom = { version = "0.4", features = ["sys_rng"] }
-rand_core = { version = "0.6", features = ["getrandom"] }
 sha2 = "0.10"
 thiserror = "2"
 # Génération des entrées Douane / BorderGuard (côté Cores uniquement, feature `douane`).

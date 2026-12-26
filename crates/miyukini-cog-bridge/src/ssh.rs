@@ -52,7 +52,6 @@ pub async fn connect(
 pub fn generate_keypair() -> BridgeResult<(String, String)> {
     use ed25519_dalek::SigningKey;
     use getrandom::{rand_core::UnwrapErr, SysRng};
-    use rand::rngs::OsRng;
 
     let signing_key = SigningKey::generate(&mut UnwrapErr(SysRng));
     let verifying_key = signing_key.verifying_key();
