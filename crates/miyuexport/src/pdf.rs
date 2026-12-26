@@ -211,7 +211,14 @@ mod tests {
 
     #[test]
     fn met_en_lignes_et_en_pages() {
-        let Some(octets) = police() else { return };
+        let Some(octets) = police() else {
+            // Sur la CI, la police est installée : son absence ne doit pas passer pour un succès.
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "police Liberation absente"
+            );
+            return;
+        };
         let metrics = FontMetrics::new(&octets).unwrap();
         let largeur = PAGE_WIDTH.into_pt().0;
         let texte = "Lorem ipsum AVATAR ".repeat(600);
@@ -229,7 +236,14 @@ mod tests {
 
     #[test]
     fn mot_plus_large_que_la_page_conserve() {
-        let Some(octets) = police() else { return };
+        let Some(octets) = police() else {
+            // Sur la CI, la police est installée : son absence ne doit pas passer pour un succès.
+            assert!(
+                std::env::var_os("CI").is_none(),
+                "police Liberation absente"
+            );
+            return;
+        };
         let metrics = FontMetrics::new(&octets).unwrap();
         let texte = format!("avant {} après", "W".repeat(200));
         assert_eq!(
