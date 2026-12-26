@@ -1,26 +1,26 @@
-# COG-CC — centre de commandement d'une Alliance
+# COG-CC — centre de commandement d'une Union
 
 > **Conception v2 — hors gel, non normatif.** Voir l'[index](_index.md) pour les conventions (décidé / proposé / question).
 
-<!-- @id arch.alliance.cog-cc -->
+<!-- @id arch.union.cog-cc -->
 <!-- @role design-command-center -->
 <!-- @layer 5-8 -->
-<!-- @human Groupe d'au moins 6 COG formant le quorum administratif d'une Alliance : rôles, quorum, base répliquée, intégrité collective, classes d'actions -->
-<!-- @do govern_alliance_quorum -->
+<!-- @human Groupe d'au moins 6 COG formant le quorum administratif d'une Union : rôles, quorum, base répliquée, intégrité collective, classes d'actions -->
+<!-- @do govern_union_quorum -->
 
 ## Contexte
 
-- L'Alliance a besoin d'une autorité administrative **sans point unique de compromission** : aucun COG seul ne doit pouvoir modifier l'annuaire, émettre une politique ou réinitialiser un compte privilégié
+- L'Union a besoin d'une autorité administrative **sans point unique de compromission** : aucun COG seul ne doit pouvoir modifier l'annuaire, émettre une politique ou réinitialiser un compte privilégié
 - Le COG-CC répartit cette autorité sur plusieurs COG qui se surveillent mutuellement
 
 ## Portée / Scope
 
 - Composition, rôles, quorum, base de données, intégrité collective, classes d'actions
-- L'IA est décrite dans [HECTOR](HECTOR.md) ; l'annuaire dans [Alliance-Admin](ALLIANCE-ADMIN.md)
+- L'IA est décrite dans [HECTOR](HECTOR.md) ; l'annuaire dans [Union-Admin](UNION-ADMIN.md)
 
 ## 1. Composition
 
-<!-- @id arch.alliance.cc-composition -->
+<!-- @id arch.union.cc-composition -->
 <!-- @role composition -->
 <!-- @do compose_command_center -->
 
@@ -32,11 +32,11 @@
 - **Proposé**
   - Chaque membre du CC est un COG complet (racine propre, Cores, Douane, Portail) : **aucune clé partagée** entre membres
   - Les membres sont inscrits au journal du CC à leur entrée (quorum) ; leur ensemble forme l'**ensemble des signataires**
-  - Diversité exigée : au moins deux sites physiques ou deux alimentations ([AL-Q08](ALLIANCE-DECISIONS.md))
+  - Diversité exigée : au moins deux sites physiques ou deux alimentations ([AL-Q08](UNION-DECISIONS.md))
 
 ## 2. Tolérance aux pannes et aux compromissions
 
-<!-- @id arch.alliance.cc-tolerance -->
+<!-- @id arch.union.cc-tolerance -->
 <!-- @role fault-tolerance -->
 <!-- @do size_quorum -->
 
@@ -50,12 +50,12 @@
 | 12 | 3 | 8 | plafond avec un seul sceau (≤ 8 signatures, A-002) |
 
 - **Décidé (propriétaire, AL-D08)** : **6 membres minimum, 7 recommandés** en production (6 tolèrent un seul membre compromis, 7 en tolèrent deux)
-- **Proposé** : les [COG-Gateway](COG-GATEWAY.md) ne sont jamais membres du CC ; le CC fixe leurs règles (arrêtés de frontière d'alliance) et signe les accords inter-Alliances
+- **Proposé** : les [COG-Gateway](COG-GATEWAY.md) ne sont jamais membres du CC ; le CC fixe leurs règles (arrêtés de frontière d'union) et signe les accords inter-Unions
 - **Constat** : au-delà de 12 membres, le quorum dépasse 8 signatures ; il faudra soit un **comité tiré au sort** parmi les membres, soit un bloc de signatures plus large (amendement du Sceau)
 
 ## 3. Base de données et journal
 
-<!-- @id arch.alliance.cc-base -->
+<!-- @id arch.union.cc-base -->
 <!-- @role replicated-state -->
 <!-- @do replicate_command_center_state -->
 
@@ -68,12 +68,12 @@
 
 ## 4. Intégrité collective
 
-<!-- @id arch.alliance.cc-integrite -->
+<!-- @id arch.union.cc-integrite -->
 <!-- @role collective-integrity -->
 <!-- @do cross_check_members -->
 
 - **Proposé** — chaque membre, à chaque période (défaut proposé : 30 s)
-  - publie une **attestation signée** : tête du journal, empreinte de l'état de la base, empreintes des binaires des services `Alliance-*`, du modèle et du **catalogue de prompts** de HECTOR, niveau WorrySentinel
+  - publie une **attestation signée** : tête du journal, empreinte de l'état de la base, empreintes des binaires des services `Union-*`, du modèle et du **catalogue de prompts** de HECTOR, niveau WorrySentinel
   - compare celles des autres
 - Écart détecté
   - deux têtes signées incompatibles d'un même membre ⇒ preuve d'**équivoque** (type `MFPV`) ⇒ membre **suspendu** automatiquement, signal **critique** à WorrySentinel, TAMR saisi
@@ -84,22 +84,22 @@
 
 ### 4.1 Racine d'organisation, genèse et refondation (décidé, AL-D44, AL-D45)
 
-- **Racine d'organisation** (AL-D44) : clé suprême de l'Alliance, puisqu'elle détient la racine de chaque poste (AL-D06)
+- **Racine d'organisation** (AL-D44) : clé suprême de l'Union, puisqu'elle détient la racine de chaque poste (AL-D06)
   - **hors ligne, à seuil** : 3 porteurs sur 5, sur supports dédiés comme la racine USB v1 ; jamais sur un membre du CC ; une part par personne (AL-D43)
   - sert seulement à : la genèse, la refondation, le changement du collège d'approbateurs, son propre renouvellement, et la délégation d'enrôlement
 - **Genèse** (AL-D44) : cérémonie TAMR en présence physique, procès-verbal signé ; la racine signe la liste initiale des membres, leurs clés et les paramètres `n`, `f`, `q` ; c'est la **tête 0** du journal
 - **Enrôlement par délégation** (AL-D44) : la racine signe un certificat d'enrôlement pour le CC, à durée limitée ; le CC enrôle ensuite les postes au quorum (classe 2)
 - **Refondation** (AL-D45), quand le quorum est perdu définitivement : cérémonie de la racine ; nouveaux membres repartis de la **dernière tête de journal attestée par au moins `f + 1` membres**, jamais d'une tête signée par moins
-- **Bris de glace** (AL-D45), pendant la lecture seule : la racine peut **seulement restreindre** (révoquer un compte, un poste, une Alliance liée ; suspendre une politique) ; jamais créer un compte ni ouvrir un droit ; chaque usage inscrit au journal refondé et notifié au collège
-- Un **exercice de refondation** fait partie du critère de réussite du pilote ([AL-Q21](ALLIANCE-DECISIONS.md))
+- **Bris de glace** (AL-D45), pendant la lecture seule : la racine peut **seulement restreindre** (révoquer un compte, un poste, une Union liée ; suspendre une politique) ; jamais créer un compte ni ouvrir un droit ; chaque usage inscrit au journal refondé et notifié au collège
+- Un **exercice de refondation** fait partie du critère de réussite du pilote ([AL-Q21](UNION-DECISIONS.md))
 
 ## 5. Classes d'actions
 
-<!-- @id arch.alliance.cc-classes -->
+<!-- @id arch.union.cc-classes -->
 <!-- @role action-classes -->
-<!-- @do classify_alliance_actions -->
+<!-- @do classify_union_actions -->
 
-- **Proposé** — toute action dans l'Alliance tombe dans une classe, fixée par le catalogue et jamais par HECTOR
+- **Proposé** — toute action dans l'Union tombe dans une classe, fixée par le catalogue et jamais par HECTOR
 
 | Classe | Exemples | Décision | Humain |
 |---|---|---|---|
@@ -130,7 +130,7 @@
 
 ## 6. Points à trancher
 
-- [AL-Q08](ALLIANCE-DECISIONS.md) diversité physique · [AL-Q11](ALLIANCE-DECISIONS.md) un ou plusieurs CC par Alliance
+- [AL-Q08](UNION-DECISIONS.md) diversité physique · [AL-Q11](UNION-DECISIONS.md) un ou plusieurs CC par Union
 
 ---
 

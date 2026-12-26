@@ -1,12 +1,12 @@
-# Alliance-Files — synchronisation des fichiers dans l'Alliance
+# Union-Files — synchronisation des fichiers dans l'Union
 
 > **Conception v2 — hors gel, non normatif.** Voir l'[index](_index.md) pour les conventions (décidé / proposé / question).
 
-<!-- @id arch.alliance.files -->
+<!-- @id arch.union.files -->
 <!-- @role design-file-sync -->
 <!-- @layer 5-7 -->
-<!-- @human Service de synchronisation des fichiers entre COG d'une Alliance, droits gérés par Alliance-Admin -->
-<!-- @do sync_alliance_files -->
+<!-- @human Service de synchronisation des fichiers entre COG d'une Union, droits gérés par Union-Admin -->
+<!-- @do sync_union_files -->
 
 ## Contexte
 
@@ -16,60 +16,60 @@
 ## Portée / Scope
 
 - Espaces synchronisés, droits, transport, contrôle des fichiers reçus, versions, défense contre la propagation
-- Hors périmètre : compatibilité Windows (partages SMB), traitée avec [Alliance-Admin §4](ALLIANCE-ADMIN.md) après AL-D07
+- Hors périmètre : compatibilité Windows (partages SMB), traitée avec [Union-Admin §4](UNION-ADMIN.md) après AL-D07
 
 ## 1. Ce qui est décidé
 
-<!-- @id arch.alliance.files-decide -->
+<!-- @id arch.union.files-decide -->
 <!-- @role owner-decisions -->
 <!-- @do record_files_decisions -->
 
 - **Décidé (propriétaire, AL-D28)**
-  - Nouveau service **Alliance-Files** : **synchronisation des fichiers entre COG** de l'Alliance
-  - **Droits** gérés en fonction d'**Alliance-Admin**
+  - Nouveau service **Union-Files** : **synchronisation des fichiers entre COG** de l'Union
+  - **Droits** gérés en fonction d'**Union-Admin**
 
 ## 2. Principes
 
-<!-- @id arch.alliance.files-principes -->
+<!-- @id arch.union.files-principes -->
 <!-- @role principles -->
 <!-- @do bound_file_sync -->
 
 - **Proposé**
   - **Espace synchronisé** : seul ce qu'un utilisateur place **explicitement** dans un espace est synchronisé ; le reste de ses fichiers reste sur son poste (AL-D23 intact)
-  - Un espace a un **propriétaire** (compte ou groupe) et des **droits** tirés d'Alliance-Admin : lecture, écriture, partage ; aucun droit propre au service
+  - Un espace a un **propriétaire** (compte ou groupe) et des **droits** tirés d'Union-Admin : lecture, écriture, partage ; aucun droit propre au service
   - **Jamais synchronisé** : mémoire MAIA (AL-D24, AL-D25), secrets, clés, bases KindMother
-  - Distinct de **MiyuCloud** (cloud d'un COG, façades H2 vers l'extérieur) : Alliance-Files reste **dans** l'Alliance ; un fichier n'en sort que par la COG-Gateway et ses règles
+  - Distinct de **MiyuCloud** (cloud d'un COG, façades H2 vers l'extérieur) : Union-Files reste **dans** l'Union ; un fichier n'en sort que par la COG-Gateway et ses règles
 
 ## 3. Architecture
 
-<!-- @id arch.alliance.files-architecture -->
+<!-- @id arch.union.files-architecture -->
 <!-- @role architecture -->
 <!-- @do place_file_sync -->
 
 - **Décidé (AL-D29)**
   - **Le COG-CC** tient l'**index** des espaces : membres, droits, et pour chaque fichier la liste de ses versions (empreinte, auteur, date) dans un journal Merkle ; il ne stocke **pas** le contenu
   - **Le contenu** circule de COG à COG, par des **voies déclarées** des Portails (la zone COG tire, D4) ; un poste nomade passe par la COG-Gateway (AL-D13)
-  - **COG de stockage** facultatifs, désignés par politique : gardent une copie de chaque espace pour qu'un fichier reste disponible quand les postes de l'équipe sont éteints ; ils servent aussi de sauvegarde des fichiers, y compris des fichiers hors espace, chiffrés pour le compte (AL-D41, [registre](ALLIANCE-DECISIONS.md)) ; une Alliance qui veut des sauvegardes en désigne donc au moins un
+  - **COG de stockage** facultatifs, désignés par politique : gardent une copie de chaque espace pour qu'un fichier reste disponible quand les postes de l'équipe sont éteints ; ils servent aussi de sauvegarde des fichiers, y compris des fichiers hors espace, chiffrés pour le compte (AL-D41, [registre](UNION-DECISIONS.md)) ; une Union qui veut des sauvegardes en désigne donc au moins un
 - **Proposé** (précisions)
   - **Chiffrement** : une **clé par espace**, remise aux comptes autorisés ; un COG de stockage garde des données **chiffrées** qu'il ne lit pas
   - **Signature** : chaque version est signée par la **clé d'appareil de son auteur** ; une version non signée par un membre autorisé à écrire est refusée
 
 ## 4. Contrôle des fichiers reçus
 
-<!-- @id arch.alliance.files-controle -->
+<!-- @id arch.union.files-controle -->
 <!-- @role inbound-control -->
 <!-- @do check_synced_files -->
 
 - **Constat** : le CDR v1 (A-004) refuse PDF, bureautique, archives et exécutables ; appliqué à toute synchronisation interne, il rendrait le service inutilisable pour le travail courant
 - **Décidé (AL-D30) — contrôle selon la provenance**
-  - Chaque fichier porte une **marque de provenance** : **interne** (créé dans l'Alliance par un auteur signataire) ou **externe** (entré par la COG-Gateway, une clé USB, une Alliance liée)
+  - Chaque fichier porte une **marque de provenance** : **interne** (créé dans l'Union par un auteur signataire) ou **externe** (entré par la COG-Gateway, une clé USB, une Union liée)
   - **Externe** : CDR à l'entrée, non pris en charge ⇒ quarantaine (règle v1) ; la marque **suit** le fichier, on ne la retire pas en le recopiant dans un espace
   - **Interne** : accepté sur signature d'un auteur autorisé ; analyse sur le poste qui reçoit (Vigies, signatures connues) ; jamais **ouvert** ni exécuté par un composant du COG
   - Types exécutables (binaires, scripts, macros) : **refusés** dans tout espace, sauf espace dédié ouvert par politique de classe 3
 
 ## 5. Versions, conflits, propagation
 
-<!-- @id arch.alliance.files-versions -->
+<!-- @id arch.union.files-versions -->
 <!-- @role versioning -->
 <!-- @do protect_against_mass_change -->
 
@@ -84,12 +84,12 @@
 
 ## 6. Droits retirés et départs
 
-<!-- @id arch.alliance.files-retrait -->
+<!-- @id arch.union.files-retrait -->
 <!-- @role revocation -->
 <!-- @do revoke_space_access -->
 
 - **Décidé (AL-D31)**
-  - Retrait d'un compte d'un groupe (Alliance-Admin) ⇒ plus aucune synchronisation pour lui ; **nouvelle clé d'espace** pour les versions suivantes
+  - Retrait d'un compte d'un groupe (Union-Admin) ⇒ plus aucune synchronisation pour lui ; **nouvelle clé d'espace** pour les versions suivantes
   - Les copies déjà sur son poste : **jamais effacées à distance** (INV-Z11) ; rendues illisibles hors de son compte (chiffrées), et l'organisation, propriétaire de la racine du poste (AL-D06), traite le poste par cérémonie locale si nécessaire
 
 ## 7. Points à trancher

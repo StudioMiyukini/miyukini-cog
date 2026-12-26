@@ -9,12 +9,12 @@
 ## Contexte
 
 - Demande du propriétaire (2026-10-26) : « Implémente jusqu'à 100 % d'un COG poste. Utilise un mini modèle via llama.cpp pour MAIA et ALICIA »
-- « Poste » = **COG autonome v1** installé sur une machine (doc gelée v1.22) ; le poste membre d'une Alliance (client COG-Admin, enrôlement par l'organisation) relève de la conception v2 hors gel et n'est pas dans ce périmètre tant que le gel v2 n'est pas prononcé
+- « Poste » = **COG autonome v1** installé sur une machine (doc gelée v1.22) ; le poste membre d'une Union (client COG-Admin, enrôlement par l'organisation) relève de la conception v2 hors gel et n'est pas dans ce périmètre tant que le gel v2 n'est pas prononcé
 
 ## Portée / Scope
 
 - Un point est **fait** quand il est implémenté, testé (tests automatisés et, s'il touche au système, en VM), commité et consigné par amendement si un format change
-- Hors périmètre : Alliances (v2), certification CSPN, audit externe (démarches hors code)
+- Hors périmètre : Unions (v2), certification CSPN, audit externe (démarches hors code)
 
 ## 1. Socle et frontières
 
