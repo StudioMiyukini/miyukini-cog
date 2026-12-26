@@ -8,7 +8,8 @@ cle_ssh_hostinger.txt
 release/
 # Rust build artifacts
 target/
-Cargo.lock
+# Cargo.lock est versionné (C-04, EX-15) ; seuls les espaces cargo-fuzz autonomes résolvent à chaque exécution
+**/fuzz/Cargo.lock
 
 # Public Distribution
 public-dist /
