@@ -23,7 +23,7 @@ serde_json = "1"
 jaybureau-core = { path = "../jaybureau-core" }
 
 # Authentification des participants (identité ed25519, R-008)
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 rand = "0.8"
 hex = "0.4"
 

@@ -14,7 +14,7 @@ description = "Alicia Home Assistante audio capture toolkit - device enumeration
 [dependencies]
 miyukini-kernel = { path = "../miyukini-kernel" }
 cpal = "0.17"
-ringbuf = "0.4"
+ringbuf = "0.5.2"
 blake3 = "1"
 tracing = "0.1"
 thiserror = "2"

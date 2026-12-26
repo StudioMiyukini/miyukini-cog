@@ -103,10 +103,10 @@ impl MiyuIdentityStore for MiyuIdentityPgRepository {
         sujet: &[u8; 32],
         label: &str,
     ) -> Result<IdentiteLiee, DomainError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO auth.miyu_identities (user_id, cog_id, sujet, label) \
              VALUES ($1, $2, $3, $4) RETURNING {COLONNES_IDENTITE}"
-        ))
+        )))
         .bind(user_id)
         .bind(cog_id)
         .bind(&sujet[..])
@@ -118,10 +118,10 @@ impl MiyuIdentityStore for MiyuIdentityPgRepository {
     }
 
     async fn list_identities(&self, user_id: Uuid) -> Result<Vec<IdentiteLiee>, DomainError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {COLONNES_IDENTITE} FROM auth.miyu_identities \
              WHERE user_id = $1 ORDER BY created_at"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(self.pool.as_ref())
         .await
@@ -146,10 +146,10 @@ impl MiyuIdentityStore for MiyuIdentityPgRepository {
         client_name: &str,
         scopes: &str,
     ) -> Result<CleAppareil, DomainError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO auth.device_keys (user_id, public_key, client_name, scopes) \
              VALUES ($1, $2, $3, $4) RETURNING {COLONNES_CLE}"
-        ))
+        )))
         .bind(user_id)
         .bind(&public_key[..])
         .bind(client_name)
@@ -164,10 +164,10 @@ impl MiyuIdentityStore for MiyuIdentityPgRepository {
         &self,
         public_key: &[u8; 32],
     ) -> Result<Option<CleAppareil>, DomainError> {
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "UPDATE auth.device_keys SET last_used_at = NOW() \
              WHERE public_key = $1 AND NOT revoked RETURNING {COLONNES_CLE}"
-        ))
+        )))
         .bind(&public_key[..])
         .fetch_optional(self.pool.as_ref())
         .await
@@ -176,10 +176,10 @@ impl MiyuIdentityStore for MiyuIdentityPgRepository {
     }
 
     async fn list_device_keys(&self, user_id: Uuid) -> Result<Vec<CleAppareil>, DomainError> {
-        let rows = sqlx::query(&format!(
+        let rows = sqlx::query(sqlx::AssertSqlSafe(format!(
             "SELECT {COLONNES_CLE} FROM auth.device_keys \
              WHERE user_id = $1 AND NOT revoked ORDER BY created_at"
-        ))
+        )))
         .bind(user_id)
         .fetch_all(self.pool.as_ref())
         .await
@@ -240,9 +240,9 @@ impl MiyuIdentityStore for MiyuIdentityPgRepository {
         let lire = |e: sqlx::Error| erreur("rotate device key", e);
         let nom: String = ancienne.try_get("client_name").map_err(lire)?;
         let portees: String = ancienne.try_get("scopes").map_err(lire)?;
-        let row = sqlx::query(&format!(
+        let row = sqlx::query(sqlx::AssertSqlSafe(format!(
             "INSERT INTO auth.device_keys (user_id, public_key, client_name, scopes)              VALUES ($1, $2, $3, $4) RETURNING {COLONNES_CLE}"
-        ))
+        )))
         .bind(user_id)
         .bind(&nouvelle[..])
         .bind(&nom)

@@ -51,6 +51,7 @@ use std::collections::HashMap;
 use std::path::{Path, PathBuf};
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use rand_core::{OsRng, RngCore};
 use zeroize::Zeroizing;
 
@@ -208,7 +209,7 @@ impl ServerIdentity {
                  restore server.key or remove server.pub (clients must re-pin)"
             )));
         } else {
-            let signing_key = SigningKey::generate(&mut OsRng);
+            let signing_key = SigningKey::generate(&mut UnwrapErr(SysRng));
             let seed_hex = Zeroizing::new(format!("{}\n", encode_hex(signing_key.as_bytes())));
             write_new_private(&key_path, seed_hex.as_bytes())?;
             tracing::info!("Provisioned KindMother server identity");
@@ -318,7 +319,7 @@ impl CredentialStore {
             })?);
             SigningKey::from_bytes(&seed)
         } else {
-            let signing_key = SigningKey::generate(&mut OsRng);
+            let signing_key = SigningKey::generate(&mut UnwrapErr(SysRng));
             let seed_hex = Zeroizing::new(format!("{}\n", encode_hex(signing_key.as_bytes())));
             write_new_private(&key_path, seed_hex.as_bytes())?;
             tracing::info!("Provisioned credential for operator '{id}'");

@@ -28,6 +28,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, RwLock};
 
 use ed25519_dalek::SigningKey;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use miyuportail::{ClasseExposition, ErreurPortail, EtatVoie, IdService, PortailInterne, Traite};
 use rand_core::OsRng;
 
@@ -171,7 +172,7 @@ impl ServiceHybride {
             (self.facade.db_secondaire_max_mio as usize).saturating_mul(MIO),
             &self.quotas,
         )?;
-        let cle_session = SigningKey::generate(&mut OsRng);
+        let cle_session = SigningKey::generate(&mut UnwrapErr(SysRng));
         if self.manifeste.classe() != ClasseExposition::H1 {
             self.portail.ouvrir_session(
                 self.service(),

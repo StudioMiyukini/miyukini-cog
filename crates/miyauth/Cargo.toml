@@ -15,7 +15,7 @@ description = "Kit d'outils Miyauth — passeports, visas et révocations scell�
 miyukini-kernel = { path = "../miyukini-kernel" }
 serde = { version = "1.0", features = ["derive"] }
 miyusceau = { path = "../miyusceau" }
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 sha2 = "0.10"
 hkdf = "0.12"
 zeroize = "1"

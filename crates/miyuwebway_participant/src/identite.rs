@@ -17,7 +17,7 @@
 //! Vérification par `verify_strict` (refus des signatures malléables et des clés faibles).
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
-use rand::rngs::OsRng;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -143,7 +143,7 @@ impl IdentiteCog {
     #[must_use]
     pub fn generer() -> Self {
         Self {
-            cle: SigningKey::generate(&mut OsRng),
+            cle: SigningKey::generate(&mut UnwrapErr(SysRng)),
         }
     }
 

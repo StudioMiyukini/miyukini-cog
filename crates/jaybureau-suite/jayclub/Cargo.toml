@@ -15,7 +15,7 @@ thiserror = "2"
 tracing = "0.1"
 
 # Persistence SQLite (production)
-rusqlite = { version = "0.32", features = ["bundled", "chrono"] }
+rusqlite = { version = "0.42", features = ["bundled", "chrono"] }
 
 # Reuse Jay1Tribu pour amis/tribus
 jay1tribu = { path = "../../jay1tribu", features = ["legacy-sqlite"] }

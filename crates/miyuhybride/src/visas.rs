@@ -68,6 +68,7 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use ed25519_dalek::SigningKey;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use miyuportail::{
     ClasseExposition, ContratVoies, Declaration, EtatVoie, IdService, PortailInterne, Traite,
 };
@@ -356,7 +357,7 @@ impl VoieVisas {
     /// Ouvre une session : clé de session **et** clé d'auteur éphémères,
     /// tirées ici (zone COG) et remises à la façade (INV-H6).
     pub fn ouvrir_session(&self) -> Result<GuichetVisasFranche, ErreurHybride> {
-        let cle_session = SigningKey::generate(&mut OsRng);
+        let cle_session = SigningKey::generate(&mut UnwrapErr(SysRng));
         let auteur = CleSignature::generer();
         let pk = auteur.cle_publique();
         self.portail.ouvrir_session(

@@ -51,6 +51,7 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use ed25519_dalek::SigningKey;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use rand_core::OsRng;
 
 use crate::cdr::Desarmement;
@@ -1198,8 +1199,10 @@ impl DemonSortie {
                 }
             }
         } else if ancien.is_some_and(|a| a.rotation != d.rotation) {
-            self.portail
-                .installer_cle(&s, (SigningKey::generate(&mut OsRng).to_bytes(), 0))?;
+            self.portail.installer_cle(
+                &s,
+                (SigningKey::generate(&mut UnwrapErr(SysRng)).to_bytes(), 0),
+            )?;
             self.purger_emis(&s);
         }
         let avant = self.portail.etat(&s)?;

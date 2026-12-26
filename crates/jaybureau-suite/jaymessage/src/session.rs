@@ -30,6 +30,7 @@ use crate::identity::{IdentityKey, PublicIdentity};
 use crate::{ConversationId, JayMessageError, Result, UserId};
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use hkdf::Hkdf;
 use serde::{Deserialize, Serialize};
 use sha2::Sha256;
@@ -148,7 +149,7 @@ impl PendingHandshake {
             return Err(JayMessageError::Crypto("handshake avec soi-meme".into()));
         }
 
-        let ephemeral = EphemeralSecret::random_from_rng(rand::rngs::OsRng);
+        let ephemeral = EphemeralSecret::random_from_rng(&mut UnwrapErr(SysRng));
         let ephemeral_public = *PublicKey::from(&ephemeral).as_bytes();
 
         let msg = transcript(
@@ -484,7 +485,7 @@ mod tests {
         let (a_pending, _a_offer) = PendingHandshake::initiate(&alice, &bob.public()).unwrap();
         let (_b_pending, mut b_offer) = PendingHandshake::initiate(&bob, &alice.public()).unwrap();
         // MITM : remplace la cle ephemere de Bob par la sienne.
-        let mallory = EphemeralSecret::random_from_rng(rand::rngs::OsRng);
+        let mallory = EphemeralSecret::random_from_rng(&mut UnwrapErr(SysRng));
         b_offer.ephemeral_key = hex::encode(PublicKey::from(&mallory).as_bytes());
         assert!(a_pending.complete(&b_offer).is_err());
     }

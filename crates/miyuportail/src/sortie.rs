@@ -42,6 +42,7 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use ed25519_dalek::SigningKey;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use rand_core::OsRng;
 
 use crate::cdr::Desarmement;
@@ -101,7 +102,7 @@ impl VoieGeree for VoieSortie {
             generation: 0,
             session: None,
             publication: VecDeque::new(),
-            cle_publication: SigningKey::generate(&mut OsRng),
+            cle_publication: SigningKey::generate(&mut UnwrapErr(SysRng)),
             sequence_publication: 0,
             debit: Fenetre::new(),
             compteurs: CompteursVoie::default(),
@@ -130,7 +131,7 @@ impl VoieGeree for VoieSortie {
     }
 
     fn au_retablissement(&mut self) {
-        self.cle_publication = SigningKey::generate(&mut OsRng);
+        self.cle_publication = SigningKey::generate(&mut UnwrapErr(SysRng));
         self.sequence_publication = 0;
     }
 }

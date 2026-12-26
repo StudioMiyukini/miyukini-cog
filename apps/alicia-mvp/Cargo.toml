@@ -34,7 +34,7 @@ anyhow   = "1"
 miyauth   = { path = "../../crates/miyauth", features = ["http"] }
 miyusceau = { path = "../../crates/miyusceau" }
 base64   = "0.22"
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.42", features = ["bundled"] }
 hound    = "3.5"
 rustpotter = "3.0"
 rustfft  = { version = "6", optional = true }

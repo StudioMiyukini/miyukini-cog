@@ -41,7 +41,7 @@ urlencoding = "2.1"
 rodio = { version = "0.21", default-features = false, features = ["playback", "mp3"] }
 
 # Archive ZIP pour les packages service (.msp)
-zip = "2"
+zip = "9.0.5"
 
 # Comparaison de versions (mises à jour) et intégrité des packages (SHA-256)
 semver = "1"
@@ -82,7 +82,7 @@ jaykoa-client = { path = "../../crates/jaykoa-client" }
 jaykonta-client = { path = "../../crates/jaykonta-client" }
 
 # File dialog natif (selecteur de fichiers pour MiyuCloud upload)
-rfd = "0.15"
+rfd = "0.17"
 
 # CentralRemote — contrôle à distance depuis le navigateur
 central-remote = { path = "../../crates/central-remote" }

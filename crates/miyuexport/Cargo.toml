@@ -14,8 +14,11 @@ description = "Kit d'outils MiyuExport - export et génération de documents (CS
 [dependencies]
 miyukini-kernel = { path = "../miyukini-kernel" }
 serde = { version = "1.0", features = ["derive"] }
-rust_xlsxwriter = "0.64"
-genpdf = "0.2"
+rust_xlsxwriter = "0.100"
+# PDF : écriture (printpdf) et métriques de police (read-fonts) ; remplace genpdf, abandonné,
+# qui imposait des versions vulnérables de lopdf et stb_truetype.
+printpdf = { version = "0.14", default-features = false }
+read-fonts = "0.47"
 
 [dev-dependencies]
 

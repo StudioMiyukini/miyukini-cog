@@ -7,7 +7,7 @@
 //! Clés de signature Ed25519 et identifiants de clé (`kid`).
 
 use ed25519_dalek::{Signer, SigningKey};
-use rand_core::OsRng;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use sha2::{Digest, Sha256};
 
 /// Identifiant de clé : SHA-256 de la clé publique Ed25519 (32 octets).
@@ -25,10 +25,10 @@ pub struct CleSignature {
 }
 
 impl CleSignature {
-    /// Génère une nouvelle clé à partir de l'aléa du système (OsRng).
+    /// Génère une nouvelle clé à partir de l'aléa du système (`SysRng`).
     pub fn generer() -> Self {
         Self {
-            interne: SigningKey::generate(&mut OsRng),
+            interne: SigningKey::generate(&mut UnwrapErr(SysRng)),
         }
     }
 

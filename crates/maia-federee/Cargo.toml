@@ -27,7 +27,7 @@ unicode-normalization = "0.1"
 
 [dev-dependencies]
 # Essais : forger des sceaux que `sceller` refuserait (A-020), signés à la main.
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 
 [lints]
 workspace = true

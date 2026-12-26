@@ -701,7 +701,7 @@ async fn contenu_actuel(
         donnee.table,
         filtre.join(" AND ")
     );
-    let _guard = AuthorizerGuard::install(&conn, SqlPolicy::READ_ONLY);
+    let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::READ_ONLY);
     let mut stmt = conn.prepare(&sql).map_err(|e| map_prepare_error(&e))?;
     let valeurs: Vec<Value> = stmt
         .query_map(rusqlite::params_from_iter(params), |r| r.get::<_, Value>(0))

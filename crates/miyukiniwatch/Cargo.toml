@@ -21,7 +21,7 @@ kindmother-heritage = { path = "../kindmother-heritage", optional = true }
 kindmother = { path = "../kindmother" }
 kindmother-db-key = { path = "../kindmother-db-key", optional = true }
 # HÉRITÉ (transitoire, K-13) : accès SQLite direct, uniquement avec la feature `legacy-sqlite`.
-rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+rusqlite = { version = "0.42", features = ["bundled"], optional = true }
 # Persistance KindMother (K-13 : KindMother seul écrivain ; EX-07 : écritures par intentions typées).
 kindmother-client = { path = "../kindmother-client", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread"], optional = true }

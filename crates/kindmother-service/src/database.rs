@@ -58,6 +58,7 @@
 //!   périodiquement) ; toute restauration réapplique les oublis du journal avant de
 //!   rendre la base disponible (fail-closed).
 
+use rusqlite::fallible_iterator::FallibleIterator as _;
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection, OpenFlags, OptionalExtension, Statement};
 use std::collections::{BTreeSet, HashMap};
@@ -81,7 +82,9 @@ use crate::sauvegardes::{
     analyser_nom, date_effective, effacer_fichier_sur, empreinte_sauvegarde, fichiers_de,
     lignes_du_detail, ARejouer, EntreeRejeu, RetentionSauvegardes, BACKUP_DIR, RESTORE_DIR,
 };
-use crate::sql_guard::{map_prepare_error, prepare_single, AuthorizerGuard, SqlPolicy};
+use crate::sql_guard::{
+    map_prepare_error, prepare_single, AuthorizerGuard, ConnexionGardee, SqlPolicy,
+};
 use crate::typed;
 
 /// Nombre maximal d'opérations dans une transaction (C-13).
@@ -281,13 +284,13 @@ fn copier_prive(src: &Path, dst: &Path) -> Result<(), ServiceError> {
 
 /// Connexion de remplacement pendant la bascule d'une restauration : base vide en
 /// mémoire, en lecture seule (toute opération d'un appelant en attente échoue).
-fn connexion_fermee() -> Result<Connection, ServiceError> {
+fn connexion_fermee() -> Result<ConnexionGardee, ServiceError> {
     let c = Connection::open_in_memory()
         .map_err(|e| ServiceError::Internal(format!("Cannot open placeholder connection: {e}")))?;
     c.execute_batch("PRAGMA query_only = ON;").map_err(|e| {
         ServiceError::Internal(format!("Cannot configure placeholder connection: {e}"))
     })?;
-    Ok(c)
+    ConnexionGardee::new(c)
 }
 
 fn read_meta(conn: &Connection, key: &str) -> Result<Option<String>, ServiceError> {
@@ -334,9 +337,9 @@ pub struct EncryptedDatabase {
     /// Journal d'audit hors des bases opérateurs
     journal: AuditJournal,
     /// Cache des connexions ouvertes (protégé par mutex async)
-    connections: Arc<RwLock<HashMap<String, Arc<Mutex<Connection>>>>>,
+    connections: Arc<RwLock<HashMap<String, Arc<Mutex<ConnexionGardee>>>>>,
     /// Cache des connexions en lecture seule (chemin Query)
-    ro_connections: Arc<RwLock<HashMap<String, Arc<Mutex<Connection>>>>>,
+    ro_connections: Arc<RwLock<HashMap<String, Arc<Mutex<ConnexionGardee>>>>>,
     /// Durée de conservation des sauvegardes (A-022 §5)
     retention: RetentionSauvegardes,
     /// Exclusion mutuelle des opérations sur `_backups/` (copie, purge, restauration).
@@ -537,7 +540,7 @@ impl EncryptedDatabase {
     pub async fn get_connection(
         &self,
         database: &str,
-    ) -> Result<Arc<Mutex<Connection>>, ServiceError> {
+    ) -> Result<Arc<Mutex<ConnexionGardee>>, ServiceError> {
         {
             let connections = self.connections.read().await;
             if let Some(conn) = connections.get(database) {
@@ -562,7 +565,7 @@ impl EncryptedDatabase {
     pub async fn get_ro_connection(
         &self,
         database: &str,
-    ) -> Result<Arc<Mutex<Connection>>, ServiceError> {
+    ) -> Result<Arc<Mutex<ConnexionGardee>>, ServiceError> {
         {
             let connections = self.ro_connections.read().await;
             if let Some(conn) = connections.get(database) {
@@ -589,7 +592,7 @@ impl EncryptedDatabase {
     }
 
     /// Ouvre une base existante en lecture seule.
-    fn open_database_read_only(&self, database: &str) -> Result<Connection, ServiceError> {
+    fn open_database_read_only(&self, database: &str) -> Result<ConnexionGardee, ServiceError> {
         if !Self::is_valid_database_name(database) {
             return Err(ServiceError::Validation(format!(
                 "Invalid database name: {}",
@@ -615,11 +618,11 @@ impl EncryptedDatabase {
         )
         .map_err(|e| ServiceError::Database(format!("Cannot configure database: {}", e)))?;
 
-        Ok(conn)
+        ConnexionGardee::new(conn)
     }
 
     /// Ouvre une base de données.
-    fn open_database(&self, database: &str) -> Result<Connection, ServiceError> {
+    fn open_database(&self, database: &str) -> Result<ConnexionGardee, ServiceError> {
         if !Self::is_valid_database_name(database) {
             return Err(ServiceError::Validation(format!(
                 "Invalid database name: {}",
@@ -664,7 +667,7 @@ impl EncryptedDatabase {
             let _ = std::fs::set_permissions(&db_path, perms);
         }
 
-        Ok(conn)
+        ConnexionGardee::new(conn)
     }
 
     /// Valide un nom de base de données : `[a-z0-9_-]`, 1 à 64 caractères, sans `-`/`_`
@@ -819,7 +822,7 @@ impl EncryptedDatabase {
         let conn = self.get_ro_connection(database).await?;
         let conn = conn.lock().await;
 
-        let _guard = AuthorizerGuard::install(&conn, SqlPolicy::READ_ONLY);
+        let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::READ_ONLY);
         let mut stmt = prepare_single(&conn, sql)?;
         if !stmt.readonly() {
             return Err(ServiceError::PermissionDenied(
@@ -847,7 +850,7 @@ impl EncryptedDatabase {
             let conn = conn.lock().await;
             let changes_before = conn.total_changes();
             let rows_affected = {
-                let _guard = AuthorizerGuard::install(&conn, policy);
+                let _guard = AuthorizerGuard::install(&conn.politique(), policy);
                 let mut stmt = prepare_single(&conn, sql)?;
                 stmt.execute(params_from_iter(params))
                     .map_err(|e| ServiceError::Database(format!("Execute failed: {}", e)))?
@@ -898,6 +901,7 @@ impl EncryptedDatabase {
             let conn = self.get_connection(database).await?;
             let mut conn = conn.lock().await;
             let changes_before = conn.total_changes();
+            let politique = conn.politique();
             let tx = conn
                 .transaction()
                 .map_err(|e| ServiceError::Database(format!("Cannot begin transaction: {}", e)))?;
@@ -905,7 +909,7 @@ impl EncryptedDatabase {
             for (sql, params) in operations {
                 // L'autorisateur n'est actif que pendant l'opération de l'opérateur
                 // (BEGIN / COMMIT sont émis par le service). Rollback via drop de tx.
-                let _guard = AuthorizerGuard::install(&tx, policy);
+                let _guard = AuthorizerGuard::install(&politique, policy);
                 let mut stmt = prepare_single(&tx, &sql)?;
                 let rows = stmt
                     .execute(params_from_iter(params))
@@ -1040,7 +1044,7 @@ impl EncryptedDatabase {
                         }
                     }
                     // Défense en profondeur : préparation sous l'autorisateur.
-                    let _guard = AuthorizerGuard::install(&conn, SqlPolicy::DATA_WRITE);
+                    let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::DATA_WRITE);
                     match conn.prepare(&stmt.0) {
                         Ok(_) => statements.push(stmt),
                         Err(e) => reasons[i] = Some(map_prepare_error(&e).to_string()),
@@ -1079,6 +1083,7 @@ impl EncryptedDatabase {
 
         // 3. Application atomique.
         let applied: Applied = (|| {
+            let politique = conn.politique();
             let tx = conn
                 .transaction()
                 .map_err(|e| (0, format!("Cannot begin transaction: {e}")))?;
@@ -1099,7 +1104,7 @@ impl EncryptedDatabase {
                     _ => None,
                 };
                 let rows = {
-                    let _guard = AuthorizerGuard::install(&tx, SqlPolicy::DATA_WRITE);
+                    let _guard = AuthorizerGuard::install(&politique, SqlPolicy::DATA_WRITE);
                     tx.prepare(sql)
                         .and_then(|mut s| s.execute(params_from_iter(params.iter())))
                         .map_err(|e| (i, e.to_string()))? as u64
@@ -1349,7 +1354,7 @@ impl EncryptedDatabase {
             let conn = conn.lock().await;
             let (sql, params) =
                 typed::build_select(&conn, query).map_err(ServiceError::Validation)?;
-            let _guard = AuthorizerGuard::install(&conn, SqlPolicy::READ_ONLY);
+            let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::READ_ONLY);
             let mut stmt = conn.prepare(&sql).map_err(|e| map_prepare_error(&e))?;
             collect_rows(&mut stmt, params)
         }
@@ -1456,6 +1461,7 @@ impl EncryptedDatabase {
             Some(self.backup_database_locked(&conn, database, before, "avant migration")?)
         };
 
+        let politique = conn.politique();
         let tx = conn
             .transaction()
             .map_err(|e| ServiceError::Database(format!("Cannot begin migration: {e}")))?;
@@ -1463,7 +1469,7 @@ impl EncryptedDatabase {
             for script in &m.statements {
                 // Une entrée peut contenir plusieurs instructions (ex. `schema.sql` avec
                 // déclencheurs) : chacune est préparée sous la politique MIGRATION.
-                let _guard = AuthorizerGuard::install(&tx, SqlPolicy::MIGRATION);
+                let _guard = AuthorizerGuard::install(&politique, SqlPolicy::MIGRATION);
                 let mut batch = rusqlite::Batch::new(&tx, script);
                 let mut count = 0_usize;
                 while let Some(mut stmt) = batch.next().map_err(|e| map_prepare_error(&e))? {
@@ -1792,8 +1798,8 @@ impl EncryptedDatabase {
         database: &str,
         fichier: &str,
         operator_id: &str,
-        conn: &mut Connection,
-        mut ro: Option<&mut Connection>,
+        conn: &mut ConnexionGardee,
+        mut ro: Option<&mut ConnexionGardee>,
     ) -> Result<RapportRestauration, (ServiceError, bool)> {
         let ouverte = |e: ServiceError| (e, false);
         let _verrou = self.lock_sauvegardes().map_err(ouverte)?;
@@ -2317,7 +2323,7 @@ fn erasure_record(
 
 /// Exécute une instruction préparée et convertit les lignes en JSON.
 fn collect_rows(stmt: &mut Statement<'_>, params: Vec<Value>) -> Result<Rows, ServiceError> {
-    let column_names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let column_names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let rows_iter = stmt
         .query_map(params_from_iter(params), |row| {
             let mut map = HashMap::new();

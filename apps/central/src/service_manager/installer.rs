@@ -197,11 +197,14 @@ fn resolve_binary_name(manifest: &ServiceManifest) -> Result<String, String> {
 /// Calcule le chemin de sortie d'une entrée d'archive, ou refuse (Zip Slip).
 /// Rejette : chemin absolu, composant `..`, lecteur Windows, entrée symlink,
 /// et tout chemin qui sortirait de `install_dir` après jointure.
-fn safe_entry_path(
-    file: &zip::read::ZipFile<'_>,
+fn safe_entry_path<R: std::io::Read>(
+    file: &zip::read::ZipFile<'_, R>,
     install_dir: &std::path::Path,
 ) -> Result<std::path::PathBuf, String> {
-    let raw = file.name().to_string();
+    let raw = file
+        .name()
+        .map_err(|e| format!("Nom d'entrée illisible dans le package : {e}"))?
+        .into_owned();
     if file.is_symlink() {
         return Err(format!("Entrée symlink refusée dans le package : '{raw}'"));
     }
@@ -406,7 +409,10 @@ fn install_package_with_root(
         let mut file = archive
             .by_index(i)
             .map_err(|e| format!("Erreur lecture archive index {i}: {e}"))?;
-        let name = file.name().to_string();
+        let name = file
+            .name()
+            .map_err(|e| format!("Nom d'entrée illisible à l'index {i} : {e}"))?
+            .into_owned();
         if let Some(parent) = out_path.parent() {
             std::fs::create_dir_all(parent)
                 .map_err(|e| format!("Création de '{}' échouée : {e}", parent.display()))?;

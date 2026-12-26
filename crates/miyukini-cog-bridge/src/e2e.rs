@@ -51,6 +51,7 @@
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use hkdf::Hkdf;
 use rand::rngs::OsRng;
 use rand::RngCore;
@@ -216,7 +217,7 @@ impl E2eIdentity {
     /// Génère une nouvelle identité (OsRng).
     pub fn generate() -> Self {
         Self {
-            signing: SigningKey::generate(&mut OsRng),
+            signing: SigningKey::generate(&mut UnwrapErr(SysRng)),
         }
     }
 
@@ -408,7 +409,7 @@ impl PendingHandshake {
             return Err(E2eError::SelfHandshake);
         }
 
-        let ephemeral = EphemeralSecret::random_from_rng(OsRng);
+        let ephemeral = EphemeralSecret::random_from_rng(&mut UnwrapErr(SysRng));
         let ephemeral_public = *PublicKey::from(&ephemeral).as_bytes();
 
         let signature = local.sign(&transcript(
@@ -992,7 +993,7 @@ mod tests {
         let (_c, mut c_offer) =
             PendingHandshake::initiate(E2eRole::Cog, &p.cog, &p.device.public_key_bytes()).unwrap();
         // MITM : substitue sa propre clé éphémère.
-        let mallory = EphemeralSecret::random_from_rng(OsRng);
+        let mallory = EphemeralSecret::random_from_rng(&mut UnwrapErr(SysRng));
         c_offer.ephemeral_key = hex::encode(PublicKey::from(&mallory).as_bytes());
         assert_eq!(
             d_pending.complete(&c_offer).unwrap_err(),

@@ -24,7 +24,7 @@ description = "KindMother Héritage — import non destructif des bases SQLite h
 kindmother = { path = "../kindmother" }
 kindmother-client = { path = "../kindmother-client" }
 # Lecture seule des bases héritées (OpenFlags::SQLITE_OPEN_READ_ONLY).
-rusqlite = { version = "0.32", features = ["bundled"] }
+rusqlite = { version = "0.42", features = ["bundled"] }
 # Clé SQLCipher héritée (même dérivation que les chemins `legacy-sqlite` + `db-encryption`).
 kindmother-db-key = { path = "../kindmother-db-key", optional = true }
 serde_json = "1"

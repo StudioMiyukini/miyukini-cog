@@ -32,6 +32,7 @@
 //! ```
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use rand_core::{OsRng, RngCore};
 
 use crate::erreurs::{ErreurPortail, RefusDecodage};
@@ -70,7 +71,7 @@ impl std::fmt::Debug for CleJetons {
 impl CleJetons {
     /// Paire éphémère tirée par les Cores à l'ouverture d'une session.
     pub fn generer() -> Self {
-        Self(SigningKey::generate(&mut OsRng))
+        Self(SigningKey::generate(&mut UnwrapErr(SysRng)))
     }
 
     /// Clé depuis sa graine (descripteur de voie de l'entrée).

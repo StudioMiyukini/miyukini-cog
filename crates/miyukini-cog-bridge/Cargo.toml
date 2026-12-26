@@ -15,9 +15,6 @@ description = "Bridge de connexion entre Central Mobile et le COG Host (SSH, Whi
 # Async runtime
 tokio = { version = "1", features = ["rt-multi-thread", "sync", "macros", "net", "time"] }
 
-# SSH tunnel (pur Rust, compile pour Android)
-russh = "0.48"
-russh-keys = "0.48"
 
 # HTTP client (mode LAN)
 reqwest = { version = "0.12", features = ["json", "rustls-tls"], default-features = false }
@@ -29,8 +26,10 @@ serde_json = "1"
 # Crypto (crates éprouvées uniquement, C-24) — clé ed25519 SSH + E2E v2 (R-019) :
 # identité ed25519 signant le handshake, X25519 éphémère, HKDF-SHA256,
 # XChaCha20-Poly1305 à nonce aléatoire, effacement des secrets (C-25).
-ed25519-dalek = { version = "2", features = ["rand_core", "zeroize"] }
-x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
+ed25519-dalek = { version = "3", features = ["rand_core", "zeroize"] }
+x25519-dalek = { version = "3", features = ["static_secrets", "zeroize"] }
+# Aléa du système (successeur d'OsRng) attendu par les crates dalek 3.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 chacha20poly1305 = "0.10"
 sha2 = "0.10"
 hkdf = "0.12"

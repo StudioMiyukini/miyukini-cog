@@ -24,7 +24,9 @@ bytes = "1"
 chrono = { version = "0.4", features = ["serde"] }
 tracing = "0.1"
 sha2 = "0.10"
-ed25519-dalek = { version = "2", features = ["rand_core"] }
+ed25519-dalek = { version = "3", features = ["rand_core"] }
+# Aléa du système (successeur d'OsRng) attendu par les crates dalek 3.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 rand = "0.8"
 thiserror = "1"
 

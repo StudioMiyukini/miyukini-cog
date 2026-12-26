@@ -14,7 +14,9 @@ description = "Services hybrides — manifeste de service signé (classe H0–H3
 [dependencies]
 miyuportail = { path = "../miyuportail" }
 miyusceau = { path = "../miyusceau" }
-ed25519-dalek = { version = "2", features = ["rand_core"] }
+ed25519-dalek = { version = "3", features = ["rand_core"] }
+# Aléa du système (successeur d'OsRng) attendu par les crates dalek 3.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 sha2 = "0.10"
 thiserror = "2"

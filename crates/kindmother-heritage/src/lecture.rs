@@ -97,11 +97,7 @@ impl BaseHeritee {
             .conn
             .prepare(&format!("SELECT * FROM \"{table}\""))
             .map_err(erreur_sqlite)?;
-        let colonnes: Vec<String> = stmt
-            .column_names()
-            .iter()
-            .map(|c| (*c).to_string())
-            .collect();
+        let colonnes: Vec<String> = stmt.column_names().map(|c| (*c).to_string()).collect();
         if let Some(c) = colonnes.iter().find(|c| !is_valid_identifier(c)) {
             return Err(ErreurImport::Heritee(format!(
                 "colonne {table}.{c:?} : nom non représentable en intention typée"

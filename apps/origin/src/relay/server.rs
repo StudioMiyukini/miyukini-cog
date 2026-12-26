@@ -28,6 +28,8 @@ use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::{mpsc, oneshot, RwLock};
 use tokio_rustls::rustls;
+use tokio_rustls::rustls::pki_types::pem::{self, PemObject};
+use tokio_rustls::rustls::pki_types::{CertificateDer, PrivateKeyDer};
 use tokio_rustls::TlsAcceptor;
 use tracing::{debug, error, info, warn};
 
@@ -392,11 +394,15 @@ impl RelayServer {
     ) -> Result<TlsAcceptor, Box<dyn std::error::Error + Send + Sync>> {
         let cert_path = Path::new(&config.tls.cert_path);
         let cert_pem = tokio::fs::read(cert_path).await?;
-        let certs = rustls_pemfile::certs(&mut &*cert_pem).collect::<Result<Vec<_>, _>>()?;
+        let certs = CertificateDer::pem_slice_iter(&cert_pem).collect::<Result<Vec<_>, _>>()?;
 
         let key_path = Path::new(&config.tls.key_path);
         let key_pem = tokio::fs::read(key_path).await?;
-        let key = rustls_pemfile::private_key(&mut &*key_pem)?.ok_or("No private key found")?;
+        let key = match PrivateKeyDer::from_pem_slice(&key_pem) {
+            Ok(key) => key,
+            Err(pem::Error::NoItemsFound) => return Err("No private key found".into()),
+            Err(e) => return Err(e.into()),
+        };
 
         let tls_versions: Vec<&'static rustls::SupportedProtocolVersion> =
             match config.tls.min_version.as_str() {
@@ -404,9 +410,12 @@ impl RelayServer {
                 _ => vec![&rustls::version::TLS12, &rustls::version::TLS13],
             };
 
-        let tls_config = rustls::ServerConfig::builder_with_protocol_versions(&tls_versions)
-            .with_no_client_auth()
-            .with_single_cert(certs, key)?;
+        let tls_config = rustls::ServerConfig::builder_with_provider(Arc::new(
+            rustls::crypto::ring::default_provider(),
+        ))
+        .with_protocol_versions(&tls_versions)?
+        .with_no_client_auth()
+        .with_single_cert(certs, key)?;
 
         Ok(TlsAcceptor::from(Arc::new(tls_config)))
     }
