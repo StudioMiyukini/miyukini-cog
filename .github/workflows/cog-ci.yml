@@ -37,6 +37,9 @@ jobs:
       # maia-llm exige CUDA : construit hors CI.
       - name: build
         run: cargo build --workspace --exclude maia-llm --locked
+      # Toutes plateformes : le test d'architecture de jayrdv-facade lit `cargo metadata --offline`.
+      - name: téléchargement des dépendances
+        run: cargo fetch --locked
       - name: tests
         run: cargo test --workspace --exclude maia-llm --locked
 
