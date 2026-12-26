@@ -7,7 +7,26 @@ all-features = false
 # Vulnérabilités connues (RustSec) : bloquantes ; paquets retirés : bloquants.
 version = 2
 yanked = "deny"
-ignore = []
+# Exceptions : seulement sans version corrigée atteignable. À revoir à chaque montée de version ;
+# les entrées `deny` de [bans] empêchent leur retour par un autre chemin.
+# Les avis sur zip sont repris dans .cargo/audit.toml.
+ignore = [
+    # zip 0.6.6, imposé par candle-core 0.2 ← rustpotter 3.0.2 (mot d'éveil), dernière version publiée.
+    # candle-core ne l'emploie que pour lire des fichiers .npz et .pth, que ni rustpotter ni le COG
+    # n'ouvrent. Partout ailleurs : zip >= 9.0.5.
+    { id = "RUSTSEC-2026-0367", reason = "zip 0.6 via rustpotter 3.0.2 : aucune version corrigée ; extraction non utilisée" },
+    { id = "RUSTSEC-2026-0368", reason = "zip 0.6 via rustpotter 3.0.2 : aucune version corrigée ; extraction non utilisée" },
+    { id = "RUSTSEC-2026-0369", reason = "zip 0.6 via rustpotter 3.0.2 : aucune version corrigée ; extraction non utilisée" },
+    { id = "RUSTSEC-2026-0429", reason = "zip 0.6 via rustpotter 3.0.2 : aucune version corrigée ; extraction non utilisée" },
+    { id = "RUSTSEC-2026-0545", reason = "zip 0.6 via rustpotter 3.0.2 : aucune version corrigée ; archives AES non utilisées" },
+    { id = "RUSTSEC-2026-0548", reason = "zip 0.6 via rustpotter 3.0.2 : aucune version corrigée ; ZipStreamReader non utilisé" },
+    # Paquets sans mainteneur (pas de vulnérabilité signalée) et sans version de remplacement.
+    { id = "RUSTSEC-2026-0543", reason = "chrono : non maintenu, aucune faille ; employé par une cinquantaine de crates du COG, migration (jiff) à planifier" },
+    { id = "RUSTSEC-2024-0370", reason = "proc-macro-error : macro de compilation de gtk-rs 0.18, imposé par Dioxus 0.7" },
+    { id = "RUSTSEC-2025-0057", reason = "fxhash : selectors 0.24 ← wry, imposé par Dioxus 0.7" },
+    { id = "RUSTSEC-2024-0436", reason = "paste : macro de compilation de candle (rustpotter) et rav1e (image)" },
+    { id = "RUSTSEC-2026-0215", reason = "smallstr : imposé par yrs, y compris dans sa dernière version" },
+]
 
 [licenses]
 version = 2
@@ -27,6 +46,18 @@ allow = [
     "MPL-2.0",
     "BSL-1.0",
     "CDLA-Permissive-2.0",
+    # Licence du projet lui-même (fichier LICENSE), portée par les seules crates du dépôt.
+    "LicenseRef-Miyukini-Dual",
+]
+# Licences permissives admises pour une crate précise seulement.
+exceptions = [
+    { crate = "libbz2-rs-sys", allow = ["bzip2-1.0.6"] },
+    { crate = "libfuzzer-sys", allow = ["NCSA"] },
+    { crate = "quoted_printable", allow = ["0BSD"] },
+    # SQLite (domaine public, « blessing ») et LibTomCrypt (WTFPL), embarqués par SQLCipher.
+    { crate = "sqlcipher-src", allow = ["blessing", "WTFPL"] },
+    { crate = "whisper-rs", allow = ["Unlicense"] },
+    { crate = "whisper-rs-sys", allow = ["Unlicense"] },
 ]
 confidence-threshold = 0.9
 
@@ -34,7 +65,15 @@ confidence-threshold = 0.9
 # Doublons de versions : signalés pour réduction progressive, pas bloquants.
 multiple-versions = "warn"
 wildcards = "deny"
+# Dépendances entre crates du dépôt (`path`) : admises car toutes portent `publish = false`.
 allow-wildcard-paths = true
+# Pendants des exceptions de [advisories] : ces versions n'entrent que par les crates nommées.
+deny = [
+    { crate = "zip:<9.0.5", wrappers = ["candle-core"], reason = "RUSTSEC-2026-0367 et suivants" },
+    { crate = "proc-macro-error", wrappers = ["glib-macros", "gtk3-macros"], reason = "RUSTSEC-2024-0370" },
+    { crate = "fxhash", wrappers = ["selectors"], reason = "RUSTSEC-2025-0057" },
+    { crate = "smallstr", wrappers = ["yrs"], reason = "RUSTSEC-2026-0215" },
+]
 
 [sources]
 # crates.io uniquement ; toute autre source doit être ajoutée ici et justifiée (C-70).

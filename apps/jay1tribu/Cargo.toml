@@ -3,6 +3,7 @@
 [package]
 name = "jay1tribu-app"
 version.workspace = true
+publish = false
 edition.workspace = true
 authors.workspace = true
 license.workspace = true

@@ -1,6 +1,7 @@
 [package]
 name = "miyucloud-server"
 version = "0.5.2"
+publish = false
 edition = "2024"
 default-run = "miyucloud-server"
 

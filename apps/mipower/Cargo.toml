@@ -1,6 +1,7 @@
 [package]
 name          = "mipower"
 version       = "0.2.0"
+publish = false
 edition       = "2021"
 description   = "MIPOWER — Miyukini Implementation Protocol Oriented Workflow Editor & Reviewer (Desktop Native)"
 authors       = ["Miyukini Contributors"]

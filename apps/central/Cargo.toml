@@ -5,6 +5,7 @@
 [package]
 name = "miyukini-central-native"
 version = "0.2.0"
+publish = false
 edition = "2021"
 description = "Miyukini Central — Hub standalone des Services COG (Dioxus Desktop)"
 authors = ["Miyukini Contributors"]

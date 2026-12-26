@@ -4,6 +4,7 @@
 [package]
 name = "miyukini-central-mobile"
 version = "0.1.0"
+publish = false
 edition = "2021"
 description = "Central Mobile — client léger Android pour l'écosystème Miyukini COG"
 authors = ["Miyukini Contributors"]
