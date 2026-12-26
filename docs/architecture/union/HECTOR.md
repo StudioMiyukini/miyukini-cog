@@ -2,7 +2,7 @@
 
 > **Conception v2 — hors gel, non normatif.** Voir l'[index](_index.md) pour les conventions (décidé / proposé / question).
 
-<!-- @id arch.alliance.hector -->
+<!-- @id arch.union.hector -->
 <!-- @role design-ai-framework -->
 <!-- @layer 8 -->
 <!-- @human Framework IA qui pilote à moitié un COG-CC : rôles superviseur / relève / traitants, confinement des prompts et des données, procédures automatiques, double analyse -->
@@ -20,7 +20,7 @@
 
 ## 1. Ce qui est décidé
 
-<!-- @id arch.alliance.hector-decide -->
+<!-- @id arch.union.hector-decide -->
 <!-- @role owner-decisions -->
 <!-- @do record_hector_decisions -->
 
@@ -33,7 +33,7 @@
 
 ## 2. Principe directeur
 
-<!-- @id arch.alliance.hector-principe -->
+<!-- @id arch.union.hector-principe -->
 <!-- @role design-principle -->
 <!-- @do bound_ai_authority -->
 
@@ -45,7 +45,7 @@
 
 ## 3. Rôles
 
-<!-- @id arch.alliance.hector-roles -->
+<!-- @id arch.union.hector-roles -->
 <!-- @role topology -->
 <!-- @do assign_hector_roles -->
 
@@ -57,12 +57,12 @@
 
 - **Proposé**
   - Bascule : superviseur muet 3 périodes ou mis à l'écart (COG-CC §4) ⇒ la relève prend la main, **confirmée par le quorum** ; un traitant est promu relève
-  - **Rotation** périodique du superviseur ([AL-Q12](ALLIANCE-DECISIONS.md)) : limite la durée d'une compromission discrète
+  - **Rotation** périodique du superviseur ([AL-Q12](UNION-DECISIONS.md)) : limite la durée d'une compromission discrète
   - Rôles HECTOR et répartition de charge de la base sont **indépendants** : un traitant sert aussi des lectures
 
 ## 4. Double analyse
 
-<!-- @id arch.alliance.hector-double-analyse -->
+<!-- @id arch.union.hector-double-analyse -->
 <!-- @role cross-check -->
 <!-- @do cross_check_requests -->
 
@@ -70,11 +70,11 @@
   - Toute demande de classe ≥ 1 est analysée par **2 traitants au moins**, tirés au sort, **à l'aveugle**
   - Accord exigé sur : procédure, champs extraits, verdict légitime / malveillant
   - Désaccord ⇒ **pas d'automatisme** : la demande monte d'une classe (au plus classe 3, TAMR)
-  - Variante plus forte ([AL-Q13](ALLIANCE-DECISIONS.md)) : deux **modèles différents** sur les traitants, pour qu'une même injection ne trompe pas les deux
+  - Variante plus forte ([AL-Q13](UNION-DECISIONS.md)) : deux **modèles différents** sur les traitants, pour qu'une même injection ne trompe pas les deux
 
 ## 5. Confinement
 
-<!-- @id arch.alliance.hector-confinement -->
+<!-- @id arch.union.hector-confinement -->
 <!-- @role containment -->
 <!-- @do confine_hector -->
 
@@ -94,7 +94,7 @@
 
 ## 6. Catalogue de procédures
 
-<!-- @id arch.alliance.hector-catalogue -->
+<!-- @id arch.union.hector-catalogue -->
 <!-- @role procedure-catalog -->
 <!-- @do list_hector_procedures -->
 
@@ -114,7 +114,7 @@
 
 ## 7. Procédure P-001 « mot de passe perdu »
 
-<!-- @id arch.alliance.hector-p001 -->
+<!-- @id arch.union.hector-p001 -->
 <!-- @role procedure -->
 <!-- @do reset_lost_password -->
 
@@ -135,7 +135,7 @@
 
 ## 8. Points à trancher
 
-- [AL-Q12](ALLIANCE-DECISIONS.md) rotation du superviseur · [AL-Q13](ALLIANCE-DECISIONS.md) diversité des modèles · [AL-Q15](ALLIANCE-DECISIONS.md) modèle local de HECTOR et matériel des COG du CC
+- [AL-Q12](UNION-DECISIONS.md) rotation du superviseur · [AL-Q13](UNION-DECISIONS.md) diversité des modèles · [AL-Q15](UNION-DECISIONS.md) modèle local de HECTOR et matériel des COG du CC
 
 ---
 

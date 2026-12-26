@@ -146,9 +146,9 @@ Miyukini n'est **pas** un système d'exploitation. C'est un **environnement de g
 - Les COG se reconnaissent entre eux ; une faute se **prouve** par des preuves signées, jamais par simple réputation.
 - La Fédération fonctionne **sans Origin** ; un COG peut aussi rester **seul**, sans réseau.
 
-## Et ensuite : les Alliances (conception v2)
+## Et ensuite : les Unions (conception v2)
 
-Pour les organisations : une **Alliance** est une fédération **privée** de COG, administrée par un **centre de commandement** de 6 à 7 COG au quorum (tolérant aux membres compromis), avec un annuaire « AD maison » (**Alliance-Admin**) et une IA d'administration bornée (**HECTOR**). Voir la [conception des Alliances](../../architecture/alliance/_index.md).
+Pour les organisations : une **Union** est une fédération **privée** de COG, administrée par un **centre de commandement** de 6 à 7 COG au quorum (tolérant aux membres compromis), avec un annuaire « AD maison » (**Union-Admin**) et une IA d'administration bornée (**HECTOR**). Voir la [conception des Unions](../../architecture/union/_index.md).
 
 ## Pour qui ?
 

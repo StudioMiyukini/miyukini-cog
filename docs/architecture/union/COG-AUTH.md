@@ -1,27 +1,27 @@
-# COG-Auth — authentificateur des COG et des Alliances
+# COG-Auth — authentificateur des COG et des Unions
 
 > **Conception v2 — hors gel, non normatif.** Voir l'[index](_index.md) pour les conventions (décidé / proposé / question).
 
-<!-- @id arch.alliance.cog-auth -->
+<!-- @id arch.union.cog-auth -->
 <!-- @role design-authenticator -->
 <!-- @layer 5-6 -->
-<!-- @human Application d'authentification à la manière de Google Authenticator : second facteur des comptes COG et d'alliance, approbations signées, codes TOTP de compatibilité -->
+<!-- @human Application d'authentification à la manière de Google Authenticator : second facteur des comptes COG et d'union, approbations signées, codes TOTP de compatibilité -->
 <!-- @do authenticate_second_factor -->
 
 ## Contexte
 
-- Le socle v1 authentifie par clés (passeport, visa, preuve de possession) ; les mots de passe n'arrivent qu'avec les Alliances et la compatibilité Windows ([Alliance-Admin §4](ALLIANCE-ADMIN.md))
+- Le socle v1 authentifie par clés (passeport, visa, preuve de possession) ; les mots de passe n'arrivent qu'avec les Unions et la compatibilité Windows ([Union-Admin §4](UNION-ADMIN.md))
 - Plusieurs procédures demandent un **second facteur que l'IA n'évalue pas** : mot de passe perdu (HECTOR P-001), MFA de MiyukiniAdmin, accès hors zone COG ([conformité ANSSI](../../conformite/ANSSI-ET-SOUVERAINETE.md) : MFA obligatoire)
 - **Existant** : TOTP RFC 6238 dans `crates/miyucloud/src/auth/totp.rs` (`totp-rs`) ; selon la contrainte C-24, toléré **jusqu'à son remplacement par passeport et visa** ([contraintes](../../implementation/CONTRAINTES-IMPLEMENTATION.md)) ; l'[audit du 2026-10-23](../../securite/AUDIT-2026-10-23-auth-wan.md) l'a trouvé **inopérant** (jamais enrôlé, pas d'anti-rejeu)
 
 ## Portée / Scope
 
 - Rôle de COG-Auth, modes d'authentification, enrôlement, perte de l'appareil
-- Valable pour un COG seul **et** pour une Alliance
+- Valable pour un COG seul **et** pour une Union
 
 ## 1. Ce qui est décidé
 
-<!-- @id arch.alliance.cog-auth-decide -->
+<!-- @id arch.union.cog-auth-decide -->
 <!-- @role owner-decisions -->
 <!-- @do record_cog_auth_decisions -->
 
@@ -29,7 +29,7 @@
 
 ## 2. Principe
 
-<!-- @id arch.alliance.cog-auth-principe -->
+<!-- @id arch.union.cog-auth-principe -->
 <!-- @role design-principle -->
 <!-- @do prefer_signed_approvals -->
 
@@ -46,33 +46,33 @@
 
 ## 3. Où vit COG-Auth
 
-<!-- @id arch.alliance.cog-auth-lieu -->
+<!-- @id arch.union.cog-auth-lieu -->
 <!-- @role placement -->
 <!-- @do place_authenticator -->
 
 - **Décidé (AL-D34)**
   - Application sur l'**appareil personnel** de l'utilisateur (téléphone), qui est un **appareil pair** à passeport (D8), jamais un COG poste (AL-D06) ; à partir de `apps/central-mobile` ; **clé FIDO2** comme second appareil
-  - Côté serveur : vérification par **Alliance-Admin** (comptes d'alliance) ou par le COG seul (comptes locaux, MiyukiniAdmin)
+  - Côté serveur : vérification par **Union-Admin** (comptes d'union) ou par le COG seul (comptes locaux, MiyukiniAdmin)
   - Clé d'appareil **non exportable** quand le matériel le permet (enclave sécurisée du téléphone)
   - Déverrouillage local (biométrie ou code) avant toute approbation
 
 ## 4. Enrôlement et perte
 
-<!-- @id arch.alliance.cog-auth-enrolement -->
+<!-- @id arch.union.cog-auth-enrolement -->
 <!-- @role lifecycle -->
 <!-- @do enroll_authenticator -->
 
 - **Décidé (AL-D35)** : aucune synchronisation dans un nuage ; plusieurs appareils enrôlés ; codes de secours ; perte = révocation puis ré-enrôlement
 - **Proposé** (précisions)
-  - **Enrôlement** : depuis une session déjà authentifiée, par un QR code à usage unique affiché sur le poste ; l'appareil reçoit un passeport d'alliance ; inscription au journal du CC
+  - **Enrôlement** : depuis une session déjà authentifiée, par un QR code à usage unique affiché sur le poste ; l'appareil reçoit un passeport d'union ; inscription au journal du CC
   - **Pas de synchronisation dans un nuage** des clés ou des secrets TOTP (Google Authenticator le propose : c'est un point de vol unique)
   - **Plusieurs appareils** enrôlés recommandés (téléphone et clé matérielle FIDO2)
   - **Perte** : révocation de l'appareil (classe 1 si demandée depuis un autre appareil enrôlé, sinon parcours P-001 avec un autre facteur) ; ré-enrôlement d'un nouvel appareil
   - Codes de secours à usage unique remis à l'enrôlement, comme l'existant MiyuCloud (8 codes), stockés hachés
 
-## 5. Usages dans l'Alliance
+## 5. Usages dans l'Union
 
-<!-- @id arch.alliance.cog-auth-usages -->
+<!-- @id arch.union.cog-auth-usages -->
 <!-- @role usages -->
 <!-- @do map_authenticator_usages -->
 

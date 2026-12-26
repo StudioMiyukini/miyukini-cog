@@ -160,7 +160,7 @@ stateDiagram-v2
 - **0.9.0-beta.1** : version de **recette**, à installer sur une machine dédiée, jamais en production. Procédure : [notes de version](docs/recette/NOTES-DE-VERSION-0.9.0-beta.1.md).
 - **Conception gelée** : [doc conceptuelle v1](docs/architecture/GEL-DOC-CONCEPTUELLE-v1.md), modifiée seulement par amendements (21 à ce jour), écrits **avant** le code.
 - **Plan** : [plan d'implémentation](docs/implementation/PLAN-IMPLEMENTATION.md) — lots 0 à 7 atteints au niveau bibliothèque ; restent notamment les vrais modèles d'IA, le transport entre COG et la séparation entrée / sortie du Portail.
-- **En conception (v2)** : les [Alliances](docs/architecture/alliance/_index.md), fédérations privées d'organisations avec un centre de commandement au quorum et un annuaire « AD maison ».
+- **En conception (v2)** : les [Unions](docs/architecture/union/_index.md), fédérations privées d'organisations avec un centre de commandement au quorum et un annuaire « AD maison ».
 - **Pas encore** : certification, audit externe, déploiement en production.
 
 ### Chiffres clés
