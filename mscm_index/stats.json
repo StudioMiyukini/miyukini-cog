@@ -1,8 +1,8 @@
 {
-  "blocks": 3380,
+  "blocks": 2698,
   "depth_max": 5,
-  "domains": 3096,
-  "files": 1982,
-  "layers": 24,
-  "roles": 136
+  "domains": 133,
+  "files": 1775,
+  "layers": 18,
+  "roles": 46
 }

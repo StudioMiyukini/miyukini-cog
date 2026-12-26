@@ -98,12 +98,6 @@
   "apps/central-mobile/src/theme.rs": [
     "central_mobile_theme"
   ],
-  "apps/central/fuzz/examples/generer_graines.rs": [
-    "central_fuzz_generer_graines"
-  ],
-  "apps/central/fuzz/fuzz_targets/etat_mcce.rs": [
-    "central_fuzz_etat_mcce"
-  ],
   "apps/central/src/app.rs": [
     "central_app"
   ],
@@ -548,12 +542,6 @@
   "apps/jaymanga/src/views/work_form.rs": [
     "jaymanga_views_work_form"
   ],
-  "apps/maia-llm/fuzz/examples/generer_graines.rs": [
-    "maia_llm_fuzz_generer_graines"
-  ],
-  "apps/maia-llm/fuzz/fuzz_targets/artefact_mmia.rs": [
-    "maia_llm_fuzz_artefact_mmia"
-  ],
   "apps/maia-llm/src/api/chat.rs": [
     "maia_llm_api_chat"
   ],
@@ -745,9 +733,6 @@
   ],
   "apps/mipower/src/views/starter.rs": [
     "mipower_views_starter"
-  ],
-  "apps/miyucloud/build.rs": [
-    "miyucloud_build"
   ],
   "apps/miyucloud/src/application/adapters/caldav_adapter.rs": [
     "miyucloud_application_adapters_caldav_adapter"
@@ -1439,256 +1424,6 @@
   "apps/miyucloud/src/main.rs": [
     "miyucloud_main"
   ],
-  "apps/miyucloud/static/js/app/authSession.js": [
-    "cog.cloudAuthSession",
-    "cog.cloudAuthSession.checkAuthentication",
-    "cog.cloudAuthSession.refreshUserData",
-    "cog.cloudAuthSession.resolveHomeFolder"
-  ],
-  "apps/miyucloud/static/js/app/bootstrap.js": [
-    "cog.cloudBootstrap"
-  ],
-  "apps/miyucloud/static/js/app/filesView.js": [
-    "cog.cloudFilesView",
-    "cog.cloudFilesView.loadFiles"
-  ],
-  "apps/miyucloud/static/js/app/main.js": [
-    "cog.cloudMain",
-    "cog.cloudMain.cacheElements",
-    "cog.cloudMain.initApp",
-    "cog.cloudMain.setActionsBarMode",
-    "cog.cloudMain.setupActionsBarDelegation",
-    "cog.cloudMain.setupEventListeners",
-    "cog.cloudMain.setupUploadDropdown",
-    "cog.cloudMain.updateStorageUsageDisplay"
-  ],
-  "apps/miyucloud/static/js/app/navigation.js": [
-    "cog.cloudNavigation",
-    "cog.cloudNavigation.getSectionFromNavItem",
-    "cog.cloudNavigation.hideFileContainers",
-    "cog.cloudNavigation.initSidebarToggle",
-    "cog.cloudNavigation.setCurrentSection",
-    "cog.cloudNavigation.switchToFavoritesView",
-    "cog.cloudNavigation.switchToFilesView",
-    "cog.cloudNavigation.switchToPhotosView",
-    "cog.cloudNavigation.switchToRecentFilesView",
-    "cog.cloudNavigation.switchToSharedView",
-    "cog.cloudNavigation.syncViewContainers"
-  ],
-  "apps/miyucloud/static/js/app/searchView.js": [
-    "cog.cloudSearchView",
-    "cog.cloudSearchView.performSearch"
-  ],
-  "apps/miyucloud/static/js/app/state.js": [
-    "cog.cloudState"
-  ],
-  "apps/miyucloud/static/js/app/trashView.js": [
-    "cog.cloudTrashView",
-    "cog.cloudTrashView.addTrashItemToView",
-    "cog.cloudTrashView.loadTrashItems"
-  ],
-  "apps/miyucloud/static/js/app/ui.js": [
-    "cog.cloudUi",
-    "cog.cloudUi.initRubberBandSelection",
-    "cog.cloudUi.showConfirmDialog",
-    "cog.cloudUi.showContextMenuAtElement",
-    "cog.cloudUi.toggleCardSelection"
-  ],
-  "apps/miyucloud/static/js/app/uiFileTypes.js": [
-    "cog.cloudUiFileTypes"
-  ],
-  "apps/miyucloud/static/js/app/uiNotifications.js": [
-    "cog.cloudUiNotifications"
-  ],
-  "apps/miyucloud/static/js/app/userMenu.js": [
-    "cog.cloudUserMenu",
-    "cog.cloudUserMenu.fetchAppVersion",
-    "cog.cloudUserMenu.logout",
-    "cog.cloudUserMenu.setupUserMenu",
-    "cog.cloudUserMenu.showUserProfileModal",
-    "cog.cloudUserMenu.updateUserMenuData"
-  ],
-  "apps/miyucloud/static/js/core/csrf.js": [
-    "cog.cloudCsrf",
-    "cog.cloudCsrf.getCsrfHeaders",
-    "cog.cloudCsrf.getCsrfToken"
-  ],
-  "apps/miyucloud/static/js/core/formatters.js": [
-    "cog.cloudFormatters",
-    "cog.cloudFormatters.escapeHtml",
-    "cog.cloudFormatters.formatDateShort",
-    "cog.cloudFormatters.formatDateTime",
-    "cog.cloudFormatters.formatFileSize",
-    "cog.cloudFormatters.formatQuotaSize",
-    "cog.cloudFormatters.isTextViewable"
-  ],
-  "apps/miyucloud/static/js/core/i18n.js": [
-    "cog.cloudI18n",
-    "cog.cloudI18n.getCurrentLocale",
-    "cog.cloudI18n.getNestedValue",
-    "cog.cloudI18n.getSupportedLocales",
-    "cog.cloudI18n.initI18n",
-    "cog.cloudI18n.interpolate",
-    "cog.cloudI18n.loadTranslations",
-    "cog.cloudI18n.safeT",
-    "cog.cloudI18n.setLocale",
-    "cog.cloudI18n.t",
-    "cog.cloudI18n.translateElement",
-    "cog.cloudI18n.translatePage"
-  ],
-  "apps/miyucloud/static/js/core/icons.js": [
-    "cog.cloudIcons",
-    "cog.cloudIcons.oxiIcon",
-    "cog.cloudIcons.replaceIconsInElement"
-  ],
-  "apps/miyucloud/static/js/core/languageSelector.js": [
-    "cog.cloudLanguageSelector",
-    "cog.cloudLanguageSelector.closeDropdown",
-    "cog.cloudLanguageSelector.createLanguageSelector",
-    "cog.cloudLanguageSelector.getAvailableLanguages",
-    "cog.cloudLanguageSelector.openDropdown",
-    "cog.cloudLanguageSelector.selectLanguage",
-    "cog.cloudLanguageSelector.toggleDropdown",
-    "cog.cloudLanguageSelector.updateHtmlAttributes",
-    "cog.cloudLanguageSelector.updateSelectedLanguage"
-  ],
-  "apps/miyucloud/static/js/core/modal.js": [
-    "cog.cloudModal"
-  ],
-  "apps/miyucloud/static/js/core/notifications.js": [
-    "cog.cloudNotifications"
-  ],
-  "apps/miyucloud/static/js/core/pwa.js": [
-    "cog.cloudPwa",
-    "cog.cloudPwa.uploadPhotosDirectly"
-  ],
-  "apps/miyucloud/static/js/core/sw-register.js": [
-    "cog.cloudSwRegister"
-  ],
-  "apps/miyucloud/static/js/core/theme-init.js": [
-    "cog.cloudThemeInit"
-  ],
-  "apps/miyucloud/static/js/features/auth/auth.js": [
-    "cog.cloudAuth",
-    "cog.cloudAuth.buildLanguageCard",
-    "cog.cloudAuth.checkFirstRun",
-    "cog.cloudAuth.checkSystemStatus",
-    "cog.cloudAuth.configureOidcLoginUI",
-    "cog.cloudAuth.detectBrowserLanguage",
-    "cog.cloudAuth.fetchUserData",
-    "cog.cloudAuth.initLanguageSelector",
-    "cog.cloudAuth.initLoginElements",
-    "cog.cloudAuth.isFirstRun",
-    "cog.cloudAuth.login",
-    "cog.cloudAuth.logout",
-    "cog.cloudAuth.redirectToMainApp",
-    "cog.cloudAuth.refreshAuthToken",
-    "cog.cloudAuth.register",
-    "cog.cloudAuth.showInitialPanel",
-    "cog.cloudAuth.updateLanguagePanelTexts"
-  ],
-  "apps/miyucloud/static/js/features/files/contextMenus.js": [
-    "cog.cloudContextMenus"
-  ],
-  "apps/miyucloud/static/js/features/files/fileOperations.js": [
-    "cog.cloudFileOps",
-    "cog.cloudFileOps.getAuthHeaders"
-  ],
-  "apps/miyucloud/static/js/features/files/inlineViewer.js": [
-    "cog.cloudInlineViewer"
-  ],
-  "apps/miyucloud/static/js/features/files/multiSelect.js": [
-    "cog.cloudMultiSelect"
-  ],
-  "apps/miyucloud/static/js/features/files/search.js": [
-    "cog.cloudSearch"
-  ],
-  "apps/miyucloud/static/js/features/files/wopiEditor.js": [
-    "cog.cloudWopiEditor"
-  ],
-  "apps/miyucloud/static/js/features/library/favorites.js": [
-    "cog.cloudFavorites"
-  ],
-  "apps/miyucloud/static/js/features/library/photos.js": [
-    "cog.cloudPhotos"
-  ],
-  "apps/miyucloud/static/js/features/library/photosLightbox.js": [
-    "cog.cloudPhotosLightbox"
-  ],
-  "apps/miyucloud/static/js/features/library/recent.js": [
-    "cog.cloudRecent"
-  ],
-  "apps/miyucloud/static/js/features/sharing/fileSharing.js": [
-    "cog.cloudFileSharing"
-  ],
-  "apps/miyucloud/static/js/views/admin/admin.js": [
-    "cog.cloudViewAdmin",
-    "cog.cloudViewAdmin.deleteUser",
-    "cog.cloudViewAdmin.init",
-    "cog.cloudViewAdmin.loadDashboard",
-    "cog.cloudViewAdmin.loadUsers",
-    "cog.cloudViewAdmin.openCreateUserModal",
-    "cog.cloudViewAdmin.openQuotaModal",
-    "cog.cloudViewAdmin.openResetPasswordModal",
-    "cog.cloudViewAdmin.saveOidcSettings",
-    "cog.cloudViewAdmin.saveQuota",
-    "cog.cloudViewAdmin.showAccessDenied",
-    "cog.cloudViewAdmin.showConfirm",
-    "cog.cloudViewAdmin.showOidcStatus",
-    "cog.cloudViewAdmin.submitCreateUser",
-    "cog.cloudViewAdmin.submitResetPassword",
-    "cog.cloudViewAdmin.switchTab",
-    "cog.cloudViewAdmin.t",
-    "cog.cloudViewAdmin.testConnection",
-    "cog.cloudViewAdmin.toggleActive",
-    "cog.cloudViewAdmin.toggleRegistration",
-    "cog.cloudViewAdmin.toggleRole"
-  ],
-  "apps/miyucloud/static/js/views/device-verify/device-verify.js": [
-    "cog.cloudViewDeviceVerify"
-  ],
-  "apps/miyucloud/static/js/views/mobile/mobile.js": [
-    "cog.cloudViewMobile",
-    "cog.cloudViewMobile.fetchExistingFileNames",
-    "cog.cloudViewMobile.scanDirectory",
-    "cog.cloudViewMobile.showModal",
-    "cog.cloudViewMobile.startBatchUpload",
-    "cog.cloudViewMobile.startQueueProcessing",
-    "cog.cloudViewMobile.streamSyncFromDirectory",
-    "cog.cloudViewMobile.syncWithCloudComparison",
-    "cog.cloudViewMobile.updateProgress",
-    "cog.cloudViewMobile.uploadFile"
-  ],
-  "apps/miyucloud/static/js/views/nextcloud/error.js": [
-    "cog.cloudViewNcError"
-  ],
-  "apps/miyucloud/static/js/views/nextcloud/login.js": [
-    "cog.cloudViewNcLogin"
-  ],
-  "apps/miyucloud/static/js/views/nextcloud/success.js": [
-    "cog.cloudViewNcSuccess"
-  ],
-  "apps/miyucloud/static/js/views/profile/profile.js": [
-    "cog.cloudViewProfile",
-    "cog.cloudViewProfile.changePassword",
-    "cog.cloudViewProfile.createAppPassword",
-    "cog.cloudViewProfile.init",
-    "cog.cloudViewProfile.linkMiyuDevice",
-    "cog.cloudViewProfile.linkMiyuIdentity",
-    "cog.cloudViewProfile.loadAppPasswords",
-    "cog.cloudViewProfile.loadMiyuDevices",
-    "cog.cloudViewProfile.loadMiyuIdentities",
-    "cog.cloudViewProfile.removeMiyuDevice",
-    "cog.cloudViewProfile.revokeAppPassword",
-    "cog.cloudViewProfile.t",
-    "cog.cloudViewProfile.unlinkMiyuIdentity"
-  ],
-  "apps/miyucloud/static/js/views/shared/sharedView.js": [
-    "cog.cloudViewShared"
-  ],
-  "apps/miyucloud/static/sw.js": [
-    "cog.cloudServiceWorker"
-  ],
   "apps/miyukini-whisper/src/lib.rs": [
     "miyukini_whisper_lib"
   ],
@@ -1815,6 +1550,9 @@
   "apps/origin/src/web/market.rs": [
     "origin_web_market"
   ],
+  "apps/origin/src/web/media.rs": [
+    "origin_web_media"
+  ],
   "apps/origin/src/web/mod.rs": [
     "origin_web_mod"
   ],
@@ -1880,106 +1618,93 @@
   ],
   "crates/bondingbrother/src/connection.rs": [
     "bondingbrother_connection",
+    "bondingbrother_connection_id",
+    "bondingbrother_connection_operator_id",
+    "bondingbrother_connection_manager_trait",
+    "bondingbrother_connection_manager_connect",
     "bondingbrother_connection_error",
     "bondingbrother_connection_error_already_connected",
     "bondingbrother_connection_error_not_implemented",
-    "bondingbrother_connection_id",
-    "bondingbrother_connection_manager_connect",
-    "bondingbrother_connection_manager_trait",
-    "bondingbrother_connection_operator_id",
     "bondingbrother_connection_test_creation",
     "bondingbrother_connection_test_stub_refuse"
   ],
   "crates/bondingbrother/src/gate.rs": [
-    "bondingbrother_decision_autorisee",
-    "bondingbrother_decision_autorisee_couvre",
-    "bondingbrother_decision_autorisee_decision",
-    "bondingbrother_decision_autorisee_empreinte",
-    "bondingbrother_decision_autorisee_regle",
-    "bondingbrother_executer_si_autorise",
     "bondingbrother_gate",
-    "bondingbrother_gate_autoriser",
-    "bondingbrother_gate_test_allow_deny",
-    "bondingbrother_gate_test_seal",
+    "bondingbrother_decision_autorisee",
+    "bondingbrother_decision_autorisee_decision",
+    "bondingbrother_decision_autorisee_regle",
+    "bondingbrother_decision_autorisee_empreinte",
+    "bondingbrother_decision_autorisee_couvre",
+    "bondingbrother_refus",
     "bondingbrother_gate_trait",
+    "bondingbrother_gate_autoriser",
     "bondingbrother_porte_strongfather",
-    "bondingbrother_porte_strongfather_from_file",
-    "bondingbrother_porte_strongfather_from_policies",
     "bondingbrother_porte_strongfather_new",
-    "bondingbrother_refus"
+    "bondingbrother_porte_strongfather_from_policies",
+    "bondingbrother_porte_strongfather_from_file",
+    "bondingbrother_executer_si_autorise",
+    "bondingbrother_gate_test_allow_deny",
+    "bondingbrother_gate_test_seal"
   ],
   "crates/bondingbrother/src/lib.rs": [
     "bondingbrother_lib"
   ],
   "crates/bondingbrother/src/sync.rs": [
+    "bondingbrother_sync_strategy",
+    "bondingbrother_sync_strategy_immediate",
+    "bondingbrother_sync_strategy_deferred",
+    "bondingbrother_sync_manager_trait",
+    "bondingbrother_sync_manager_sync",
     "bondingbrother_sync_error",
     "bondingbrother_sync_error_failed",
     "bondingbrother_sync_error_not_implemented",
-    "bondingbrother_sync_manager_sync",
-    "bondingbrother_sync_manager_trait",
-    "bondingbrother_sync_strategy",
-    "bondingbrother_sync_strategy_deferred",
-    "bondingbrother_sync_strategy_immediate",
     "bondingbrother_sync_test_strategy",
     "bondingbrother_sync_test_stub_refuse"
   ],
   "crates/bondingbrother/src/translation.rs": [
     "bondingbrother_translation",
-    "bondingbrother_translation_error",
-    "bondingbrother_translation_error_unsupported",
     "bondingbrother_translation_source_format",
     "bondingbrother_translation_target_format",
-    "bondingbrother_translation_test_creation",
     "bondingbrother_translator_trait",
-    "bondingbrother_translator_translate"
-  ],
-  "crates/bondingbrother/tests/porte_bout_en_bout.rs": [
-    "bondingbrother_test_autorise_execute_une_fois",
-    "bondingbrother_test_fichier_invalide",
-    "bondingbrother_test_porte_bout_en_bout",
-    "bondingbrother_test_porte_partagee",
-    "bondingbrother_test_refus_n_execute_pas"
-  ],
-  "crates/borderguard/fuzz/examples/generer_graines.rs": [
-    "borderguard_fuzz_generer_graines"
-  ],
-  "crates/borderguard/fuzz/fuzz_targets/arrete.rs": [
-    "borderguard_fuzz_arrete"
+    "bondingbrother_translator_translate",
+    "bondingbrother_translation_error",
+    "bondingbrother_translation_error_unsupported",
+    "bondingbrother_translation_test_creation"
   ],
   "crates/borderguard/src/arrete.rs": [
     "borderguard_arrete"
   ],
   "crates/borderguard/src/boundary.rs": [
+    "borderguard_boundary_type",
+    "borderguard_boundary_type_external",
+    "borderguard_boundary_type_internal",
+    "borderguard_boundary_type_integration",
     "borderguard_boundary",
     "borderguard_boundary_id",
+    "borderguard_boundary_type_boundary_type_2",
     "borderguard_boundary_name",
     "borderguard_boundary_new",
-    "borderguard_boundary_test_creation",
-    "borderguard_boundary_type",
-    "borderguard_boundary_type_boundary_type_2",
-    "borderguard_boundary_type_external",
-    "borderguard_boundary_type_integration",
-    "borderguard_boundary_type_internal"
+    "borderguard_boundary_test_creation"
   ],
   "crates/borderguard/src/crossing.rs": [
     "borderguard_crossing_rule",
-    "borderguard_crossing_rule_allowed",
     "borderguard_crossing_rule_boundary_id",
     "borderguard_crossing_rule_min_trust_level",
+    "borderguard_crossing_rule_allowed",
     "borderguard_crossing_rule_new",
     "borderguard_crossing_rules",
-    "borderguard_crossing_rules_add",
     "borderguard_crossing_rules_rules",
+    "borderguard_crossing_rules_add",
     "borderguard_crossing_test_rule_creation"
   ],
   "crates/borderguard/src/lib.rs": [
-    "borderguard_module_arrete",
     "borderguard_module_boundary",
+    "borderguard_module_trust_level",
     "borderguard_module_crossing",
     "borderguard_module_metadata",
     "borderguard_module_registry",
-    "borderguard_module_trust_level",
-    "borderguard_module_zone"
+    "borderguard_module_zone",
+    "borderguard_module_arrete"
   ],
   "crates/borderguard/src/metadata.rs": [
     "borderguard_metadata"
@@ -1988,58 +1713,55 @@
     "borderguard_registry"
   ],
   "crates/borderguard/src/trust_level.rs": [
-    "borderguard_classifier_test_default_unknown",
-    "borderguard_classifier_test_registered",
     "borderguard_trust_level",
+    "borderguard_trust_level_trusted",
+    "borderguard_trust_level_verified",
+    "borderguard_trust_level_unknown",
+    "borderguard_trust_level_hostile",
     "borderguard_trust_level_classifier",
     "borderguard_trust_level_classifier_classify",
-    "borderguard_trust_level_hostile",
     "borderguard_trust_level_test_ordering",
-    "borderguard_trust_level_trusted",
-    "borderguard_trust_level_unknown",
-    "borderguard_trust_level_verified"
+    "borderguard_classifier_test_default_unknown",
+    "borderguard_classifier_test_registered"
   ],
   "crates/borderguard/src/zone.rs": [
     "borderguard_zone"
   ],
-  "crates/borderguard/tests/arretes.rs": [
-    "borderguard_tests_arretes"
-  ],
   "crates/caringnanny/src/health.rs": [
-    "caringnanny_health_checker_check",
-    "caringnanny_health_checker_trait",
     "caringnanny_health_status",
-    "caringnanny_health_status_degraded",
     "caringnanny_health_status_healthy",
+    "caringnanny_health_status_degraded",
+    "caringnanny_health_status_unhealthy",
     "caringnanny_health_status_inconnu",
     "caringnanny_health_status_rang_gravite",
-    "caringnanny_health_status_unhealthy",
-    "caringnanny_health_test_composant_inconnu",
-    "caringnanny_health_test_status_equality"
+    "caringnanny_health_checker_trait",
+    "caringnanny_health_checker_check",
+    "caringnanny_health_test_status_equality",
+    "caringnanny_health_test_composant_inconnu"
   ],
   "crates/caringnanny/src/lib.rs": [
     "caringnanny_lib"
   ],
   "crates/caringnanny/src/metrics.rs": [
     "caringnanny_metrics",
-    "caringnanny_metrics_collector_get",
-    "caringnanny_metrics_collector_trait",
-    "caringnanny_metrics_error_count",
     "caringnanny_metrics_event_count",
+    "caringnanny_metrics_error_count",
+    "caringnanny_metrics_collector_trait",
+    "caringnanny_metrics_collector_get",
     "caringnanny_metrics_test_default"
   ],
   "crates/caringnanny/src/observer.rs": [
+    "caringnanny_observer_event_type",
+    "caringnanny_observer_event_state_change",
     "caringnanny_observer_event_anomaly",
     "caringnanny_observer_event_health_change",
-    "caringnanny_observer_event_state_change",
-    "caringnanny_observer_event_type",
-    "caringnanny_observer_observe",
     "caringnanny_observer_system_event",
+    "caringnanny_observer_system_event_type",
     "caringnanny_observer_system_event_component",
     "caringnanny_observer_system_event_message",
-    "caringnanny_observer_system_event_type",
-    "caringnanny_observer_test_event_creation",
-    "caringnanny_observer_trait"
+    "caringnanny_observer_trait",
+    "caringnanny_observer_observe",
+    "caringnanny_observer_test_event_creation"
   ],
   "crates/caringnanny/src/vigies.rs": [
     "caringnanny_vigies",
@@ -2053,6 +1775,9 @@
   ],
   "crates/central-remote-protocol/src/pairing.rs": [
     "central_remote_protocol_pairing"
+  ],
+  "crates/central-remote-protocol/src/rotation.rs": [
+    "central_remote_protocol_rotation"
   ],
   "crates/central-remote/src/bridge.rs": [
     "central_remote_bridge"
@@ -2078,6 +1803,9 @@
   "crates/central-remote/src/protocol.rs": [
     "central_remote_protocol"
   ],
+  "crates/central-remote/src/rotation.rs": [
+    "central_remote_rotation"
+  ],
   "crates/central-remote/src/server.rs": [
     "central_remote_server"
   ],
@@ -2085,13 +1813,13 @@
     "cog_portal_contract_lib"
   ],
   "crates/everbuddy/src/compatibility.rs": [
-    "everbuddy_compatibility",
-    "everbuddy_compatibility_checker_check",
-    "everbuddy_compatibility_checker_trait",
     "everbuddy_compatibility_level",
     "everbuddy_compatibility_level_compatible",
-    "everbuddy_compatibility_level_field",
     "everbuddy_compatibility_level_incompatible",
+    "everbuddy_compatibility",
+    "everbuddy_compatibility_level_field",
+    "everbuddy_compatibility_checker_trait",
+    "everbuddy_compatibility_checker_check",
     "everbuddy_compatibility_test_levels"
   ],
   "crates/everbuddy/src/lib.rs": [
@@ -2100,24 +1828,24 @@
   "crates/everbuddy/src/migration.rs": [
     "everbuddy_migration",
     "everbuddy_migration",
+    "everbuddy_migration_from_version",
+    "everbuddy_migration_to_version",
+    "everbuddy_migration_executor_trait",
+    "everbuddy_migration_executor_execute",
     "everbuddy_migration_error",
     "everbuddy_migration_error_failed",
     "everbuddy_migration_error_non_implemente",
-    "everbuddy_migration_executor_execute",
-    "everbuddy_migration_executor_trait",
-    "everbuddy_migration_from_version",
     "everbuddy_migration_test_creation",
-    "everbuddy_migration_test_refus_explicite",
-    "everbuddy_migration_to_version"
+    "everbuddy_migration_test_refus_explicite"
   ],
   "crates/everbuddy/src/version.rs": [
     "everbuddy_version",
     "everbuddy_version_major",
-    "everbuddy_version_manager_get_current",
-    "everbuddy_version_manager_trait",
     "everbuddy_version_minor",
-    "everbuddy_version_new",
     "everbuddy_version_patch",
+    "everbuddy_version_new",
+    "everbuddy_version_manager_trait",
+    "everbuddy_version_manager_get_current",
     "everbuddy_version_test_creation"
   ],
   "crates/jay1tribu/src/data/import_heritage.rs": [
@@ -2146,9 +1874,6 @@
   ],
   "crates/jay1tribu/src/transport/mod.rs": [
     "jay1tribu_transport"
-  ],
-  "crates/jay1tribu/tests/import_heritage.rs": [
-    "jay1tribu_tests_import_heritage"
   ],
   "crates/jaybureau-suite/jay-collab/src/auth.rs": [
     "jaybureau_suite_jay_collab_auth"
@@ -2249,9 +1974,6 @@
   "crates/jaybureau-suite/jaymessage/src/session.rs": [
     "jaybureau_suite_jaymessage_session"
   ],
-  "crates/jaycloud-client/src/lib.rs": [
-    "service.jaycloud.alicia_client"
-  ],
   "crates/jaycloud-migrate/src/main.rs": [
     "jaycloud_migrate_main"
   ],
@@ -2306,9 +2028,6 @@
   "crates/jaycloud/src/kits/token_kit.rs": [
     "jaycloud_kits_token_kit"
   ],
-  "crates/jaycloud/src/lib.rs": [
-    "service.jaycloud"
-  ],
   "crates/jaycloud/src/main.rs": [
     "jaycloud_main"
   ],
@@ -2330,12 +2049,6 @@
   "crates/jaycloud/src/operators/snapshots_op.rs": [
     "jaycloud_operators_snapshots_op"
   ],
-  "crates/jaycontact-client/src/lib.rs": [
-    "service.jaycontact.alicia_client"
-  ],
-  "crates/jaydocs-client/src/lib.rs": [
-    "service.jaydocs.alicia_client"
-  ],
   "crates/jayfaim/src/data/memory_store.rs": [
     "jayfaim_data_memory_store"
   ],
@@ -2350,9 +2063,6 @@
   ],
   "crates/jayfaim/src/lib.rs": [
     "jayfaim_lib"
-  ],
-  "crates/jaykoa-client/src/lib.rs": [
-    "service.jaykoa.alicia_client"
   ],
   "crates/jaykoa/src/aggregation.rs": [
     "jaykoa_aggregation"
@@ -2392,12 +2102,6 @@
   ],
   "crates/jaykoa/src/test_runner.rs": [
     "jaykoa_test_runner"
-  ],
-  "crates/jaykoa/tests/import_heritage.rs": [
-    "jaykoa_tests_import_heritage"
-  ],
-  "crates/jaykonta-client/src/lib.rs": [
-    "service.jaykonta.alicia_client"
   ],
   "crates/jaykonta/src/backend/mod.rs": [
     "jaykonta_backend_mod"
@@ -2461,15 +2165,6 @@
   ],
   "crates/jaykonta/src/theme.rs": [
     "jaykonta_theme"
-  ],
-  "crates/jaykonta/tests/import_heritage.rs": [
-    "jaykonta_tests_import_heritage"
-  ],
-  "crates/jaykonta/tests/kindmother_only.rs": [
-    "jaykonta_tests_kindmother_only"
-  ],
-  "crates/jaymail-client/src/lib.rs": [
-    "service.jaymail.alicia_client"
   ],
   "crates/jaymanga/src/api/catalog_api.rs": [
     "jaymanga_api_catalog_api"
@@ -2597,15 +2292,6 @@
   "crates/jaymanga/src/web/portal.rs": [
     "jaymanga_web_portal"
   ],
-  "crates/jaymessage-client/src/lib.rs": [
-    "service.jaymessage.alicia_client"
-  ],
-  "crates/jaymeteo-client/src/lib.rs": [
-    "service.jaymeteo.alicia_client"
-  ],
-  "crates/jayrdv-client/src/lib.rs": [
-    "service.jayrdv.alicia_client"
-  ],
   "crates/jayrdv-facade/src/api.rs": [
     "jayrdv_facade_api"
   ],
@@ -2617,15 +2303,6 @@
   ],
   "crates/jayrdv-facade/src/lib.rs": [
     "jayrdv_facade_lib"
-  ],
-  "crates/jayrdv-facade/tests/architecture.rs": [
-    "jayrdv_facade_tests_architecture"
-  ],
-  "crates/jayrdv-facade/tests/guichet_visas.rs": [
-    "jayrdv_facade_tests_guichet_visas"
-  ],
-  "crates/jayrdv-facade/tests/quotas_revocations.rs": [
-    "jayrdv_facade_tests_quotas_revocations"
   ],
   "crates/jayrdv-traite/src/lib.rs": [
     "jayrdv_traite_lib"
@@ -2651,15 +2328,6 @@
   "crates/jayrdv/src/lib.rs": [
     "`jayrdv_lib`"
   ],
-  "crates/jayrdv/tests/sortie_lot5.rs": [
-    "jayrdv_tests_sortie_lot5"
-  ],
-  "crates/jaysheets-client/src/lib.rs": [
-    "service.jaysheets.alicia_client"
-  ],
-  "crates/jayslides-client/src/lib.rs": [
-    "service.jayslides.alicia_client"
-  ],
   "crates/kindmother-client/src/client.rs": [
     "kindmother_client_impl"
   ],
@@ -2677,29 +2345,6 @@
   ],
   "crates/kindmother-client/src/protocol.rs": [
     "kindmother_client_protocol"
-  ],
-  "crates/kindmother-client/tests/unit_tests.rs": [
-    "KMC_E_001",
-    "KMC_E_002",
-    "KMC_E_003",
-    "KMC_E_004",
-    "KMC_O_001",
-    "KMC_O_002",
-    "KMC_P_001",
-    "KMC_P_002",
-    "KMC_P_003",
-    "KMC_P_004",
-    "KMC_P_005",
-    "KMC_P_010",
-    "KMC_P_011",
-    "KMC_P_012",
-    "KMC_P_013",
-    "KMC_P_014",
-    "KMC_P_015",
-    "KMC_R_001",
-    "KMC_R_002",
-    "KMC_R_003",
-    "kindmother_client_unit_tests"
   ],
   "crates/kindmother-db-key/src/key_derivation.rs": [
     "kindmother_db_key_derivation"
@@ -2722,14 +2367,8 @@
   "crates/kindmother-heritage/src/lib.rs": [
     "kindmother_heritage_lib"
   ],
-  "crates/kindmother-heritage/tests/moteur.rs": [
-    "kindmother_heritage_tests_moteur"
-  ],
   "crates/kindmother-import/src/main.rs": [
     "kindmother_import_main"
-  ],
-  "crates/kindmother-import/tests/cli.rs": [
-    "kindmother_import_tests_cli"
   ],
   "crates/kindmother-service/src/arbitration.rs": [
     "kindmother_service_arbitration"
@@ -2773,48 +2412,24 @@
   "crates/kindmother-service/src/typed.rs": [
     "kindmother_service_typed"
   ],
-  "crates/kindmother-service/tests/commun/mod.rs": [
-    "kindmother_service_tests_commun"
-  ],
-  "crates/kindmother-service/tests/demarrage_sans_chiffrement.rs": [
-    "kindmother_service_tests_demarrage_sans_chiffrement"
-  ],
-  "crates/kindmother-service/tests/effacement_physique.rs": [
-    "kindmother_service_tests_effacement_physique"
-  ],
-  "crates/kindmother-service/tests/etiquette_publiable_ex47.rs": [
-    "kindmother_service_tests_etiquette_publiable"
-  ],
-  "crates/kindmother-service/tests/lot_c_intentions_audit_chiffrement.rs": [
-    "kindmother_service_tests_lot_c"
-  ],
-  "crates/kindmother-service/tests/rejeu_oublis_a025.rs": [
-    "kindmother_service_tests_rejeu_oublis_a025"
-  ],
-  "crates/kindmother-service/tests/sauvegardes_a022.rs": [
-    "kindmother_service_tests_sauvegardes_a022"
-  ],
-  "crates/kindmother-service/tests/securite_k04_k05.rs": [
-    "kindmother_service_tests_securite_k04_k05"
-  ],
   "crates/kindmother/src/api.rs": [
-    "kindmother_api_coredata",
-    "kindmother_api_error",
-    "kindmother_api_error_invalid_intent",
-    "kindmother_api_error_not_found",
-    "kindmother_api_error_permission_denied",
-    "kindmother_api_read",
-    "kindmother_api_submit_write_intent",
-    "kindmother_api_test_write_intent_creation",
     "kindmother_api_write_intent",
-    "kindmother_api_write_intent_data",
-    "kindmother_api_write_intent_entity_id",
     "kindmother_api_write_intent_id",
+    "kindmother_api_write_intent_entity_id",
     "kindmother_api_write_intent_operation",
+    "kindmother_api_write_intent_data",
     "kindmother_api_write_operation",
     "kindmother_api_write_operation_create",
+    "kindmother_api_write_operation_update",
     "kindmother_api_write_operation_delete",
-    "kindmother_api_write_operation_update"
+    "kindmother_api_coredata",
+    "kindmother_api_read",
+    "kindmother_api_submit_write_intent",
+    "kindmother_api_error",
+    "kindmother_api_error_not_found",
+    "kindmother_api_error_permission_denied",
+    "kindmother_api_error_invalid_intent",
+    "kindmother_api_test_write_intent_creation"
   ],
   "crates/kindmother/src/etiquette.rs": [
     "kindmother_etiquette"
@@ -2823,120 +2438,118 @@
     "kindmother_intent"
   ],
   "crates/kindmother/src/lib.rs": [
-    "kindmother_module_api",
-    "kindmother_module_etiquette",
-    "kindmother_module_intent",
-    "kindmother_module_miyusql_bridge",
-    "kindmother_module_observability",
     "kindmother_module_state",
     "kindmother_module_storage",
     "kindmother_module_sync",
+    "kindmother_module_api",
+    "kindmother_module_intent",
+    "kindmother_module_etiquette",
     "kindmother_module_threat",
-    "kindmother_reexport_api",
-    "kindmother_reexport_intent",
-    "kindmother_reexport_observability",
+    "kindmother_module_observability",
+    "kindmother_module_miyusql_bridge",
     "kindmother_reexport_state",
     "kindmother_reexport_storage",
     "kindmother_reexport_sync",
-    "kindmother_reexport_threat"
+    "kindmother_reexport_api",
+    "kindmother_reexport_intent",
+    "kindmother_reexport_threat",
+    "kindmother_reexport_observability"
   ],
   "crates/kindmother/src/miyusql_bridge.rs": [
-    "kindmother_miyusql_bridge_impl",
-    "kindmother_miyusql_bridge_trait"
+    "kindmother_miyusql_bridge",
+    "kindmother_miyusql_bridge_trait",
+    "kindmother_miyusql_bridge_impl"
   ],
   "crates/kindmother/src/observability.rs": [
-    "kindmother_observability_default",
-    "kindmother_observability_get_health",
-    "kindmother_observability_get_metrics",
-    "kindmother_observability_health_degraded",
-    "kindmother_observability_health_healthy",
     "kindmother_observability_health_status",
+    "kindmother_observability_health_healthy",
+    "kindmother_observability_health_degraded",
     "kindmother_observability_health_unhealthy",
     "kindmother_observability_health_unknown",
     "kindmother_observability_metrics",
     "kindmother_observability_metrics_read_count",
-    "kindmother_observability_metrics_sync_count",
     "kindmother_observability_metrics_write_count",
+    "kindmother_observability_metrics_sync_count",
+    "kindmother_observability_trait",
+    "kindmother_observability_get_health",
+    "kindmother_observability_get_metrics",
+    "kindmother_observability_default",
     "kindmother_observability_test_default_health",
-    "kindmother_observability_test_default_metrics",
-    "kindmother_observability_trait"
+    "kindmother_observability_test_default_metrics"
   ],
   "crates/kindmother/src/state.rs": [
+    "kindmother_instance_type",
+    "kindmother_instance_type_mother",
+    "kindmother_instance_type_daughter",
     "kindmother_instance_identity",
     "kindmother_instance_identity_id",
-    "kindmother_instance_identity_is_daughter",
-    "kindmother_instance_identity_is_mother",
-    "kindmother_instance_identity_new",
     "kindmother_instance_identity_type",
+    "kindmother_instance_identity_new",
+    "kindmother_instance_identity_is_mother",
+    "kindmother_instance_identity_is_daughter",
     "kindmother_instance_state",
-    "kindmother_instance_state_created_at",
     "kindmother_instance_state_identity",
+    "kindmother_instance_state_created_at",
     "kindmother_instance_state_new",
-    "kindmother_instance_state_test_daughter_creation",
     "kindmother_instance_state_test_mother_creation",
-    "kindmother_instance_state_test_unique_ids",
-    "kindmother_instance_type",
-    "kindmother_instance_type_daughter",
-    "kindmother_instance_type_mother"
+    "kindmother_instance_state_test_daughter_creation",
+    "kindmother_instance_state_test_unique_ids"
   ],
   "crates/kindmother/src/storage.rs": [
+    "kindmother_storage_trait",
+    "kindmother_storage_read",
+    "kindmother_storage_write",
     "kindmother_storage_delete",
     "kindmother_storage_error",
+    "kindmother_storage_error_not_found",
     "kindmother_storage_error_corruption",
     "kindmother_storage_error_io",
-    "kindmother_storage_error_not_found",
     "kindmother_storage_memory",
     "kindmother_storage_memory_data",
     "kindmother_storage_memory_new",
-    "kindmother_storage_read",
-    "kindmother_storage_test_delete",
     "kindmother_storage_test_read_write",
-    "kindmother_storage_trait",
-    "kindmother_storage_write"
+    "kindmother_storage_test_delete"
   ],
   "crates/kindmother/src/sync.rs": [
-    "kindmother_sync_apply_delta",
-    "kindmother_sync_compute_delta",
     "kindmother_sync_delta",
-    "kindmother_sync_delta_data",
     "kindmother_sync_delta_entity_id",
     "kindmother_sync_delta_operation",
-    "kindmother_sync_delta_operation_create",
-    "kindmother_sync_delta_operation_delete",
+    "kindmother_sync_delta_data",
     "kindmother_sync_delta_operation_delta_operation_2",
+    "kindmother_sync_delta_operation_create",
     "kindmother_sync_delta_operation_update",
+    "kindmother_sync_delta_operation_delete",
+    "kindmother_sync_trait",
+    "kindmother_sync_compute_delta",
+    "kindmother_sync_apply_delta",
     "kindmother_sync_error",
     "kindmother_sync_error_conflict",
     "kindmother_sync_error_invalid_delta",
     "kindmother_sync_error_io",
-    "kindmother_sync_test_delta_creation",
-    "kindmother_sync_trait"
+    "kindmother_sync_test_delta_creation"
   ],
   "crates/kindmother/src/threat.rs": [
-    "kindmother_threat_detector_check_anomalies",
-    "kindmother_threat_detector_check_corruption",
-    "kindmother_threat_detector_default",
-    "kindmother_threat_detector_trait",
     "kindmother_threat_level",
-    "kindmother_threat_level_critical",
-    "kindmother_threat_level_high",
+    "kindmother_threat_level_none",
     "kindmother_threat_level_low",
     "kindmother_threat_level_medium",
-    "kindmother_threat_level_none",
+    "kindmother_threat_level_high",
+    "kindmother_threat_level_critical",
+    "kindmother_threat_detector_trait",
+    "kindmother_threat_detector_check_corruption",
+    "kindmother_threat_detector_check_anomalies",
+    "kindmother_threat_detector_default",
     "kindmother_threat_test_detector_default"
-  ],
-  "crates/kindmother/tests/refus.rs": [
-    "kindmother_tests_refus"
   ],
   "crates/logisticssteward/src/allocation.rs": [
     "logisticssteward_allocation",
-    "logisticssteward_allocation_amount",
+    "logisticssteward_allocation_resource_type",
     "logisticssteward_allocation_component_id",
+    "logisticssteward_allocation_amount",
+    "logisticssteward_allocation_manager_trait",
+    "logisticssteward_allocation_manager_allocate",
     "logisticssteward_allocation_error",
     "logisticssteward_allocation_error_insufficient",
-    "logisticssteward_allocation_manager_allocate",
-    "logisticssteward_allocation_manager_trait",
-    "logisticssteward_allocation_resource_type",
     "logisticssteward_allocation_test_creation"
   ],
   "crates/logisticssteward/src/lib.rs": [
@@ -2945,36 +2558,21 @@
   "crates/logisticssteward/src/optimization.rs": [
     "logisticssteward_optimization",
     "logisticssteward_optimization_recommendations",
-    "logisticssteward_optimization_test_creation",
+    "logisticssteward_optimizer_trait",
     "logisticssteward_optimizer_optimize",
-    "logisticssteward_optimizer_trait"
+    "logisticssteward_optimization_test_creation"
   ],
   "crates/logisticssteward/src/resource.rs": [
-    "logisticssteward_resource",
-    "logisticssteward_resource_capacity",
-    "logisticssteward_resource_manager_get",
-    "logisticssteward_resource_manager_trait",
-    "logisticssteward_resource_test_creation",
     "logisticssteward_resource_type",
+    "logisticssteward_resource_type_memory",
     "logisticssteward_resource_type_cpu",
     "logisticssteward_resource_type_disk",
+    "logisticssteward_resource",
     "logisticssteward_resource_type_field",
-    "logisticssteward_resource_type_memory"
-  ],
-  "crates/maia-federee/fuzz/examples/generer_graines.rs": [
-    "maia_federee_fuzz_generer_graines"
-  ],
-  "crates/maia-federee/fuzz/fuzz_targets/commun.rs": [
-    "maia_federee_fuzz_commun"
-  ],
-  "crates/maia-federee/fuzz/fuzz_targets/fiche.rs": [
-    "maia_federee_fuzz_fiche"
-  ],
-  "crates/maia-federee/fuzz/fuzz_targets/lecteur.rs": [
-    "maia_federee_fuzz_lecteur"
-  ],
-  "crates/maia-federee/fuzz/fuzz_targets/requete.rs": [
-    "maia_federee_fuzz_requete"
+    "logisticssteward_resource_capacity",
+    "logisticssteward_resource_manager_trait",
+    "logisticssteward_resource_manager_get",
+    "logisticssteward_resource_test_creation"
   ],
   "crates/maia-federee/src/base.rs": [
     "maia_federee_base"
@@ -3015,21 +2613,6 @@
   "crates/maia-federee/src/requete.rs": [
     "maia_federee_requete"
   ],
-  "crates/maia-federee/tests/sortie_lot7.rs": [
-    "maia_federee_test_sortie_lot7"
-  ],
-  "crates/maia-memoire/examples/proposer_essai.rs": [
-    "maia_memoire_exemple_proposer_essai"
-  ],
-  "crates/maia-memoire/fuzz/examples/generer_graines.rs": [
-    "maia_memoire_fuzz_generer_graines"
-  ],
-  "crates/maia-memoire/fuzz/fuzz_targets/export.rs": [
-    "maia_memoire_fuzz_export"
-  ],
-  "crates/maia-memoire/fuzz/fuzz_targets/ident.rs": [
-    "maia_memoire_fuzz_ident"
-  ],
   "crates/maia-memoire/src/assemblage.rs": [
     "maia_memoire_assemblage"
   ],
@@ -3059,15 +2642,6 @@
   ],
   "crates/maia-memoire/src/types.rs": [
     "maia_memoire_types"
-  ],
-  "crates/maia-memoire/tests/ex50_56.rs": [
-    "maia_memoire_tests_ex50_56"
-  ],
-  "crates/maia-memoire/tests/kindmother_ex55.rs": [
-    "maia_memoire_tests_kindmother"
-  ],
-  "crates/maia-memoire/tests/kindmother_reprise.rs": [
-    "maia_memoire_tests_kindmother_reprise"
   ],
   "crates/maia-modeles/src/artefact.rs": [
     "maia_modeles_artefact"
@@ -3109,43 +2683,31 @@
     "masterbutler_lib"
   ],
   "crates/masterbutler/src/orchestrator.rs": [
+    "masterbutler_orchestrator",
+    "masterbutler_orchestrator_trait",
+    "masterbutler_orchestrator_execute",
     "masterbutler_orchestration_error",
     "masterbutler_orchestration_error_non_implemente",
-    "masterbutler_orchestrator",
-    "masterbutler_orchestrator_execute",
-    "masterbutler_orchestrator_test_refus_explicite",
-    "masterbutler_orchestrator_test_refus_workflow_vide",
     "masterbutler_orchestrator_test_workflow_execution",
-    "masterbutler_orchestrator_trait"
+    "masterbutler_orchestrator_test_refus_explicite",
+    "masterbutler_orchestrator_test_refus_workflow_vide"
   ],
   "crates/masterbutler/src/step.rs": [
     "masterbutler_step",
     "masterbutler_step_id",
     "masterbutler_step_name",
     "masterbutler_step_result",
-    "masterbutler_step_result_failure",
     "masterbutler_step_result_success",
+    "masterbutler_step_result_failure",
     "masterbutler_step_test_creation"
   ],
   "crates/masterbutler/src/workflow.rs": [
-    "masterbutler_workflow",
     "masterbutler_workflow_id",
+    "masterbutler_workflow",
     "masterbutler_workflow_id_field",
     "masterbutler_workflow_name",
     "masterbutler_workflow_new",
     "masterbutler_workflow_test_creation"
-  ],
-  "crates/miyauth/fuzz/examples/generer_graines.rs": [
-    "miyauth_fuzz_generer_graines"
-  ],
-  "crates/miyauth/fuzz/fuzz_targets/commun.rs": [
-    "miyauth_fuzz_commun"
-  ],
-  "crates/miyauth/fuzz/fuzz_targets/entetes_http.rs": [
-    "miyauth_fuzz_entetes_http"
-  ],
-  "crates/miyauth/fuzz/fuzz_targets/titres.rs": [
-    "miyauth_fuzz_titres"
   ],
   "crates/miyauth/src/admin_cell.rs": [
     "miyauth_admin_cell"
@@ -3197,355 +2759,15 @@
     "miyauth_types"
   ],
   "crates/miyauth/src/verify.rs": [
-    "miyauth_tool_identity_verify",
-    "miyauth_verify"
-  ],
-  "crates/miyauth/tests/cle_appareil_destination.rs": [
-    "MAUTH_CAD_001",
-    "MAUTH_CAD_002",
-    "MAUTH_CAD_003",
-    "MAUTH_CAD_004",
-    "miyauth_cle_appareil_destination_tests"
-  ],
-  "crates/miyauth/tests/delegation_chaine.rs": [
-    "miyauth_delegation_chaine_tests"
-  ],
-  "crates/miyauth/tests/http_visa.rs": [
-    "miyauth_http_visa_tests"
-  ],
-  "crates/miyauth/tests/passeport_visa.rs": [
-    "MAUTH_PV_001",
-    "MAUTH_PV_002",
-    "MAUTH_PV_010",
-    "MAUTH_PV_011",
-    "MAUTH_PV_020",
-    "MAUTH_PV_021",
-    "MAUTH_PV_030",
-    "MAUTH_PV_031",
-    "MAUTH_PV_040",
-    "MAUTH_PV_041",
-    "MAUTH_PV_050",
-    "MAUTH_PV_051",
-    "MAUTH_PV_052",
-    "MAUTH_PV_060",
-    "MAUTH_PV_061",
-    "MAUTH_PV_070",
-    "miyauth_passeport_visa_tests"
-  ],
-  "crates/miyauth/tests/unit_tests.rs": [
-    "MAUTH_CTX_001",
-    "MAUTH_CTX_002",
-    "MAUTH_CTX_003",
-    "MAUTH_D_001",
-    "MAUTH_D_002",
-    "MAUTH_D_003",
-    "MAUTH_E_001",
-    "MAUTH_E_002",
-    "MAUTH_E_003",
-    "MAUTH_R_001",
-    "MAUTH_R_002",
-    "MAUTH_R_003",
-    "MAUTH_SEC_001",
-    "MAUTH_SEC_002",
-    "MAUTH_SEC_003",
-    "MAUTH_SEC_004",
-    "MAUTH_SEC_005",
-    "MAUTH_TOOL_001",
-    "MAUTH_TOOL_002",
-    "MAUTH_TOOL_003",
-    "MAUTH_TOOL_004",
-    "MAUTH_TOOL_010",
-    "MAUTH_TOOL_011",
-    "MAUTH_TOOL_012",
-    "MAUTH_TOOL_013",
-    "MAUTH_T_001",
-    "MAUTH_T_002",
-    "MAUTH_T_003",
-    "MAUTH_T_004",
-    "MAUTH_T_005",
-    "miyauth_unit_tests"
-  ],
-  "crates/miyualicia-api/src/admin_cell.rs": [
-    "service.alicia.api.admin"
-  ],
-  "crates/miyualicia-api/src/auth.rs": [
-    "service.alicia.api.auth"
-  ],
-  "crates/miyualicia-api/src/config.rs": [
-    "service.alicia.api.config"
-  ],
-  "crates/miyualicia-api/src/dto.rs": [
-    "service.alicia.api.dto"
-  ],
-  "crates/miyualicia-api/src/errors.rs": [
-    "service.alicia.api.errors"
-  ],
-  "crates/miyualicia-api/src/handlers/capabilities.rs": [
-    "service.alicia.api.handlers.capabilities"
-  ],
-  "crates/miyualicia-api/src/handlers/devices.rs": [
-    "service.alicia.api.handlers.devices"
-  ],
-  "crates/miyualicia-api/src/handlers/health.rs": [
-    "service.alicia.api.handlers.health"
-  ],
-  "crates/miyualicia-api/src/handlers/history.rs": [
-    "service.alicia.api.handlers.history"
-  ],
-  "crates/miyualicia-api/src/handlers/mod.rs": [
-    "service.alicia.api.handlers"
-  ],
-  "crates/miyualicia-api/src/handlers/rooms.rs": [
-    "service.alicia.api.handlers.rooms"
-  ],
-  "crates/miyualicia-api/src/handlers/state.rs": [
-    "service.alicia.api.handlers.state"
-  ],
-  "crates/miyualicia-api/src/lib.rs": [
-    "service.alicia.rest-api"
-  ],
-  "crates/miyualicia-api/src/router.rs": [
-    "service.alicia.api.router"
-  ],
-  "crates/miyualicia-api/src/security.rs": [
-    "service.alicia.api.security"
-  ],
-  "crates/miyualicia-api/src/server.rs": [
-    "service.alicia.api.server"
-  ],
-  "crates/miyualicia-automations/src/admin_cell.rs": [
-    "toolkit.alicia.automations.admin"
-  ],
-  "crates/miyualicia-automations/src/dispatcher.rs": [
-    "toolkit.alicia.automations.dispatcher"
-  ],
-  "crates/miyualicia-automations/src/engine.rs": [
-    "toolkit.alicia.automations.engine"
-  ],
-  "crates/miyualicia-automations/src/errors.rs": [
-    "toolkit.alicia.automations.errors"
-  ],
-  "crates/miyualicia-automations/src/evaluator.rs": [
-    "toolkit.alicia.automations.evaluator"
-  ],
-  "crates/miyualicia-automations/src/executor.rs": [
-    "toolkit.alicia.automations.executor"
-  ],
-  "crates/miyualicia-automations/src/lib.rs": [
-    "toolkit.alicia.automations"
-  ],
-  "crates/miyualicia-automations/src/parser.rs": [
-    "toolkit.alicia.automations.parser"
-  ],
-  "crates/miyualicia-automations/src/types.rs": [
-    "toolkit.alicia.automations.types"
-  ],
-  "crates/miyualicia-cores-gate/src/lib.rs": [
-    "service.alicia.cores_gate.lib"
-  ],
-  "crates/miyualicia-devices/src/admin_cell.rs": [
-    "toolkit.alicia.devices.admin"
-  ],
-  "crates/miyualicia-devices/src/command.rs": [
-    "toolkit.alicia.devices.command"
-  ],
-  "crates/miyualicia-devices/src/errors.rs": [
-    "toolkit.alicia.devices.errors"
-  ],
-  "crates/miyualicia-devices/src/lib.rs": [
-    "toolkit.alicia.devices"
-  ],
-  "crates/miyualicia-devices/src/registry.rs": [
-    "toolkit.alicia.devices.registry"
-  ],
-  "crates/miyualicia-devices/src/types.rs": [
-    "toolkit.alicia.devices.types"
+    "miyauth_verify",
+    "miyauth_tool_identity_verify"
   ],
   "crates/miyualicia-dispatcher/src/core_gate.rs": [
-    "service.alicia.dispatcher.chemin_politiques",
     "service.alicia.dispatcher.core_gate",
     "service.alicia.dispatcher.enrichisseur_intention",
+    "service.alicia.dispatcher.chemin_politiques",
     "service.alicia.dispatcher.intention_alicia",
     "service.alicia.dispatcher.strongfather_core_gate"
-  ],
-  "crates/miyualicia-dispatcher/src/dispatcher.rs": [
-    "service.alicia.dispatcher.dispatcher"
-  ],
-  "crates/miyualicia-dispatcher/src/errors.rs": [
-    "service.alicia.dispatcher.errors"
-  ],
-  "crates/miyualicia-dispatcher/src/lib.rs": [
-    "service.alicia.dispatcher.lib"
-  ],
-  "crates/miyualicia-dispatcher/src/service_client.rs": [
-    "service.alicia.dispatcher.service_client"
-  ],
-  "crates/miyualicia-dispatcher/tests/strongfather_gate.rs": [
-    "service.alicia.dispatcher.tests.strongfather_gate"
-  ],
-  "crates/miyualicia-http/src/adapters/generic.rs": [
-    "toolkit.alicia.http.adapters.generic"
-  ],
-  "crates/miyualicia-http/src/adapters/mod.rs": [
-    "toolkit.alicia.http.adapters"
-  ],
-  "crates/miyualicia-http/src/adapters/shelly.rs": [
-    "toolkit.alicia.http.adapters.shelly"
-  ],
-  "crates/miyualicia-http/src/admin_cell.rs": [
-    "toolkit.alicia.http.admin"
-  ],
-  "crates/miyualicia-http/src/client.rs": [
-    "toolkit.alicia.http.client"
-  ],
-  "crates/miyualicia-http/src/errors.rs": [
-    "toolkit.alicia.http.errors"
-  ],
-  "crates/miyualicia-http/src/lib.rs": [
-    "toolkit.alicia.http"
-  ],
-  "crates/miyualicia-memory/src/bin/alicia_memoire_import.rs": [
-    "service.alicia.memory.bin.import"
-  ],
-  "crates/miyualicia-memory/src/copie_heritee.rs": [
-    "service.alicia.memory.copie_heritee"
-  ],
-  "crates/miyualicia-memory/src/entrepot.rs": [
-    "service.alicia.memory.entrepot"
-  ],
-  "crates/miyualicia-memory/src/errors.rs": [
-    "service.alicia.memory.errors"
-  ],
-  "crates/miyualicia-memory/src/heritage.rs": [
-    "service.alicia.memory.heritage"
-  ],
-  "crates/miyualicia-memory/src/kindmother.rs": [
-    "service.alicia.memory.kindmother"
-  ],
-  "crates/miyualicia-memory/src/learning.rs": [
-    "service.alicia.memory.learning"
-  ],
-  "crates/miyualicia-memory/src/lib.rs": [
-    "service.alicia.memory.lib"
-  ],
-  "crates/miyualicia-memory/src/prompt.rs": [
-    "service.alicia.memory.prompt"
-  ],
-  "crates/miyualicia-memory/src/recherche.rs": [
-    "service.alicia.memory.recherche"
-  ],
-  "crates/miyualicia-memory/src/schema.rs": [
-    "service.alicia.memory.schema"
-  ],
-  "crates/miyualicia-memory/src/store.rs": [
-    "service.alicia.memory.store"
-  ],
-  "crates/miyualicia-memory/src/types.rs": [
-    "service.alicia.memory.types"
-  ],
-  "crates/miyualicia-memory/src/vif.rs": [
-    "service.alicia.memory.vif"
-  ],
-  "crates/miyualicia-memory/tests/fact_versions.rs": [
-    "service.alicia.memory.tests.fact_versions"
-  ],
-  "crates/miyualicia-memory/tests/kindmother.rs": [
-    "service.alicia.memory.tests.kindmother"
-  ],
-  "crates/miyualicia-mqtt/src/admin_cell.rs": [
-    "toolkit.alicia.mqtt.admin"
-  ],
-  "crates/miyualicia-mqtt/src/client.rs": [
-    "toolkit.alicia.mqtt.client"
-  ],
-  "crates/miyualicia-mqtt/src/config.rs": [
-    "toolkit.alicia.mqtt.config"
-  ],
-  "crates/miyualicia-mqtt/src/errors.rs": [
-    "toolkit.alicia.mqtt.errors"
-  ],
-  "crates/miyualicia-mqtt/src/lib.rs": [
-    "toolkit.alicia.mqtt"
-  ],
-  "crates/miyualicia-mqtt/src/message.rs": [
-    "toolkit.alicia.mqtt.message"
-  ],
-  "crates/miyualicia-mqtt/src/topics.rs": [
-    "toolkit.alicia.mqtt.topics"
-  ],
-  "crates/miyualicia-mqtt/src/zigbee2mqtt.rs": [
-    "toolkit.alicia.mqtt.zigbee2mqtt"
-  ],
-  "crates/miyualicia-skills/src/capability.rs": [
-    "service.alicia.skills.capability"
-  ],
-  "crates/miyualicia-skills/src/discovery.rs": [
-    "service.alicia.skills.discovery"
-  ],
-  "crates/miyualicia-skills/src/errors.rs": [
-    "service.alicia.skills.errors"
-  ],
-  "crates/miyualicia-skills/src/lib.rs": [
-    "service.alicia.skills.lib"
-  ],
-  "crates/miyualicia-skills/src/manifest.rs": [
-    "service.alicia.skills.manifest"
-  ],
-  "crates/miyualicia-skills/src/policy.rs": [
-    "service.alicia.skills.policy"
-  ],
-  "crates/miyualicia-skills/src/registry.rs": [
-    "service.alicia.skills.registry"
-  ],
-  "crates/miyualicia-skills/src/tooling.rs": [
-    "service.alicia.skills.tooling"
-  ],
-  "crates/miyualicia-skills/src/watcher.rs": [
-    "service.alicia.skills.watcher"
-  ],
-  "crates/miyualicia-skills/tests/policy_sans_bypass.rs": [
-    "miyualicia_skills_test_policy_bypass_persiste_ignore",
-    "miyualicia_skills_test_policy_defaut_gate_active",
-    "miyualicia_skills_test_policy_sans_bypass"
-  ],
-  "crates/miyualicia/src/admin_cell.rs": [
-    "service.alicia.orchestrator.admin"
-  ],
-  "crates/miyualicia/src/capabilities_runtime.rs": [
-    "service.alicia.capabilities_runtime"
-  ],
-  "crates/miyualicia/src/command.rs": [
-    "service.alicia.command"
-  ],
-  "crates/miyualicia/src/config.rs": [
-    "service.alicia.config"
-  ],
-  "crates/miyualicia/src/errors.rs": [
-    "service.alicia.errors"
-  ],
-  "crates/miyualicia/src/intent.rs": [
-    "service.alicia.intent"
-  ],
-  "crates/miyualicia/src/lib.rs": [
-    "service.alicia.orchestrator"
-  ],
-  "crates/miyualicia/src/nlu_bridge.rs": [
-    "service.alicia.nlu-bridge"
-  ],
-  "crates/miyualicia/src/nlu_fallback.rs": [
-    "service.alicia.nlu-fallback"
-  ],
-  "crates/miyualicia/src/nlu_local.rs": [
-    "service.alicia.nlu-local"
-  ],
-  "crates/miyualicia/src/service.rs": [
-    "service.alicia.service"
-  ],
-  "crates/miyualicia/src/snapshot.rs": [
-    "service.alicia.snapshot"
-  ],
-  "crates/miyualicia/tests/strongfather_runtime.rs": [
-    "service.alicia.tests.strongfather_runtime"
   ],
   "crates/miyuantispam/src/admin_cell.rs": [
     "miyuantispam_admin_cell"
@@ -3562,9 +2784,6 @@
   ],
   "crates/miyuantispam/src/flood.rs": [
     "miyuantispam_tool_flood_check"
-  ],
-  "crates/miyuantispam/src/lib.rs": [
-    "toolkit.security.miyuantispam"
   ],
   "crates/miyuantispam/src/rate_limit.rs": [
     "miyuantispam_tool_rate_limit_check"
@@ -3589,10 +2808,10 @@
     "miyubilling_tool_billing_payment_record"
   ],
   "crates/miyubilling/src/subscription.rs": [
-    "miyubilling_tool_billing_subscription_cancel",
     "miyubilling_tool_billing_subscription_create",
-    "miyubilling_tool_billing_subscription_status",
-    "miyubilling_tool_billing_subscription_update"
+    "miyubilling_tool_billing_subscription_update",
+    "miyubilling_tool_billing_subscription_cancel",
+    "miyubilling_tool_billing_subscription_status"
   ],
   "crates/miyubilling/src/tenant.rs": [
     "miyubilling_tool_billing_tenant_resolve"
@@ -3601,9 +2820,9 @@
     "miyubooking_admin_cell"
   ],
   "crates/miyubooking/src/booking.rs": [
-    "miyubooking_tool_booking_cancel",
     "miyubooking_tool_booking_create",
-    "miyubooking_tool_booking_update"
+    "miyubooking_tool_booking_update",
+    "miyubooking_tool_booking_cancel"
   ],
   "crates/miyubooking/src/context.rs": [
     "miyubooking_context"
@@ -3621,8 +2840,8 @@
     "miyubooking_tool_booking_price_compute"
   ],
   "crates/miyubooking/src/resource.rs": [
-    "miyubooking_tool_booking_resource_availability",
-    "miyubooking_tool_booking_resource_resolve"
+    "miyubooking_tool_booking_resource_resolve",
+    "miyubooking_tool_booking_resource_availability"
   ],
   "crates/miyubooking/src/slots.rs": [
     "miyubooking_tool_booking_slots_list",
@@ -3633,8 +2852,8 @@
   ],
   "crates/miyubookmarks/src/bookmark.rs": [
     "miyubookmarks_tool_bookmark_add",
-    "miyubookmarks_tool_bookmark_list",
-    "miyubookmarks_tool_bookmark_remove"
+    "miyubookmarks_tool_bookmark_remove",
+    "miyubookmarks_tool_bookmark_list"
   ],
   "crates/miyubookmarks/src/context.rs": [
     "miyubookmarks_context"
@@ -3642,32 +2861,26 @@
   "crates/miyubookmarks/src/errors.rs": [
     "miyubookmarks_errors"
   ],
-  "crates/miyubookmarks/src/lib.rs": [
-    "toolkit.content.miyubookmarks"
-  ],
   "crates/miyucalc/src/admin_cell.rs": [
     "miyucalc_admin_cell",
-    "miyucalc_admin_cell_build",
-    "miyucalc_admin_cell_struct",
-    "miyucalc_admin_embedded_test_def",
     "miyucalc_admin_identification",
-    "miyucalc_admin_integrity",
     "miyucalc_admin_test_criteria",
-    "miyucalc_admin_test_manifest"
+    "miyucalc_admin_embedded_test_def",
+    "miyucalc_admin_test_manifest",
+    "miyucalc_admin_integrity",
+    "miyucalc_admin_cell_struct",
+    "miyucalc_admin_cell_build"
   ],
   "crates/miyucalc/src/context.rs": [
     "miyucalc_governed_context",
     "miyucalc_governed_context_struct"
   ],
   "crates/miyucalc/src/errors.rs": [
-    "miyucalc_error_enum",
-    "miyucalc_errors"
+    "miyucalc_errors",
+    "miyucalc_error_enum"
   ],
   "crates/miyucalc/src/expression.rs": [
     "miyucalc_tool_expression_evaluate"
-  ],
-  "crates/miyucalc/src/lib.rs": [
-    "toolkit.calc.miyucalc"
   ],
   "crates/miyucalc/src/number.rs": [
     "miyucalc_tool_number_format"
@@ -3677,15 +2890,6 @@
   ],
   "crates/miyucalc/src/unit.rs": [
     "miyucalc_tool_unit_convert"
-  ],
-  "crates/miyucanal/fuzz/examples/generer_graines.rs": [
-    "miyucanal_fuzz_generer_graines"
-  ],
-  "crates/miyucanal/fuzz/fuzz_targets/mcan.rs": [
-    "miyucanal_fuzz_mcan"
-  ],
-  "crates/miyucanal/fuzz/fuzz_targets/quarantaine.rs": [
-    "miyucanal_fuzz_quarantaine"
   ],
   "crates/miyucanal/src/annonce.rs": [
     "miyucanal_annonce"
@@ -3708,21 +2912,6 @@
   "crates/miyucanal/src/transport.rs": [
     "miyucanal_transport"
   ],
-  "crates/miyucanal/tests/sortie_lot4.rs": [
-    "miyucanal_tests_sortie_lot4"
-  ],
-  "crates/miyucdr/fuzz/examples/generer_graines.rs": [
-    "miyucdr_fuzz_generer_graines"
-  ],
-  "crates/miyucdr/fuzz/fuzz_targets/commun.rs": [
-    "miyucdr_fuzz_commun"
-  ],
-  "crates/miyucdr/fuzz/fuzz_targets/desarmer_image.rs": [
-    "miyucdr_fuzz_desarmer_image"
-  ],
-  "crates/miyucdr/fuzz/fuzz_targets/desarmer_texte.rs": [
-    "miyucdr_fuzz_desarmer_texte"
-  ],
   "crates/miyucdr/src/detection.rs": [
     "miyucdr_detection"
   ],
@@ -3741,12 +2930,6 @@
   "crates/miyucdr/src/texte.rs": [
     "miyucdr_texte"
   ],
-  "crates/miyucdr/tests/desarmement.rs": [
-    "miyucdr_tests_desarmement"
-  ],
-  "crates/miyucdr/tests/saturation.rs": [
-    "miyucdr_tests_saturation"
-  ],
   "crates/miyuclock/src/admin_cell.rs": [
     "miyuclock_admin_cell"
   ],
@@ -3760,9 +2943,9 @@
     "miyuclock_lib"
   ],
   "crates/miyuclock/src/time.rs": [
-    "miyuclock_tool_time_delta",
     "miyuclock_tool_time_now",
-    "miyuclock_tool_time_now_injected"
+    "miyuclock_tool_time_now_injected",
+    "miyuclock_tool_time_delta"
   ],
   "crates/miyucloud-dav/src/caldav/handlers.rs": [
     "miyucloud_dav_caldav_handlers"
@@ -4010,25 +3193,19 @@
   "crates/miyucloud/src/utils/sanitize.rs": [
     "miyucloud_utils_sanitize"
   ],
-  "crates/miyucloud/tests/integration_storage_crypto.rs": [
-    "miyucloud_integration_storage_crypto"
-  ],
-  "crates/miyucloud/tests/integration_sync.rs": [
-    "miyucloud_integration_sync"
-  ],
   "crates/miyucms/src/admin_cell.rs": [
     "miyucms_admin_cell"
   ],
   "crates/miyucms/src/comment.rs": [
     "miyucms_tool_content_comment_create",
-    "miyucms_tool_content_comment_list",
-    "miyucms_tool_content_comment_moderate"
+    "miyucms_tool_content_comment_moderate",
+    "miyucms_tool_content_comment_list"
   ],
   "crates/miyucms/src/content.rs": [
     "miyucms_tool_content_create",
+    "miyucms_tool_content_update",
     "miyucms_tool_content_publish",
-    "miyucms_tool_content_schedule",
-    "miyucms_tool_content_update"
+    "miyucms_tool_content_schedule"
   ],
   "crates/miyucms/src/context.rs": [
     "miyucms_context"
@@ -4040,15 +3217,15 @@
     "miyucms_lib"
   ],
   "crates/miyucms/src/media.rs": [
+    "miyucms_tool_media_upload",
     "miyucms_tool_media_serve",
-    "miyucms_tool_media_transform",
-    "miyucms_tool_media_upload"
+    "miyucms_tool_media_transform"
   ],
   "crates/miyucms/src/revision.rs": [
-    "miyucms_tool_content_revision_compare",
     "miyucms_tool_content_revision_create",
     "miyucms_tool_content_revision_list",
-    "miyucms_tool_content_revision_restore"
+    "miyucms_tool_content_revision_restore",
+    "miyucms_tool_content_revision_compare"
   ],
   "crates/miyucms/src/store.rs": [
     "miyucms_store"
@@ -4065,14 +3242,11 @@
   "crates/miyucomptareports/src/export.rs": [
     "miyucomptareports_tool_ledger_export"
   ],
-  "crates/miyucomptareports/src/lib.rs": [
-    "toolkit.accounting.miyucomptareports"
-  ],
   "crates/miyucomptareports/src/report.rs": [
+    "miyucomptareports_tool_livre_recettes_generate",
     "miyucomptareports_tool_balance_generate",
-    "miyucomptareports_tool_cashflow_generate",
     "miyucomptareports_tool_liasse_generate",
-    "miyucomptareports_tool_livre_recettes_generate"
+    "miyucomptareports_tool_cashflow_generate"
   ],
   "crates/miyucontacts/src/admin_cell.rs": [
     "miyucontacts_admin_cell"
@@ -4088,16 +3262,13 @@
   ],
   "crates/miyucontacts/src/foe.rs": [
     "miyucontacts_tool_foe_add",
-    "miyucontacts_tool_foe_list",
-    "miyucontacts_tool_foe_remove"
+    "miyucontacts_tool_foe_remove",
+    "miyucontacts_tool_foe_list"
   ],
   "crates/miyucontacts/src/friend.rs": [
     "miyucontacts_tool_friend_add",
-    "miyucontacts_tool_friend_list",
-    "miyucontacts_tool_friend_remove"
-  ],
-  "crates/miyucontacts/src/lib.rs": [
-    "toolkit.communication.miyucontacts"
+    "miyucontacts_tool_friend_remove",
+    "miyucontacts_tool_friend_list"
   ],
   "crates/miyucontacts/src/store.rs": [
     "miyucontacts_store"
@@ -4109,9 +3280,9 @@
     "miyucptaledger_tool_compta_bank_sync"
   ],
   "crates/miyucptaledger/src/company.rs": [
-    "miyucptaledger_tool_company_siret_resolve",
+    "miyucptaledger_tool_company_structure_resolve",
     "miyucptaledger_tool_company_structure_register",
-    "miyucptaledger_tool_company_structure_resolve"
+    "miyucptaledger_tool_company_siret_resolve"
   ],
   "crates/miyucptaledger/src/context.rs": [
     "miyucptaledger_context"
@@ -4123,8 +3294,8 @@
     "miyucptaledger_lib"
   ],
   "crates/miyucptaledger/src/reconciliation.rs": [
-    "miyucptaledger_tool_compta_reconciliation_record",
-    "miyucptaledger_tool_compta_reconciliation_suggest"
+    "miyucptaledger_tool_compta_reconciliation_suggest",
+    "miyucptaledger_tool_compta_reconciliation_record"
   ],
   "crates/miyucptaledger/src/store.rs": [
     "miyucptaledger_store"
@@ -4151,9 +3322,6 @@
   "crates/miyudeclarations/src/estimate.rs": [
     "miyudeclarations_tool_estimate_cotisations"
   ],
-  "crates/miyudeclarations/src/lib.rs": [
-    "toolkit.accounting.miyudeclarations"
-  ],
   "crates/miyudeclarations/src/tva.rs": [
     "miyudeclarations_tool_tva_prepare",
     "miyudeclarations_tool_tva_submit"
@@ -4175,21 +3343,15 @@
     "miyudiscovery_errors"
   ],
   "crates/miyudiscovery/src/hashtag.rs": [
-    "miyudiscovery_tool_hashtag_get",
     "miyudiscovery_tool_hashtag_list",
+    "miyudiscovery_tool_hashtag_get",
     "miyudiscovery_tool_hashtag_trending"
-  ],
-  "crates/miyudiscovery/src/lib.rs": [
-    "toolkit.discovery.miyudiscovery"
   ],
   "crates/miyudiscovery/src/search.rs": [
     "miyudiscovery_tool_search"
   ],
   "crates/miyudiscovery/src/trending.rs": [
     "miyudiscovery_tool_trending_list"
-  ],
-  "crates/miyudouane/examples/arretes_essai.rs": [
-    "miyudouane_exemple_arretes_essai"
   ],
   "crates/miyudouane/src/application.rs": [
     "miyudouane_application"
@@ -4224,33 +3386,15 @@
   "crates/miyudouane/src/zones.rs": [
     "miyudouane_zones"
   ],
-  "crates/miyudouane/tests/cli.rs": [
-    "miyudouane_tests_cli"
-  ],
-  "crates/miyudouane/tests/commun/mod.rs": [
-    "miyudouane_tests_commun"
-  ],
-  "crates/miyudouane/tests/hote.rs": [
-    "miyudouane_tests_hote"
-  ],
-  "crates/miyudouane/tests/ips.rs": [
-    "miyudouane_tests_ips"
-  ],
-  "crates/miyudouane/tests/regles.rs": [
-    "miyudouane_tests_regles"
-  ],
-  "crates/miyudouane/tests/tc.rs": [
-    "miyudouane_tests_tc"
-  ],
   "crates/miyuexpense/src/admin_cell.rs": [
     "miyuexpense_admin_cell"
   ],
   "crates/miyuexpense/src/claim.rs": [
     "miyuexpense_tool_expense_claim_create",
-    "miyuexpense_tool_expense_claim_export",
-    "miyuexpense_tool_expense_claim_list",
     "miyuexpense_tool_expense_claim_update",
-    "miyuexpense_tool_expense_claim_validate"
+    "miyuexpense_tool_expense_claim_list",
+    "miyuexpense_tool_expense_claim_validate",
+    "miyuexpense_tool_expense_claim_export"
   ],
   "crates/miyuexpense/src/context.rs": [
     "miyuexpense_context"
@@ -4281,32 +3425,11 @@
   "crates/miyuexport/src/errors.rs": [
     "miyuexport_errors"
   ],
-  "crates/miyuexport/src/lib.rs": [
-    "toolkit.export.miyuexport"
-  ],
   "crates/miyuexport/src/pdf.rs": [
     "miyuexport_tool_pdf_render"
   ],
   "crates/miyuexport/src/xlsx.rs": [
     "miyuexport_tool_xlsx_generate"
-  ],
-  "crates/miyufederation/fuzz/examples/generer_graines.rs": [
-    "miyufederation_fuzz_generer_graines"
-  ],
-  "crates/miyufederation/fuzz/fuzz_targets/commun.rs": [
-    "miyufederation_fuzz_commun"
-  ],
-  "crates/miyufederation/fuzz/fuzz_targets/etat.rs": [
-    "miyufederation_fuzz_etat"
-  ],
-  "crates/miyufederation/fuzz/fuzz_targets/preuve.rs": [
-    "miyufederation_fuzz_preuve"
-  ],
-  "crates/miyufederation/fuzz/fuzz_targets/titres.rs": [
-    "miyufederation_fuzz_titres"
-  ],
-  "crates/miyufederation/fuzz/fuzz_targets/vue.rs": [
-    "miyufederation_fuzz_vue"
   ],
   "crates/miyufederation/src/calcul.rs": [
     "miyufederation_calcul"
@@ -4353,30 +3476,6 @@
   "crates/miyufederation/src/titres.rs": [
     "miyufederation_titres"
   ],
-  "crates/miyufederation/tests/commun/mod.rs": [
-    "miyufederation_tests_commun"
-  ],
-  "crates/miyufederation/tests/commun/scenarios.rs": [
-    "miyufederation_tests_scenarios_redemarrage"
-  ],
-  "crates/miyufederation/tests/contestation.rs": [
-    "miyufederation_test_contestation"
-  ],
-  "crates/miyufederation/tests/kindmother.rs": [
-    "miyufederation_test_kindmother"
-  ],
-  "crates/miyufederation/tests/persistance.rs": [
-    "miyufederation_test_persistance"
-  ],
-  "crates/miyufederation/tests/persistante.rs": [
-    "miyufederation_test_persistante"
-  ],
-  "crates/miyufederation/tests/regles.rs": [
-    "miyufederation_test_regles"
-  ],
-  "crates/miyufederation/tests/sortie_lot6.rs": [
-    "miyufederation_test_sortie_lot6"
-  ],
   "crates/miyufeeds/src/admin_cell.rs": [
     "miyufeeds_admin_cell"
   ],
@@ -4391,22 +3490,19 @@
     "miyufeeds_tool_atom_forum",
     "miyufeeds_tool_atom_topic"
   ],
-  "crates/miyufeeds/src/lib.rs": [
-    "toolkit.content.miyufeeds"
-  ],
   "crates/miyuforum/src/admin_cell.rs": [
     "miyuforum_admin_cell"
   ],
   "crates/miyuforum/src/board.rs": [
-    "miyuforum_tool_forum_board_create",
-    "miyuforum_tool_forum_board_get",
     "miyuforum_tool_forum_board_list",
+    "miyuforum_tool_forum_board_get",
+    "miyuforum_tool_forum_board_create",
     "miyuforum_tool_forum_board_update"
   ],
   "crates/miyuforum/src/category.rs": [
-    "miyuforum_tool_forum_category_create",
-    "miyuforum_tool_forum_category_get",
     "miyuforum_tool_forum_category_list",
+    "miyuforum_tool_forum_category_get",
+    "miyuforum_tool_forum_category_create",
     "miyuforum_tool_forum_category_update"
   ],
   "crates/miyuforum/src/context.rs": [
@@ -4420,23 +3516,23 @@
   ],
   "crates/miyuforum/src/post.rs": [
     "miyuforum_tool_forum_post_create",
-    "miyuforum_tool_forum_post_get",
     "miyuforum_tool_forum_post_list",
+    "miyuforum_tool_forum_post_get",
     "miyuforum_tool_forum_post_update"
   ],
   "crates/miyuforum/src/readtrack.rs": [
-    "miyuforum_tool_forum_readtrack_list",
-    "miyuforum_tool_forum_readtrack_mark"
+    "miyuforum_tool_forum_readtrack_mark",
+    "miyuforum_tool_forum_readtrack_list"
   ],
   "crates/miyuforum/src/topic.rs": [
-    "miyuforum_tool_forum_topic_announce",
     "miyuforum_tool_forum_topic_create",
-    "miyuforum_tool_forum_topic_export_pdf",
-    "miyuforum_tool_forum_topic_export_text",
-    "miyuforum_tool_forum_topic_get",
     "miyuforum_tool_forum_topic_list",
+    "miyuforum_tool_forum_topic_get",
+    "miyuforum_tool_forum_topic_update",
     "miyuforum_tool_forum_topic_sticky",
-    "miyuforum_tool_forum_topic_update"
+    "miyuforum_tool_forum_topic_announce",
+    "miyuforum_tool_forum_topic_export_pdf",
+    "miyuforum_tool_forum_topic_export_text"
   ],
   "crates/miyufrontiere/src/cdr.rs": [
     "miyufrontiere_cdr"
@@ -4450,9 +3546,6 @@
   "crates/miyufrontiere/src/lib.rs": [
     "miyufrontiere_lib"
   ],
-  "crates/miyufrontiere/tests/bout_en_bout.rs": [
-    "miyufrontiere_test_bout_en_bout"
-  ],
   "crates/miyuhr/src/admin_cell.rs": [
     "miyuhr_admin_cell"
   ],
@@ -4462,21 +3555,12 @@
   "crates/miyuhr/src/errors.rs": [
     "miyuhr_errors"
   ],
-  "crates/miyuhr/src/lib.rs": [
-    "toolkit.hr.miyuhr"
-  ],
   "crates/miyuhr/src/schedule.rs": [
     "miyuhr_tool_schedule_get"
   ],
   "crates/miyuhr/src/time_clock.rs": [
     "miyuhr_tool_time_clock_in",
     "miyuhr_tool_time_clock_out"
-  ],
-  "crates/miyuhybride/fuzz/examples/generer_graines.rs": [
-    "miyuhybride_fuzz_generer_graines"
-  ],
-  "crates/miyuhybride/fuzz/fuzz_targets/contrat.rs": [
-    "miyuhybride_fuzz_contrat"
   ],
   "crates/miyuhybride/src/db_secondaire.rs": [
     "miyuhybride_db_secondaire"
@@ -4511,15 +3595,6 @@
   "crates/miyuhybride/src/visas.rs": [
     "miyuhybride_visas"
   ],
-  "crates/miyuhybride/tests/cycle.rs": [
-    "miyuhybride_tests_cycle"
-  ],
-  "crates/miyuhybride/tests/manifeste.rs": [
-    "miyuhybride_tests_manifeste"
-  ],
-  "crates/miyuhybride/tests/quotas.rs": [
-    "miyuhybride_tests_quotas"
-  ],
   "crates/miyuinvoice/src/admin_cell.rs": [
     "miyuinvoice_admin_cell"
   ],
@@ -4527,8 +3602,8 @@
     "miyuinvoice_context"
   ],
   "crates/miyuinvoice/src/customer.rs": [
-    "miyuinvoice_tool_invoice_customer_list",
-    "miyuinvoice_tool_invoice_customer_resolve"
+    "miyuinvoice_tool_invoice_customer_resolve",
+    "miyuinvoice_tool_invoice_customer_list"
   ],
   "crates/miyuinvoice/src/electronic.rs": [
     "miyuinvoice_tool_invoice_electronic_submit"
@@ -4548,8 +3623,8 @@
   ],
   "crates/miyuinvoice/src/quote.rs": [
     "miyuinvoice_tool_invoice_quote_create",
-    "miyuinvoice_tool_invoice_quote_to_invoice",
-    "miyuinvoice_tool_invoice_quote_update"
+    "miyuinvoice_tool_invoice_quote_update",
+    "miyuinvoice_tool_invoice_quote_to_invoice"
   ],
   "crates/miyuinvoice/src/reminder.rs": [
     "miyuinvoice_tool_invoice_reminder_send"
@@ -4566,9 +3641,6 @@
   "crates/miyujobs/src/errors.rs": [
     "miyujobs_errors"
   ],
-  "crates/miyujobs/src/lib.rs": [
-    "toolkit.jobs.miyujobs"
-  ],
   "crates/miyujobs/src/queue.rs": [
     "miyujobs_tool_queue_enqueue",
     "miyujobs_tool_queue_process"
@@ -4577,208 +3649,25 @@
     "miyujobs_tool_schedule_at",
     "miyujobs_tool_schedule_cron"
   ],
-  "crates/miyuki-ui-dioxus/src/atoms/avatar.rs": [
-    "MUID-Avatar"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/badge.rs": [
-    "MUID-Badge"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/button.rs": [
-    "MUID-Button"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/checkbox.rs": [
-    "MUID-Checkbox"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/divider.rs": [
-    "MUID-Divider"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/icon.rs": [
-    "MUID-Icon"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/input.rs": [
-    "MUID-TextInput"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/mod.rs": [
-    "MUID-Atoms"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/progress.rs": [
-    "MUID-Progress"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/slider.rs": [
-    "MUID-Slider"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/spinner.rs": [
-    "MUID-Spinner"
-  ],
   "crates/miyuki-ui-dioxus/src/atoms/status_badge.rs": [
-    "MUID-StatusBadge",
     "muid_status_badge"
   ],
-  "crates/miyuki-ui-dioxus/src/atoms/text.rs": [
-    "MUID-Text"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/toggle.rs": [
-    "MUID-Toggle"
-  ],
-  "crates/miyuki-ui-dioxus/src/atoms/tooltip.rs": [
-    "MUID-Tooltip"
-  ],
-  "crates/miyuki-ui-dioxus/src/context.rs": [
-    "MUID-Context"
-  ],
-  "crates/miyuki-ui-dioxus/src/lib.rs": [
-    "MUID-Lib"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/breadcrumb.rs": [
-    "MUID-Breadcrumb"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/card.rs": [
-    "MUID-Card"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/dropdown.rs": [
-    "MUID-Dropdown"
-  ],
   "crates/miyuki-ui-dioxus/src/molecules/empty_state.rs": [
-    "MUID-EmptyState",
     "muid_empty_state"
   ],
-  "crates/miyuki-ui-dioxus/src/molecules/form_field.rs": [
-    "MUID-FormField"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/menu_item.rs": [
-    "MUID-MenuItem"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/mod.rs": [
-    "MUID-Molecules"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/pagination.rs": [
-    "MUID-Pagination"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/search_bar.rs": [
-    "MUID-SearchBar"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/stat_row.rs": [
-    "MUID-StatRow"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/tab_item.rs": [
-    "MUID-TabItem"
-  ],
-  "crates/miyuki-ui-dioxus/src/molecules/toast.rs": [
-    "MUID-Toast"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/card_grid.rs": [
-    "MUID-CardGrid"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/command_palette.rs": [
-    "MUID-CommandPalette"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/data_table.rs": [
-    "MUID-DataTable"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/form.rs": [
-    "MUID-Form"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/header.rs": [
-    "MUID-AppHeader"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/mod.rs": [
-    "MUID-Organisms"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/modal.rs": [
-    "MUID-Modal"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/navbar.rs": [
-    "MUID-NavBar"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/notification_center.rs": [
-    "MUID-NotificationCenter"
-  ],
   "crates/miyuki-ui-dioxus/src/organisms/page_header.rs": [
-    "MUID-PageHeader",
     "muid_page_header"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/sidebar.rs": [
-    "MUID-AppSidebar"
-  ],
-  "crates/miyuki-ui-dioxus/src/organisms/tab_bar.rs": [
-    "MUID-TabBar"
-  ],
-  "crates/miyuki-ui-dioxus/src/styles.rs": [
-    "MUID-Styles"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/auth.rs": [
-    "MUID-AuthLayout"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/dashboard.rs": [
-    "MUID-DashboardLayout"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/detail.rs": [
-    "MUID-DetailLayout"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/fullscreen.rs": [
-    "MUID-FullscreenLayout"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/mod.rs": [
-    "MUID-Templates"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/service.rs": [
-    "MUID-ServiceLayout"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/settings.rs": [
-    "MUID-SettingsLayout"
-  ],
-  "crates/miyuki-ui-dioxus/src/templates/split.rs": [
-    "MUID-SplitLayout"
-  ],
-  "crates/miyuki-ui-tokens/src/animation.rs": [
-    "MUIT-Animation"
-  ],
-  "crates/miyuki-ui-tokens/src/color.rs": [
-    "MUIT-Color"
-  ],
-  "crates/miyuki-ui-tokens/src/lib.rs": [
-    "MUIT-Lib"
-  ],
-  "crates/miyuki-ui-tokens/src/palette/cog.rs": [
-    "MUIT-PaletteCog"
-  ],
-  "crates/miyuki-ui-tokens/src/palette/mod.rs": [
-    "MUIT-Palette"
-  ],
-  "crates/miyuki-ui-tokens/src/radius.rs": [
-    "MUIT-Radius"
-  ],
-  "crates/miyuki-ui-tokens/src/shadow.rs": [
-    "MUIT-Shadow"
-  ],
-  "crates/miyuki-ui-tokens/src/spacing.rs": [
-    "MUIT-Spacing"
-  ],
-  "crates/miyuki-ui-tokens/src/theme.rs": [
-    "MUIT-Theme"
-  ],
-  "crates/miyuki-ui-tokens/src/themes/cog.rs": [
-    "MUIT-ThemeCog"
-  ],
-  "crates/miyuki-ui-tokens/src/themes/mod.rs": [
-    "MUIT-Themes"
-  ],
-  "crates/miyuki-ui-tokens/src/typography.rs": [
-    "MUIT-Typography"
-  ],
-  "crates/miyuki-ui-tokens/src/z_index.rs": [
-    "MUIT-ZIndex"
   ],
   "crates/miyukini-admin/src/admin_cell.rs": [
     "miyukini_admin_admin_cell"
   ],
   "crates/miyukini-admin/src/api_handlers.rs": [
-    "miyukiniadmin_api_handler_handle_request",
-    "miyukiniadmin_api_handler_test_response_creation",
     "miyukiniadmin_api_handler_trait",
+    "miyukiniadmin_api_handler_handle_request",
     "miyukiniadmin_api_response",
+    "miyukiniadmin_api_response_status",
     "miyukiniadmin_api_response_body",
-    "miyukiniadmin_api_response_status"
+    "miyukiniadmin_api_handler_test_response_creation"
   ],
   "crates/miyukini-admin/src/api_routes.rs": [
     "miyukiniadmin_api_routes_router",
@@ -4789,70 +3678,73 @@
     "miyukiniadmin_api_routes_test_router_creation"
   ],
   "crates/miyukini-admin/src/audit_logger.rs": [
+    "miyukiniadmin_audit_logger_trait",
+    "miyukiniadmin_audit_logger_log_action",
     "miyukiniadmin_audit_logger_default",
     "miyukiniadmin_audit_logger_default_logger",
     "miyukiniadmin_audit_logger_default_new",
-    "miyukiniadmin_audit_logger_log_action",
-    "miyukiniadmin_audit_logger_test_default",
-    "miyukiniadmin_audit_logger_trait"
+    "miyukiniadmin_audit_logger_test_default"
   ],
   "crates/miyukini-admin/src/backup_service.rs": [
+    "miyukiniadmin_backup_service_backup_record",
+    "miyukiniadmin_backup_record_id",
+    "miyukiniadmin_backup_record_timestamp",
+    "miyukiniadmin_backup_record_type",
+    "miyukiniadmin_backup_record_size_bytes",
+    "miyukiniadmin_backup_record_status",
+    "miyukiniadmin_backup_service_trait",
+    "miyukiniadmin_backup_service_list",
+    "miyukiniadmin_backup_service_create",
+    "miyukiniadmin_backup_service_restore",
+    "miyukiniadmin_backup_service_create_result",
+    "miyukiniadmin_create_result_success",
+    "miyukiniadmin_create_result_backup_id",
+    "miyukiniadmin_create_result_message",
+    "miyukiniadmin_backup_service_restore_result",
+    "miyukiniadmin_restore_result_success",
+    "miyukiniadmin_restore_result_message",
+    "miyukiniadmin_backup_service_impl",
     "miyukiniadmin_backup_impl_backups",
     "miyukiniadmin_backup_impl_new",
     "miyukiniadmin_backup_impl_with_seed",
-    "miyukiniadmin_backup_record_id",
-    "miyukiniadmin_backup_record_size_bytes",
-    "miyukiniadmin_backup_record_status",
-    "miyukiniadmin_backup_record_timestamp",
-    "miyukiniadmin_backup_record_type",
-    "miyukiniadmin_backup_service_backup_record",
-    "miyukiniadmin_backup_service_create",
-    "miyukiniadmin_backup_service_create_result",
-    "miyukiniadmin_backup_service_impl",
-    "miyukiniadmin_backup_service_list",
-    "miyukiniadmin_backup_service_restore",
-    "miyukiniadmin_backup_service_restore_result",
-    "miyukiniadmin_backup_service_trait",
     "miyukiniadmin_backup_test_list",
-    "miyukiniadmin_backup_test_restore",
-    "miyukiniadmin_create_result_backup_id",
-    "miyukiniadmin_create_result_message",
-    "miyukiniadmin_create_result_success",
-    "miyukiniadmin_restore_result_message",
-    "miyukiniadmin_restore_result_success"
+    "miyukiniadmin_backup_test_restore"
   ],
   "crates/miyukini-admin/src/bonding_brother_bridge.rs": [
+    "miyukiniadmin_bonding_brother_bridge_trait",
     "miyukiniadmin_bonding_brother_bridge_connect",
     "miyukiniadmin_bonding_brother_bridge_error",
     "miyukiniadmin_bonding_brother_bridge_error_connection_failed",
-    "miyukiniadmin_bonding_brother_bridge_test_error",
-    "miyukiniadmin_bonding_brother_bridge_trait"
+    "miyukiniadmin_bonding_brother_bridge_test_error"
   ],
   "crates/miyukini-admin/src/config.rs": [
     "miyukiniadmin_config_backend_config",
-    "miyukiniadmin_config_backend_config_from_env",
+    "miyukiniadmin_config_backend_config_port",
     "miyukiniadmin_config_backend_config_host",
     "miyukiniadmin_config_backend_config_https",
-    "miyukiniadmin_config_backend_config_port",
     "miyukiniadmin_config_backend_config_tls_cert",
     "miyukiniadmin_config_backend_config_tls_key",
+    "miyukiniadmin_config_backend_config_from_env",
     "miyukiniadmin_config_test_from_env"
   ],
   "crates/miyukini-admin/src/crud_state.rs": [
     "miyukini_admin_crud_state"
   ],
   "crates/miyukini-admin/src/cycle_tests_runner.rs": [
+    "...`) autonomes, lus par tools/mscm-generator : la ligne vide",
     "miyukiniadmin_cycle_runner",
     "miyukiniadmin_miyukinisqltest_runner"
   ],
   "crates/miyukini-admin/src/database_service.rs": [
+    "miyukiniadmin_database_service_trait",
+    "miyukiniadmin_database_service_get_instance_info",
     "miyukiniadmin_database_instance_info",
     "miyukiniadmin_database_instance_info_identity",
-    "miyukiniadmin_database_service_get_instance_info",
-    "miyukiniadmin_database_service_trait",
     "miyukiniadmin_database_test_instance_info"
   ],
   "crates/miyukini-admin/src/db_unit_tests.rs": [
+    "...`) autonomes, lus par tools/mscm-generator : la ligne vide",
+    "miyukiniadmin_db_unit_tests_module",
     "COH_001",
     "COH_002",
     "COH_003",
@@ -4860,156 +3752,155 @@
     "COH_005",
     "COH_006",
     "CONF_001",
-    "miyukiniadmin_db_unit_tests_module",
     "miyukiniadmin_db_unit_tests_run_single",
     "miyukiniadmin_db_unit_tests_run_suite"
   ],
   "crates/miyukini-admin/src/gouvernance.rs": [
     "miyukiniadmin_gouvernance",
     "miyukiniadmin_gouvernance_action",
-    "miyukiniadmin_gouvernance_porte",
     "miyukiniadmin_gouvernance_principal",
-    "miyukiniadmin_gouvernance_refus"
+    "miyukiniadmin_gouvernance_refus",
+    "miyukiniadmin_gouvernance_porte"
   ],
   "crates/miyukini-admin/src/lib.rs": [
+    "miyukiniadmin_module_config",
+    "miyukiniadmin_module_monitoring_service",
+    "miyukiniadmin_module_database_service",
+    "miyukiniadmin_module_security_service",
     "miyukiniadmin_module_admin_cell",
+    "miyukiniadmin_module_module_testing_service",
+    "miyukiniadmin_module_module_lifecycle_service",
+    "miyukiniadmin_module_testing_service",
+    "miyukiniadmin_module_db_unit_tests",
+    "miyukiniadmin_module_cycle_tests_runner",
+    "miyukiniadmin_module_testing_suites",
+    "miyukiniadmin_module_bonding_brother_bridge",
+    "miyukiniadmin_module_audit_logger",
     "miyukiniadmin_module_api_handlers",
     "miyukiniadmin_module_api_routes",
-    "miyukiniadmin_module_audit_logger",
-    "miyukiniadmin_module_backup_service",
-    "miyukiniadmin_module_bonding_brother_bridge",
-    "miyukiniadmin_module_config",
     "miyukiniadmin_module_crud_state",
-    "miyukiniadmin_module_cycle_tests_runner",
-    "miyukiniadmin_module_database_service",
-    "miyukiniadmin_module_db_unit_tests",
-    "miyukiniadmin_module_gouvernance",
     "miyukiniadmin_module_migration_service",
+    "miyukiniadmin_module_backup_service",
     "miyukiniadmin_module_models",
-    "miyukiniadmin_module_module_lifecycle_service",
-    "miyukiniadmin_module_module_testing_service",
-    "miyukiniadmin_module_monitoring_service",
-    "miyukiniadmin_module_security_service",
     "miyukiniadmin_module_services",
-    "miyukiniadmin_module_testing_service",
-    "miyukiniadmin_module_testing_suites"
+    "miyukiniadmin_module_gouvernance"
   ],
   "crates/miyukini-admin/src/main.rs": [
-    "miyukiniadmin_app_state_admin_cell_reader",
-    "miyukiniadmin_app_state_auth_svc",
-    "miyukiniadmin_app_state_backups",
-    "miyukiniadmin_app_state_crud",
+    "miyukiniadmin_backend_app_state",
     "miyukiniadmin_app_state_environment_state",
-    "miyukiniadmin_app_state_environment_state_svc (réservé pour middleware / re-détection)",
+    "miyukiniadmin_app_state_crud",
     "miyukiniadmin_app_state_migrations",
-    "miyukiniadmin_app_state_module_discovery",
-    "miyukiniadmin_app_state_module_lifecycle_svc",
-    "miyukiniadmin_app_state_module_testing_svc",
+    "miyukiniadmin_app_state_backups",
+    "miyukiniadmin_app_state_environment_state_svc (réservé pour middleware / re-détection)",
+    "miyukiniadmin_app_state_auth_svc",
     "miyukiniadmin_app_state_permission_svc (réservé pour middleware permission)",
+    "miyukiniadmin_app_state_module_testing_svc",
+    "miyukiniadmin_app_state_module_lifecycle_svc",
+    "miyukiniadmin_app_state_module_discovery",
+    "miyukiniadmin_app_state_admin_cell_reader",
+    "miyukiniadmin_backend_require_session_layer",
+    "miyukiniadmin_backend_gouverner_requete_layer",
+    "miyukiniadmin_backend_main",
+    "miyukiniadmin_backend_router_setup_only",
+    "miyukiniadmin_backend_router_full",
+    "miyukiniadmin_backend_router_compromised_only",
+    "miyukiniadmin_backend_serve_setup_redirect",
+    "miyukiniadmin_backend_serve_setup",
+    "miyukiniadmin_backend_serve_compromised",
+    "miyukiniadmin_backend_serve_login_page",
+    "miyukiniadmin_backend_api_setup_create_admin",
     "miyukiniadmin_backend_api_auth_login",
     "miyukiniadmin_backend_api_auth_logout",
-    "miyukiniadmin_backend_api_backups_create",
-    "miyukiniadmin_backend_api_backups_list",
-    "miyukiniadmin_backend_api_backups_restore",
-    "miyukiniadmin_backend_api_backups_restore_body",
-    "miyukiniadmin_backend_api_migrations_apply",
-    "miyukiniadmin_backend_api_migrations_history",
-    "miyukiniadmin_backend_api_migrations_list",
-    "miyukiniadmin_backend_api_setup_create_admin",
-    "miyukiniadmin_backend_api_status",
-    "miyukiniadmin_backend_api_table_create_row",
-    "miyukiniadmin_backend_api_table_delete_row",
-    "miyukiniadmin_backend_api_table_get_row",
-    "miyukiniadmin_backend_api_table_rows",
-    "miyukiniadmin_backend_api_table_update_row",
-    "miyukiniadmin_backend_api_tables_list",
-    "miyukiniadmin_backend_app_state",
-    "miyukiniadmin_backend_gouverner_requete_layer",
-    "miyukiniadmin_backend_health",
-    "miyukiniadmin_backend_main",
-    "miyukiniadmin_backend_require_session_layer",
-    "miyukiniadmin_backend_router_compromised_only",
-    "miyukiniadmin_backend_router_full",
-    "miyukiniadmin_backend_router_setup_only",
-    "miyukiniadmin_backend_serve_compromised",
     "miyukiniadmin_backend_serve_dashboard",
+    "miyukiniadmin_backend_health",
+    "miyukiniadmin_backend_api_status",
+    "miyukiniadmin_backend_api_tables_list",
+    "miyukiniadmin_backend_api_table_rows",
+    "miyukiniadmin_backend_api_table_create_row",
+    "miyukiniadmin_backend_api_table_get_row",
+    "miyukiniadmin_backend_api_table_update_row",
+    "miyukiniadmin_backend_api_table_delete_row",
+    "miyukiniadmin_backend_api_migrations_list",
+    "miyukiniadmin_backend_api_migrations_history",
+    "miyukiniadmin_backend_api_migrations_apply",
+    "miyukiniadmin_backend_api_backups_list",
+    "miyukiniadmin_backend_api_backups_create",
+    "miyukiniadmin_backend_api_backups_restore_body",
+    "miyukiniadmin_backend_api_backups_restore",
     "miyukiniadmin_backend_serve_database",
-    "miyukiniadmin_backend_serve_login_page",
-    "miyukiniadmin_backend_serve_setup",
-    "miyukiniadmin_backend_serve_setup_redirect",
     "miyukiniadmin_backend_serve_tests"
   ],
   "crates/miyukini-admin/src/migration_service.rs": [
-    "miyukiniadmin_apply_result_applied_count",
-    "miyukiniadmin_apply_result_message",
-    "miyukiniadmin_apply_result_status",
-    "miyukiniadmin_migration_impl_applied",
-    "miyukiniadmin_migration_impl_new",
-    "miyukiniadmin_migration_impl_pending",
-    "miyukiniadmin_migration_impl_with_seed",
+    "miyukiniadmin_migration_service_migration_record",
+    "miyukiniadmin_migration_record_id",
     "miyukiniadmin_migration_record_applied_at",
     "miyukiniadmin_migration_record_checksum",
     "miyukiniadmin_migration_record_duration_ms",
-    "miyukiniadmin_migration_record_id",
-    "miyukiniadmin_migration_record_operator_id",
     "miyukiniadmin_migration_record_result",
-    "miyukiniadmin_migration_service_apply",
-    "miyukiniadmin_migration_service_apply_result",
-    "miyukiniadmin_migration_service_history",
-    "miyukiniadmin_migration_service_impl",
+    "miyukiniadmin_migration_record_operator_id",
+    "miyukiniadmin_migration_service_pending_migration",
+    "miyukiniadmin_pending_migration_id",
+    "miyukiniadmin_pending_migration_description",
+    "miyukiniadmin_migration_service_trait",
     "miyukiniadmin_migration_service_list_applied",
     "miyukiniadmin_migration_service_list_pending",
-    "miyukiniadmin_migration_service_migration_record",
-    "miyukiniadmin_migration_service_pending_migration",
-    "miyukiniadmin_migration_service_trait",
-    "miyukiniadmin_migration_test_apply_result",
+    "miyukiniadmin_migration_service_history",
+    "miyukiniadmin_migration_service_apply",
+    "miyukiniadmin_migration_service_apply_result",
+    "miyukiniadmin_apply_result_status",
+    "miyukiniadmin_apply_result_applied_count",
+    "miyukiniadmin_apply_result_message",
+    "miyukiniadmin_migration_service_impl",
+    "miyukiniadmin_migration_impl_applied",
+    "miyukiniadmin_migration_impl_pending",
+    "miyukiniadmin_migration_impl_new",
+    "miyukiniadmin_migration_impl_with_seed",
     "miyukiniadmin_migration_test_list",
-    "miyukiniadmin_pending_migration_description",
-    "miyukiniadmin_pending_migration_id"
+    "miyukiniadmin_migration_test_apply_result"
   ],
   "crates/miyukini-admin/src/models/admin_account.rs": [
     "miyukiniadmin_admin_account",
-    "miyukiniadmin_admin_account_created_at",
-    "miyukiniadmin_admin_account_failed_attempts",
     "miyukiniadmin_admin_account_id",
-    "miyukiniadmin_admin_account_last_login_at",
-    "miyukiniadmin_admin_account_locked_until",
-    "miyukiniadmin_admin_account_mfa_enabled",
-    "miyukiniadmin_admin_account_mfa_secret_encrypted",
+    "miyukiniadmin_admin_account_username",
     "miyukiniadmin_admin_account_password_hash",
     "miyukiniadmin_admin_account_role",
+    "miyukiniadmin_admin_account_mfa_enabled",
+    "miyukiniadmin_admin_account_mfa_secret_encrypted",
+    "miyukiniadmin_admin_account_created_at",
     "miyukiniadmin_admin_account_updated_at",
-    "miyukiniadmin_admin_account_username",
+    "miyukiniadmin_admin_account_last_login_at",
+    "miyukiniadmin_admin_account_locked_until",
+    "miyukiniadmin_admin_account_failed_attempts",
     "miyukiniadmin_admin_role_enum",
     "miyukiniadmin_role_admin",
-    "miyukiniadmin_role_audit",
-    "miyukiniadmin_role_recovery"
+    "miyukiniadmin_role_recovery",
+    "miyukiniadmin_role_audit"
   ],
   "crates/miyukini-admin/src/models/corruption_memory.rs": [
     "miyukiniadmin_corruption_memory",
-    "miyukiniadmin_corruption_memory_previous_state",
+    "miyukiniadmin_corruption_memory_reinitialised_at",
     "miyukiniadmin_corruption_memory_reason",
-    "miyukiniadmin_corruption_memory_reinitialised_at"
+    "miyukiniadmin_corruption_memory_previous_state"
   ],
   "crates/miyukini-admin/src/models/environment_state.rs": [
-    "miyukiniadmin_env_state_compromis",
-    "miyukiniadmin_env_state_initialise",
+    "miyukiniadmin_environment_state_enum",
     "miyukiniadmin_env_state_vierge",
-    "miyukiniadmin_environment_state_enum"
+    "miyukiniadmin_env_state_initialise",
+    "miyukiniadmin_env_state_compromis"
   ],
   "crates/miyukini-admin/src/models/mod.rs": [
     "miyukiniadmin_models_mod"
   ],
   "crates/miyukini-admin/src/models/session.rs": [
     "miyukiniadmin_admin_session",
-    "miyukiniadmin_session_account_id",
-    "miyukiniadmin_session_created_at",
-    "miyukiniadmin_session_expires_at",
     "miyukiniadmin_session_id",
-    "miyukiniadmin_session_ip",
-    "miyukiniadmin_session_is_valid",
+    "miyukiniadmin_session_account_id",
     "miyukiniadmin_session_role",
-    "miyukiniadmin_session_user_agent"
+    "miyukiniadmin_session_expires_at",
+    "miyukiniadmin_session_created_at",
+    "miyukiniadmin_session_ip",
+    "miyukiniadmin_session_user_agent",
+    "miyukiniadmin_session_is_valid"
   ],
   "crates/miyukini-admin/src/module_lifecycle_service.rs": [
     "miyukini_admin_module_lifecycle_service"
@@ -5018,94 +3909,89 @@
     "miyukini_admin_module_testing_service"
   ],
   "crates/miyukini-admin/src/monitoring_service.rs": [
-    "miyukiniadmin_monitoring_service_collect_metrics",
     "miyukiniadmin_monitoring_service_trait",
+    "miyukiniadmin_monitoring_service_collect_metrics",
     "miyukiniadmin_monitoring_system_metrics",
     "miyukiniadmin_monitoring_system_metrics_cores_health",
     "miyukiniadmin_monitoring_test_system_metrics"
   ],
   "crates/miyukini-admin/src/security_service.rs": [
-    "miyukiniadmin_security_service_get_security_level",
     "miyukiniadmin_security_service_trait",
+    "miyukiniadmin_security_service_get_security_level",
     "miyukiniadmin_security_test_service_structure"
   ],
   "crates/miyukini-admin/src/services/auth.rs": [
-    "miyukiniadmin_auth_create_account",
-    "miyukiniadmin_auth_create_account_error",
-    "miyukiniadmin_auth_hash_password",
-    "miyukiniadmin_auth_load_registry",
-    "miyukiniadmin_auth_login",
-    "miyukiniadmin_auth_login_error",
-    "miyukiniadmin_auth_logout",
-    "miyukiniadmin_auth_save_registry",
     "miyukiniadmin_auth_service",
     "miyukiniadmin_auth_service_new",
+    "miyukiniadmin_auth_hash_password",
+    "miyukiniadmin_auth_verify_password",
+    "miyukiniadmin_auth_load_registry",
+    "miyukiniadmin_auth_save_registry",
+    "miyukiniadmin_auth_login",
     "miyukiniadmin_auth_validate_session",
-    "miyukiniadmin_auth_verify_password"
+    "miyukiniadmin_auth_logout",
+    "miyukiniadmin_auth_create_account",
+    "miyukiniadmin_auth_login_error",
+    "miyukiniadmin_auth_create_account_error"
   ],
   "crates/miyukini-admin/src/services/auto_recovery.rs": [
+    "miyukiniadmin_auto_recovery_service",
     "miyukiniadmin_auto_recovery_new",
-    "miyukiniadmin_auto_recovery_result",
     "miyukiniadmin_auto_recovery_run",
-    "miyukiniadmin_auto_recovery_service"
+    "miyukiniadmin_auto_recovery_result"
   ],
   "crates/miyukini-admin/src/services/destruction_reinit.rs": [
-    "miyukiniadmin_destruction_reinit_new",
-    "miyukiniadmin_destruction_reinit_run",
     "miyukiniadmin_destruction_reinit_service",
-    "miyukiniadmin_destruction_write_corruption_memory"
+    "miyukiniadmin_destruction_reinit_new",
+    "miyukiniadmin_destruction_write_corruption_memory",
+    "miyukiniadmin_destruction_reinit_run"
   ],
   "crates/miyukini-admin/src/services/environment_state.rs": [
-    "miyukiniadmin_env_state_detect",
+    "miyukiniadmin_environment_state_service",
     "miyukiniadmin_env_state_service_data_dir",
     "miyukiniadmin_env_state_service_new",
-    "miyukiniadmin_env_state_verify_consistency",
     "miyukiniadmin_env_state_verify_eip",
     "miyukiniadmin_env_state_verify_registry",
     "miyukiniadmin_env_state_verify_schema",
-    "miyukiniadmin_env_state_write_bootstrap_schema_initial",
+    "miyukiniadmin_env_state_verify_consistency",
+    "miyukiniadmin_env_state_detect",
     "miyukiniadmin_env_state_write_eip_stub",
-    "miyukiniadmin_environment_state_service"
+    "miyukiniadmin_env_state_write_bootstrap_schema_initial"
   ],
   "crates/miyukini-admin/src/services/mod.rs": [
     "miyukiniadmin_services_mod"
   ],
   "crates/miyukini-admin/src/services/permission.rs": [
-    "miyukiniadmin_capabilities_admin",
-    "miyukiniadmin_capabilities_audit",
-    "miyukiniadmin_capabilities_recovery_extra",
-    "miyukiniadmin_permission_capabilities_for_role",
-    "miyukiniadmin_permission_has_capability",
     "miyukiniadmin_permission_service",
-    "miyukiniadmin_permission_service_new"
+    "miyukiniadmin_capabilities_admin",
+    "miyukiniadmin_capabilities_recovery_extra",
+    "miyukiniadmin_capabilities_audit",
+    "miyukiniadmin_permission_service_new",
+    "miyukiniadmin_permission_has_capability",
+    "miyukiniadmin_permission_capabilities_for_role"
   ],
   "crates/miyukini-admin/src/services/pre_destruction_backup.rs": [
-    "miyukiniadmin_pre_destruction_backup_new",
     "miyukiniadmin_pre_destruction_backup_service",
+    "miyukiniadmin_pre_destruction_backup_new",
     "miyukiniadmin_pre_destruction_has_prior",
-    "miyukiniadmin_pre_destruction_result",
-    "miyukiniadmin_pre_destruction_run_if_needed"
+    "miyukiniadmin_pre_destruction_run_if_needed",
+    "miyukiniadmin_pre_destruction_result"
   ],
   "crates/miyukini-admin/src/services/setup_guard.rs": [
     "miyukiniadmin_setup_guard"
   ],
   "crates/miyukini-admin/src/testing_service.rs": [
-    "miyukiniadmin_testing_service_run_tests",
     "miyukiniadmin_testing_service_trait",
+    "miyukiniadmin_testing_service_run_tests",
     "miyukiniadmin_testing_test_results",
-    "miyukiniadmin_testing_test_results_creation",
+    "miyukiniadmin_testing_test_results_passed",
     "miyukiniadmin_testing_test_results_failed",
-    "miyukiniadmin_testing_test_results_passed"
+    "miyukiniadmin_testing_test_results_creation"
   ],
   "crates/miyukini-admin/src/testing_suites.rs": [
+    "...`) autonomes, lus par tools/mscm-generator : la ligne vide",
     "miyukiniadmin_testing_suites",
     "miyukiniadmin_testing_suites_run_and_report"
-  ],
-  "crates/miyukini-admin/ui/js/app.js": [
-    "cog.adminApp"
-  ],
-  "crates/miyukini-admin/ui/js/theme.js": [
-    "cog.adminTheme"
   ],
   "crates/miyukini-central/src/auth/db.rs": [
     "miyukini_central_auth_db"
@@ -5161,12 +4047,6 @@
   "crates/miyukini-central/src/services/mod.rs": [
     "miyukini_central_services_mod"
   ],
-  "crates/miyukini-central/tests/auth_kindmother.rs": [
-    "miyukini_central_tests_auth_kindmother"
-  ],
-  "crates/miyukini-central/tests/import_heritage.rs": [
-    "miyukini_central_tests_import_heritage"
-  ],
   "crates/miyukini-cog-bridge/src/bridge.rs": [
     "miyukini_cog_bridge_bridge"
   ],
@@ -5214,112 +4094,97 @@
   ],
   "crates/miyukini-kernel/src/config.rs": [
     "config_get",
-    "envconfig_from_env",
-    "envconfig_get_impl",
     "envconfig_struct",
     "envconfig_values",
-    "test_config_deterministic",
-    "test_config_empty_value",
-    "test_config_envconfig_from_env",
-    "test_config_get_case_sensitive",
-    "test_config_get_empty_key",
+    "envconfig_from_env",
+    "envconfig_get_impl",
     "test_config_get_existing_key",
     "test_config_get_missing_key",
-    "test_config_multiple_keys",
+    "test_config_get_empty_key",
+    "test_config_get_case_sensitive",
+    "test_config_envconfig_from_env",
     "test_config_no_business_logic",
-    "test_config_no_external_dependency"
+    "test_config_no_external_dependency",
+    "test_config_deterministic",
+    "test_config_multiple_keys",
+    "test_config_empty_value"
   ],
   "crates/miyukini-kernel/src/id.rs": [
+    "kernel_id_type",
+    "kernel_id_parse",
     "kernel_id_display",
-    "kernel_id_generator_generate",
+    "kernel_id_parse_error",
     "kernel_id_generator_trait",
+    "kernel_id_generator_generate",
     "kernel_id_generator_uuid",
     "kernel_id_generator_uuid_struct",
-    "kernel_id_parse",
-    "kernel_id_parse_error",
-    "kernel_id_type",
-    "test_id_deterministic_parse",
-    "test_id_display_roundtrip",
-    "test_id_equality",
     "test_id_generate_unique",
+    "test_id_display_roundtrip",
+    "test_id_parse_valid_uuid",
+    "test_id_parse_invalid_format",
+    "test_id_equality",
     "test_id_hash",
     "test_id_no_business_logic",
     "test_id_no_external_dependency",
-    "test_id_parse_invalid_format",
-    "test_id_parse_valid_uuid"
+    "test_id_deterministic_parse"
   ],
   "crates/miyukini-kernel/src/lib.rs": [
     "kernel_module_config",
     "kernel_module_id",
-    "kernel_module_lifecycle",
-    "kernel_module_log",
     "kernel_module_time",
+    "kernel_module_log",
+    "kernel_module_lifecycle",
     "kernel_reexport_config",
     "kernel_reexport_id",
-    "kernel_reexport_lifecycle",
+    "kernel_reexport_time",
     "kernel_reexport_log",
-    "kernel_reexport_time"
+    "kernel_reexport_lifecycle"
   ],
   "crates/miyukini-kernel/src/lifecycle.rs": [
+    "kernel_lifecycle_trait",
+    "kernel_lifecycle_register_shutdown_hook",
+    "kernel_lifecycle_shutdown",
     "kernel_lifecycle_default",
     "kernel_lifecycle_default_struct",
     "kernel_lifecycle_hooks",
     "kernel_lifecycle_new",
-    "kernel_lifecycle_register_shutdown_hook",
-    "kernel_lifecycle_shutdown",
-    "kernel_lifecycle_trait",
-    "test_lifecycle_deterministic",
-    "test_lifecycle_multiple_hooks",
-    "test_lifecycle_no_business_logic",
-    "test_lifecycle_no_init_hooks",
     "test_lifecycle_register_hook",
     "test_lifecycle_shutdown_executes_hooks",
+    "test_lifecycle_shutdown_lifo_order",
+    "test_lifecycle_multiple_hooks",
     "test_lifecycle_shutdown_idempotent",
-    "test_lifecycle_shutdown_lifo_order"
+    "test_lifecycle_no_init_hooks",
+    "test_lifecycle_no_business_logic",
+    "test_lifecycle_deterministic"
   ],
   "crates/miyukini-kernel/src/log.rs": [
     "kernel_log_level",
+    "kernel_logger_trait",
+    "kernel_logger_log",
     "kernel_logger_default",
     "kernel_logger_default_struct",
-    "kernel_logger_log",
-    "kernel_logger_trait",
     "test_log_all_levels",
-    "test_log_default_logger",
-    "test_log_deterministic",
-    "test_log_level_enum",
     "test_log_message_preserved",
+    "test_log_level_enum",
+    "test_log_default_logger",
+    "test_log_no_format_imposed",
     "test_log_no_business_logic",
     "test_log_no_external_dependency",
-    "test_log_no_format_imposed"
+    "test_log_deterministic"
   ],
   "crates/miyukini-kernel/src/time.rs": [
+    "kernel_clock_trait",
+    "kernel_clock_now",
     "kernel_clock_default",
     "kernel_clock_default_struct",
-    "kernel_clock_fake",
-    "kernel_clock_now",
-    "kernel_clock_trait",
-    "test_time_deterministic_fake",
+    "test_time_now_returns_systemtime",
+    "test_time_now_monotonic",
     "test_time_fake_clock_injection",
+    "test_time_no_timezone_logic",
     "test_time_no_business_logic",
     "test_time_no_external_dependency",
-    "test_time_no_timezone_logic",
-    "test_time_now_monotonic",
-    "test_time_now_returns_systemtime"
-  ],
-  "crates/miyukini-kernel/tests/integration_tests.rs": [
-    "test_integration_config_id_integration",
-    "test_integration_id_lifecycle_integration",
-    "test_integration_invariant_k10_governance",
-    "test_integration_invariant_k1_no_business_logic",
-    "test_integration_invariant_k2_no_external_dependency",
-    "test_integration_invariant_k6_determinism",
-    "test_integration_invariant_k7_explicability",
-    "test_integration_invariant_k8_offline",
-    "test_integration_kernel_modules_work_together",
-    "test_integration_lifecycle_log_integration",
-    "test_integration_lifecycle_shutdown_with_all_modules",
-    "test_integration_round_trip_id_config",
-    "test_integration_time_log_integration"
+    "test_time_deterministic_fake",
+    "kernel_clock_fake"
   ],
   "crates/miyukini-service-ui/src/lib.rs": [
     "miyukini_service_ui_lib"
@@ -5393,9 +4258,6 @@
   "crates/miyukiniwatch/src/presenter.rs": [
     "miyukiniwatch_presenter"
   ],
-  "crates/miyukiniwatch/tests/import_heritage.rs": [
-    "miyukiniwatch_tests_import_heritage"
-  ],
   "crates/miyulocale/src/admin_cell.rs": [
     "miyulocale_admin_cell"
   ],
@@ -5407,9 +4269,6 @@
   ],
   "crates/miyulocale/src/errors.rs": [
     "miyulocale_errors"
-  ],
-  "crates/miyulocale/src/lib.rs": [
-    "toolkit.locale.miyulocale"
   ],
   "crates/miyulocale/src/number.rs": [
     "miyulocale_tool_number_format"
@@ -5448,9 +4307,9 @@
     "miyumedia_lib"
   ],
   "crates/miyumedia/src/media.rs": [
+    "miyumedia_tool_media_upload",
     "miyumedia_tool_media_serve",
-    "miyumedia_tool_media_transform",
-    "miyumedia_tool_media_upload"
+    "miyumedia_tool_media_transform"
   ],
   "crates/miyumoderationforum/src/admin_cell.rs": [
     "miyumoderationforum_admin_cell"
@@ -5465,17 +4324,14 @@
   "crates/miyumoderationforum/src/errors.rs": [
     "miyumoderationforum_errors"
   ],
-  "crates/miyumoderationforum/src/lib.rs": [
-    "toolkit.moderation.miyumoderationforum"
-  ],
   "crates/miyumoderationforum/src/post.rs": [
-    "miyumoderationforum_tool_post_delete",
     "miyumoderationforum_tool_post_edit",
-    "miyumoderationforum_tool_post_lock"
+    "miyumoderationforum_tool_post_lock",
+    "miyumoderationforum_tool_post_delete"
   ],
   "crates/miyumoderationforum/src/queue.rs": [
-    "miyumoderationforum_tool_queue_get",
-    "miyumoderationforum_tool_queue_list"
+    "miyumoderationforum_tool_queue_list",
+    "miyumoderationforum_tool_queue_get"
   ],
   "crates/miyumoderationforum/src/report.rs": [
     "miyumoderationforum_tool_report_create",
@@ -5485,12 +4341,12 @@
     "miyumoderationforum_store"
   ],
   "crates/miyumoderationforum/src/topic.rs": [
-    "miyumoderationforum_tool_topic_copy",
-    "miyumoderationforum_tool_topic_delete",
     "miyumoderationforum_tool_topic_lock",
-    "miyumoderationforum_tool_topic_merge",
     "miyumoderationforum_tool_topic_move",
-    "miyumoderationforum_tool_topic_split"
+    "miyumoderationforum_tool_topic_merge",
+    "miyumoderationforum_tool_topic_split",
+    "miyumoderationforum_tool_topic_delete",
+    "miyumoderationforum_tool_topic_copy"
   ],
   "crates/miyumoderationforum/src/usernote.rs": [
     "miyumoderationforum_tool_usernote_create",
@@ -5528,13 +4384,13 @@
     "miyupm_context"
   ],
   "crates/miyupm/src/conversation.rs": [
-    "miyupm_tool_pm_conversation_get",
-    "miyupm_tool_pm_conversation_list"
+    "miyupm_tool_pm_conversation_list",
+    "miyupm_tool_pm_conversation_get"
   ],
   "crates/miyupm/src/draft.rs": [
     "miyupm_tool_pm_draft_create",
-    "miyupm_tool_pm_draft_list",
-    "miyupm_tool_pm_draft_update"
+    "miyupm_tool_pm_draft_update",
+    "miyupm_tool_pm_draft_list"
   ],
   "crates/miyupm/src/errors.rs": [
     "miyupm_errors"
@@ -5543,17 +4399,17 @@
     "miyupm_tool_pm_export"
   ],
   "crates/miyupm/src/folder.rs": [
-    "miyupm_tool_pm_folder_create",
     "miyupm_tool_pm_folder_list",
+    "miyupm_tool_pm_folder_create",
     "miyupm_tool_pm_folder_update"
   ],
   "crates/miyupm/src/lib.rs": [
     "miyupm_lib"
   ],
   "crates/miyupm/src/message.rs": [
-    "miyupm_tool_pm_get",
+    "miyupm_tool_pm_send",
     "miyupm_tool_pm_list",
-    "miyupm_tool_pm_send"
+    "miyupm_tool_pm_get"
   ],
   "crates/miyupolls/src/admin_cell.rs": [
     "miyupolls_admin_cell"
@@ -5564,41 +4420,11 @@
   "crates/miyupolls/src/errors.rs": [
     "miyupolls_errors"
   ],
-  "crates/miyupolls/src/lib.rs": [
-    "toolkit.social.miyupolls"
-  ],
   "crates/miyupolls/src/poll.rs": [
     "miyupolls_tool_poll_create",
+    "miyupolls_tool_poll_vote",
     "miyupolls_tool_poll_list",
-    "miyupolls_tool_poll_result",
-    "miyupolls_tool_poll_vote"
-  ],
-  "crates/miyuportail/examples/portail_essai.rs": [
-    "miyuportail_exemple_portail_essai"
-  ],
-  "crates/miyuportail/fuzz/examples/generer_graines.rs": [
-    "miyuportail_fuzz_generer_graines"
-  ],
-  "crates/miyuportail/fuzz/fuzz_targets/commun.rs": [
-    "miyuportail_fuzz_commun"
-  ],
-  "crates/miyuportail/fuzz/fuzz_targets/cosignature.rs": [
-    "miyuportail_fuzz_cosignature"
-  ],
-  "crates/miyuportail/fuzz/fuzz_targets/decoder_trame.rs": [
-    "miyuportail_fuzz_decoder_trame"
-  ],
-  "crates/miyuportail/fuzz/fuzz_targets/portail.rs": [
-    "miyuportail_fuzz_portail"
-  ],
-  "crates/miyuportail/fuzz/fuzz_targets/reponse_sas.rs": [
-    "miyuportail_fuzz_reponse_sas"
-  ],
-  "crates/miyuportail/fuzz/fuzz_targets/requete_sas.rs": [
-    "miyuportail_fuzz_requete_sas"
-  ],
-  "crates/miyuportail/fuzz/fuzz_targets/validation2.rs": [
-    "miyuportail_fuzz_validation2"
+    "miyupolls_tool_poll_result"
   ],
   "crates/miyuportail/src/bac_a_sable.rs": [
     "miyuportail_bac_a_sable"
@@ -5654,21 +4480,6 @@
   "crates/miyuportail/src/validation2.rs": [
     "miyuportail_validation2"
   ],
-  "crates/miyuportail/tests/commun/mod.rs": [
-    "miyuportail_tests_commun"
-  ],
-  "crates/miyuportail/tests/descripteurs.rs": [
-    "miyuportail_tests_descripteurs"
-  ],
-  "crates/miyuportail/tests/msce.rs": [
-    "miyuportail_tests_msce"
-  ],
-  "crates/miyuportail/tests/portail.rs": [
-    "miyuportail_tests_portail"
-  ],
-  "crates/miyuportail/tests/scission.rs": [
-    "miyuportail_tests_scission"
-  ],
   "crates/miyuposanalytics/src/admin_cell.rs": [
     "miyuposanalytics_admin_cell"
   ],
@@ -5684,13 +4495,10 @@
   "crates/miyuposanalytics/src/export.rs": [
     "miyuposanalytics_tool_export_spreadsheet"
   ],
-  "crates/miyuposanalytics/src/lib.rs": [
-    "toolkit.pos.miyuposanalytics"
-  ],
   "crates/miyuposanalytics/src/sales.rs": [
-    "miyuposanalytics_tool_sales_by_employee",
+    "miyuposanalytics_tool_sales_trend",
     "miyuposanalytics_tool_sales_by_item",
-    "miyuposanalytics_tool_sales_trend"
+    "miyuposanalytics_tool_sales_by_employee"
   ],
   "crates/miyuposanalytics/src/shift.rs": [
     "miyuposanalytics_tool_shift_close"
@@ -5708,9 +4516,9 @@
     "miyuposinventory_context"
   ],
   "crates/miyuposinventory/src/count.rs": [
-    "miyuposinventory_tool_count_reconcile",
+    "miyuposinventory_tool_count_start",
     "miyuposinventory_tool_count_record",
-    "miyuposinventory_tool_count_start"
+    "miyuposinventory_tool_count_reconcile"
   ],
   "crates/miyuposinventory/src/errors.rs": [
     "miyuposinventory_errors"
@@ -5724,20 +4532,17 @@
   "crates/miyuposinventory/src/label.rs": [
     "miyuposinventory_tool_label_print"
   ],
-  "crates/miyuposinventory/src/lib.rs": [
-    "toolkit.pos.miyuposinventory"
-  ],
   "crates/miyuposinventory/src/production.rs": [
     "miyuposinventory_tool_production_record"
   ],
   "crates/miyuposinventory/src/purchase_order.rs": [
     "miyuposinventory_tool_purchase_order_create",
-    "miyuposinventory_tool_purchase_order_track",
-    "miyuposinventory_tool_purchase_order_update"
+    "miyuposinventory_tool_purchase_order_update",
+    "miyuposinventory_tool_purchase_order_track"
   ],
   "crates/miyuposinventory/src/stock.rs": [
-    "miyuposinventory_tool_stock_adjust",
-    "miyuposinventory_tool_stock_get"
+    "miyuposinventory_tool_stock_get",
+    "miyuposinventory_tool_stock_adjust"
   ],
   "crates/miyuposinventory/src/transfer.rs": [
     "miyuposinventory_tool_transfer_create",
@@ -5761,9 +4566,6 @@
     "miyuposkitchen_tool_order_push",
     "miyuposkitchen_tool_order_update_status"
   ],
-  "crates/miyuposkitchen/src/lib.rs": [
-    "toolkit.pos.miyuposkitchen"
-  ],
   "crates/miyuposkitchen/src/service_type.rs": [
     "miyuposkitchen_tool_service_type_set"
   ],
@@ -5777,25 +4579,22 @@
     "miyuposloyalty_context"
   ],
   "crates/miyuposloyalty/src/customer.rs": [
-    "miyuposloyalty_tool_customer_address_get",
-    "miyuposloyalty_tool_customer_create",
     "miyuposloyalty_tool_customer_get",
     "miyuposloyalty_tool_customer_list",
+    "miyuposloyalty_tool_customer_create",
+    "miyuposloyalty_tool_customer_update",
+    "miyuposloyalty_tool_customer_address_get",
     "miyuposloyalty_tool_customer_note_add",
-    "miyuposloyalty_tool_customer_note_list",
-    "miyuposloyalty_tool_customer_update"
+    "miyuposloyalty_tool_customer_note_list"
   ],
   "crates/miyuposloyalty/src/errors.rs": [
     "miyuposloyalty_errors"
   ],
-  "crates/miyuposloyalty/src/lib.rs": [
-    "toolkit.pos.miyuposloyalty"
-  ],
   "crates/miyuposloyalty/src/loyalty.rs": [
-    "miyuposloyalty_tool_balance_get",
-    "miyuposloyalty_tool_card_resolve",
     "miyuposloyalty_tool_points_grant",
-    "miyuposloyalty_tool_points_redeem"
+    "miyuposloyalty_tool_points_redeem",
+    "miyuposloyalty_tool_balance_get",
+    "miyuposloyalty_tool_card_resolve"
   ],
   "crates/miyupospayment/src/admin_cell.rs": [
     "miyupospayment_admin_cell"
@@ -5811,9 +4610,6 @@
   ],
   "crates/miyupospayment/src/errors.rs": [
     "miyupospayment_errors"
-  ],
-  "crates/miyupospayment/src/lib.rs": [
-    "toolkit.pos.miyupospayment"
   ],
   "crates/miyupospayment/src/split.rs": [
     "miyupospayment_tool_split"
@@ -5832,8 +4628,8 @@
     "miyupossales_tool_cash_movement_record"
   ],
   "crates/miyupossales/src/cash_register.rs": [
-    "miyupossales_tool_cash_register_close",
-    "miyupossales_tool_cash_register_open"
+    "miyupossales_tool_cash_register_open",
+    "miyupossales_tool_cash_register_close"
   ],
   "crates/miyupossales/src/context.rs": [
     "miyupossales_context"
@@ -5848,45 +4644,42 @@
     "miyupossales_errors"
   ],
   "crates/miyupossales/src/item.rs": [
-    "miyupossales_tool_modifier_apply",
-    "miyupossales_tool_variant_resolve"
-  ],
-  "crates/miyupossales/src/lib.rs": [
-    "toolkit.pos.miyupossales"
+    "miyupossales_tool_variant_resolve",
+    "miyupossales_tool_modifier_apply"
   ],
   "crates/miyupossales/src/order.rs": [
     "miyupossales_tool_order_service_type_set"
   ],
   "crates/miyupossales/src/receipt.rs": [
-    "miyupossales_tool_receipt_list",
-    "miyupossales_tool_receipt_print",
     "miyupossales_tool_receipt_render",
-    "miyupossales_tool_receipt_send"
+    "miyupossales_tool_receipt_print",
+    "miyupossales_tool_receipt_send",
+    "miyupossales_tool_receipt_list"
   ],
   "crates/miyupossales/src/refund.rs": [
     "miyupossales_tool_refund_record"
   ],
   "crates/miyupossales/src/sale.rs": [
-    "miyupossales_tool_sale_add_item",
     "miyupossales_tool_sale_create",
+    "miyupossales_tool_sale_add_item",
     "miyupossales_tool_sale_remove_item"
   ],
   "crates/miyupossales/src/store.rs": [
     "miyupossales_tool_store_resolve"
   ],
   "crates/miyupossales/src/ticket.rs": [
-    "miyupossales_tool_ticket_close",
-    "miyupossales_tool_ticket_list",
     "miyupossales_tool_ticket_open",
-    "miyupossales_tool_ticket_save"
+    "miyupossales_tool_ticket_save",
+    "miyupossales_tool_ticket_close",
+    "miyupossales_tool_ticket_list"
   ],
   "crates/miyuprofile/src/admin_cell.rs": [
     "miyuprofile_admin_cell"
   ],
   "crates/miyuprofile/src/avatar.rs": [
     "miyuprofile_tool_avatar_get",
-    "miyuprofile_tool_avatar_resolve",
-    "miyuprofile_tool_avatar_set"
+    "miyuprofile_tool_avatar_set",
+    "miyuprofile_tool_avatar_resolve"
   ],
   "crates/miyuprofile/src/context.rs": [
     "miyuprofile_context"
@@ -5898,12 +4691,9 @@
     "miyuprofile_export"
   ],
   "crates/miyuprofile/src/field.rs": [
-    "miyuprofile_tool_field_get",
     "miyuprofile_tool_field_list",
+    "miyuprofile_tool_field_get",
     "miyuprofile_tool_field_set"
-  ],
-  "crates/miyuprofile/src/lib.rs": [
-    "toolkit.identity.miyuprofile"
   ],
   "crates/miyuprofile/src/preferences.rs": [
     "miyuprofile_tool_preferences_get",
@@ -6011,42 +4801,6 @@
   "crates/miyuracine/src/usages.rs": [
     "miyuracine_usages"
   ],
-  "crates/miyuracine/tests/cli.rs": [
-    "miyuracine_tests_cli"
-  ],
-  "crates/miyuracine/tests/delegation.rs": [
-    "miyuracine_tests_delegation"
-  ],
-  "crates/miyuracine/tests/durcissement.rs": [
-    "miyuracine_tests_durcissement"
-  ],
-  "crates/miyuracine/tests/erreurs.rs": [
-    "miyuracine_tests_erreurs"
-  ],
-  "crates/miyuracine/tests/hors_reseau.rs": [
-    "miyuracine_tests_hors_reseau"
-  ],
-  "crates/miyuracine/tests/racine.rs": [
-    "miyuracine_tests_racine"
-  ],
-  "crates/miyuracine/tests/vecteurs_slip10.rs": [
-    "miyuracine_tests_vecteurs_slip10"
-  ],
-  "crates/miyuracine/tests/vecteurs_slip39.rs": [
-    "miyuracine_tests_vecteurs_slip39"
-  ],
-  "crates/miyuregistre/fuzz/examples/generer_graines.rs": [
-    "miyuregistre_fuzz_generer_graines"
-  ],
-  "crates/miyuregistre/fuzz/fuzz_targets/entree.rs": [
-    "miyuregistre_fuzz_entree"
-  ],
-  "crates/miyuregistre/fuzz/fuzz_targets/miroir.rs": [
-    "miyuregistre_fuzz_miroir"
-  ],
-  "crates/miyuregistre/fuzz/fuzz_targets/stockage_fichier.rs": [
-    "miyuregistre_fuzz_stockage_fichier"
-  ],
   "crates/miyuregistre/src/bin/miyuregistre_publier.rs": [
     "miyuregistre_bin_publier"
   ],
@@ -6101,12 +4855,6 @@
   "crates/miyuregistre/src/temps.rs": [
     "miyuregistre_temps"
   ],
-  "crates/miyurelais/examples/essai_vm.rs": [
-    "miyurelais_exemple_essai_vm"
-  ],
-  "crates/miyurelais/fuzz/fuzz_targets/trame_nflog.rs": [
-    "miyurelais_fuzz_trame_nflog"
-  ],
   "crates/miyurelais/src/bin/miyurelais.rs": [
     "miyurelais_bin"
   ],
@@ -6130,36 +4878,6 @@
   ],
   "crates/miyurelais/src/veille.rs": [
     "miyurelais_veille"
-  ],
-  "crates/miyurelais/tests/binaire.rs": [
-    "miyurelais_test_binaire"
-  ],
-  "crates/miyurelais/tests/chaine.rs": [
-    "miyurelais_test_chaine"
-  ],
-  "crates/miyurelais/tests/refus.rs": [
-    "miyurelais_test_refus"
-  ],
-  "crates/miyusceau/fuzz/examples/generer_graines.rs": [
-    "miyusceau_fuzz_generer_graines"
-  ],
-  "crates/miyusceau/fuzz/fuzz_targets/aller_retour.rs": [
-    "miyusceau_fuzz_aller_retour"
-  ],
-  "crates/miyusceau/fuzz/fuzz_targets/decoder_delegation.rs": [
-    "miyusceau_fuzz_decoder_delegation"
-  ],
-  "crates/miyusceau/fuzz/fuzz_targets/decoder_sceau.rs": [
-    "miyusceau_fuzz_decoder_sceau"
-  ],
-  "crates/miyusceau/fuzz/fuzz_targets/decoder_titres.rs": [
-    "miyusceau_fuzz_decoder_titres"
-  ],
-  "crates/miyusceau/fuzz/fuzz_targets/preuves_merkle.rs": [
-    "miyusceau_fuzz_preuves_merkle"
-  ],
-  "crates/miyusceau/fuzz/fuzz_targets/verifier_seuil.rs": [
-    "miyusceau_fuzz_verifier_seuil"
   ],
   "crates/miyusceau/src/ancres.rs": [
     "miyusceau_ancres"
@@ -6250,8 +4968,8 @@
   ],
   "crates/miyusocialfeed/src/comment.rs": [
     "miyusocialfeed_tool_comment_create",
-    "miyusocialfeed_tool_comment_delete",
-    "miyusocialfeed_tool_comment_list"
+    "miyusocialfeed_tool_comment_list",
+    "miyusocialfeed_tool_comment_delete"
   ],
   "crates/miyusocialfeed/src/context.rs": [
     "miyusocialfeed_context"
@@ -6262,19 +4980,16 @@
   "crates/miyusocialfeed/src/feed.rs": [
     "miyusocialfeed_tool_feed_list"
   ],
-  "crates/miyusocialfeed/src/lib.rs": [
-    "toolkit.social.miyusocialfeed"
-  ],
   "crates/miyusocialfeed/src/post.rs": [
     "miyusocialfeed_tool_post_create",
+    "miyusocialfeed_tool_post_update",
     "miyusocialfeed_tool_post_delete",
-    "miyusocialfeed_tool_post_get",
-    "miyusocialfeed_tool_post_update"
+    "miyusocialfeed_tool_post_get"
   ],
   "crates/miyusocialfeed/src/reaction.rs": [
     "miyusocialfeed_tool_reaction_add",
-    "miyusocialfeed_tool_reaction_list",
-    "miyusocialfeed_tool_reaction_remove"
+    "miyusocialfeed_tool_reaction_remove",
+    "miyusocialfeed_tool_reaction_list"
   ],
   "crates/miyusocialfeed/src/share.rs": [
     "miyusocialfeed_tool_share_create",
@@ -6290,22 +5005,19 @@
     "miyusocialmessaging_context"
   ],
   "crates/miyusocialmessaging/src/conversation.rs": [
-    "miyusocialmessaging_tool_conversation_get",
-    "miyusocialmessaging_tool_conversation_list"
+    "miyusocialmessaging_tool_conversation_list",
+    "miyusocialmessaging_tool_conversation_get"
   ],
   "crates/miyusocialmessaging/src/dm.rs": [
-    "miyusocialmessaging_tool_dm_get",
+    "miyusocialmessaging_tool_dm_send",
     "miyusocialmessaging_tool_dm_list",
+    "miyusocialmessaging_tool_dm_get",
     "miyusocialmessaging_tool_dm_reaction_add",
     "miyusocialmessaging_tool_dm_reaction_remove",
-    "miyusocialmessaging_tool_dm_readmark_set",
-    "miyusocialmessaging_tool_dm_send"
+    "miyusocialmessaging_tool_dm_readmark_set"
   ],
   "crates/miyusocialmessaging/src/errors.rs": [
     "miyusocialmessaging_errors"
-  ],
-  "crates/miyusocialmessaging/src/lib.rs": [
-    "toolkit.social.miyusocialmessaging"
   ],
   "crates/miyusocialmessaging/src/store.rs": [
     "miyusocialmessaging_store"
@@ -6315,17 +5027,14 @@
   ],
   "crates/miyusocialmoderation/src/block.rs": [
     "miyusocialmoderation_tool_block_add",
-    "miyusocialmoderation_tool_block_list",
-    "miyusocialmoderation_tool_block_remove"
+    "miyusocialmoderation_tool_block_remove",
+    "miyusocialmoderation_tool_block_list"
   ],
   "crates/miyusocialmoderation/src/context.rs": [
     "miyusocialmoderation_context"
   ],
   "crates/miyusocialmoderation/src/errors.rs": [
     "miyusocialmoderation_errors"
-  ],
-  "crates/miyusocialmoderation/src/lib.rs": [
-    "toolkit.social.miyusocialmoderation"
   ],
   "crates/miyusocialmoderation/src/post.rs": [
     "miyusocialmoderation_tool_post_delete"
@@ -6352,9 +5061,6 @@
     "miyusocialprofile_tool_followers_list",
     "miyusocialprofile_tool_following_list"
   ],
-  "crates/miyusocialprofile/src/lib.rs": [
-    "toolkit.social.miyusocialprofile"
-  ],
   "crates/miyusocialprofile/src/profile.rs": [
     "miyusocialprofile_tool_profile_get",
     "miyusocialprofile_tool_profile_update"
@@ -6363,92 +5069,85 @@
     "miyusocialprofile_store"
   ],
   "crates/miyusql/src/admin_cell.rs": [
-    "miyusql_admin_cell",
-    "miyusql_admin_cell_build",
-    "miyusql_admin_cell_struct",
-    "miyusql_admin_embedded_test_def",
     "miyusql_admin_identification",
-    "miyusql_admin_integrity",
     "miyusql_admin_test_criteria",
-    "miyusql_admin_test_manifest"
+    "miyusql_admin_embedded_test_def",
+    "miyusql_admin_test_manifest",
+    "miyusql_admin_integrity",
+    "miyusql_admin_cell_struct",
+    "miyusql_admin_cell_build"
   ],
   "crates/miyusql/src/cache.rs": [
+    "miyusql_tool_cache_get",
+    "miyusql_tool_cache_set",
+    "miyusql_tool_cache_invalidate",
     "miyusql_cache_executor_trait",
     "miyusql_cache_get_impl",
-    "miyusql_cache_invalidate_impl",
     "miyusql_cache_set_impl",
-    "miyusql_tool_cache_get",
-    "miyusql_tool_cache_invalidate",
-    "miyusql_tool_cache_set"
+    "miyusql_cache_invalidate_impl"
   ],
   "crates/miyusql/src/context.rs": [
     "miyusql_context",
-    "miyusql_context_avec_signature",
-    "miyusql_context_has_mandate",
-    "miyusql_context_mandate_id",
-    "miyusql_context_new",
-    "miyusql_context_security_level",
-    "miyusql_context_test_mandat_non_signe",
-    "miyusql_context_test_mandat_signe",
-    "miyusql_context_test_mandat_vide",
-    "miyusql_context_verifier_mandat",
-    "miyusql_governed_context",
-    "miyusql_governed_context_struct",
     "miyusql_signature_mandat",
-    "miyusql_signature_mandat_pour_tests"
+    "miyusql_signature_mandat_pour_tests",
+    "miyusql_governed_context_struct",
+    "miyusql_context_mandate_id",
+    "miyusql_context_security_level",
+    "miyusql_context_new",
+    "miyusql_context_avec_signature",
+    "miyusql_context_verifier_mandat",
+    "miyusql_context_has_mandate",
+    "miyusql_context_test_mandat_non_signe",
+    "miyusql_context_test_mandat_vide",
+    "miyusql_context_test_mandat_signe"
   ],
   "crates/miyusql/src/errors.rs": [
-    "miyusql_error_connection",
     "miyusql_error_enum",
+    "miyusql_error_no_mandate",
+    "miyusql_error_timeout",
+    "miyusql_error_connection",
+    "miyusql_error_syntax",
     "miyusql_error_execution",
     "miyusql_error_mandat_non_signe",
-    "miyusql_error_no_mandate",
-    "miyusql_error_non_implemente",
-    "miyusql_error_syntax",
-    "miyusql_error_timeout",
-    "miyusql_errors"
-  ],
-  "crates/miyusql/src/lib.rs": [
-    "toolkit.data.miyusql"
+    "miyusql_error_non_implemente"
   ],
   "crates/miyusql/src/memory.rs": [
     "miyusql_memory",
-    "miyusql_memory_executor",
-    "miyusql_memory_test_cache_ttl",
     "miyusql_memory_test_delete_where_refuse",
-    "miyusql_memory_test_insert_incoherent",
-    "miyusql_memory_test_insert_valeurs",
+    "miyusql_memory_test_select_where_refuse",
     "miyusql_memory_test_instruction_inconnue",
     "miyusql_memory_test_mandat_non_signe",
-    "miyusql_memory_test_rollback",
-    "miyusql_memory_test_select_where_refuse",
     "miyusql_memory_test_tables_inexistantes",
-    "miyusql_memory_test_transactions_inconnues"
+    "miyusql_memory_test_insert_incoherent",
+    "miyusql_memory_test_insert_valeurs",
+    "miyusql_memory_test_transactions_inconnues",
+    "miyusql_memory_test_rollback",
+    "miyusql_memory_test_cache_ttl"
   ],
   "crates/miyusql/src/query.rs": [
-    "miyusql_executor_execute",
-    "miyusql_executor_prepare",
-    "miyusql_query_executor_trait",
     "miyusql_query_result",
-    "miyusql_query_result_count",
     "miyusql_query_result_rows",
+    "miyusql_query_result_count",
     "miyusql_tool_query_execute",
-    "miyusql_tool_query_prepare"
+    "miyusql_tool_query_prepare",
+    "miyusql_query_executor_trait",
+    "miyusql_executor_execute",
+    "miyusql_executor_prepare"
   ],
   "crates/miyusql/src/schema.rs": [
+    "miyusql_schema_table_meta",
+    "miyusql_schema_table_name",
+    "miyusql_schema_columns",
     "miyusql_schema_column_meta",
     "miyusql_schema_column_name",
     "miyusql_schema_column_type",
-    "miyusql_schema_columns",
-    "miyusql_schema_executor_trait",
-    "miyusql_schema_read_table_impl",
-    "miyusql_schema_read_tables_impl",
     "miyusql_schema_result",
-    "miyusql_schema_table_meta",
-    "miyusql_schema_table_name",
     "miyusql_schema_tables",
     "miyusql_tool_schema_read",
-    "miyusql_tool_schema_read_table"
+    "miyusql_tool_schema_read_table",
+    "miyusql_schema_executor_trait",
+    "miyusql_schema_read_tables_impl",
+    "miyusql_schema_read_table_impl"
   ],
   "crates/miyusql/src/transaction.rs": [
     "miyusql_tool_tx_begin",
@@ -6459,41 +5158,18 @@
     "miyusql_tx_commit_impl",
     "miyusql_tx_rollback_impl"
   ],
-  "crates/miyusql/tests/cycle_miyukinisqltest.rs": [
-    "miyusql_cycle_test_miyukinisqltest",
-    "miyusql_cycle_test_miyukinisqltest_run"
-  ],
-  "crates/miyusql/tests/unit_tests.rs": [
-    "MSQL_C_001",
-    "MSQL_C_002",
-    "MSQL_C_003",
-    "MSQL_Q_001",
-    "MSQL_Q_002",
-    "MSQL_Q_002B",
-    "MSQL_Q_003",
-    "MSQL_Q_004",
-    "MSQL_Q_005",
-    "MSQL_Q_006",
-    "MSQL_S_001",
-    "MSQL_S_002",
-    "MSQL_S_003",
-    "MSQL_T_001",
-    "MSQL_T_002",
-    "MSQL_T_004",
-    "miyusql_unit_tests_module"
-  ],
   "crates/miyustore/src/admin_cell.rs": [
     "miyustore_admin_cell"
   ],
   "crates/miyustore/src/cart.rs": [
     "miyustore_tool_commerce_cart_add",
-    "miyustore_tool_commerce_cart_compute",
+    "miyustore_tool_commerce_cart_update",
     "miyustore_tool_commerce_cart_remove",
-    "miyustore_tool_commerce_cart_update"
+    "miyustore_tool_commerce_cart_compute"
   ],
   "crates/miyustore/src/checkout.rs": [
-    "miyustore_tool_commerce_checkout_submit",
-    "miyustore_tool_commerce_checkout_validate"
+    "miyustore_tool_commerce_checkout_validate",
+    "miyustore_tool_commerce_checkout_submit"
   ],
   "crates/miyustore/src/context.rs": [
     "miyustore_context"
@@ -6506,9 +5182,9 @@
   ],
   "crates/miyustore/src/order.rs": [
     "miyustore_tool_commerce_order_create",
-    "miyustore_tool_commerce_order_list",
+    "miyustore_tool_commerce_order_update",
     "miyustore_tool_commerce_order_status",
-    "miyustore_tool_commerce_order_update"
+    "miyustore_tool_commerce_order_list"
   ],
   "crates/miyustore/src/payment.rs": [
     "miyustore_tool_commerce_payment_capture",
@@ -6516,11 +5192,11 @@
     "miyustore_tool_commerce_payment_status"
   ],
   "crates/miyustore/src/product.rs": [
-    "miyustore_tool_commerce_product_create",
     "miyustore_tool_commerce_product_list",
     "miyustore_tool_commerce_product_resolve",
-    "miyustore_tool_commerce_product_update",
-    "miyustore_tool_commerce_product_variations"
+    "miyustore_tool_commerce_product_variations",
+    "miyustore_tool_commerce_product_create",
+    "miyustore_tool_commerce_product_update"
   ],
   "crates/miyustore/src/shipping.rs": [
     "miyustore_tool_commerce_shipping_rate",
@@ -6535,16 +5211,13 @@
   "crates/miyustory/src/errors.rs": [
     "miyustory_errors"
   ],
-  "crates/miyustory/src/lib.rs": [
-    "toolkit.narrative.miyustory"
-  ],
   "crates/miyustory/src/store.rs": [
     "miyustory_store"
   ],
   "crates/miyustory/src/story.rs": [
     "miyustory_tool_story_create",
-    "miyustory_tool_story_get",
     "miyustory_tool_story_list",
+    "miyustory_tool_story_get",
     "miyustory_tool_story_reaction_add"
   ],
   "crates/miyustt/src/lib.rs": [
@@ -6561,9 +5234,6 @@
   ],
   "crates/miyutext/src/errors.rs": [
     "miyutext_errors"
-  ],
-  "crates/miyutext/src/lib.rs": [
-    "toolkit.text.miyutext"
   ],
   "crates/miyutext/src/markdown.rs": [
     "miyutext_tool_markdown_render"
@@ -6613,29 +5283,11 @@
   "crates/miyuvalidate/src/errors.rs": [
     "miyuvalidate_errors"
   ],
-  "crates/miyuvalidate/src/lib.rs": [
-    "toolkit.validate.miyuvalidate"
-  ],
   "crates/miyuvalidate/src/sanitize.rs": [
     "miyuvalidate_tool_sanitize"
   ],
   "crates/miyuvalidate/src/schema.rs": [
     "miyuvalidate_tool_schema_check"
-  ],
-  "crates/miyuvigie/fuzz/examples/generer_graines.rs": [
-    "miyuvigie_fuzz_generer_graines"
-  ],
-  "crates/miyuvigie/fuzz/fuzz_targets/commun.rs": [
-    "miyuvigie_fuzz_commun"
-  ],
-  "crates/miyuvigie/fuzz/fuzz_targets/journal_douane.rs": [
-    "miyuvigie_fuzz_journal_douane"
-  ],
-  "crates/miyuvigie/fuzz/fuzz_targets/proc_net_tcp.rs": [
-    "miyuvigie_fuzz_proc_net_tcp"
-  ],
-  "crates/miyuvigie/fuzz/fuzz_targets/regles.rs": [
-    "miyuvigie_fuzz_regles"
   ],
   "crates/miyuvigie/src/dedup.rs": [
     "miyuvigie_dedup"
@@ -6664,39 +5316,14 @@
   "crates/miyuvigie/src/zone.rs": [
     "miyuvigie_zone"
   ],
-  "crates/miyuvigie/tests/journaux_douane.rs": [
-    "miyuvigie_test_journaux_douane"
-  ],
-  "crates/miyuvigie/tests/vigie.rs": [
-    "miyuvigie_test_vigie"
-  ],
   "crates/miyuvoicecapture/src/admin_cell.rs": [
-    "alicia_capture_admin_cell",
-    "alicia_capture_admin_cell_build",
-    "alicia_capture_admin_cell_struct",
-    "alicia_capture_admin_embedded_test_def",
     "alicia_capture_admin_identification",
-    "alicia_capture_admin_integrity",
     "alicia_capture_admin_test_criteria",
-    "alicia_capture_admin_test_manifest"
-  ],
-  "crates/miyuvoicecapture/src/capture.rs": [
-    "alicia_capture_capture"
-  ],
-  "crates/miyuvoicecapture/src/context.rs": [
-    "alicia_capture_context"
-  ],
-  "crates/miyuvoicecapture/src/devices.rs": [
-    "alicia_capture_devices"
-  ],
-  "crates/miyuvoicecapture/src/errors.rs": [
-    "alicia_capture_errors"
-  ],
-  "crates/miyuvoicecapture/src/lib.rs": [
-    "toolkit.alicia.capture"
-  ],
-  "crates/miyuvoicecapture/src/vad.rs": [
-    "alicia_capture_vad"
+    "alicia_capture_admin_embedded_test_def",
+    "alicia_capture_admin_test_manifest",
+    "alicia_capture_admin_integrity",
+    "alicia_capture_admin_cell_struct",
+    "alicia_capture_admin_cell_build"
   ],
   "crates/miyuwakeword/src/admin_cell.rs": [
     "toolkit.alicia.wakeword.admin_cell"
@@ -6747,8 +5374,8 @@
     "miyuweb_lib"
   ],
   "crates/miyuweb/src/script.rs": [
-    "miyuweb_tool_web_script_compile",
-    "miyuweb_tool_web_script_execute"
+    "miyuweb_tool_web_script_execute",
+    "miyuweb_tool_web_script_compile"
   ],
   "crates/miyuweb/src/theme.rs": [
     "miyuweb_tool_web_theme_resolve"
@@ -6761,8 +5388,8 @@
   ],
   "crates/miyuwebway_participant/src/cog_list.rs": [
     "miyuwebway_participant_mws_cog_list_get",
-    "miyuwebway_participant_mws_cog_list_merge",
-    "miyuwebway_participant_mws_cog_list_update"
+    "miyuwebway_participant_mws_cog_list_update",
+    "miyuwebway_participant_mws_cog_list_merge"
   ],
   "crates/miyuwebway_participant/src/context.rs": [
     "miyuwebway_participant_context"
@@ -6814,10 +5441,10 @@
     "miyuwebway_tracker_admin_cell"
   ],
   "crates/miyuwebway_tracker/src/cog_list.rs": [
-    "miyuwebway_tracker_mws_cog_list_filter",
     "miyuwebway_tracker_mws_cog_list_get",
+    "miyuwebway_tracker_mws_cog_list_update",
     "miyuwebway_tracker_mws_cog_list_merge",
-    "miyuwebway_tracker_mws_cog_list_update"
+    "miyuwebway_tracker_mws_cog_list_filter"
   ],
   "crates/miyuwebway_tracker/src/context.rs": [
     "miyuwebway_tracker_context"
@@ -6865,329 +5492,286 @@
     "miyuwidgets_tool_web_template_resolve"
   ],
   "crates/miyuwidgets/src/widget.rs": [
-    "miyuwidgets_tool_web_widget_button_render",
-    "miyuwidgets_tool_web_widget_container_render",
-    "miyuwidgets_tool_web_widget_grid_render",
+    "miyuwidgets_tool_web_widget_text_render",
     "miyuwidgets_tool_web_widget_image_render",
-    "miyuwidgets_tool_web_widget_text_render"
-  ],
-  "crates/mscm_namespaces.rs": [
-    "origin",
-    "origin.relay",
-    "origin.tracker",
-    "service",
-    "service.alicia",
-    "service.alicia.api",
-    "service.alicia.cores_gate",
-    "service.alicia.dispatcher",
-    "service.alicia.memory",
-    "service.alicia.skills",
-    "service.jaycontact",
-    "service.jaydocs",
-    "service.jaykoa",
-    "service.jaykonta",
-    "service.jaymail",
-    "service.jaymessage",
-    "service.jaymeteo",
-    "service.jayrdv",
-    "service.jaysheets",
-    "service.jayslides",
-    "service.media",
-    "toolkit",
-    "toolkit.accounting",
-    "toolkit.alicia",
-    "toolkit.calc",
-    "toolkit.communication",
-    "toolkit.content",
-    "toolkit.data",
-    "toolkit.discovery",
-    "toolkit.export",
-    "toolkit.hr",
-    "toolkit.identity",
-    "toolkit.jobs",
-    "toolkit.locale",
-    "toolkit.moderation",
-    "toolkit.narrative",
-    "toolkit.pos",
-    "toolkit.security",
-    "toolkit.social",
-    "toolkit.text",
-    "toolkit.validate"
+    "miyuwidgets_tool_web_widget_button_render",
+    "miyuwidgets_tool_web_widget_grid_render",
+    "miyuwidgets_tool_web_widget_container_render"
   ],
   "crates/strongfather/src/decision.rs": [
-    "strongfather_decision",
+    "strongfather_verdict",
+    "strongfather_decision_type",
+    "strongfather_decision_type_accepted",
     "strongfather_decision_accepted_priority",
-    "strongfather_decision_ambiguous_clarifications",
+    "strongfather_decision_type_refused",
+    "strongfather_decision_refused_reason",
+    "strongfather_decision_refused_violated_policies",
+    "strongfather_decision_type_ambiguous",
     "strongfather_decision_ambiguous_missing_information",
-    "strongfather_decision_deciding_rule",
-    "strongfather_decision_deferred_context_required",
+    "strongfather_decision_ambiguous_clarifications",
+    "strongfather_decision_type_deferred",
     "strongfather_decision_deferred_reason",
-    "strongfather_decision_eval_context_default",
+    "strongfather_decision_deferred_context_required",
+    "strongfather_decision_justification",
+    "strongfather_decision_justification_explanation",
+    "strongfather_decision_justification_policy_references",
+    "strongfather_decision_justification_reasoning_steps",
+    "strongfather_decision_justification_new",
+    "strongfather_decision_justification_with_reasoning",
+    "strongfather_decision_metadata",
+    "strongfather_decision_metadata_fields",
+    "strongfather_decision_metadata_new",
+    "strongfather_decision_metadata_with_field",
+    "strongfather_decision_metadata_default",
+    "strongfather_decision_evaluation_context",
     "strongfather_decision_eval_context_fields",
     "strongfather_decision_eval_context_new",
     "strongfather_decision_eval_context_with_field",
-    "strongfather_decision_evaluation_context",
-    "strongfather_decision_evaluation_context_evaluation_context_2",
-    "strongfather_decision_intent_digest",
+    "strongfather_decision_eval_context_default",
+    "strongfather_decision",
     "strongfather_decision_intent_id",
-    "strongfather_decision_is_accepted",
-    "strongfather_decision_is_ambiguous",
-    "strongfather_decision_is_deferred",
-    "strongfather_decision_is_refused",
-    "strongfather_decision_justification",
-    "strongfather_decision_justification_explanation",
-    "strongfather_decision_justification_justification_2",
-    "strongfather_decision_justification_new",
-    "strongfather_decision_justification_policy_references",
-    "strongfather_decision_justification_reasoning_steps",
-    "strongfather_decision_justification_with_reasoning",
-    "strongfather_decision_matches_intent",
-    "strongfather_decision_metadata",
-    "strongfather_decision_metadata_default",
-    "strongfather_decision_metadata_fields",
-    "strongfather_decision_metadata_metadata_2",
-    "strongfather_decision_metadata_new",
-    "strongfather_decision_metadata_with_field",
-    "strongfather_decision_new",
-    "strongfather_decision_policies_applied",
-    "strongfather_decision_reason",
-    "strongfather_decision_refused_reason",
-    "strongfather_decision_refused_violated_policies",
-    "strongfather_decision_test_create_accepted",
-    "strongfather_decision_test_create_ambiguous",
-    "strongfather_decision_test_create_deferred",
-    "strongfather_decision_test_create_refused",
-    "strongfather_decision_test_justification",
-    "strongfather_decision_type",
-    "strongfather_decision_type_accepted",
-    "strongfather_decision_type_ambiguous",
     "strongfather_decision_type_decision_type_2",
-    "strongfather_decision_type_deferred",
-    "strongfather_decision_type_refused",
+    "strongfather_decision_justification_justification_2",
+    "strongfather_decision_policies_applied",
+    "strongfather_decision_evaluation_context_evaluation_context_2",
+    "strongfather_decision_metadata_metadata_2",
+    "strongfather_decision_deciding_rule",
+    "strongfather_decision_intent_digest",
+    "strongfather_decision_new",
     "strongfather_decision_verdict",
+    "strongfather_decision_reason",
+    "strongfather_decision_matches_intent",
     "strongfather_decision_with_evaluation_context",
     "strongfather_decision_with_metadata",
-    "strongfather_verdict"
+    "strongfather_decision_is_accepted",
+    "strongfather_decision_is_refused",
+    "strongfather_decision_is_ambiguous",
+    "strongfather_decision_is_deferred",
+    "strongfather_decision_test_create_accepted",
+    "strongfather_decision_test_create_refused",
+    "strongfather_decision_test_create_ambiguous",
+    "strongfather_decision_test_create_deferred",
+    "strongfather_decision_test_justification"
   ],
   "crates/strongfather/src/expr.rs": [
     "strongfather_expr",
-    "strongfather_expr_compiled",
     "strongfather_expr_error",
-    "strongfather_expr_eval",
+    "strongfather_expr_compiled",
     "strongfather_expr_parse",
-    "strongfather_expr_test_bounds",
-    "strongfather_expr_test_errors",
+    "strongfather_expr_eval",
+    "strongfather_expr_test_true_false",
     "strongfather_expr_test_no_substring",
-    "strongfather_expr_test_true_false"
+    "strongfather_expr_test_errors",
+    "strongfather_expr_test_bounds"
   ],
   "crates/strongfather/src/intent.rs": [
-    "strongfather_intent",
-    "strongfather_intent_action_as_str",
+    "strongfather_intent_type",
     "strongfather_intent_action_creation",
-    "strongfather_intent_action_deletion",
-    "strongfather_intent_action_evaluation",
     "strongfather_intent_action_modification",
+    "strongfather_intent_action_deletion",
     "strongfather_intent_action_read",
-    "strongfather_intent_action_type",
+    "strongfather_intent_action_evaluation",
+    "strongfather_intent_action_as_str",
     "strongfather_intent_call_context",
-    "strongfather_intent_call_context_call_context_2",
-    "strongfather_intent_constraint",
-    "strongfather_intent_constraint_description",
-    "strongfather_intent_constraint_id",
-    "strongfather_intent_constraints",
     "strongfather_intent_context_caller_identity",
-    "strongfather_intent_context_instance",
     "strongfather_intent_context_origin",
+    "strongfather_intent_context_instance",
+    "strongfather_intent_constraint",
+    "strongfather_intent_constraint_id",
+    "strongfather_intent_constraint_description",
     "strongfather_intent_data",
     "strongfather_intent_data_content",
-    "strongfather_intent_data_data_2",
-    "strongfather_intent_digest",
+    "strongfather_intent_state",
+    "strongfather_intent_state_submitted",
+    "strongfather_intent_state_in_evaluation",
+    "strongfather_intent_state_decided",
+    "strongfather_intent",
     "strongfather_intent_id",
+    "strongfather_intent_action_type",
+    "strongfather_intent_subject",
+    "strongfather_intent_call_context_call_context_2",
+    "strongfather_intent_data_data_2",
+    "strongfather_intent_requested_priority",
+    "strongfather_intent_constraints",
     "strongfather_intent_metadata",
     "strongfather_intent_new",
-    "strongfather_intent_requested_priority",
-    "strongfather_intent_state",
-    "strongfather_intent_state_decided",
-    "strongfather_intent_state_in_evaluation",
-    "strongfather_intent_state_submitted",
-    "strongfather_intent_subject",
-    "strongfather_intent_test_action_from_str",
-    "strongfather_intent_test_all_action_types",
-    "strongfather_intent_test_create_basic",
-    "strongfather_intent_test_create_with_constraints",
-    "strongfather_intent_test_create_with_priority",
-    "strongfather_intent_test_digest_stable",
-    "strongfather_intent_type",
+    "strongfather_intent_with_priority",
     "strongfather_intent_with_constraints",
     "strongfather_intent_with_metadata",
-    "strongfather_intent_with_priority"
+    "strongfather_intent_digest",
+    "strongfather_intent_test_create_basic",
+    "strongfather_intent_test_create_with_priority",
+    "strongfather_intent_test_create_with_constraints",
+    "strongfather_intent_test_all_action_types",
+    "strongfather_intent_test_digest_stable",
+    "strongfather_intent_test_action_from_str"
   ],
   "crates/strongfather/src/lib.rs": [
-    "strongfather_module_decision",
-    "strongfather_module_expr",
     "strongfather_module_intent",
-    "strongfather_module_loader",
     "strongfather_module_policy",
+    "strongfather_module_decision",
     "strongfather_module_policy_engine",
+    "strongfather_module_expr",
+    "strongfather_module_loader",
     "strongfather_module_priority",
     "strongfather_module_validator",
-    "strongfather_reexport_decision",
-    "strongfather_reexport_expr_loader",
     "strongfather_reexport_intent",
     "strongfather_reexport_policy",
+    "strongfather_reexport_decision",
     "strongfather_reexport_policy_engine",
+    "strongfather_reexport_expr_loader",
     "strongfather_reexport_priority",
     "strongfather_reexport_validator"
   ],
   "crates/strongfather/src/loader.rs": [
     "strongfather_loader",
-    "strongfather_loader_test_fail_closed",
-    "strongfather_loader_test_file",
-    "strongfather_loader_test_valid_json",
-    "strongfather_loader_test_valid_toml",
-    "strongfather_policy_engine_load_file",
     "strongfather_policy_load_error",
-    "strongfather_policy_set_from_json",
     "strongfather_policy_set_from_toml",
-    "strongfather_policy_set_load_file"
+    "strongfather_policy_set_from_json",
+    "strongfather_policy_set_load_file",
+    "strongfather_policy_engine_load_file",
+    "strongfather_loader_test_valid_toml",
+    "strongfather_loader_test_valid_json",
+    "strongfather_loader_test_fail_closed",
+    "strongfather_loader_test_file"
   ],
   "crates/strongfather/src/policy.rs": [
-    "strongfather_policy",
-    "strongfather_policy_check_coherence",
-    "strongfather_policy_composite_policies",
-    "strongfather_policy_condition",
-    "strongfather_policy_condition_condition_2",
-    "strongfather_policy_condition_expression",
+    "strongfather_policy_type",
+    "strongfather_policy_type_permission",
+    "strongfather_policy_type_constraint",
+    "strongfather_policy_type_priority",
+    "strongfather_policy_type_validation",
+    "strongfather_policy_type_composite",
     "strongfather_policy_effect",
     "strongfather_policy_effect_authorize",
-    "strongfather_policy_effect_constrain",
     "strongfather_policy_effect_deny",
-    "strongfather_policy_effect_effect_2",
+    "strongfather_policy_effect_constrain",
     "strongfather_policy_effect_prioritize",
     "strongfather_policy_effect_validate",
-    "strongfather_policy_id",
-    "strongfather_policy_id_id_2",
-    "strongfather_policy_is_critical",
-    "strongfather_policy_metadata",
-    "strongfather_policy_new",
-    "strongfather_policy_priority",
-    "strongfather_policy_priority_critical",
-    "strongfather_policy_priority_default",
-    "strongfather_policy_priority_important",
     "strongfather_policy_priority_level",
+    "strongfather_policy_priority_critical",
+    "strongfather_policy_priority_important",
     "strongfather_policy_priority_normal",
     "strongfather_policy_priority_optional",
+    "strongfather_policy_priority_default",
+    "strongfather_policy_id",
+    "strongfather_policy_condition",
+    "strongfather_policy_condition_expression",
+    "strongfather_policy_rule",
+    "strongfather_policy_rule_expression",
+    "strongfather_policy_target",
+    "strongfather_policy_target_any",
+    "strongfather_policy_target_matches",
+    "strongfather_policy",
+    "strongfather_policy_id_id_2",
+    "strongfather_policy_type_policy_type_2",
+    "strongfather_policy_condition_condition_2",
+    "strongfather_policy_rule_rule_2",
+    "strongfather_policy_effect_effect_2",
+    "strongfather_policy_priority",
+    "strongfather_policy_metadata",
+    "strongfather_policy_composite_policies",
+    "strongfather_policy_target_field",
+    "strongfather_policy_new",
+    "strongfather_policy_with_target",
+    "strongfather_policy_check_coherence",
+    "strongfather_policy_with_priority",
+    "strongfather_policy_with_metadata",
+    "strongfather_policy_with_composite",
+    "strongfather_policy_is_critical",
+    "strongfather_policy_set",
+    "strongfather_policy_set_policies",
+    "strongfather_policy_set_new",
+    "strongfather_policy_set_add",
+    "strongfather_policy_set_get",
+    "strongfather_policy_set_iter",
+    "strongfather_policy_set_len",
+    "strongfather_policy_set_is_empty",
+    "strongfather_policy_set_default",
     "strongfather_policy_result",
-    "strongfather_policy_result_priority",
-    "strongfather_policy_result_priority_policy_id",
-    "strongfather_policy_result_priority_value",
     "strongfather_policy_result_satisfied",
     "strongfather_policy_result_satisfied_policy_id",
     "strongfather_policy_result_violated",
     "strongfather_policy_result_violated_policy_id",
     "strongfather_policy_result_violated_reason",
-    "strongfather_policy_rule",
-    "strongfather_policy_rule_expression",
-    "strongfather_policy_rule_rule_2",
-    "strongfather_policy_set",
-    "strongfather_policy_set_add",
-    "strongfather_policy_set_default",
-    "strongfather_policy_set_get",
-    "strongfather_policy_set_is_empty",
-    "strongfather_policy_set_iter",
-    "strongfather_policy_set_len",
-    "strongfather_policy_set_new",
-    "strongfather_policy_set_policies",
-    "strongfather_policy_target",
-    "strongfather_policy_target_any",
-    "strongfather_policy_target_field",
-    "strongfather_policy_target_matches",
-    "strongfather_policy_test_all_types",
+    "strongfather_policy_result_priority",
+    "strongfather_policy_result_priority_policy_id",
+    "strongfather_policy_result_priority_value",
     "strongfather_policy_test_create_basic",
     "strongfather_policy_test_create_with_priority",
     "strongfather_policy_test_policy_set",
-    "strongfather_policy_type",
-    "strongfather_policy_type_composite",
-    "strongfather_policy_type_constraint",
-    "strongfather_policy_type_permission",
-    "strongfather_policy_type_policy_type_2",
-    "strongfather_policy_type_priority",
-    "strongfather_policy_type_validation",
-    "strongfather_policy_with_composite",
-    "strongfather_policy_with_metadata",
-    "strongfather_policy_with_priority",
-    "strongfather_policy_with_target"
+    "strongfather_policy_test_all_types"
   ],
   "crates/strongfather/src/policy_engine.rs": [
-    "strongfather_policy_engine",
-    "strongfather_policy_engine_apply",
-    "strongfather_policy_engine_decide",
     "strongfather_policy_engine_error",
     "strongfather_policy_engine_error_consistency",
-    "strongfather_policy_engine_error_display",
     "strongfather_policy_engine_error_invariant",
     "strongfather_policy_engine_error_reason",
+    "strongfather_policy_engine_error_display",
+    "strongfather_policy_engine",
     "strongfather_policy_engine_new",
+    "strongfather_policy_engine_try_new",
     "strongfather_policy_engine_policies",
-    "strongfather_policy_engine_test_allow",
-    "strongfather_policy_engine_test_apply",
-    "strongfather_policy_engine_test_composite",
-    "strongfather_policy_engine_test_condition",
-    "strongfather_policy_engine_test_constraint",
+    "strongfather_policy_engine_validate",
+    "strongfather_policy_engine_decide",
+    "strongfather_policy_engine_apply",
     "strongfather_policy_engine_test_default_deny",
+    "strongfather_policy_engine_test_allow",
+    "strongfather_policy_engine_test_condition",
     "strongfather_policy_engine_test_deny_over_allow",
-    "strongfather_policy_engine_test_digest",
-    "strongfather_policy_engine_test_incoherent",
-    "strongfather_policy_engine_test_invalid_intent",
     "strongfather_policy_engine_test_malformed",
     "strongfather_policy_engine_test_no_substring",
+    "strongfather_policy_engine_test_constraint",
+    "strongfather_policy_engine_test_composite",
+    "strongfather_policy_engine_test_incoherent",
+    "strongfather_policy_engine_test_invalid_intent",
+    "strongfather_policy_engine_test_digest",
     "strongfather_policy_engine_test_priority",
-    "strongfather_policy_engine_try_new",
-    "strongfather_policy_engine_validate"
+    "strongfather_policy_engine_test_apply"
   ],
   "crates/strongfather/src/priority.rs": [
+    "strongfather_priority_value",
+    "strongfather_priority_value_level",
+    "strongfather_priority_new",
+    "strongfather_priority_minimum",
+    "strongfather_priority_maximum",
+    "strongfather_priority_default",
     "strongfather_priority_calculator",
+    "strongfather_priority_calculator_new",
     "strongfather_priority_calculator_calculate",
     "strongfather_priority_calculator_compare",
     "strongfather_priority_calculator_default",
-    "strongfather_priority_calculator_new",
-    "strongfather_priority_default",
-    "strongfather_priority_maximum",
-    "strongfather_priority_minimum",
-    "strongfather_priority_new",
-    "strongfather_priority_test_calculate_with_policies",
-    "strongfather_priority_test_calculate_with_requested",
-    "strongfather_priority_test_compare",
     "strongfather_priority_test_create",
     "strongfather_priority_test_default",
-    "strongfather_priority_value",
-    "strongfather_priority_value_level"
+    "strongfather_priority_test_calculate_with_requested",
+    "strongfather_priority_test_calculate_with_policies",
+    "strongfather_priority_test_compare"
   ],
   "crates/strongfather/src/validator.rs": [
+    "strongfather_validator_error",
+    "strongfather_validator_error_missing_components",
+    "strongfather_validator_error_violated_rules",
+    "strongfather_validator_error_message",
+    "strongfather_validator_error_new",
+    "strongfather_validator_error_display",
     "strongfather_intent_validator",
-    "strongfather_intent_validator_default",
     "strongfather_intent_validator_new",
     "strongfather_intent_validator_validate",
     "strongfather_intent_validator_validate_structure_only",
-    "strongfather_validator_error",
-    "strongfather_validator_error_display",
-    "strongfather_validator_error_message",
-    "strongfather_validator_error_missing_components",
-    "strongfather_validator_error_new",
-    "strongfather_validator_error_violated_rules",
-    "strongfather_validator_test_incomplete_context",
+    "strongfather_intent_validator_default",
+    "strongfather_validator_test_valid_intent",
     "strongfather_validator_test_missing_intent_id",
     "strongfather_validator_test_missing_subject",
-    "strongfather_validator_test_valid_intent"
+    "strongfather_validator_test_incomplete_context"
   ],
   "crates/tamr/src/classification.rs": [
     "tamr_classification",
     "tamr_classification_entity_id",
     "tamr_classification_taxonomy_id",
     "tamr_classification_terms",
-    "tamr_classification_test_creation",
+    "tamr_classifier_trait",
     "tamr_classifier_classify",
-    "tamr_classifier_trait"
+    "tamr_classification_test_creation"
   ],
   "crates/tamr/src/lib.rs": [
     "tamr_lib"
@@ -7195,31 +5779,31 @@
   "crates/tamr/src/metadata.rs": [
     "tamr_metadata",
     "tamr_metadata_entity_id",
-    "tamr_metadata_manager_get",
+    "tamr_metadata_values",
     "tamr_metadata_manager_trait",
-    "tamr_metadata_test_creation",
-    "tamr_metadata_values"
+    "tamr_metadata_manager_get",
+    "tamr_metadata_test_creation"
   ],
   "crates/tamr/src/taxonomy.rs": [
     "tamr_taxonomy",
     "tamr_taxonomy_id",
-    "tamr_taxonomy_manager_get",
-    "tamr_taxonomy_manager_trait",
     "tamr_taxonomy_name",
     "tamr_taxonomy_terms",
+    "tamr_taxonomy_manager_trait",
+    "tamr_taxonomy_manager_get",
     "tamr_taxonomy_test_creation"
   ],
   "crates/worrysentinel/src/degradation.rs": [
-    "worrysentinel_degradation",
-    "worrysentinel_degradation_manager_get_current",
-    "worrysentinel_degradation_manager_trait",
     "worrysentinel_degradation_state",
-    "worrysentinel_degradation_state_blocked",
-    "worrysentinel_degradation_state_degraded",
-    "worrysentinel_degradation_state_field",
     "worrysentinel_degradation_state_normal",
-    "worrysentinel_degradation_state_restricted",
     "worrysentinel_degradation_state_unstable",
+    "worrysentinel_degradation_state_degraded",
+    "worrysentinel_degradation_state_restricted",
+    "worrysentinel_degradation_state_blocked",
+    "worrysentinel_degradation",
+    "worrysentinel_degradation_state_field",
+    "worrysentinel_degradation_manager_trait",
+    "worrysentinel_degradation_manager_get_current",
     "worrysentinel_degradation_test_state_ordering"
   ],
   "crates/worrysentinel/src/lib.rs": [
@@ -7227,120 +5811,30 @@
   ],
   "crates/worrysentinel/src/security_level.rs": [
     "worrysentinel_security_level",
+    "worrysentinel_security_level_public",
+    "worrysentinel_security_level_standard",
+    "worrysentinel_security_level_sensitive",
     "worrysentinel_security_level_critical",
     "worrysentinel_security_level_hardened",
-    "worrysentinel_security_level_manager_get_current",
     "worrysentinel_security_level_manager_trait",
-    "worrysentinel_security_level_public",
-    "worrysentinel_security_level_sensitive",
-    "worrysentinel_security_level_standard",
+    "worrysentinel_security_level_manager_get_current",
     "worrysentinel_security_test_level_ordering"
   ],
   "crates/worrysentinel/src/threat_detector.rs": [
-    "worrysentinel_threat_detector_detect",
-    "worrysentinel_threat_detector_trait",
     "worrysentinel_threat_level",
-    "worrysentinel_threat_level_critical",
-    "worrysentinel_threat_level_high",
+    "worrysentinel_threat_level_none",
     "worrysentinel_threat_level_low",
     "worrysentinel_threat_level_medium",
-    "worrysentinel_threat_level_none",
+    "worrysentinel_threat_level_high",
+    "worrysentinel_threat_level_critical",
+    "worrysentinel_threat_detector_trait",
+    "worrysentinel_threat_detector_detect",
     "worrysentinel_threat_test_level_ordering"
   ],
   "crates/worrysentinel/src/voies.rs": [
     "worrysentinel_voies"
   ],
-  "crates/worrysentinel/tests/chaine_vigies.rs": [
-    "worrysentinel_test_chaine_vigies"
-  ],
-  "docs/doc_for_website/js/doc.js": [
-    "cog.docsDoc"
-  ],
-  "docs/doc_for_website/js/list.js": [
-    "cog.docsList"
-  ],
-  "docs/ux_ui/ui/hyperui/assets/component.js": [
-    "cog.docsComponent"
-  ],
-  "scripts/verifier-regle-rusqlite.sh": [
-    "script_verifier_regle_rusqlite"
-  ],
-  "site_officiel_miyukini_cog/src/App.tsx": [
-    "cog.siteApp"
-  ],
-  "site_officiel_miyukini_cog/src/components/AnimatedCard.tsx": [
-    "cog.compAnimatedCard"
-  ],
-  "site_officiel_miyukini_cog/src/components/Card.tsx": [
-    "cog.compCard"
-  ],
-  "site_officiel_miyukini_cog/src/components/FeatureList.tsx": [
-    "cog.compFeatureList"
-  ],
-  "site_officiel_miyukini_cog/src/components/Layout.tsx": [
-    "cog.compLayout"
-  ],
-  "site_officiel_miyukini_cog/src/components/MiouMascot.tsx": [
-    "cog.compMiouMascot"
-  ],
-  "site_officiel_miyukini_cog/src/components/PyramidDiagram.tsx": [
-    "cog.compPyramidDiagram"
-  ],
-  "site_officiel_miyukini_cog/src/components/Timeline.tsx": [
-    "cog.compTimeline"
-  ],
-  "site_officiel_miyukini_cog/src/data/cores.ts": [
-    "cog.dataCores"
-  ],
-  "site_officiel_miyukini_cog/src/data/glossary.ts": [
-    "cog.dataGlossary"
-  ],
-  "site_officiel_miyukini_cog/src/data/pyramid.ts": [
-    "cog.dataPyramid"
-  ],
-  "site_officiel_miyukini_cog/src/data/roadmap.ts": [
-    "cog.dataRoadmap"
-  ],
-  "site_officiel_miyukini_cog/src/data/services-detailed.ts": [
-    "cog.dataServicesDetailed"
-  ],
-  "site_officiel_miyukini_cog/src/data/services.ts": [
-    "cog.dataServices"
-  ],
-  "site_officiel_miyukini_cog/src/main.tsx": [
-    "cog"
-  ],
-  "site_officiel_miyukini_cog/src/pages/About.tsx": [
-    "cog.pageAbout"
-  ],
-  "site_officiel_miyukini_cog/src/pages/Architecture.tsx": [
-    "cog.pageArchitecture"
-  ],
-  "site_officiel_miyukini_cog/src/pages/CoreDetail.tsx": [
-    "cog.pageCoreDetail"
-  ],
-  "site_officiel_miyukini_cog/src/pages/Cores.tsx": [
-    "cog.pageCores"
-  ],
-  "site_officiel_miyukini_cog/src/pages/Docs.tsx": [
-    "cog.pageDocs"
-  ],
-  "site_officiel_miyukini_cog/src/pages/Home.tsx": [
-    "cog.pageHome"
-  ],
-  "site_officiel_miyukini_cog/src/pages/MockCog.tsx": [
-    "cog.pageMockCog"
-  ],
-  "site_officiel_miyukini_cog/src/pages/Onboarding.tsx": [
-    "cog.pageOnboarding"
-  ],
-  "site_officiel_miyukini_cog/src/pages/Roadmap.tsx": [
-    "cog.pageRoadmap"
-  ],
-  "site_officiel_miyukini_cog/src/pages/ServiceDetail.tsx": [
-    "cog.pageServiceDetail"
-  ],
-  "site_officiel_miyukini_cog/src/pages/Services.tsx": [
-    "cog.pageServices"
+  "tools/mscm-generator/src/main.rs": [
+    "\"), None);"
   ]
 }

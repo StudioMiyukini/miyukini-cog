@@ -40,28 +40,40 @@ struct Registry {
     integrity: String,
 }
 
-/// Découvre tous les répertoires `src` des crates sous `crates/` et `tools/`.
+/// Découvre les répertoires `src` de toutes les crates sous `apps/`, `crates/` et `tools/`,
+/// y compris celles regroupées dans une suite (`crates/jaybureau-suite/…`).
 fn discover_crate_src_dirs() -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let mut dirs = Vec::new();
-    for parent in &["crates", "tools"] {
+    for parent in ["apps", "crates", "tools"] {
         let parent_path = PathBuf::from(parent);
-        if !parent_path.exists() {
-            continue;
-        }
-        for entry in fs::read_dir(&parent_path)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.is_dir() {
-                let cargo_toml = path.join("Cargo.toml");
-                let src = path.join("src");
-                if cargo_toml.is_file() && src.is_dir() {
-                    dirs.push(src);
-                }
-            }
+        if parent_path.is_dir() {
+            collect_crate_src_dirs(&parent_path, &mut dirs)?;
         }
     }
     dirs.sort();
     Ok(dirs)
+}
+
+/// Ajoute le `src` de chaque crate trouvée ; ne descend pas dans une crate.
+fn collect_crate_src_dirs(
+    dir: &Path,
+    dirs: &mut Vec<PathBuf>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if !path.is_dir() {
+            continue;
+        }
+        if path.join("Cargo.toml").is_file() {
+            let src = path.join("src");
+            if src.is_dir() {
+                dirs.push(src);
+            }
+        } else {
+            collect_crate_src_dirs(&path, dirs)?;
+        }
+    }
+    Ok(())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
