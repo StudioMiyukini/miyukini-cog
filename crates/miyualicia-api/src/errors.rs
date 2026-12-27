@@ -169,7 +169,10 @@ mod tests {
             persona: "work".into(),
         };
         assert_eq!(err.status_code(), StatusCode::FORBIDDEN);
-        assert_eq!(ApiError::Conflict("x".into()).status_code(), StatusCode::CONFLICT);
+        assert_eq!(
+            ApiError::Conflict("x".into()).status_code(),
+            StatusCode::CONFLICT
+        );
     }
 
     #[test]

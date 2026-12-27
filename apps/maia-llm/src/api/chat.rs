@@ -108,10 +108,7 @@ struct UsageInfo {
 
 // ── Handler principal ─────────────────────────────────────────────
 
-pub async fn chat_handler(
-    State(state): State<AppState>,
-    Json(req): Json<ChatRequest>,
-) -> Response {
+pub async fn chat_handler(State(state): State<AppState>, Json(req): Json<ChatRequest>) -> Response {
     if !state.engine.is_loaded() {
         return (
             StatusCode::SERVICE_UNAVAILABLE,
@@ -122,7 +119,8 @@ pub async fn chat_handler(
 
     let model_name = state
         .engine
-        .model_info().map_or_else(|| "unknown".into(), |m| m.name);
+        .model_info()
+        .map_or_else(|| "unknown".into(), |m| m.name);
 
     if req.stream {
         handle_stream(state, req, model_name).await
@@ -133,18 +131,13 @@ pub async fn chat_handler(
 
 // ── Inférence bloquante ───────────────────────────────────────────
 
-async fn handle_blocking(
-    state: AppState,
-    req: ChatRequest,
-    model_name: String,
-) -> Response {
+async fn handle_blocking(state: AppState, req: ChatRequest, model_name: String) -> Response {
     let generation = req.generation();
     let messages = req.messages;
 
-    let result = tokio::task::spawn_blocking(move || {
-        state.engine.infer_blocking(&messages, &generation)
-    })
-    .await;
+    let result =
+        tokio::task::spawn_blocking(move || state.engine.infer_blocking(&messages, &generation))
+            .await;
 
     match result {
         Ok(Ok((content, prompt_tokens, completion_tokens))) => {
@@ -187,11 +180,7 @@ async fn handle_blocking(
 
 // ── Streaming SSE ─────────────────────────────────────────────────
 
-async fn handle_stream(
-    state: AppState,
-    req: ChatRequest,
-    model_name: String,
-) -> Response {
+async fn handle_stream(state: AppState, req: ChatRequest, model_name: String) -> Response {
     let generation = req.generation();
     let messages = req.messages;
 

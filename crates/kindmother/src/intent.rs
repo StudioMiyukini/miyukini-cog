@@ -322,7 +322,11 @@ impl TypedWriteIntent {
     /// Empreinte canonique des paramètres (valeurs, incréments, clé) pour l'audit.
     pub fn canonical_params(&self) -> Vec<u8> {
         let mut out = Vec::new();
-        for (tag, map) in [(b'v', &self.values), (b'i', &self.increments), (b'k', &self.key)] {
+        for (tag, map) in [
+            (b'v', &self.values),
+            (b'i', &self.increments),
+            (b'k', &self.key),
+        ] {
             out.push(tag);
             out.extend_from_slice(&(map.len() as u64).to_be_bytes());
             for (column, value) in map {
@@ -379,11 +383,7 @@ impl TypedWriteIntent {
                 if self.key.is_empty() {
                     return Err("update requires a key (no unbounded update)".to_string());
                 }
-                if self
-                    .values
-                    .keys()
-                    .any(|c| self.increments.contains_key(c))
-                {
+                if self.values.keys().any(|c| self.increments.contains_key(c)) {
                     return Err("a column cannot be both set and incremented".to_string());
                 }
             }
@@ -725,10 +725,16 @@ mod tests {
         lc.transition(IntentState::Appliquee).expect("appliquée");
         lc.transition(IntentState::Archivee).expect("archivée");
         assert_eq!(lc.terminal(), Some(IntentState::Appliquee));
-        assert!(lc.transition(IntentState::Appliquee).is_err(), "archivée est final");
+        assert!(
+            lc.transition(IntentState::Appliquee).is_err(),
+            "archivée est final"
+        );
 
         let mut lc = IntentLifecycle::new();
-        assert!(lc.transition(IntentState::Appliquee).is_err(), "pas d'application sans validation");
+        assert!(
+            lc.transition(IntentState::Appliquee).is_err(),
+            "pas d'application sans validation"
+        );
         lc.transition(IntentState::Refusee).expect("refusée");
         assert!(lc.transition(IntentState::Validee).is_err());
         lc.transition(IntentState::Archivee).expect("archivée");
@@ -737,16 +743,41 @@ mod tests {
 
     #[test]
     fn forme_des_intentions() {
-        assert!(TypedWriteIntent::insert("t").value("a", 1_i64).check_shape().is_ok());
+        assert!(TypedWriteIntent::insert("t")
+            .value("a", 1_i64)
+            .check_shape()
+            .is_ok());
         assert!(TypedWriteIntent::insert("t").check_shape().is_err());
-        assert!(TypedWriteIntent::update("t").value("a", 1_i64).check_shape().is_err());
+        assert!(TypedWriteIntent::update("t")
+            .value("a", 1_i64)
+            .check_shape()
+            .is_err());
         assert!(TypedWriteIntent::delete("t").check_shape().is_err());
-        assert!(TypedWriteIntent::delete("t").key("id", "x").check_shape().is_ok());
-        assert!(TypedWriteIntent::insert("_kindmother_audit").value("a", 1_i64).check_shape().is_err());
-        assert!(TypedWriteIntent::insert("sqlite_master").value("a", 1_i64).check_shape().is_err());
-        assert!(TypedWriteIntent::insert("t; DROP TABLE t").value("a", 1_i64).check_shape().is_err());
-        assert!(TypedWriteIntent::insert("t").value("a\"b", 1_i64).check_shape().is_err());
-        assert!(TypedWriteIntent::upsert("t").key("id", "x").value("id", "y").check_shape().is_err());
+        assert!(TypedWriteIntent::delete("t")
+            .key("id", "x")
+            .check_shape()
+            .is_ok());
+        assert!(TypedWriteIntent::insert("_kindmother_audit")
+            .value("a", 1_i64)
+            .check_shape()
+            .is_err());
+        assert!(TypedWriteIntent::insert("sqlite_master")
+            .value("a", 1_i64)
+            .check_shape()
+            .is_err());
+        assert!(TypedWriteIntent::insert("t; DROP TABLE t")
+            .value("a", 1_i64)
+            .check_shape()
+            .is_err());
+        assert!(TypedWriteIntent::insert("t")
+            .value("a\"b", 1_i64)
+            .check_shape()
+            .is_err());
+        assert!(TypedWriteIntent::upsert("t")
+            .key("id", "x")
+            .value("id", "y")
+            .check_shape()
+            .is_err());
         assert!(TypedWriteIntent::update("t")
             .key("id", "x")
             .value("n", 1_i64)
@@ -761,9 +792,21 @@ mod tests {
         assert_eq!(oubli.operation, IntentOperation::Delete);
         assert!(oubli.erasure);
         assert!(oubli.check_shape().is_ok());
-        assert!(TypedWriteIntent::forget("t").check_shape().is_err(), "clé exigée");
-        assert!(TypedWriteIntent::update("t").key("id", "x").value("v", "").erasure().check_shape().is_ok());
-        assert!(TypedWriteIntent::insert("t").value("a", 1_i64).erasure().check_shape().is_err());
+        assert!(
+            TypedWriteIntent::forget("t").check_shape().is_err(),
+            "clé exigée"
+        );
+        assert!(TypedWriteIntent::update("t")
+            .key("id", "x")
+            .value("v", "")
+            .erasure()
+            .check_shape()
+            .is_ok());
+        assert!(TypedWriteIntent::insert("t")
+            .value("a", 1_i64)
+            .erasure()
+            .check_shape()
+            .is_err());
 
         let json = serde_json::to_string(&oubli).expect("json");
         assert!(json.contains("\"erasure\":true"), "{json}");
@@ -771,7 +814,9 @@ mod tests {
         assert_eq!(back, oubli);
         // Intention ordinaire : champ absent, empreinte inchangée.
         let ordinaire = TypedWriteIntent::delete("t").key("id", "x");
-        assert!(!serde_json::to_string(&ordinaire).expect("json").contains("erasure"));
+        assert!(!serde_json::to_string(&ordinaire)
+            .expect("json")
+            .contains("erasure"));
         assert_ne!(ordinaire.canonical_params(), oubli.canonical_params());
         let ancien: TypedWriteIntent = serde_json::from_str(
             r#"{"intent_id":"i","operator_id":"o","database":"d","table":"t","operation":"Delete","key":{"id":{"type":"Text","value":"x"}}}"#,

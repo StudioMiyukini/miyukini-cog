@@ -82,7 +82,10 @@ impl RevocationsFacade {
             return Err(RefusRemise::AutreCog);
         }
         let a_jour_au = liste.a_jour_au().ok_or(RefusRemise::JamaisRafraichie)?;
-        let mut listes = self.listes.write().map_err(|_| RefusRemise::EtatIndisponible)?;
+        let mut listes = self
+            .listes
+            .write()
+            .map_err(|_| RefusRemise::EtatIndisponible)?;
         if let Some(actuelle) = listes.get(&cog) {
             let plus_ancienne = actuelle.a_jour_au().is_some_and(|a| a_jour_au < a);
             if plus_ancienne || !liste.inclut(actuelle) {
@@ -107,11 +110,21 @@ impl RevocationsFacade {
 }
 
 impl SourceRevocation for RevocationsFacade {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
-        let listes = self.listes.read().map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
+        let listes = self
+            .listes
+            .read()
+            .map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
         // Fraîcheur (≤ 15 min, tête vérifiée) appliquée par la liste elle-même.
-        listes.get(emetteur).ok_or(ErreurRevocation::ListeAbsente)?.est_revoque(emetteur, cible, maintenant_secs)
+        listes
+            .get(emetteur)
+            .ok_or(ErreurRevocation::ListeAbsente)?
+            .est_revoque(emetteur, cible, maintenant_secs)
     }
 }
 
@@ -137,20 +150,31 @@ mod tests {
         fn new() -> Self {
             Self {
                 cle: CleSignature::generer(),
-                journal: Journal::ouvrir(REG, StockageMemoire::new(), StockageMemoire::new()).unwrap(),
+                journal: Journal::ouvrir(REG, StockageMemoire::new(), StockageMemoire::new())
+                    .unwrap(),
             }
         }
 
         fn revoquer(&mut self, kid: [u8; 32]) {
-            let e = EntreeRegistre { inscrite_a: T0, corps: Corps::Revocation { cible: Cible::Cle(kid), motif: "x".into() } };
-            self.journal.ajouter(&sceller(&e, &self.cle).unwrap()).unwrap();
+            let e = EntreeRegistre {
+                inscrite_a: T0,
+                corps: Corps::Revocation {
+                    cible: Cible::Cle(kid),
+                    motif: "x".into(),
+                },
+            };
+            self.journal
+                .ajouter(&sceller(&e, &self.cle).unwrap())
+                .unwrap();
         }
 
         /// Suivi neuf du registre, appliqué à `t`.
         fn suivi(&mut self, c: &CogId, t: u64) -> SuiviRevocationsRegistre {
-            let s = SuiviRevocationsRegistre::new(c.clone(), REG, &self.cle.cle_publique()).unwrap();
+            let s =
+                SuiviRevocationsRegistre::new(c.clone(), REG, &self.cle.cle_publique()).unwrap();
             let tete = self.journal.emettre_tete(&[&self.cle], t, 86_400).unwrap();
-            s.appliquer(&tete, 0, &self.journal.entrees(0, u64::MAX).unwrap(), t).unwrap();
+            s.appliquer(&tete, 0, &self.journal.entrees(0, u64::MAX).unwrap(), t)
+                .unwrap();
             s
         }
     }
@@ -162,13 +186,22 @@ mod tests {
         let mut cog_a = Cog::new();
         cog_a.revoquer([1; 32]);
         facade.rafraichir(&cog_a.suivi(&hote, T0)).unwrap();
-        assert_eq!(facade.est_revoque(&hote, &CibleRevocation::Cle([1; 32]), T0), Ok(true));
+        assert_eq!(
+            facade.est_revoque(&hote, &CibleRevocation::Cle([1; 32]), T0),
+            Ok(true)
+        );
 
         // Liste plus récente, aussi longue, mais sans la révocation [1] : refusée.
         let mut cog_b = Cog::new();
         cog_b.revoquer([2; 32]);
-        assert_eq!(facade.rafraichir(&cog_b.suivi(&hote, T0 + 10)), Err(RefusRemise::Recul));
-        assert_eq!(facade.est_revoque(&hote, &CibleRevocation::Cle([1; 32]), T0 + 10), Ok(true));
+        assert_eq!(
+            facade.rafraichir(&cog_b.suivi(&hote, T0 + 10)),
+            Err(RefusRemise::Recul)
+        );
+        assert_eq!(
+            facade.est_revoque(&hote, &CibleRevocation::Cle([1; 32]), T0 + 10),
+            Ok(true)
+        );
         // Sur-ensemble plus récent : accepté.
         cog_a.revoquer([3; 32]);
         facade.rafraichir(&cog_a.suivi(&hote, T0 + 20)).unwrap();
@@ -177,13 +210,23 @@ mod tests {
         let mut cog_c = Cog::new();
         cog_c.revoquer([1; 32]);
         cog_c.revoquer([3; 32]);
-        assert_eq!(facade.rafraichir(&cog_c.suivi(&hote, T0 + 5)), Err(RefusRemise::Recul));
+        assert_eq!(
+            facade.rafraichir(&cog_c.suivi(&hote, T0 + 5)),
+            Err(RefusRemise::Recul)
+        );
         // Liste d'un autre COG remise sous `h` : refusée.
         let autre = cog_a.suivi(&cog('z'), T0 + 30);
-        assert_eq!(facade.remettre(hote.clone(), autre.liste().unwrap()), Err(RefusRemise::AutreCog));
+        assert_eq!(
+            facade.remettre(hote.clone(), autre.liste().unwrap()),
+            Err(RefusRemise::AutreCog)
+        );
         // Fraîcheur de la liste (15 min) appliquée sans recodage.
         assert!(matches!(
-            facade.est_revoque(&hote, &CibleRevocation::Cle([9; 32]), T0 + 20 + FRAICHEUR_REVOCATIONS_FACADE_SECS + 1),
+            facade.est_revoque(
+                &hote,
+                &CibleRevocation::Cle([9; 32]),
+                T0 + 20 + FRAICHEUR_REVOCATIONS_FACADE_SECS + 1
+            ),
             Err(ErreurRevocation::Perimee { .. })
         ));
     }

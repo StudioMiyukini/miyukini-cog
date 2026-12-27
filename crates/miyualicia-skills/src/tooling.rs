@@ -148,12 +148,10 @@ where
 }
 
 fn description_for(cap: &ServiceCapability) -> String {
-    let base = cap.description.clone().unwrap_or_else(|| {
-        format!(
-            "Capacité '{}' du service '{}'.",
-            cap.intent, cap.service_id
-        )
-    });
+    let base = cap
+        .description
+        .clone()
+        .unwrap_or_else(|| format!("Capacité '{}' du service '{}'.", cap.intent, cap.service_id));
     if cap.phrases_examples.is_empty() {
         base
     } else {
@@ -196,10 +194,7 @@ fn param_schema_to_json(schema: &ParamSchema) -> Value {
         ParamType::DurationMinutes => {
             obj.insert("type".into(), Value::String("integer".into()));
             obj.insert("minimum".into(), json!(0));
-            obj.insert(
-                "x-format".into(),
-                Value::String("duration_minutes".into()),
-            );
+            obj.insert("x-format".into(), Value::String("duration_minutes".into()));
         }
         ParamType::Enum => {
             obj.insert("type".into(), Value::String("string".into()));

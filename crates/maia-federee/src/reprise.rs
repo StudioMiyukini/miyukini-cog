@@ -35,7 +35,10 @@
 use sha2::{Digest, Sha256};
 
 use crate::erreurs::ErreurFederee;
-use crate::fiche::{reprises_distinctes, Audience, Fiche, FicheVerifiee, Relation, Reprise, MAX_RELATIONS, MAX_REPRISES, MAX_SOURCES, MAX_TEXTE};
+use crate::fiche::{
+    reprises_distinctes, Audience, Fiche, FicheVerifiee, Relation, Reprise, MAX_RELATIONS,
+    MAX_REPRISES, MAX_SOURCES, MAX_TEXTE,
+};
 use crate::normalisation::{cle_comparaison, normaliser_ligne};
 
 /// Préfixe de l'identifiant d'une Fiche republiée (≠ `km.` des originales).
@@ -46,7 +49,10 @@ pub const DOMAINE_ENSEMBLE: &[u8] = b"miyukini/maia-federee/reprise/ensemble/v1\
 /// Empreinte de l'**ensemble** des Fiches sources (ordre indifférent) :
 /// `SHA-256(domaine || Σ trié (cog_id || 0x00 || id || 0x00))`.
 pub fn empreinte_ensemble(sources: &[FicheVerifiee]) -> [u8; 32] {
-    let mut refs: Vec<(&str, &str)> = sources.iter().map(|s| (s.cog().as_str(), s.fiche().id.as_str())).collect();
+    let mut refs: Vec<(&str, &str)> = sources
+        .iter()
+        .map(|s| (s.cog().as_str(), s.fiche().id.as_str()))
+        .collect();
     refs.sort_unstable();
     refs.dedup();
     let mut h = Sha256::new();
@@ -111,23 +117,40 @@ pub fn deriver_reprise(
     for s in sources {
         let f = s.fiche();
         if s.cog() == &local {
-            return Err(ErreurFederee::ChampInvalide("reprises : source de son propre COG"));
+            return Err(ErreurFederee::ChampInvalide(
+                "reprises : source de son propre COG",
+            ));
         }
         if s.est_reprise() {
-            return Err(ErreurFederee::ChampInvalide("reprises : source déjà republiée"));
+            return Err(ErreurFederee::ChampInvalide(
+                "reprises : source déjà republiée",
+            ));
         }
         if f.licence != p.licence {
-            return Err(ErreurFederee::ChampInvalide("licence différente de la source"));
+            return Err(ErreurFederee::ChampInvalide(
+                "licence différente de la source",
+            ));
         }
         if f.type_fiche != p.type_fiche || f.langue != p.langue {
-            return Err(ErreurFederee::ChampInvalide("sources de types ou de langues différents"));
+            return Err(ErreurFederee::ChampInvalide(
+                "sources de types ou de langues différents",
+            ));
         }
     }
     let audience = choix.audience.clone().unwrap_or_else(|| p.audience.clone());
-    if !sources.iter().all(|s| audience.incluse_dans(&s.fiche().audience)) {
-        return Err(ErreurFederee::ChampInvalide("audience plus large que la source"));
+    if !sources
+        .iter()
+        .all(|s| audience.incluse_dans(&s.fiche().audience))
+    {
+        return Err(ErreurFederee::ChampInvalide(
+            "audience plus large que la source",
+        ));
     }
-    let texte = sources.iter().map(|s| s.fiche().texte.as_str()).collect::<Vec<_>>().join("\n\n");
+    let texte = sources
+        .iter()
+        .map(|s| s.fiche().texte.as_str())
+        .collect::<Vec<_>>()
+        .join("\n\n");
     if texte.chars().count() > MAX_TEXTE {
         return Err(ErreurFederee::ChampInvalide("texte des sources trop long"));
     }
@@ -137,19 +160,33 @@ pub fn deriver_reprise(
             let sujet = normaliser_ligne(brut);
             let c = cle_comparaison(&sujet);
             let d_une_source = sources.iter().any(|s| s.fiche().sujet == sujet);
-            if sujet.is_empty() || !(d_une_source || (!c.is_empty() && cle_comparaison(&texte).contains(&c))) {
+            if sujet.is_empty()
+                || !(d_une_source || (!c.is_empty() && cle_comparaison(&texte).contains(&c)))
+            {
                 return Err(ErreurFederee::NonDerivee("sujet absent des sources"));
             }
             sujet
         }
     };
-    let relations: Vec<Relation> = sans_doublon(sources.iter().flat_map(|s| s.fiche().relations.iter().cloned()));
+    let relations: Vec<Relation> = sans_doublon(
+        sources
+            .iter()
+            .flat_map(|s| s.fiche().relations.iter().cloned()),
+    );
     if relations.len() > MAX_RELATIONS {
-        return Err(ErreurFederee::ChampInvalide("relations des sources trop nombreuses"));
+        return Err(ErreurFederee::ChampInvalide(
+            "relations des sources trop nombreuses",
+        ));
     }
-    let citees: Vec<String> = sans_doublon(sources.iter().flat_map(|s| s.fiche().sources.iter().cloned()));
+    let citees: Vec<String> = sans_doublon(
+        sources
+            .iter()
+            .flat_map(|s| s.fiche().sources.iter().cloned()),
+    );
     if citees.len() > MAX_SOURCES {
-        return Err(ErreurFederee::ChampInvalide("sources citées trop nombreuses"));
+        return Err(ErreurFederee::ChampInvalide(
+            "sources citées trop nombreuses",
+        ));
     }
     Ok(Fiche {
         id: id_fiche_reprise(&empreinte_ensemble(sources)),
@@ -170,15 +207,27 @@ pub fn deriver_reprise(
 
 /// Vrai si `fiche` (vérifiée, normalisée) est exactement la dérivation de
 /// `sources` pour ses propres choix (sujet, audience), version et date.
-pub fn verifier_derivation_reprise(fiche: &FicheVerifiee, sources: &[FicheVerifiee]) -> Result<(), ErreurFederee> {
+pub fn verifier_derivation_reprise(
+    fiche: &FicheVerifiee,
+    sources: &[FicheVerifiee],
+) -> Result<(), ErreurFederee> {
     let f = fiche.fiche();
-    let choix = ChoixReprise { sujet: Some(f.sujet.clone()), audience: Some(f.audience.clone()) };
+    let choix = ChoixReprise {
+        sujet: Some(f.sujet.clone()),
+        audience: Some(f.audience.clone()),
+    };
     let attendue = deriver_reprise(sources, f.emetteur, &choix, f.version, f.date)?;
     // `reprises` : même ensemble (l'ordre des sources fixe celui du texte).
-    let memes_reprises = attendue.reprises.len() == f.reprises.len() && attendue.reprises.iter().all(|r| f.reprises.contains(r));
-    let sans_reprises = |x: &Fiche| Fiche { reprises: Vec::new(), ..x.clone() };
+    let memes_reprises = attendue.reprises.len() == f.reprises.len()
+        && attendue.reprises.iter().all(|r| f.reprises.contains(r));
+    let sans_reprises = |x: &Fiche| Fiche {
+        reprises: Vec::new(),
+        ..x.clone()
+    };
     if !memes_reprises || sans_reprises(&attendue) != sans_reprises(f) {
-        return Err(ErreurFederee::NonDerivee("Fiche republiée non dérivée de ses sources"));
+        return Err(ErreurFederee::NonDerivee(
+            "Fiche republiée non dérivée de ses sources",
+        ));
     }
     if !fiche.canonique() {
         return Err(ErreurFederee::NonDerivee("champs signés non normalisés"));
@@ -197,7 +246,15 @@ mod tests {
     const T: u64 = 1_800_000_100;
 
     fn source(cle: &CleSignature, id: &str, texte: &str) -> FicheVerifiee {
-        verifier_fiche(&sceller_fiche(&fiche(cle, id, texte, &[("Paris", "capitale de", "France")]), cle).unwrap(), T).unwrap()
+        verifier_fiche(
+            &sceller_fiche(
+                &fiche(cle, id, texte, &[("Paris", "capitale de", "France")]),
+                cle,
+            )
+            .unwrap(),
+            T,
+        )
+        .unwrap()
     }
 
     #[test]
@@ -207,21 +264,41 @@ mod tests {
         let local = CleSignature::generer();
         let s1 = source(&a, "geo.paris", "Paris est la capitale.");
         let s2 = source(&b, "geo.capitale", "La capitale est Paris.");
-        let f = deriver_reprise(&[s1.clone(), s2.clone()], local.cle_publique(), &ChoixReprise::default(), 1, T).unwrap();
+        let f = deriver_reprise(
+            &[s1.clone(), s2.clone()],
+            local.cle_publique(),
+            &ChoixReprise::default(),
+            1,
+            T,
+        )
+        .unwrap();
         assert!(f.id.starts_with(PREFIXE_ID_REPRISE) && f.id.len() == 35);
         assert_eq!(f.texte, "Paris est la capitale.\n\nLa capitale est Paris.");
         assert_eq!(f.relations.len(), 1, "relations sans doublon");
         assert_eq!(f.reprises, vec![Reprise::de(&s1), Reprise::de(&s2)]);
         // Ordre indifférent pour l'identifiant.
-        let g = deriver_reprise(&[s2.clone(), s1.clone()], local.cle_publique(), &ChoixReprise::default(), 1, T).unwrap();
+        let g = deriver_reprise(
+            &[s2.clone(), s1.clone()],
+            local.cle_publique(),
+            &ChoixReprise::default(),
+            1,
+            T,
+        )
+        .unwrap();
         assert_eq!(f.id, g.id);
         // La Fiche scellée se revérifie comme dérivée de ses sources.
         let v = verifier_fiche(&sceller_fiche(&f, &local).unwrap(), T).unwrap();
         assert!(verifier_derivation_reprise(&v, &[s1.clone(), s2.clone()]).is_ok());
         // Texte modifié : non dérivée.
-        let h = Fiche { texte: format!("{} Code 1234.", f.texte), ..f.clone() };
+        let h = Fiche {
+            texte: format!("{} Code 1234.", f.texte),
+            ..f.clone()
+        };
         let v = verifier_fiche(&sceller_fiche(&h, &local).unwrap(), T).unwrap();
-        assert!(matches!(verifier_derivation_reprise(&v, &[s1, s2]), Err(ErreurFederee::NonDerivee(_))));
+        assert!(matches!(
+            verifier_derivation_reprise(&v, &[s1, s2]),
+            Err(ErreurFederee::NonDerivee(_))
+        ));
     }
 
     #[test]
@@ -229,31 +306,78 @@ mod tests {
         let a = CleSignature::generer();
         let local = CleSignature::generer();
         let s1 = source(&a, "geo.paris", "Paris est la capitale.");
-        let mit = verifier_fiche(&sceller_fiche(&Fiche { licence: "MIT".into(), ..fiche(&a, "x", "Lyon.", &[]) }, &a).unwrap(), T).unwrap();
+        let mit = verifier_fiche(
+            &sceller_fiche(
+                &Fiche {
+                    licence: "MIT".into(),
+                    ..fiche(&a, "x", "Lyon.", &[])
+                },
+                &a,
+            )
+            .unwrap(),
+            T,
+        )
+        .unwrap();
         let e = local.cle_publique();
         assert!(deriver_reprise(&[], e, &ChoixReprise::default(), 1, T).is_err());
         assert!(deriver_reprise(&[s1.clone(), mit], e, &ChoixReprise::default(), 1, T).is_err());
-        let elargie = ChoixReprise { audience: Some(Audience::Invites), ..ChoixReprise::default() };
+        let elargie = ChoixReprise {
+            audience: Some(Audience::Invites),
+            ..ChoixReprise::default()
+        };
         assert_eq!(
             deriver_reprise(std::slice::from_ref(&s1), e, &elargie, 1, T),
-            Err(ErreurFederee::ChampInvalide("audience plus large que la source"))
+            Err(ErreurFederee::ChampInvalide(
+                "audience plus large que la source"
+            ))
         );
         let propre = source(&local, "geo.local", "Paris.");
         assert!(deriver_reprise(&[propre], e, &ChoixReprise::default(), 1, T).is_err());
-        assert!(deriver_reprise(&[s1.clone(), s1.clone()], e, &ChoixReprise::default(), 1, T).is_err());
-        let sujet = ChoixReprise { sujet: Some("code d'accès 1234".into()), ..ChoixReprise::default() };
-        assert!(matches!(deriver_reprise(std::slice::from_ref(&s1), e, &sujet, 1, T), Err(ErreurFederee::NonDerivee(_))));
-        let sujet = ChoixReprise { sujet: Some("la capitale".into()), ..ChoixReprise::default() };
-        assert_eq!(deriver_reprise(std::slice::from_ref(&s1), e, &sujet, 1, T).unwrap().sujet, "la capitale");
+        assert!(
+            deriver_reprise(&[s1.clone(), s1.clone()], e, &ChoixReprise::default(), 1, T).is_err()
+        );
+        let sujet = ChoixReprise {
+            sujet: Some("code d'accès 1234".into()),
+            ..ChoixReprise::default()
+        };
+        assert!(matches!(
+            deriver_reprise(std::slice::from_ref(&s1), e, &sujet, 1, T),
+            Err(ErreurFederee::NonDerivee(_))
+        ));
+        let sujet = ChoixReprise {
+            sujet: Some("la capitale".into()),
+            ..ChoixReprise::default()
+        };
+        assert_eq!(
+            deriver_reprise(std::slice::from_ref(&s1), e, &sujet, 1, T)
+                .unwrap()
+                .sujet,
+            "la capitale"
+        );
         // Une republication ne se republie pas.
-        let r = deriver_reprise(std::slice::from_ref(&s1), a.cle_publique(), &ChoixReprise::default(), 1, T);
+        let r = deriver_reprise(
+            std::slice::from_ref(&s1),
+            a.cle_publique(),
+            &ChoixReprise::default(),
+            1,
+            T,
+        );
         assert!(r.is_err(), "source de son propre COG");
         let b = CleSignature::generer();
-        let rep = deriver_reprise(std::slice::from_ref(&s1), b.cle_publique(), &ChoixReprise::default(), 1, T).unwrap();
+        let rep = deriver_reprise(
+            std::slice::from_ref(&s1),
+            b.cle_publique(),
+            &ChoixReprise::default(),
+            1,
+            T,
+        )
+        .unwrap();
         let rep = verifier_fiche(&sceller_fiche(&rep, &b).unwrap(), T).unwrap();
         assert_eq!(
             deriver_reprise(&[rep], e, &ChoixReprise::default(), 1, T),
-            Err(ErreurFederee::ChampInvalide("reprises : source déjà republiée"))
+            Err(ErreurFederee::ChampInvalide(
+                "reprises : source déjà republiée"
+            ))
         );
     }
 }

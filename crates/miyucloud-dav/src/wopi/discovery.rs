@@ -49,7 +49,8 @@ pub async fn handle_check_file_info(
     Path(file_id): Path<String>,
     Query(query): Query<WopiQuery>,
 ) -> Result<Response, DavError> {
-    let (validated_file_id, owner_id) = state.token_validator.validate_token(&query.access_token)?;
+    let (validated_file_id, owner_id) =
+        state.token_validator.validate_token(&query.access_token)?;
     if validated_file_id != file_id {
         return Err(DavError::Forbidden("Token file_id mismatch".into()));
     }
@@ -57,8 +58,12 @@ pub async fn handle_check_file_info(
     // Resolve the file. The file_id in WOPI is the DB file ID, not a path.
     // We search by looking up the file directly using the store's resolve approach.
     // For WOPI, we use a simplified path: /{file_id} which the store treats as a name lookup at root.
-    let resource = state.store.resolve_path(&owner_id, &format!("/{file_id}"))?;
-    let DavResource::File(file) = resource else { return Err(DavError::NotFound("File not found".into())) };
+    let resource = state
+        .store
+        .resolve_path(&owner_id, &format!("/{file_id}"))?;
+    let DavResource::File(file) = resource else {
+        return Err(DavError::NotFound("File not found".into()));
+    };
 
     Ok(Json(CheckFileInfoResponse {
         base_file_name: file.name.clone(),

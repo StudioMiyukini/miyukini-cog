@@ -116,8 +116,7 @@ mod cell_map {
         map: &HashMap<(u32, u32), Cell>,
         s: S,
     ) -> Result<S::Ok, S::Error> {
-        let v: Vec<(u32, u32, Cell)> =
-            map.iter().map(|(&(r, c), v)| (r, c, v.clone())).collect();
+        let v: Vec<(u32, u32, Cell)> = map.iter().map(|(&(r, c), v)| (r, c, v.clone())).collect();
         v.serialize(s)
     }
 

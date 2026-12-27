@@ -123,7 +123,11 @@ impl DatabaseKeyStore {
         self.keys_dir.join(format!("{database}.secret"))
     }
 
-    fn derive_v2(&self, database: &str, db_secret: &[u8; 32]) -> Result<Zeroizing<String>, DbKeyError> {
+    fn derive_v2(
+        &self,
+        database: &str,
+        db_secret: &[u8; 32],
+    ) -> Result<Zeroizing<String>, DbKeyError> {
         let machine_id = KeyDerivation::get_machine_id()?;
         let mut input = Zeroizing::new(Vec::with_capacity(machine_id.len() + 64));
         input.extend_from_slice(&machine_id);

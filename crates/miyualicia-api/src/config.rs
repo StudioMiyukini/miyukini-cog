@@ -268,18 +268,27 @@ mod tests {
             clients: vec![client(vec![JwtScope::Admin], false)],
             ..Default::default()
         };
-        assert!(cfg.validate().is_err(), "secret partage desactive par defaut");
+        assert!(
+            cfg.validate().is_err(),
+            "secret partage desactive par defaut"
+        );
     }
 
     #[cfg(feature = "jeton-secret-client")]
     #[test]
     fn test_validate_all_personas_requires_admin_scope() {
-        for scopes in [vec![], vec![JwtScope::Read, JwtScope::Write, JwtScope::History]] {
+        for scopes in [
+            vec![],
+            vec![JwtScope::Read, JwtScope::Write, JwtScope::History],
+        ] {
             let cfg = ApiConfig {
                 clients: vec![client(scopes, true)],
                 ..Default::default()
             };
-            assert!(cfg.validate().is_err(), "all_personas sans admin doit etre refuse");
+            assert!(
+                cfg.validate().is_err(),
+                "all_personas sans admin doit etre refuse"
+            );
         }
         let cfg = ApiConfig {
             clients: vec![client(vec![JwtScope::Admin], true)],

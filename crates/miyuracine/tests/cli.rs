@@ -661,7 +661,15 @@ fn exporter_cle_change_de_mot_de_passe() {
     let argon2 = ["--argon2-memoire-mio", "256", "--argon2-iterations", "3"];
     succes(
         &[
-            &["exporter-cle", "--part", &p0, "--part", &p1, "--sortie", chemin(&ancien)][..],
+            &[
+                "exporter-cle",
+                "--part",
+                &p0,
+                "--part",
+                &p1,
+                "--sortie",
+                chemin(&ancien),
+            ][..],
             &["--mot-de-passe-fichier", chemin(&mdp)],
             &argon2,
         ]
@@ -673,24 +681,53 @@ fn exporter_cle_change_de_mot_de_passe() {
     ecrire_secret(&nmdp, "nouveau mot de passe 2026\n");
     let s = succes(
         &[
-            &["exporter-cle", "--cle", chemin(&ancien), "--mot-de-passe-fichier", chemin(&mdp)][..],
-            &["--nouveau-mot-de-passe-fichier", chemin(&nmdp), "--sortie", chemin(&nouveau)],
+            &[
+                "exporter-cle",
+                "--cle",
+                chemin(&ancien),
+                "--mot-de-passe-fichier",
+                chemin(&mdp),
+            ][..],
+            &[
+                "--nouveau-mot-de-passe-fichier",
+                chemin(&nmdp),
+                "--sortie",
+                chemin(&nouveau),
+            ],
             &argon2,
         ]
         .concat(),
     );
     assert!(s.contains("écrit et vérifié"));
     let attendu = racine_de(&parts).cog_id();
-    let r = succes(&["recuperer", "--cle", chemin(&nouveau), "--mot-de-passe-fichier", chemin(&nmdp)]);
+    let r = succes(&[
+        "recuperer",
+        "--cle",
+        chemin(&nouveau),
+        "--mot-de-passe-fichier",
+        chemin(&nmdp),
+    ]);
     assert_eq!(cog_id(&r), attendu);
     // L'ancien mot de passe n'ouvre pas le nouveau fichier.
     refus(
-        &["recuperer", "--cle", chemin(&nouveau), "--mot-de-passe-fichier", chemin(&mdp)],
+        &[
+            "recuperer",
+            "--cle",
+            chemin(&nouveau),
+            "--mot-de-passe-fichier",
+            chemin(&mdp),
+        ],
         "fichier de clé invalide",
     );
     // Option réservée à exporter-cle.
     refus(
-        &["recuperer", "--cle", chemin(&nouveau), "--nouveau-mot-de-passe-fichier", chemin(&nmdp)],
+        &[
+            "recuperer",
+            "--cle",
+            chemin(&nouveau),
+            "--nouveau-mot-de-passe-fichier",
+            chemin(&nmdp),
+        ],
         "option inattendue",
     );
 }
@@ -715,22 +752,44 @@ fn deleguer_produit_des_delegations_verifiables() {
         &[
             &base[..],
             &[
-                "--usage", "visas", "--usage", "emission", "--usage", "fiches", "--generation", "3", "--dossier",
-                chemin(&sortie), "--debut", debut,
+                "--usage",
+                "visas",
+                "--usage",
+                "emission",
+                "--usage",
+                "fiches",
+                "--generation",
+                "3",
+                "--dossier",
+                chemin(&sortie),
+                "--debut",
+                debut,
             ],
         ]
         .concat(),
     );
-    assert_eq!(sortie_std.matches("délégation 0x45 écrite").count(), 3, "{sortie_std}");
+    assert_eq!(
+        sortie_std.matches("délégation 0x45 écrite").count(),
+        3,
+        "{sortie_std}"
+    );
     for (usage, nom) in [
         (miyuracine::Usage::Visas, "visas"),
         (miyuracine::Usage::Emission, "emission"),
         (miyuracine::Usage::Fiches, "fiches"),
     ] {
         let fichier = sortie.join(format!("delegation-{nom}-g3.sceau"));
-        assert_eq!(fs::metadata(&fichier).unwrap().permissions().mode() & 0o777, 0o644);
-        let lue = verifier_delegation(&fs::read(&fichier).unwrap(), &identite, NiveauConfiance::Souverain, 1_800_000_000)
-            .unwrap();
+        assert_eq!(
+            fs::metadata(&fichier).unwrap().permissions().mode() & 0o777,
+            0o644
+        );
+        let lue = verifier_delegation(
+            &fs::read(&fichier).unwrap(),
+            &identite,
+            NiveauConfiance::Souverain,
+            1_800_000_000,
+        )
+        .unwrap();
         let t = lue.titre();
         assert_eq!(t.indice(), usage.indice());
         assert_eq!(t.generation(), 3);
@@ -740,7 +799,18 @@ fn deleguer_produit_des_delegations_verifiables() {
     }
     // Refus d'écraser.
     refus(
-        &[&base[..], &["--usage", "visas", "--generation", "3", "--dossier", chemin(&sortie)]].concat(),
+        &[
+            &base[..],
+            &[
+                "--usage",
+                "visas",
+                "--generation",
+                "3",
+                "--dossier",
+                chemin(&sortie),
+            ],
+        ]
+        .concat(),
         "existe déjà",
     );
 
@@ -749,29 +819,103 @@ fn deleguer_produit_des_delegations_verifiables() {
     succes(
         &[
             &base[..],
-            &["--usage", "visas", "--generation", "0", "--sortie", chemin(&unique), "--debut", debut, "--duree-jours", "30"],
+            &[
+                "--usage",
+                "visas",
+                "--generation",
+                "0",
+                "--sortie",
+                chemin(&unique),
+                "--debut",
+                debut,
+                "--duree-jours",
+                "30",
+            ],
         ]
         .concat(),
     );
-    let verifiee = verifier_delegation(&fs::read(&unique).unwrap(), &identite, NiveauConfiance::Souverain, 1_800_000_000).unwrap();
-    assert_eq!(verifiee.titre().pas_apres() - verifiee.titre().pas_avant(), 30 * 86_400);
+    let verifiee = verifier_delegation(
+        &fs::read(&unique).unwrap(),
+        &identite,
+        NiveauConfiance::Souverain,
+        1_800_000_000,
+    )
+    .unwrap();
+    assert_eq!(
+        verifiee.titre().pas_apres() - verifiee.titre().pas_avant(),
+        30 * 86_400
+    );
 
     // Refus : identité, durée > 90 j, sans génération, deux usages vers --sortie, aucun usage.
     let autre = d.join("autre.sceau");
     refus(
-        &[&base[..], &["--usage", "identite", "--generation", "0", "--sortie", chemin(&autre)]].concat(),
+        &[
+            &base[..],
+            &[
+                "--usage",
+                "identite",
+                "--generation",
+                "0",
+                "--sortie",
+                chemin(&autre),
+            ],
+        ]
+        .concat(),
         "ne se délègue pas",
     );
     refus(
-        &[&base[..], &["--usage", "visas", "--generation", "0", "--sortie", chemin(&autre), "--duree-jours", "91"]].concat(),
+        &[
+            &base[..],
+            &[
+                "--usage",
+                "visas",
+                "--generation",
+                "0",
+                "--sortie",
+                chemin(&autre),
+                "--duree-jours",
+                "91",
+            ],
+        ]
+        .concat(),
         "durée invalide",
     );
-    refus(&[&base[..], &["--usage", "visas", "--sortie", chemin(&autre)]].concat(), "--generation est requis");
     refus(
-        &[&base[..], &["--usage", "visas", "--usage", "fiches", "--generation", "0", "--sortie", chemin(&autre)]].concat(),
+        &[&base[..], &["--usage", "visas", "--sortie", chemin(&autre)]].concat(),
+        "--generation est requis",
+    );
+    refus(
+        &[
+            &base[..],
+            &[
+                "--usage",
+                "visas",
+                "--usage",
+                "fiches",
+                "--generation",
+                "0",
+                "--sortie",
+                chemin(&autre),
+            ],
+        ]
+        .concat(),
         "--sortie n'accepte qu'un usage",
     );
-    refus(&[&base[..], &["--usage", "visas", "--usage", "visas", "--generation", "0"]].concat(), "répété");
-    refus(&[&base[..], &["--generation", "0", "--sortie", chemin(&autre)]].concat(), "au moins un --usage");
+    refus(
+        &[
+            &base[..],
+            &["--usage", "visas", "--usage", "visas", "--generation", "0"],
+        ]
+        .concat(),
+        "répété",
+    );
+    refus(
+        &[
+            &base[..],
+            &["--generation", "0", "--sortie", chemin(&autre)],
+        ]
+        .concat(),
+        "au moins un --usage",
+    );
     assert!(!autre.exists());
 }

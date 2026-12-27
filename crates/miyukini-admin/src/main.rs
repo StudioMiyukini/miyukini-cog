@@ -112,13 +112,12 @@ const SESSION_COOKIE_NAME: &str = "miyukini_admin_session";
 /// Extrait la valeur du cookie de session depuis l'en-tête Cookie.
 fn session_id_from_headers(headers: &axum::http::HeaderMap) -> Option<String> {
     let cookie_header = headers.get(header::COOKIE)?.to_str().ok()?;
-    cookie_header
-        .split(';').find_map(|s| {
-            let s = s.trim();
-            let prefix = format!("{SESSION_COOKIE_NAME}=");
-            s.starts_with(prefix.as_str())
-                .then(|| s[prefix.len()..].trim().to_string())
-        })
+    cookie_header.split(';').find_map(|s| {
+        let s = s.trim();
+        let prefix = format!("{SESSION_COOKIE_NAME}=");
+        s.starts_with(prefix.as_str())
+            .then(|| s[prefix.len()..].trim().to_string())
+    })
 }
 
 /// Chemins publics (pas de session requise) en environnement INITIALISE.
@@ -363,8 +362,11 @@ async fn main() {
             std::process::exit(1);
         }
     };
-    if let Err(e) =
-        axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await
+    if let Err(e) = axum::serve(
+        listener,
+        app.into_make_service_with_connect_info::<SocketAddr>(),
+    )
+    .await
     {
         eprintln!("MiyukiniAdmin: arrêt du serveur sur erreur : {e}");
         std::process::exit(1);
@@ -508,10 +510,14 @@ async fn api_setup_create_admin(
     // Boucle locale uniquement (pair loopback et Host local : pas de rebinding DNS).
     let host = headers.get(header::HOST).and_then(|v| v.to_str().ok());
     if !miyukini_admin::services::setup_guard::requete_setup_locale(pair.ip(), host) {
-        return refuse(StatusCode::FORBIDDEN, "Setup accessible uniquement depuis la boucle locale.");
+        return refuse(
+            StatusCode::FORBIDDEN,
+            "Setup accessible uniquement depuis la boucle locale.",
+        );
     }
     // Revérifie l'état SUR DISQUE à chaque appel (et non l'état figé au démarrage).
-    if let Ok(EnvironmentState::Vierge) = state.environment_state_svc.detect().await {} else {
+    if let Ok(EnvironmentState::Vierge) = state.environment_state_svc.detect().await {
+    } else {
         state.setup_guard.close();
         return refuse(
             StatusCode::FORBIDDEN,
@@ -532,7 +538,10 @@ async fn api_setup_create_admin(
         return refuse(StatusCode::OK, "Les mots de passe ne correspondent pas.");
     }
     if body.password.len() < 12 {
-        return refuse(StatusCode::OK, "Le mot de passe doit contenir au moins 12 caractères.");
+        return refuse(
+            StatusCode::OK,
+            "Le mot de passe doit contenir au moins 12 caractères.",
+        );
     }
     match state
         .auth_svc
@@ -562,7 +571,10 @@ async fn api_setup_create_admin(
         }
     }
     if state.environment_state_svc.write_eip_stub().await.is_err() {
-        return refuse(StatusCode::OK, "Profil admin créé mais échec de la génération EIP. Consultez les logs.");
+        return refuse(
+            StatusCode::OK,
+            "Profil admin créé mais échec de la génération EIP. Consultez les logs.",
+        );
     }
     if state
         .environment_state_svc
@@ -570,7 +582,10 @@ async fn api_setup_create_admin(
         .await
         .is_err()
     {
-        return refuse(StatusCode::OK, "Profil admin et EIP créés mais échec du schéma bootstrap. Consultez les logs.");
+        return refuse(
+            StatusCode::OK,
+            "Profil admin et EIP créés mais échec du schéma bootstrap. Consultez les logs.",
+        );
     }
     // Premier admin créé : la route est fermée définitivement (jeton consommé).
     state.setup_guard.close();

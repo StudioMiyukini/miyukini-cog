@@ -7,8 +7,8 @@
 use rusqlite::params;
 use std::sync::{Arc, Mutex};
 
-use crate::carddav::vcard;
 use crate::carddav::types::{AddressBook, Contact};
+use crate::carddav::vcard;
 use crate::common::dav_error::DavError;
 
 /// CardDAV service for address book and contact CRUD operations.
@@ -36,7 +36,11 @@ impl CardDavService {
 
     // -- AddressBook CRUD --
 
-    pub fn create_addressbook(&self, owner_id: &str, display_name: &str) -> Result<AddressBook, DavError> {
+    pub fn create_addressbook(
+        &self,
+        owner_id: &str,
+        display_name: &str,
+    ) -> Result<AddressBook, DavError> {
         let ab = AddressBook::new(owner_id, display_name);
         let conn = self.conn()?;
         conn.execute(
@@ -50,7 +54,7 @@ impl CardDavService {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id, owner_id, display_name, description, ctag, created_at, updated_at
-             FROM cloud_addressbooks WHERE owner_id = ?1"
+             FROM cloud_addressbooks WHERE owner_id = ?1",
         )?;
         let rows = stmt.query_map(params![owner_id], |row| Ok(row_to_addressbook(row)))?;
         let mut books = Vec::new();
@@ -64,9 +68,10 @@ impl CardDavService {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id, owner_id, display_name, description, ctag, created_at, updated_at
-             FROM cloud_addressbooks WHERE id = ?1"
+             FROM cloud_addressbooks WHERE id = ?1",
         )?;
-        let mut rows = stmt.query_map(params![addressbook_id], |row| Ok(row_to_addressbook(row)))?;
+        let mut rows =
+            stmt.query_map(params![addressbook_id], |row| Ok(row_to_addressbook(row)))?;
         match rows.next() {
             Some(row) => Ok(Some(row??)),
             None => Ok(None),
@@ -81,9 +86,11 @@ impl CardDavService {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id, owner_id, display_name, description, ctag, created_at, updated_at
-             FROM cloud_addressbooks WHERE owner_id = ?1 AND display_name = ?2"
+             FROM cloud_addressbooks WHERE owner_id = ?1 AND display_name = ?2",
         )?;
-        let mut rows = stmt.query_map(params![owner_id, display_name], |row| Ok(row_to_addressbook(row)))?;
+        let mut rows = stmt.query_map(params![owner_id, display_name], |row| {
+            Ok(row_to_addressbook(row))
+        })?;
         match rows.next() {
             Some(row) => Ok(Some(row??)),
             None => Ok(None),
@@ -92,11 +99,17 @@ impl CardDavService {
 
     pub fn delete_addressbook(&self, addressbook_id: &str) -> Result<(), DavError> {
         let conn = self.conn()?;
-        conn.execute("DELETE FROM cloud_addressbooks WHERE id = ?1", params![addressbook_id])?;
+        conn.execute(
+            "DELETE FROM cloud_addressbooks WHERE id = ?1",
+            params![addressbook_id],
+        )?;
         Ok(())
     }
 
-    fn bump_ctag_with_conn(conn: &rusqlite::Connection, addressbook_id: &str) -> Result<(), DavError> {
+    fn bump_ctag_with_conn(
+        conn: &rusqlite::Connection,
+        addressbook_id: &str,
+    ) -> Result<(), DavError> {
         let new_ctag = uuid::Uuid::new_v4().to_string();
         conn.execute(
             "UPDATE cloud_addressbooks SET ctag = ?1, updated_at = strftime('%Y-%m-%dT%H:%M:%fZ', 'now') WHERE id = ?2",
@@ -107,7 +120,11 @@ impl CardDavService {
 
     // -- Contact CRUD --
 
-    pub fn create_contact(&self, addressbook_id: &str, vcard_data: &str) -> Result<Contact, DavError> {
+    pub fn create_contact(
+        &self,
+        addressbook_id: &str,
+        vcard_data: &str,
+    ) -> Result<Contact, DavError> {
         vcard::validate_vcard(vcard_data)?;
         let uid = vcard::extract_vcard_uid(vcard_data)?;
         let full_name = vcard::extract_vcard_fn(vcard_data);
@@ -150,13 +167,18 @@ impl CardDavService {
         Ok(contacts)
     }
 
-    pub fn get_contact(&self, addressbook_id: &str, uid: &str) -> Result<Option<Contact>, DavError> {
+    pub fn get_contact(
+        &self,
+        addressbook_id: &str,
+        uid: &str,
+    ) -> Result<Option<Contact>, DavError> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id, addressbook_id, uid, vcard_data, etag, full_name, email, created_at, updated_at
              FROM cloud_contacts WHERE addressbook_id = ?1 AND uid = ?2"
         )?;
-        let mut rows = stmt.query_map(params![addressbook_id, uid], |row| Ok(row_to_contact(row)))?;
+        let mut rows =
+            stmt.query_map(params![addressbook_id, uid], |row| Ok(row_to_contact(row)))?;
         match rows.next() {
             Some(row) => Ok(Some(row??)),
             None => Ok(None),
@@ -179,11 +201,13 @@ impl CardDavService {
         );
         let conn = self.conn()?;
         let mut stmt = conn.prepare(&sql)?;
-        let mut params_vec: Vec<Box<dyn rusqlite::types::ToSql>> = vec![Box::new(addressbook_id.to_string())];
+        let mut params_vec: Vec<Box<dyn rusqlite::types::ToSql>> =
+            vec![Box::new(addressbook_id.to_string())];
         for uid in uids {
             params_vec.push(Box::new(uid.clone()));
         }
-        let params_refs: Vec<&dyn rusqlite::types::ToSql> = params_vec.iter().map(std::convert::AsRef::as_ref).collect();
+        let params_refs: Vec<&dyn rusqlite::types::ToSql> =
+            params_vec.iter().map(std::convert::AsRef::as_ref).collect();
         let rows = stmt.query_map(&*params_refs, |row| Ok(row_to_contact(row)))?;
         let mut contacts = Vec::new();
         for row in rows {
@@ -242,7 +266,8 @@ fn hash_bytes(data: &[u8]) -> u64 {
 
 fn row_to_addressbook(row: &rusqlite::Row) -> Result<AddressBook, DavError> {
     Ok(AddressBook {
-        id: row.get::<_, String>(0)?
+        id: row
+            .get::<_, String>(0)?
             .parse()
             .map_err(|_| DavError::Internal("Invalid UUID in DB".into()))?,
         owner_id: row.get(1)?,
@@ -256,10 +281,12 @@ fn row_to_addressbook(row: &rusqlite::Row) -> Result<AddressBook, DavError> {
 
 fn row_to_contact(row: &rusqlite::Row) -> Result<Contact, DavError> {
     Ok(Contact {
-        id: row.get::<_, String>(0)?
+        id: row
+            .get::<_, String>(0)?
             .parse()
             .map_err(|_| DavError::Internal("Invalid UUID in DB".into()))?,
-        addressbook_id: row.get::<_, String>(1)?
+        addressbook_id: row
+            .get::<_, String>(1)?
             .parse()
             .map_err(|_| DavError::Internal("Invalid UUID in DB".into()))?,
         uid: row.get(2)?,
@@ -309,7 +336,9 @@ mod tests {
     fn test_create_and_list_contacts() {
         let svc = setup_service();
         let ab = svc.create_addressbook("user1", "Contacts").unwrap();
-        let contact = svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD).unwrap();
+        let contact = svc
+            .create_contact(&ab.id.to_string(), SAMPLE_VCARD)
+            .unwrap();
         assert_eq!(contact.uid, "contact-001@miyucloud");
 
         let contacts = svc.list_contacts(&ab.id.to_string()).unwrap();
@@ -320,9 +349,12 @@ mod tests {
     fn test_get_contact_by_uid() {
         let svc = setup_service();
         let ab = svc.create_addressbook("user1", "Contacts").unwrap();
-        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD).unwrap();
+        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD)
+            .unwrap();
 
-        let contact = svc.get_contact(&ab.id.to_string(), "contact-001@miyucloud").unwrap();
+        let contact = svc
+            .get_contact(&ab.id.to_string(), "contact-001@miyucloud")
+            .unwrap();
         assert!(contact.is_some());
     }
 
@@ -330,10 +362,13 @@ mod tests {
     fn test_update_contact() {
         let svc = setup_service();
         let ab = svc.create_addressbook("user1", "Contacts").unwrap();
-        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD).unwrap();
+        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD)
+            .unwrap();
 
         let updated_vcard = "BEGIN:VCARD\r\nVERSION:3.0\r\nUID:contact-001@miyucloud\r\nFN:Marie Sklodowska-Curie\r\nEMAIL:marie@nobel.org\r\nEND:VCARD";
-        let updated = svc.update_contact(&ab.id.to_string(), "contact-001@miyucloud", updated_vcard).unwrap();
+        let updated = svc
+            .update_contact(&ab.id.to_string(), "contact-001@miyucloud", updated_vcard)
+            .unwrap();
         assert_eq!(updated.vcard_data, updated_vcard);
     }
 
@@ -341,10 +376,14 @@ mod tests {
     fn test_delete_contact() {
         let svc = setup_service();
         let ab = svc.create_addressbook("user1", "Contacts").unwrap();
-        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD).unwrap();
-        svc.delete_contact(&ab.id.to_string(), "contact-001@miyucloud").unwrap();
+        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD)
+            .unwrap();
+        svc.delete_contact(&ab.id.to_string(), "contact-001@miyucloud")
+            .unwrap();
 
-        let contact = svc.get_contact(&ab.id.to_string(), "contact-001@miyucloud").unwrap();
+        let contact = svc
+            .get_contact(&ab.id.to_string(), "contact-001@miyucloud")
+            .unwrap();
         assert!(contact.is_none());
     }
 
@@ -352,7 +391,8 @@ mod tests {
     fn test_cascade_delete() {
         let svc = setup_service();
         let ab = svc.create_addressbook("user1", "Contacts").unwrap();
-        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD).unwrap();
+        svc.create_contact(&ab.id.to_string(), SAMPLE_VCARD)
+            .unwrap();
         svc.delete_addressbook(&ab.id.to_string()).unwrap();
 
         let contacts = svc.list_contacts(&ab.id.to_string()).unwrap();

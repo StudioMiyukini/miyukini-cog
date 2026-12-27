@@ -27,12 +27,12 @@
 
 use std::sync::Arc;
 
-use axum::Router;
 use axum::routing::{get, post};
+use axum::Router;
 use cog_portal_contract::PortalContract;
 use tokio::net::TcpListener;
 use tracing::info;
-use tracing_subscriber::{EnvFilter, fmt};
+use tracing_subscriber::{fmt, EnvFilter};
 
 mod csrf;
 mod rate_limiter;
@@ -87,9 +87,7 @@ pub fn routeur(state: AppState) -> Router {
 async fn main() {
     // Initialise le subscriber de logs.
     fmt()
-        .with_env_filter(
-            EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()),
-        )
+        .with_env_filter(EnvFilter::try_from_default_env().unwrap_or_else(|_| "info".into()))
         .init();
 
     let app = routeur(build_app_state());
@@ -120,7 +118,9 @@ pub fn adresse_ecoute(env: Option<String>) -> String {
     match env.map(|v| v.trim().to_string()).filter(|v| !v.is_empty()) {
         Some(v) => {
             if !(v.starts_with("127.") || v.starts_with("[::1]") || v.starts_with("localhost:")) {
-                tracing::warn!("PORTAL_LISTEN={v} : le portail est exposé hors de la boucle locale");
+                tracing::warn!(
+                    "PORTAL_LISTEN={v} : le portail est exposé hors de la boucle locale"
+                );
             }
             v
         }

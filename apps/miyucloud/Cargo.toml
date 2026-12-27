@@ -1,6 +1,7 @@
 [package]
 name = "miyucloud-server"
 version = "0.5.2"
+publish = false
 edition = "2024"
 default-run = "miyucloud-server"
 
@@ -28,11 +29,11 @@ mime_guess = "2.0.5"
 uuid = { version = "1.21.0", features = ["v4", "serde"] }
 thiserror = "2.0.18"
 mockall = { version = "0.14.0", optional = true }
-sqlx = { version = "0.8.6", features = ["postgres", "runtime-tokio", "tls-rustls", "chrono", "uuid", "json", "migrate"] }
-jsonwebtoken = { version = "10.3.0", features = ["rust_crypto"] }
+sqlx = { version = "0.9.1", features = ["postgres", "runtime-tokio", "tls-rustls", "chrono", "uuid", "json", "migrate"] }
+jsonwebtoken = { version = "12", features = ["rust_crypto"] }
 argon2 = "0.5.3"
 rand_core = { version = "0.6", features = ["std", "getrandom"] }
-quick-xml = "0.39.2"
+quick-xml = "0.41"
 dotenvy = "0.15.7"
 moka = { version = "0.12", features = ["future", "sync"] }
 http-range-header = "0.4"
@@ -60,12 +61,14 @@ miyuwebway_participant = { path = "../../crates/miyuwebway_participant" }
 miyauth = { path = "../../crates/miyauth", features = ["http"] }
 miyusceau = { path = "../../crates/miyusceau" }
 # I6 : vérification des demandes de liaison d'appareil (format v2, verify_strict).
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 # Lot 2 §8.2 / A-007 : révocations miyauth lues dans le registre vérifié du COG d'origine.
 miyuregistre = { path = "../../crates/miyuregistre", features = ["miyauth"] }
 # EX-45 / A-004 : tout fichier entrant passe par le CDR (désarmement et reconstruction).
 miyucdr = { path = "../../crates/miyucdr" }
-axum-server = { version = "0.7", features = ["tls-rustls"] }
+axum-server = { version = "0.8", features = ["tls-rustls"] }
+# Fournisseur cryptographique choisi au démarrage (deux sont compilés dans le binaire).
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
 rcgen = "0.13"
 
 [features]
@@ -84,7 +87,8 @@ oxc_parser = "0.116"
 oxc_span = "0.116"
 oxc_codegen = "0.116"
 oxc_minifier = "0.116"
-lightningcss = "1.0.0-alpha.70"
+# Sans carte des sources (parcel_sourcemap impose rkyv 0.7, RUSTSEC-2026-0235).
+lightningcss = { version = "1.0.0-alpha.70", default-features = false }
 
 [profile.release]
 lto = "fat"

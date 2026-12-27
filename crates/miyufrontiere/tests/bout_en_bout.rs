@@ -10,23 +10,27 @@ use std::collections::BTreeSet;
 use std::net::IpAddr;
 use std::sync::{Arc, Mutex};
 
-use borderguard::{sceller_arrete, verifier_arrete, Arrete, Constitution, Flux, Frontiere, Protocole, Voie};
+use borderguard::{
+    sceller_arrete, verifier_arrete, Arrete, Constitution, Flux, Frontiere, Protocole, Voie,
+};
 use caringnanny::{CapteurAttendu, HealthStatus, ObservatoireVigies};
 use ed25519_dalek::SigningKey;
 use miyudouane::nft::auditer;
-use miyudouane::{canal_evenements, InstanceDouane, MetaFlux, MoteurIps, NatureEvenement, PlanReseau, Verdict};
+use miyudouane::{
+    canal_evenements, InstanceDouane, MetaFlux, MoteurIps, NatureEvenement, PlanReseau, Verdict,
+};
 use miyufrontiere::{AttributionVoies, CdrPortail, CoupureFrontiere, SourceDouane};
 use miyuportail::msce::sceller;
 use miyuportail::sas::{decoder_reponse, traiter_requete, ResultatTrame};
 use miyuportail::{
-    Champ, ChampTraite, ClasseExposition, ContratVoies, Declaration, DecodeurIsole, ErreurPortail, ErreurSas, EtatVoie,
-    IdService, NatureChamp, NatureDocument, PortailInterne, RegistreMemoire, RequeteSas, Sens, Traite,
-    TypeDeclaration, TypeMime, Valeur,
+    Champ, ChampTraite, ClasseExposition, ContratVoies, Declaration, DecodeurIsole, ErreurPortail,
+    ErreurSas, EtatVoie, IdService, NatureChamp, NatureDocument, PortailInterne, RegistreMemoire,
+    RequeteSas, Sens, Traite, TypeDeclaration, TypeMime, Valeur,
 };
 use miyusceau::{AncresDeConfiance, CleSignature, NiveauConfiance};
 use miyuvigie::{
-    CapteurId, Categorie, ConfigVigie, ControleSortie, ErreurSource, EvenementFlux, JeuRegles, PlanAdressage,
-    Severite, SourceEvenements, Vigie, VoieId, Zone,
+    CapteurId, Categorie, ConfigVigie, ControleSortie, ErreurSource, EvenementFlux, JeuRegles,
+    PlanAdressage, Severite, SourceEvenements, Vigie, VoieId, Zone,
 };
 use worrysentinel::{Action, EtatVoie as EtatSentinelle, Motif, NatureAudit, SentinelleVoies};
 
@@ -71,13 +75,24 @@ fn arrete_verifie() -> borderguard::ArreteVerifie {
         pas_apres: T0 + 30 * 86_400,
         emetteur: "borderguard".into(),
         motif: "lot 3 bout en bout".into(),
-        voies: vec![Voie { id: A.into(), service: A.into() }, Voie { id: B.into(), service: B.into() }],
+        voies: vec![
+            Voie {
+                id: A.into(),
+                service: A.into(),
+            },
+            Voie {
+                id: B.into(),
+                service: B.into(),
+            },
+        ],
         flux: vec![flux(A, 7443), flux(B, 7444)],
     };
     let cle = CleSignature::depuis_graine(&[4u8; 32]);
     let octets = sceller_arrete(&a, &cle, &Constitution::reference()).unwrap();
     let mut ancres = AncresDeConfiance::new();
-    ancres.ajouter(&cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+    ancres
+        .ajouter(&cle.cle_publique(), NiveauConfiance::Souverain)
+        .unwrap();
     verifier_arrete(&octets, &ancres, &Constitution::reference(), T0 + 1).unwrap()
 }
 
@@ -126,7 +141,11 @@ fn traite() -> Traite {
             code: TYPE_ENTRANT,
             sens: Sens::Entrante,
             champs: vec![
-                ChampTraite { tag: 1, nature: NatureChamp::Texte { max: 128 }, obligatoire: true },
+                ChampTraite {
+                    tag: 1,
+                    nature: NatureChamp::Texte { max: 128 },
+                    obligatoire: true,
+                },
                 ChampTraite {
                     tag: 2,
                     nature: NatureChamp::Document {
@@ -176,7 +195,11 @@ impl Portail {
                 .unwrap();
             p.portail.activer(&s).unwrap();
             p.portail
-                .ouvrir_session(&s, p.facade.verifying_key().to_bytes(), vec![p.auteur.verifying_key().to_bytes()])
+                .ouvrir_session(
+                    &s,
+                    p.facade.verifying_key().to_bytes(),
+                    vec![p.auteur.verifying_key().to_bytes()],
+                )
                 .unwrap();
         }
         p
@@ -191,8 +214,14 @@ impl Portail {
             sequence,
             emise_le: T0,
             champs: vec![
-                Champ { tag: 1, valeur: Valeur::Texte("rendez-vous".into()) },
-                Champ { tag: 2, valeur: Valeur::Document("note\u{202e} jointe\r\n".as_bytes().to_vec()) },
+                Champ {
+                    tag: 1,
+                    valeur: Valeur::Texte("rendez-vous".into()),
+                },
+                Champ {
+                    tag: 2,
+                    valeur: Valeur::Document("note\u{202e} jointe\r\n".as_bytes().to_vec()),
+                },
             ],
             signataires: Vec::new(),
         };
@@ -207,7 +236,10 @@ impl Portail {
         assert_eq!(r.len(), 1);
         let d = &r[0].as_ref().expect("déclaration admise").declaration;
         // Document désarmé par miyucdr (texte reconstruit, contrôle bidi retiré).
-        assert_eq!(d.champs[1].valeur, Valeur::Document(b"note jointe\n".to_vec()));
+        assert_eq!(
+            d.champs[1].valeur,
+            Valeur::Document(b"note jointe\n".to_vec())
+        );
     }
 }
 
@@ -238,8 +270,13 @@ fn attendu(capteur: &str, voies: &[&str]) -> CapteurAttendu {
     }
 }
 
-fn executant(p: &Portail, ips: &Arc<Mutex<MoteurIps>>, t: u64) -> CoupureFrontiere<miyuportail::PoigneeCoupure> {
-    let mut c = CoupureFrontiere::new(p.portail.poignee_coupure()).avec_horloge(Box::new(move || t));
+fn executant(
+    p: &Portail,
+    ips: &Arc<Mutex<MoteurIps>>,
+    t: u64,
+) -> CoupureFrontiere<miyuportail::PoigneeCoupure> {
+    let mut c =
+        CoupureFrontiere::new(p.portail.poignee_coupure()).avec_horloge(Box::new(move || t));
     for nom in [A, B] {
         c.declarer(voie(nom), service(nom)).unwrap();
     }
@@ -251,7 +288,13 @@ fn voies_acceptees(ruleset: &str) -> BTreeSet<String> {
     ruleset
         .lines()
         .filter(|l| l.contains("ct state new") && l.contains(" accept "))
-        .filter_map(|l| l.split("comment \"voie=").nth(1)?.split(' ').next().map(str::to_owned))
+        .filter_map(|l| {
+            l.split("comment \"voie=")
+                .nth(1)?
+                .split(' ')
+                .next()
+                .map(str::to_owned)
+        })
         .collect()
 }
 
@@ -286,8 +329,14 @@ fn sortie_non_declaree_coupe_la_seule_voie_a() {
     let portail_cog = ip("10.77.0.253");
     {
         let mut m = ips.lock().unwrap();
-        assert!(matches!(m.evaluer(&meta(t, cog_a, portail_cog, 7443)), Verdict::Autoriser { .. }));
-        assert!(matches!(m.evaluer(&meta(t, cog_b, portail_cog, 7444)), Verdict::Autoriser { .. }));
+        assert!(matches!(
+            m.evaluer(&meta(t, cog_a, portail_cog, 7443)),
+            Verdict::Autoriser { .. }
+        ));
+        assert!(matches!(
+            m.evaluer(&meta(t, cog_b, portail_cog, 7444)),
+            Verdict::Autoriser { .. }
+        ));
     }
     let lot = vigie.relever(&mut source, ms);
     assert!(lot.signaux.is_empty() && lot.pouls.is_some());
@@ -295,14 +344,24 @@ fn sortie_non_declaree_coupe_la_seule_voie_a() {
     assert!(sentinelle.evaluer(&nanny.transmettre(ms)).is_empty());
 
     // Attaque : la sandbox COG de A ouvre une connexion non déclarée vers l'extérieur.
-    let v = ips.lock().unwrap().evaluer(&meta(t, cog_a, ip("93.184.216.34"), 443));
-    assert_eq!(v, Verdict::Bloquer(NatureEvenement::SortieZoneCog), "l'IPS bloque");
+    let v = ips
+        .lock()
+        .unwrap()
+        .evaluer(&meta(t, cog_a, ip("93.184.216.34"), 443));
+    assert_eq!(
+        v,
+        Verdict::Bloquer(NatureEvenement::SortieZoneCog),
+        "l'IPS bloque"
+    );
 
     // Vigies : événement critique de la Douane → signal EX-12 attribué à A.
     let lot = vigie.relever(&mut source, ms + 1);
     assert_eq!(lot.signaux.len(), 1);
     let s = &lot.signaux[0];
-    assert_eq!((s.severite, s.categorie), (Severite::Critique, Categorie::SortieZoneCog));
+    assert_eq!(
+        (s.severite, s.categorie),
+        (Severite::Critique, Categorie::SortieZoneCog)
+    );
     assert_eq!(s.voie, Some(voie(A)));
     assert_eq!((s.zone_src, s.zone_dst), (Zone::Cog, Zone::Exterieur));
     assert_eq!(nanny.ingerer(lot).nouveaux, 1);
@@ -321,19 +380,34 @@ fn sortie_non_declaree_coupe_la_seule_voie_a() {
     assert!(resultats.iter().all(|(_, r)| r.is_ok()), "{resultats:?}");
     assert!(sentinelle.coupures_non_confirmees().is_empty());
     assert_eq!(sentinelle.etat_voie(&voie(A)), Some(EtatSentinelle::Coupee));
-    assert_eq!(sentinelle.etat_voie(&voie(B)), Some(EtatSentinelle::Ouverte));
+    assert_eq!(
+        sentinelle.etat_voie(&voie(B)),
+        Some(EtatSentinelle::Ouverte)
+    );
 
     // Portail : A refuse les dépôts, B fonctionne.
     let (sa, sb) = (service(A), service(B));
-    assert!(matches!(portail.portail.etat(&sa).unwrap(), EtatVoie::Coupee(_)));
-    assert_eq!(portail.portail.deposer(&sa, portail.trame(&sa, 2)), Err(ErreurPortail::VoieCoupee));
+    assert!(matches!(
+        portail.portail.etat(&sa).unwrap(),
+        EtatVoie::Coupee(_)
+    ));
+    assert_eq!(
+        portail.portail.deposer(&sa, portail.trame(&sa, 2)),
+        Err(ErreurPortail::VoieCoupee)
+    );
     assert_eq!(portail.portail.etat(&sb).unwrap(), EtatVoie::Active);
     portail.depot_admis(B, 2);
 
     // Douane : flux de A bloqués, B passe ; règles nftables de A fermées.
     let mut m = ips.lock().unwrap();
-    assert_eq!(m.evaluer(&meta(t, cog_a, portail_cog, 7443)), Verdict::Bloquer(NatureEvenement::VoieCoupee));
-    assert!(matches!(m.evaluer(&meta(t, cog_b, portail_cog, 7444)), Verdict::Autoriser { .. }));
+    assert_eq!(
+        m.evaluer(&meta(t, cog_a, portail_cog, 7443)),
+        Verdict::Bloquer(NatureEvenement::VoieCoupee)
+    );
+    assert!(matches!(
+        m.evaluer(&meta(t, cog_b, portail_cog, 7444)),
+        Verdict::Autoriser { .. }
+    ));
     let ruleset = douane.ruleset(t, m.voies_coupees());
     assert_eq!(voies_acceptees(&ruleset), BTreeSet::from([B.to_string()]));
     assert!(auditer(&ruleset, &BTreeSet::from([A.to_string(), B.to_string()])).is_empty());
@@ -390,8 +464,14 @@ fn capteur_perime_voie_aveugle_coupee() {
     let plus_tard = ms + 10_000;
     nanny.ingerer(vigie_b.relever(&mut source_b, plus_tard));
     let rapport = nanny.transmettre(plus_tard);
-    assert_eq!(rapport.sante_voies.get(&voie(A)), Some(&HealthStatus::Inconnu));
-    assert_eq!(rapport.sante_voies.get(&voie(B)), Some(&HealthStatus::Healthy));
+    assert_eq!(
+        rapport.sante_voies.get(&voie(A)),
+        Some(&HealthStatus::Inconnu)
+    );
+    assert_eq!(
+        rapport.sante_voies.get(&voie(B)),
+        Some(&HealthStatus::Healthy)
+    );
     let decisions = sentinelle.evaluer(&rapport);
     let coupees: Vec<_> = decisions
         .iter()
@@ -401,17 +481,28 @@ fn capteur_perime_voie_aveugle_coupee() {
         })
         .collect();
     assert_eq!(coupees, vec![(voie(A), Motif::VoieAveugle)]);
-    assert!(sentinelle.appliquer_coupures(&decisions, &mut coupure).iter().all(|(_, r)| r.is_ok()));
+    assert!(sentinelle
+        .appliquer_coupures(&decisions, &mut coupure)
+        .iter()
+        .all(|(_, r)| r.is_ok()));
 
-    assert!(matches!(portail.portail.etat(&service(A)).unwrap(), EtatVoie::Coupee(_)));
+    assert!(matches!(
+        portail.portail.etat(&service(A)).unwrap(),
+        EtatVoie::Coupee(_)
+    ));
     portail.depot_admis(B, 1);
     let cog_a = plan.sandbox(borderguard::Zone::Cog, A).unwrap().adresse;
     assert_eq!(
-        ips.lock().unwrap().evaluer(&meta(t, cog_a, ip("10.77.0.253"), 7443)),
+        ips.lock()
+            .unwrap()
+            .evaluer(&meta(t, cog_a, ip("10.77.0.253"), 7443)),
         Verdict::Bloquer(NatureEvenement::VoieCoupee)
     );
     // Voie aveugle : défaillance de capteur, pas incident — état global inchangé.
-    assert_eq!(sentinelle.etat_global(), worrysentinel::DegradationState::Normal);
+    assert_eq!(
+        sentinelle.etat_global(),
+        worrysentinel::DegradationState::Normal
+    );
 
     // Douane arrêtée (canal fermé) : le capteur A passe en échec, jamais sain.
     drop(ips);
@@ -424,7 +515,10 @@ fn capteur_perime_voie_aveugle_coupee() {
     assert!(lot.pouls.is_none());
     assert_eq!(lot.etat, miyuvigie::EtatCapteur::EnEchec);
     nanny.ingerer(lot);
-    assert_eq!(nanny.sante_voie(&voie(A), plus_tard + 1), HealthStatus::Unhealthy);
+    assert_eq!(
+        nanny.sante_voie(&voie(A), plus_tard + 1),
+        HealthStatus::Unhealthy
+    );
 }
 
 /// Voie absente de la table voie ↔ service : erreur, WorrySentinel trace
@@ -434,7 +528,10 @@ fn voie_inconnue_coupure_non_confirmee() {
     let portail = Portail::deux_voies();
     let mut coupure = CoupureFrontiere::new(portail.portail.poignee_coupure());
     coupure.declarer(voie(B), service(B)).unwrap();
-    assert!(coupure.declarer(voie(B), service(A)).is_err(), "une voie, un service");
+    assert!(
+        coupure.declarer(voie(B), service(A)).is_err(),
+        "une voie, un service"
+    );
 
     let mut vigie = vigie("v", &[A]);
     let mut nanny = ObservatoireVigies::default();
@@ -460,10 +557,9 @@ fn voie_inconnue_coupure_non_confirmee() {
     assert_eq!(r.len(), 1);
     assert!(r[0].1.is_err());
     assert_eq!(sentinelle.coupures_non_confirmees(), vec![voie(A)]);
-    assert!(sentinelle
-        .journal()
-        .iter()
-        .any(|e| matches!(&e.nature, NatureAudit::CoupureNonConfirmee { voie: v, .. } if *v == voie(A))));
+    assert!(sentinelle.journal().iter().any(
+        |e| matches!(&e.nature, NatureAudit::CoupureNonConfirmee { voie: v, .. } if *v == voie(A))
+    ));
     // Rien n'a été coupé ailleurs : la voie A du Portail n'est pas déclarée à l'executant.
     assert_eq!(portail.portail.etat(&service(A)).unwrap(), EtatVoie::Active);
     assert_eq!(portail.portail.etat(&service(B)).unwrap(), EtatVoie::Active);
@@ -504,7 +600,8 @@ impl Banc {
     fn nouveau() -> Self {
         let t = T0 + 100;
         let plan = plan();
-        let mut douane = InstanceDouane::nouvelle(Frontiere::PortailInterne, plan.clone(), 0).unwrap();
+        let mut douane =
+            InstanceDouane::nouvelle(Frontiere::PortailInterne, plan.clone(), 0).unwrap();
         douane.charger(arrete_verifie(), T0 + 1).unwrap();
         let (tx, rx) = canal_evenements();
         let ips = Arc::new(Mutex::new(douane.moteur_ips(tx).unwrap()));
@@ -512,7 +609,16 @@ impl Banc {
             .avec_attribution(AttributionVoies::nouvelle(&plan, douane.regles()));
         let portail = Portail::deux_voies();
         let coupure = executant(&portail, &ips, t);
-        Self { plan, douane, ips, source, portail, sentinelle: SentinelleVoies::default(), coupure, t }
+        Self {
+            plan,
+            douane,
+            ips,
+            source,
+            portail,
+            sentinelle: SentinelleVoies::default(),
+            coupure,
+            t,
+        }
     }
 
     fn sandbox(&self, zone: borderguard::Zone, service: &str) -> &miyudouane::Sandbox {
@@ -520,9 +626,14 @@ impl Banc {
     }
 
     /// Évalue les décisions de WorrySentinel, applique les coupures, rend les voies coupées.
-    fn decider(&mut self, rapport: &caringnanny::RapportObservation) -> (Vec<(VoieId, Motif)>, Vec<Action>) {
+    fn decider(
+        &mut self,
+        rapport: &caringnanny::RapportObservation,
+    ) -> (Vec<(VoieId, Motif)>, Vec<Action>) {
         let decisions = self.sentinelle.evaluer(rapport);
-        let resultats = self.sentinelle.appliquer_coupures(&decisions, &mut self.coupure);
+        let resultats = self
+            .sentinelle
+            .appliquer_coupures(&decisions, &mut self.coupure);
         assert!(resultats.iter().all(|(_, r)| r.is_ok()), "{resultats:?}");
         let coupees = decisions
             .iter()
@@ -536,11 +647,23 @@ impl Banc {
 
     /// La voie `coupee` est fermée au Portail et à la Douane ; l'autre continue.
     fn seule_coupee(&self, coupee: &str, intacte: &str, port_intacte: u16) {
-        assert_eq!(self.sentinelle.etat_voie(&voie(coupee)), Some(EtatSentinelle::Coupee));
-        assert_ne!(self.sentinelle.etat_voie(&voie(intacte)), Some(EtatSentinelle::Coupee));
+        assert_eq!(
+            self.sentinelle.etat_voie(&voie(coupee)),
+            Some(EtatSentinelle::Coupee)
+        );
+        assert_ne!(
+            self.sentinelle.etat_voie(&voie(intacte)),
+            Some(EtatSentinelle::Coupee)
+        );
         let sc = service(coupee);
-        assert!(matches!(self.portail.portail.etat(&sc).unwrap(), EtatVoie::Coupee(_)));
-        assert_eq!(self.portail.portail.etat(&service(intacte)).unwrap(), EtatVoie::Active);
+        assert!(matches!(
+            self.portail.portail.etat(&sc).unwrap(),
+            EtatVoie::Coupee(_)
+        ));
+        assert_eq!(
+            self.portail.portail.etat(&service(intacte)).unwrap(),
+            EtatVoie::Active
+        );
         self.portail.depot_admis(intacte, 2);
         let cog_i = self.sandbox(borderguard::Zone::Cog, intacte).adresse;
         let mut m = self.ips.lock().unwrap();
@@ -549,14 +672,25 @@ impl Banc {
             Verdict::Autoriser { .. }
         ));
         let ruleset = self.douane.ruleset(self.t, m.voies_coupees());
-        assert_eq!(voies_acceptees(&ruleset), BTreeSet::from([intacte.to_string()]));
+        assert_eq!(
+            voies_acceptees(&ruleset),
+            BTreeSet::from([intacte.to_string()])
+        );
     }
 
     /// Aucune voie coupée, au Portail comme à la Douane.
     fn aucune_coupee(&self) {
         for v in [A, B] {
-            assert_ne!(self.sentinelle.etat_voie(&voie(v)), Some(EtatSentinelle::Coupee), "{v}");
-            assert_eq!(self.portail.portail.etat(&service(v)).unwrap(), EtatVoie::Active, "{v}");
+            assert_ne!(
+                self.sentinelle.etat_voie(&voie(v)),
+                Some(EtatSentinelle::Coupee),
+                "{v}"
+            );
+            assert_eq!(
+                self.portail.portail.etat(&service(v)).unwrap(),
+                EtatVoie::Active,
+                "{v}"
+            );
         }
         assert!(self.ips.lock().unwrap().voies_coupees().is_empty());
     }
@@ -574,14 +708,24 @@ fn cog_vers_portail_port_non_declare_coupe_la_voie_fautive() {
     nanny.enregistrer_capteur(attendu(CAPTEUR_DOUANE, &[A, B]));
 
     let cog_a = b.sandbox(borderguard::Zone::Cog, A).adresse;
-    let v = b.ips.lock().unwrap().evaluer(&meta(b.t, cog_a, ip("10.77.0.253"), 9999));
-    assert!(matches!(v, Verdict::Bloquer(_)), "port non déclaré bloqué : {v:?}");
+    let v = b
+        .ips
+        .lock()
+        .unwrap()
+        .evaluer(&meta(b.t, cog_a, ip("10.77.0.253"), 9999));
+    assert!(
+        matches!(v, Verdict::Bloquer(_)),
+        "port non déclaré bloqué : {v:?}"
+    );
 
     let lot = vigie.relever(&mut b.source, ms);
     assert_eq!(lot.signaux.len(), 1, "{:?}", lot.signaux);
     let s = &lot.signaux[0];
     assert_eq!(s.regle.as_str(), miyuvigie::REGLE_A005_NON_DECLARE);
-    assert_eq!((s.severite, s.categorie), (Severite::Critique, Categorie::FluxHorsContrat));
+    assert_eq!(
+        (s.severite, s.categorie),
+        (Severite::Critique, Categorie::FluxHorsContrat)
+    );
     assert_eq!((s.zone_src, s.zone_dst), (Zone::Cog, Zone::Cog));
     assert_eq!(s.voie, Some(voie(A)));
     nanny.ingerer(lot);
@@ -607,7 +751,10 @@ fn lateral_dans_la_zone_coupe_la_voie_emettrice() {
     }
     let mut nanny = ObservatoireVigies::default();
     nanny.enregistrer_capteur(attendu(capteur, &[A, B]));
-    let (sa, sb) = (b.sandbox(borderguard::Zone::Cog, A).clone(), b.sandbox(borderguard::Zone::Cog, B).clone());
+    let (sa, sb) = (
+        b.sandbox(borderguard::Zone::Cog, A).clone(),
+        b.sandbox(borderguard::Zone::Cog, B).clone(),
+    );
     let lateral = format!(
         "{T0}.100000 hote nflog-110: MDOU|zone-cog|transit|LATERAL| IN={} OUT={} SRC={} DST={} LEN=60 TTL=64 PROTO=TCP SPT=40000 DPT=22 SYN",
         sa.interface_zone, sb.interface_zone, sa.adresse, sb.adresse
@@ -617,8 +764,15 @@ fn lateral_dans_la_zone_coupe_la_voie_emettrice() {
     assert_eq!(lot.signaux.len(), 1, "{:?}", lot.signaux);
     let s = &lot.signaux[0];
     assert_eq!(s.regle.as_str(), miyuvigie::REGLE_A005_LATERAL);
-    assert_eq!((s.severite, s.categorie), (Severite::Critique, Categorie::MouvementLateral));
-    assert_eq!(s.voie, Some(voie(A)), "voie de l'émetteur, jamais celle de la cible");
+    assert_eq!(
+        (s.severite, s.categorie),
+        (Severite::Critique, Categorie::MouvementLateral)
+    );
+    assert_eq!(
+        s.voie,
+        Some(voie(A)),
+        "voie de l'émetteur, jamais celle de la cible"
+    );
     nanny.ingerer(lot);
     let (coupees, _) = b.decider(&nanny.transmettre(ms));
     assert_eq!(coupees, vec![(voie(A), Motif::IncidentCritique)]);
@@ -638,7 +792,10 @@ fn lateral_dans_la_zone_coupe_la_voie_emettrice() {
     let (coupees, actions) = b.decider(&nanny.transmettre(ms + 1));
     assert!(coupees.is_empty(), "{coupees:?}");
     assert!(actions.contains(&Action::IncidentHorsVoie), "{actions:?}");
-    assert_eq!(b.portail.portail.etat(&service(B)).unwrap(), EtatVoie::Active);
+    assert_eq!(
+        b.portail.portail.etat(&service(B)).unwrap(),
+        EtatVoie::Active
+    );
 }
 
 /// Anti-usurpation : un paquet portant l'adresse de la sandbox COG de A mais
@@ -658,21 +815,37 @@ fn adresse_usurpee_ne_coupe_pas_la_voie_de_la_victime() {
     {
         let mut m = b.ips.lock().unwrap();
         // Usurpation de l'adresse de A depuis le côté Franche.
-        let v = m.evaluer(&meta_par(b.t, cog_a, ip("93.184.216.34"), 443, "pi-franche"));
+        let v = m.evaluer(&meta_par(
+            b.t,
+            cog_a,
+            ip("93.184.216.34"),
+            443,
+            "pi-franche",
+        ));
         assert_eq!(v, Verdict::Bloquer(NatureEvenement::SortieZoneCog));
         // Paquet isolé (hors connexion) à l'adresse de A, bonne interface.
         let mut hors = meta(b.t, cog_a, franche_b, 22);
         hors.nouvelle_connexion = false;
-        assert_eq!(m.evaluer(&hors), Verdict::Bloquer(NatureEvenement::HorsEtat));
+        assert_eq!(
+            m.evaluer(&hors),
+            Verdict::Bloquer(NatureEvenement::HorsEtat)
+        );
     }
     let lot = vigie.relever(&mut b.source, ms);
     assert!(!lot.signaux.is_empty());
     assert!(lot.signaux.iter().any(|s| s.severite == Severite::Critique));
-    assert!(lot.signaux.iter().all(|s| s.voie.is_none()), "{:?}", lot.signaux);
+    assert!(
+        lot.signaux.iter().all(|s| s.voie.is_none()),
+        "{:?}",
+        lot.signaux
+    );
     nanny.ingerer(lot);
     let (coupees, actions) = b.decider(&nanny.transmettre(ms));
     assert!(coupees.is_empty(), "{coupees:?}");
-    assert!(actions.contains(&Action::IncidentHorsVoie), "détection conservée : {actions:?}");
+    assert!(
+        actions.contains(&Action::IncidentHorsVoie),
+        "détection conservée : {actions:?}"
+    );
     b.aucune_coupee();
     b.portail.depot_admis(A, 2);
     b.portail.depot_admis(B, 2);

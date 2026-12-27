@@ -8,9 +8,9 @@
 //! @do documenter_tests
 
 use miyauth::{
-    identity_attest, identity_resolve, identity_role, identity_verify, AccesVerifie, AnnuaireEmetteurs, CogId,
-    GovernedContext, IdentityArtefacts, IdentityContext, IdentityRole, ListeRevocation, MiyauthError,
-    PolitiqueIdentite, RefusIdentite, VerificationResult,
+    identity_attest, identity_resolve, identity_role, identity_verify, AccesVerifie,
+    AnnuaireEmetteurs, CogId, GovernedContext, IdentityArtefacts, IdentityContext, IdentityRole,
+    ListeRevocation, MiyauthError, PolitiqueIdentite, RefusIdentite, VerificationResult,
 };
 
 /// Vérifie `raw` comme passeport ET visa avec une politique vide (aucune ancre) : tout
@@ -19,7 +19,11 @@ fn verifier_brut(ctx: &GovernedContext, raw: &[u8]) -> Result<AccesVerifie, Miya
     let cog = CogId::new("aaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap();
     let annuaire = AnnuaireEmetteurs::new();
     let revocations = ListeRevocation::new(cog.clone(), 1_000, 900);
-    let politique = PolitiqueIdentite { cog_local: cog, annuaire: &annuaire, revocations: &revocations };
+    let politique = PolitiqueIdentite {
+        cog_local: cog,
+        annuaire: &annuaire,
+        revocations: &revocations,
+    };
     let artefacts = IdentityArtefacts {
         passport_raw: Some(raw.to_vec()),
         visa_raw: Some(raw.to_vec()),
@@ -523,7 +527,10 @@ fn mauth_sec_003_verified_constructor_refuses_forged() {
     let ctx = governed_ctx();
     let forged = mock_passport_valid_no_expiry();
     let r = verifier_brut(&ctx, &forged);
-    assert!(matches!(r, Err(MiyauthError::Refus(RefusIdentite::Sceau(_)))));
+    assert!(matches!(
+        r,
+        Err(MiyauthError::Refus(RefusIdentite::Sceau(_)))
+    ));
 }
 
 /// @id MAUTH_SEC_005
@@ -537,10 +544,21 @@ fn mauth_sec_005_verify_missing_visa() {
     let cog = CogId::new("aaaaaaaaaaaaaaaaaaaaaaaaaa").unwrap();
     let annuaire = AnnuaireEmetteurs::new();
     let revocations = ListeRevocation::new(cog.clone(), 1_000, 900);
-    let politique = PolitiqueIdentite { cog_local: cog, annuaire: &annuaire, revocations: &revocations };
-    let artefacts = IdentityArtefacts { passport_raw: Some(vec![1, 2, 3]), visa_raw: None, session_ref: None };
+    let politique = PolitiqueIdentite {
+        cog_local: cog,
+        annuaire: &annuaire,
+        revocations: &revocations,
+    };
+    let artefacts = IdentityArtefacts {
+        passport_raw: Some(vec![1, 2, 3]),
+        visa_raw: None,
+        session_ref: None,
+    };
     let r = identity_verify(&ctx, &politique, &artefacts, "jaykoa", 1_000);
-    assert!(matches!(r, Err(MiyauthError::Refus(RefusIdentite::ArtefactManquant))));
+    assert!(matches!(
+        r,
+        Err(MiyauthError::Refus(RefusIdentite::ArtefactManquant))
+    ));
 }
 
 /// @id MAUTH_SEC_004

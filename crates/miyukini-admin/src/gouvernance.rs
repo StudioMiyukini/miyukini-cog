@@ -112,42 +112,66 @@ pub fn classer_requete(methode: &str, chemin: &str) -> Option<ActionAdmin> {
         .collect();
     let (operation, action, cible) = match (methode.as_str(), segments.as_slice()) {
         ("POST", ["api", "auth", "login" | "logout"]) => return None,
-        ("POST", ["api", "setup", "create-admin"]) => {
-            ("setup.creer_premier_admin", ActionType::Creation, String::new())
-        }
-        ("POST", ["api", "tables", table, "rows"]) => {
-            ("table.ligne.creer", ActionType::Creation, (*table).to_string())
-        }
-        ("PUT", ["api", "tables", table, "rows", id]) => {
-            ("table.ligne.modifier", ActionType::Modification, format!("{table}/{id}"))
-        }
-        ("DELETE", ["api", "tables", table, "rows", id]) => {
-            ("table.ligne.supprimer", ActionType::Deletion, format!("{table}/{id}"))
-        }
-        ("POST", ["api", "migrations", "apply"]) => {
-            ("migrations.appliquer", ActionType::Modification, String::new())
-        }
+        ("POST", ["api", "setup", "create-admin"]) => (
+            "setup.creer_premier_admin",
+            ActionType::Creation,
+            String::new(),
+        ),
+        ("POST", ["api", "tables", table, "rows"]) => (
+            "table.ligne.creer",
+            ActionType::Creation,
+            (*table).to_string(),
+        ),
+        ("PUT", ["api", "tables", table, "rows", id]) => (
+            "table.ligne.modifier",
+            ActionType::Modification,
+            format!("{table}/{id}"),
+        ),
+        ("DELETE", ["api", "tables", table, "rows", id]) => (
+            "table.ligne.supprimer",
+            ActionType::Deletion,
+            format!("{table}/{id}"),
+        ),
+        ("POST", ["api", "migrations", "apply"]) => (
+            "migrations.appliquer",
+            ActionType::Modification,
+            String::new(),
+        ),
         ("POST", ["api", "backups"]) => ("sauvegarde.creer", ActionType::Creation, String::new()),
-        ("POST", ["api", "backups", "restore"]) => {
-            ("sauvegarde.restaurer", ActionType::Modification, String::new())
-        }
+        ("POST", ["api", "backups", "restore"]) => (
+            "sauvegarde.restaurer",
+            ActionType::Modification,
+            String::new(),
+        ),
         ("POST", ["api", "modules"]) => ("module.ajouter", ActionType::Creation, String::new()),
-        ("POST", ["api", "modules", id, "tests", "run"]) => {
-            ("module.tests.executer", ActionType::Evaluation, (*id).to_string())
-        }
-        ("POST", ["api", "modules", id, "lock"]) => {
-            ("module.verrouiller", ActionType::Modification, (*id).to_string())
-        }
-        ("POST", ["api", "modules", id, "unlock"]) => {
-            ("module.deverrouiller", ActionType::Modification, (*id).to_string())
-        }
+        ("POST", ["api", "modules", id, "tests", "run"]) => (
+            "module.tests.executer",
+            ActionType::Evaluation,
+            (*id).to_string(),
+        ),
+        ("POST", ["api", "modules", id, "lock"]) => (
+            "module.verrouiller",
+            ActionType::Modification,
+            (*id).to_string(),
+        ),
+        ("POST", ["api", "modules", id, "unlock"]) => (
+            "module.deverrouiller",
+            ActionType::Modification,
+            (*id).to_string(),
+        ),
         ("DELETE", ["api", "modules", id]) => {
             ("module.supprimer", ActionType::Deletion, (*id).to_string())
         }
-        _ if segments.iter().any(|s| est_segment_destruction(s)) => {
-            ("environnement.detruire", ActionType::Deletion, chemin.to_string())
-        }
-        _ => (OPERATION_INCONNUE, ActionType::Modification, chemin.to_string()),
+        _ if segments.iter().any(|s| est_segment_destruction(s)) => (
+            "environnement.detruire",
+            ActionType::Deletion,
+            chemin.to_string(),
+        ),
+        _ => (
+            OPERATION_INCONNUE,
+            ActionType::Modification,
+            chemin.to_string(),
+        ),
     };
     let mut a = ActionAdmin::nouvelle(operation, action, &cible);
     a.methode = methode;
@@ -158,9 +182,18 @@ pub fn classer_requete(methode: &str, chemin: &str) -> Option<ActionAdmin> {
 /// Segment de chemin évoquant une destruction / un effacement d'environnement.
 fn est_segment_destruction(segment: &str) -> bool {
     let s = segment.to_ascii_lowercase();
-    ["destroy", "destruction", "detruire", "wipe", "effacer", "reinit", "reset", "factory"]
-        .iter()
-        .any(|m| s.contains(m))
+    [
+        "destroy",
+        "destruction",
+        "detruire",
+        "wipe",
+        "effacer",
+        "reinit",
+        "reset",
+        "factory",
+    ]
+    .iter()
+    .any(|m| s.contains(m))
 }
 
 /// @id miyukiniadmin_gouvernance_principal
@@ -411,7 +444,12 @@ mod tests {
         PrincipalAdmin::depuis_session(&session(AdminRole::Admin), EnvironmentState::Initialise)
     }
 
-    fn autorise(porte: &GouvernanceAdmin, methode: &str, chemin: &str, qui: &PrincipalAdmin) -> bool {
+    fn autorise(
+        porte: &GouvernanceAdmin,
+        methode: &str,
+        chemin: &str,
+        qui: &PrincipalAdmin,
+    ) -> bool {
         let action = classer_requete(methode, chemin).expect("requête modifiante");
         porte.executer_action_admin(&action, qui, |_| ()).is_ok()
     }
@@ -436,38 +474,77 @@ mod tests {
         assert_eq!(classer_requete("POST", "/api/auth/login"), None);
         assert_eq!(classer_requete("POST", "/api/auth/logout"), None);
         let a = classer_requete("DELETE", "/api/modules/m1").unwrap();
-        assert_eq!((a.operation, a.action, a.cible.as_str()), ("module.supprimer", ActionType::Deletion, "m1"));
+        assert_eq!(
+            (a.operation, a.action, a.cible.as_str()),
+            ("module.supprimer", ActionType::Deletion, "m1")
+        );
         let a = classer_requete("put", "/api/tables/t/rows/3?x=1").unwrap();
-        assert_eq!((a.operation, a.cible.as_str()), ("table.ligne.modifier", "t/3"));
-        assert_eq!(classer_requete("POST", "/api/nouvelle-route").unwrap().operation, OPERATION_INCONNUE);
-        assert_eq!(classer_requete("POST", "/api/environment/wipe").unwrap().operation, "environnement.detruire");
+        assert_eq!(
+            (a.operation, a.cible.as_str()),
+            ("table.ligne.modifier", "t/3")
+        );
+        assert_eq!(
+            classer_requete("POST", "/api/nouvelle-route")
+                .unwrap()
+                .operation,
+            OPERATION_INCONNUE
+        );
+        assert_eq!(
+            classer_requete("POST", "/api/environment/wipe")
+                .unwrap()
+                .operation,
+            "environnement.detruire"
+        );
         for (m, c) in ROUTES_MODIFIANTES {
-            assert_ne!(classer_requete(m, c).unwrap().operation, OPERATION_INCONNUE, "{m} {c}");
+            assert_ne!(
+                classer_requete(m, c).unwrap().operation,
+                OPERATION_INCONNUE,
+                "{m} {c}"
+            );
         }
     }
 
     #[test]
     fn politique_de_base_autorise_les_admins_authentifies() {
         let g = base();
-        for p in [admin(), PrincipalAdmin::depuis_session(&session(AdminRole::Recovery), EnvironmentState::Initialise)] {
+        for p in [
+            admin(),
+            PrincipalAdmin::depuis_session(
+                &session(AdminRole::Recovery),
+                EnvironmentState::Initialise,
+            ),
+        ] {
             for (m, c) in ROUTES_MODIFIANTES {
                 assert!(autorise(&g, m, c, &p), "{m} {c}");
             }
         }
-        assert!(autorise(&g, "POST", "/api/setup/create-admin", &PrincipalAdmin::setup(EnvironmentState::Vierge)));
+        assert!(autorise(
+            &g,
+            "POST",
+            "/api/setup/create-admin",
+            &PrincipalAdmin::setup(EnvironmentState::Vierge)
+        ));
     }
 
     #[test]
     fn politique_de_base_refuse_le_reste() {
         let g = base();
-        let audit = PrincipalAdmin::depuis_session(&session(AdminRole::Audit), EnvironmentState::Initialise);
+        let audit = PrincipalAdmin::depuis_session(
+            &session(AdminRole::Audit),
+            EnvironmentState::Initialise,
+        );
         let anonyme = PrincipalAdmin::anonyme(EnvironmentState::Initialise);
         for (m, c) in ROUTES_MODIFIANTES {
             assert!(!autorise(&g, m, c, &audit), "audit {m} {c}");
             assert!(!autorise(&g, m, c, &anonyme), "anonyme {m} {c}");
         }
         // Setup hors état VIERGE ou par une session : refus.
-        assert!(!autorise(&g, "POST", "/api/setup/create-admin", &PrincipalAdmin::setup(EnvironmentState::Initialise)));
+        assert!(!autorise(
+            &g,
+            "POST",
+            "/api/setup/create-admin",
+            &PrincipalAdmin::setup(EnvironmentState::Initialise)
+        ));
         assert!(!autorise(&g, "POST", "/api/setup/create-admin", &admin()));
         // Route modifiante inconnue : refus même pour un admin.
         assert!(!autorise(&g, "POST", "/api/config/ecrire", &admin()));
@@ -481,7 +558,9 @@ mod tests {
             let a = ActionAdmin::nouvelle(op, ActionType::Deletion, "cog");
             let r = g.executer_action_admin(&a, &admin(), |_| ());
             match r {
-                Err(RefusAdmin::Refuse(refus)) => assert_eq!(refus.regle(), "admin-refus-destruction-cog"),
+                Err(RefusAdmin::Refuse(refus)) => {
+                    assert_eq!(refus.regle(), "admin-refus-destruction-cog")
+                }
                 autre => panic!("{op} : refus explicite attendu, obtenu {autre:?}"),
             }
         }
@@ -494,10 +573,17 @@ mod tests {
         let g = base();
         let mut effets = 0;
         let a = classer_requete("DELETE", "/api/modules/m1").unwrap();
-        let audit = PrincipalAdmin::depuis_session(&session(AdminRole::Audit), EnvironmentState::Initialise);
-        assert!(g.executer_action_admin(&a, &audit, |_| effets += 1).is_err());
+        let audit = PrincipalAdmin::depuis_session(
+            &session(AdminRole::Audit),
+            EnvironmentState::Initialise,
+        );
+        assert!(g
+            .executer_action_admin(&a, &audit, |_| effets += 1)
+            .is_err());
         assert_eq!(effets, 0);
-        assert!(g.executer_action_admin(&a, &admin(), |_| effets += 1).is_ok());
+        assert!(g
+            .executer_action_admin(&a, &admin(), |_| effets += 1)
+            .is_ok());
         assert_eq!(effets, 1);
     }
 

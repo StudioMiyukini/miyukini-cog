@@ -51,6 +51,7 @@
 use chacha20poly1305::aead::{Aead, KeyInit, Payload};
 use chacha20poly1305::{XChaCha20Poly1305, XNonce};
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use hkdf::Hkdf;
 use rand::rngs::OsRng;
 use rand::RngCore;
@@ -216,7 +217,7 @@ impl E2eIdentity {
     /// Génère une nouvelle identité (OsRng).
     pub fn generate() -> Self {
         Self {
-            signing: SigningKey::generate(&mut OsRng),
+            signing: SigningKey::generate(&mut UnwrapErr(SysRng)),
         }
     }
 
@@ -408,7 +409,7 @@ impl PendingHandshake {
             return Err(E2eError::SelfHandshake);
         }
 
-        let ephemeral = EphemeralSecret::random_from_rng(OsRng);
+        let ephemeral = EphemeralSecret::random_from_rng(&mut UnwrapErr(SysRng));
         let ephemeral_public = *PublicKey::from(&ephemeral).as_bytes();
 
         let signature = local.sign(&transcript(
@@ -861,13 +862,14 @@ mod hex_request_id {
     use super::REQUEST_ID_SIZE;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn serialize<S: Serializer>(bytes: &[u8; REQUEST_ID_SIZE], s: S) -> Result<S::Ok, S::Error> {
+    pub fn serialize<S: Serializer>(
+        bytes: &[u8; REQUEST_ID_SIZE],
+        s: S,
+    ) -> Result<S::Ok, S::Error> {
         s.serialize_str(&hex::encode(bytes))
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(
-        d: D,
-    ) -> Result<[u8; REQUEST_ID_SIZE], D::Error> {
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<[u8; REQUEST_ID_SIZE], D::Error> {
         let s = String::deserialize(d)?;
         if s.len() != 2 * REQUEST_ID_SIZE {
             return Err(serde::de::Error::custom("request_id: 16 octets attendus"));
@@ -991,7 +993,7 @@ mod tests {
         let (_c, mut c_offer) =
             PendingHandshake::initiate(E2eRole::Cog, &p.cog, &p.device.public_key_bytes()).unwrap();
         // MITM : substitue sa propre clé éphémère.
-        let mallory = EphemeralSecret::random_from_rng(OsRng);
+        let mallory = EphemeralSecret::random_from_rng(&mut UnwrapErr(SysRng));
         c_offer.ephemeral_key = hex::encode(PublicKey::from(&mallory).as_bytes());
         assert_eq!(
             d_pending.complete(&c_offer).unwrap_err(),
@@ -1254,7 +1256,10 @@ mod tests {
         let bd = bnd();
         let mut m = device.encrypt(&bd, b"x").unwrap();
         m.protocol_version = 1;
-        assert_eq!(err_of(cog.decrypt(&bd, &m)), E2eError::UnsupportedVersion(1));
+        assert_eq!(
+            err_of(cog.decrypt(&bd, &m)),
+            E2eError::UnsupportedVersion(1)
+        );
     }
 
     #[test]

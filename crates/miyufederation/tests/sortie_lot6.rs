@@ -14,8 +14,9 @@ mod commun;
 
 use commun::{federation, CogTest, JOUR, T0};
 use miyauth::{
-    emettre_passeport, verifier_passeport, AnnuaireEmetteurs, CibleRevocation, DemandePasseport, ErreurRevocation,
-    ListeRevocation, PolitiqueIdentite, Portees, RefusIdentite, RevocationsFederees, SecretTitulaire,
+    emettre_passeport, verifier_passeport, AnnuaireEmetteurs, CibleRevocation, DemandePasseport,
+    ErreurRevocation, ListeRevocation, PolitiqueIdentite, Portees, RefusIdentite,
+    RevocationsFederees, SecretTitulaire,
 };
 use miyufederation::{
     CarnetPairs, ErreurFederation, Federation, Preuve, RevocationsFederation, Sanction, Statut,
@@ -63,12 +64,22 @@ fn verifier_chez(
     t: u64,
 ) -> Result<(), RefusIdentite> {
     let mut annuaire = AnnuaireEmetteurs::new();
-    annuaire.ajouter(emetteur.cog.clone(), &emetteur.emission.cle_publique(), NiveauConfiance::Reconnu).unwrap();
+    annuaire
+        .ajouter(
+            emetteur.cog.clone(),
+            &emetteur.emission.cle_publique(),
+            NiveauConfiance::Reconnu,
+        )
+        .unwrap();
     let mut locales = RevocationsFederees::new();
     locales.inserer(ListeRevocation::new(emetteur.cog.clone(), t, 900));
     locales.inserer(ListeRevocation::new(hote.cog.clone(), t, 900));
     let source = RevocationsFederation::new(vue, &locales);
-    let politique = PolitiqueIdentite { cog_local: hote.cog.clone(), annuaire: &annuaire, revocations: &source };
+    let politique = PolitiqueIdentite {
+        cog_local: hote.cog.clone(),
+        annuaire: &annuaire,
+        revocations: &source,
+    };
     verifier_passeport(octets, &politique, t).map(|_| ())
 }
 
@@ -101,7 +112,11 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
             }
         }
         diffuser(&mut vues, |v| v.actualiser(t).map(|_| ()));
-        let attendu = if jour < 7 { Statut::Invite } else { Statut::Membre };
+        let attendu = if jour < 7 {
+            Statut::Invite
+        } else {
+            Statut::Membre
+        };
         for v in &vues {
             for x in &cogs[A..] {
                 assert_eq!(v.statut(&x.cog), Some(attendu), "jour {jour}");
@@ -110,7 +125,10 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
         if jour < 7 {
             // Un invité ne confirme pas.
             let c = cogs[A].confirmer(&cogs[B], t);
-            assert!(matches!(vues[0].recevoir_confirmation(&c, t), Err(ErreurFederation::NonMembre)));
+            assert!(matches!(
+                vues[0].recevoir_confirmation(&c, t),
+                Err(ErreurFederation::NonMembre)
+            ));
         }
     }
     let t1 = T0 + 7 * JOUR + 600;
@@ -120,14 +138,22 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
     let h1 = cogs[C].tete(1, 5, [0x11; 32], t1);
     let mut h1_temoignee = h1.clone();
     for w in 0..3 {
-        h1_temoignee = vues[w].temoigner(&cogs[C].cog, &h1_temoignee, None, &cogs[w].journal, t1).unwrap();
+        h1_temoignee = vues[w]
+            .temoigner(&cogs[C].cog, &h1_temoignee, None, &cogs[w].journal, t1)
+            .unwrap();
     }
     // Sans témoins (éclipse) : refusée.
     assert!(matches!(
         vues[A].recevoir_tete(&cogs[C].cog, &h1, None, t1),
-        Err(ErreurFederation::TemoinsInsuffisants { requis: 3, obtenu: 0 })
+        Err(ErreurFederation::TemoinsInsuffisants {
+            requis: 3,
+            obtenu: 0
+        })
     ));
-    diffuser(&mut vues, |v| v.recevoir_tete(&cogs[C].cog, &h1_temoignee, None, t1).map(|_| ()));
+    diffuser(&mut vues, |v| {
+        v.recevoir_tete(&cogs[C].cog, &h1_temoignee, None, t1)
+            .map(|_| ())
+    });
 
     // Avant la sanction, un passeport émis par C est accepté chez A.
     let p = passeport(&cogs[C], &cogs[A], t1);
@@ -142,32 +168,46 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
     ));
     let mut h2_temoignee = h2.clone();
     for w in [3, A, B] {
-        h2_temoignee = vues[w].temoigner(&cogs[C].cog, &h2_temoignee, None, &cogs[w].journal, t2).unwrap();
+        h2_temoignee = vues[w]
+            .temoigner(&cogs[C].cog, &h2_temoignee, None, &cogs[w].journal, t2)
+            .unwrap();
     }
     let preuve = match vues[A].recevoir_tete(&cogs[C].cog, &h2_temoignee, None, t2) {
         Err(ErreurFederation::Equivoque(p)) => *p,
         autre => panic!("équivoque attendue : {autre:?}"),
     };
-    assert_eq!(preuve, Preuve::equivoque(h1_temoignee.clone(), h2_temoignee.clone()));
+    assert_eq!(
+        preuve,
+        Preuve::equivoque(h1_temoignee.clone(), h2_temoignee.clone())
+    );
     // Note locale : C banni chez A (faute grave observée), indépendamment de la blacklist.
     assert!(vues[A].note().est_banni(&cogs[C].identite.kid(), t2));
 
     // ── Accusation : A ouvre, 5 membres vérifient la preuve et cosignent ──
     let t3 = t2 + 60;
-    let mut accusation = vues[A].accuser(&cogs[C].cog, &preuve, &cogs[A].identite, t3).unwrap();
+    let mut accusation = vues[A]
+        .accuser(&cogs[C].cog, &preuve, &cogs[A].identite, t3)
+        .unwrap();
     for (i, m) in [0usize, 1, 2, 3, B].iter().enumerate() {
         if i == 4 {
             // 5 signatures : quorum non atteint, aucun effet.
             let mut essai = vues[B].clone();
             assert!(matches!(
                 essai.recevoir_accusation(&accusation, &preuve, t3),
-                Err(ErreurFederation::QuorumNonAtteint { requis: 6, obtenu: 5 })
+                Err(ErreurFederation::QuorumNonAtteint {
+                    requis: 6,
+                    obtenu: 5
+                })
             ));
         }
-        accusation = vues[*m].contresigner_accusation(&accusation, &preuve, &cogs[*m].identite, t3).unwrap();
+        accusation = vues[*m]
+            .contresigner_accusation(&accusation, &preuve, &cogs[*m].identite, t3)
+            .unwrap();
     }
     // Le fautif ne peut pas cosigner sa propre accusation.
-    assert!(vues[C].contresigner_accusation(&accusation, &preuve, &cogs[C].identite, t3).is_err());
+    assert!(vues[C]
+        .contresigner_accusation(&accusation, &preuve, &cogs[C].identite, t3)
+        .is_err());
 
     let mut suspensions = Vec::new();
     for v in &mut vues {
@@ -181,7 +221,10 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
         // Suspension immédiate (A-007) : pas encore de révocation.
         assert_eq!(
             v.statut(&cogs[C].cog),
-            Some(Statut::Suspendu { depuis: t3, accusation: suspension.accusation })
+            Some(Statut::Suspendu {
+                depuis: t3,
+                accusation: suspension.accusation
+            })
         );
         assert_eq!(v.revocations().count(), 0);
         // Les autres restent membres.
@@ -196,14 +239,31 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
         verifier_chez(&vues[A], &cogs[A], &cogs[C], &p, t4),
         Err(RefusIdentite::Revoque(CibleRevocation::Serie(_)))
     ));
-    assert!(matches!(vues[B].acces_federe(&cogs[C].cog, t4), Err(ErreurFederation::Suspendu)));
+    assert!(matches!(
+        vues[B].acces_federe(&cogs[C].cog, t4),
+        Err(ErreurFederation::Suspendu)
+    ));
     let h3 = cogs[C].tete(2, 5, [0x11; 32], t4);
-    assert!(matches!(vues[B].recevoir_tete(&cogs[C].cog, &h3, None, t4), Err(ErreurFederation::Suspendu)));
+    assert!(matches!(
+        vues[B].recevoir_tete(&cogs[C].cog, &h3, None, t4),
+        Err(ErreurFederation::Suspendu)
+    ));
     let c = cogs[C].confirmer(&cogs[A], t4);
-    assert!(matches!(vues[B].recevoir_confirmation(&c, t4), Err(ErreurFederation::Suspendu)));
+    assert!(matches!(
+        vues[B].recevoir_confirmation(&c, t4),
+        Err(ErreurFederation::Suspendu)
+    ));
     let mut carnet = CarnetPairs::new();
     for (i, x) in cogs.iter().enumerate() {
-        carnet.noter_contact(&x.cog, if i % 2 == 0 { "reseau-pair" } else { "reseau-impair" }, T0);
+        carnet.noter_contact(
+            &x.cog,
+            if i % 2 == 0 {
+                "reseau-pair"
+            } else {
+                "reseau-impair"
+            },
+            T0,
+        );
     }
     let choisis = carnet.choisir(10, &vues[A], t4);
     assert_eq!(choisis.len(), 6);
@@ -217,14 +277,24 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
         verifier_chez(&vues[A], &cogs[A], &cogs[B], &pb, tard),
         Err(RefusIdentite::Revocation(ErreurRevocation::Perimee { .. }))
     ));
-    assert!(matches!(vues[A].acces_federe(&cogs[B].cog, tard), Err(ErreurFederation::VuePerimee)));
+    assert!(matches!(
+        vues[A].acces_federe(&cogs[B].cog, tard),
+        Err(ErreurFederation::VuePerimee)
+    ));
     // Une tête témoignée fraîche de B rétablit la vue.
     let mut hb = cogs[B].tete(1, 3, [0x33; 32], tard);
     for w in 0..3 {
-        hb = vues[w].temoigner(&cogs[B].cog, &hb, None, &cogs[w].journal, tard).unwrap();
+        hb = vues[w]
+            .temoigner(&cogs[B].cog, &hb, None, &cogs[w].journal, tard)
+            .unwrap();
     }
-    vues[A].recevoir_tete(&cogs[B].cog, &hb, None, tard).unwrap();
-    assert!(matches!(vues[A].acces_federe(&cogs[B].cog, tard), Ok(Statut::Membre)));
+    vues[A]
+        .recevoir_tete(&cogs[B].cog, &hb, None, tard)
+        .unwrap();
+    assert!(matches!(
+        vues[A].acces_federe(&cogs[B].cog, tard),
+        Ok(Statut::Membre)
+    ));
 
     // ── 72 h sans recours accepté : révocation définitive ──
     let t5 = suspension.echeance();
@@ -258,10 +328,17 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
     // ── Entrée de registre produite : Revocation { cible: Cle(kid) } ──
     let entree = rev.sceller_entree(&cogs[A].journal).unwrap();
     let mut ancres = AncresDeConfiance::new();
-    ancres.ajouter(&cogs[A].journal.cle_publique(), NiveauConfiance::Souverain).unwrap();
-    let lue = verifier::<EntreeRegistre>(&entree, &ancres, t5).unwrap().into_titre();
+    ancres
+        .ajouter(&cogs[A].journal.cle_publique(), NiveauConfiance::Souverain)
+        .unwrap();
+    let lue = verifier::<EntreeRegistre>(&entree, &ancres, t5)
+        .unwrap()
+        .into_titre();
     match lue.corps {
-        Corps::Revocation { cible: Cible::Cle(kid), motif } => {
+        Corps::Revocation {
+            cible: Cible::Cle(kid),
+            motif,
+        } => {
             assert_eq!(kid, empreinte_cle(&cogs[C].identite.cle_publique()));
             assert!(motif.starts_with("blacklist federale "));
         }
@@ -275,17 +352,35 @@ fn trois_cog_deviennent_membres_puis_un_fautif_est_revoque() {
         verifier_chez(&vues[A], &cogs[A], &cogs[C], &p2, t6),
         Err(RefusIdentite::Revoque(CibleRevocation::Serie(_)))
     ));
-    assert!(matches!(vues[B].acces_federe(&cogs[C].cog, t6), Err(ErreurFederation::Revoque)));
+    assert!(matches!(
+        vues[B].acces_federe(&cogs[C].cog, t6),
+        Err(ErreurFederation::Revoque)
+    ));
     let h4 = cogs[C].tete(3, 5, [0x11; 32], t6);
-    assert!(matches!(vues[B].recevoir_tete(&cogs[C].cog, &h4, None, t6), Err(ErreurFederation::Revoque)));
+    assert!(matches!(
+        vues[B].recevoir_tete(&cogs[C].cog, &h4, None, t6),
+        Err(ErreurFederation::Revoque)
+    ));
     let c = cogs[C].confirmer(&cogs[A], t6);
-    assert!(matches!(vues[B].recevoir_confirmation(&c, t6), Err(ErreurFederation::Revoque)));
+    assert!(matches!(
+        vues[B].recevoir_confirmation(&c, t6),
+        Err(ErreurFederation::Revoque)
+    ));
     let c = cogs[0].confirmer(&cogs[C], t6);
-    assert!(matches!(vues[B].recevoir_confirmation(&c, t6), Err(ErreurFederation::Revoque)));
+    assert!(matches!(
+        vues[B].recevoir_confirmation(&c, t6),
+        Err(ErreurFederation::Revoque)
+    ));
     // Même racine : retour seulement par nouvelle identité.
     let recandidature = CogTest::nouveau(7, t6).candidature;
-    assert!(matches!(vues[B].recevoir_candidature(&recandidature, t6), Err(ErreurFederation::Revoque)));
-    assert!(matches!(vues[B].recevoir_accusation(&accusation, &preuve, t6), Err(ErreurFederation::Revoque)));
+    assert!(matches!(
+        vues[B].recevoir_candidature(&recandidature, t6),
+        Err(ErreurFederation::Revoque)
+    ));
+    assert!(matches!(
+        vues[B].recevoir_accusation(&accusation, &preuve, t6),
+        Err(ErreurFederation::Revoque)
+    ));
 }
 
 #[test]
@@ -295,8 +390,18 @@ fn aucune_destruction_a_distance() {
     // Aucune opération de destruction, d'effacement ou de réinitialisation
     // n'existe dans l'API (contrôle du source).
     let interdits = [
-        "detrui", "destruct", "destroy", "wipe", "efface", "erase", "reinitialis", "reset", "kill", "purge",
-        "supprimer_donnees", "autodestruction",
+        "detrui",
+        "destruct",
+        "destroy",
+        "wipe",
+        "efface",
+        "erase",
+        "reinitialis",
+        "reset",
+        "kill",
+        "purge",
+        "supprimer_donnees",
+        "autodestruction",
     ];
     let mut a_lire = vec![std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src")];
     let mut fichiers = Vec::new();
@@ -322,7 +427,11 @@ fn aucune_destruction_a_distance() {
             let bas = l.to_lowercase();
             if bas.contains("fn ") || bas.contains("pub ") || bas.contains("enum ") {
                 for mot in interdits {
-                    assert!(!bas.contains(mot), "{}: « {mot} » dans « {l} »", chemin.display());
+                    assert!(
+                        !bas.contains(mot),
+                        "{}: « {mot} » dans « {l} »",
+                        chemin.display()
+                    );
                 }
             }
         }

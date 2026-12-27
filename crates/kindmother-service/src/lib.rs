@@ -70,8 +70,8 @@ pub mod audit;
 mod credentials;
 mod database;
 mod errors;
-mod identite;
 pub mod etiquettes;
+mod identite;
 mod protocol;
 pub mod sauvegardes;
 mod server;
@@ -83,16 +83,15 @@ pub use credentials::{
     client_transcript, server_transcript, CredentialStore, ServerIdentity, AUTH_PROTOCOL,
     NONCE_LEN, PUBLIC_KEY_LEN, SERVER_KEY_NAME,
 };
-pub use sql_guard::SqlPolicy;
 pub use database::{
-    is_plaintext_sqlite, EncryptedDatabase, MigrationReport, RapportPurge, RapportRestauration,
-    ENV_DEV_PLAINTEXT,
-    SQLITE_PLAINTEXT_HEADER, SECURE_VACUUM_DONE, SECURE_VACUUM_KEY, VACUUM_SPACE_MARGIN,
-    check_vacuum_space, vacuum_space_needed,
+    check_vacuum_space, is_plaintext_sqlite, vacuum_space_needed, EncryptedDatabase,
+    MigrationReport, RapportPurge, RapportRestauration, ENV_DEV_PLAINTEXT, SECURE_VACUUM_DONE,
+    SECURE_VACUUM_KEY, SQLITE_PLAINTEXT_HEADER, VACUUM_SPACE_MARGIN,
 };
 pub use errors::ServiceError;
-pub use sauvegardes::RetentionSauvegardes;
 #[cfg(feature = "db-encryption")]
 pub use kindmother_db_key::{DatabaseKeyStore, KeyDerivation};
 pub use protocol::{Request, Response};
+pub use sauvegardes::RetentionSauvegardes;
 pub use server::{spawn_ephemeral, spawn_ephemeral_blocking, KindMotherServer, ServerLimits};
+pub use sql_guard::SqlPolicy;

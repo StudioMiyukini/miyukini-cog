@@ -107,6 +107,10 @@ pub async fn send_email(config: &SmtpConfig, draft: &EmailDraft) -> Result<()> {
         .await
         .map_err(|e| JayMailError::Smtp(e.to_string()))?;
 
-    tracing::info!("Email envoyé: {} → {} destinataires", draft.subject, draft.to.len());
+    tracing::info!(
+        "Email envoyé: {} → {} destinataires",
+        draft.subject,
+        draft.to.len()
+    );
     Ok(())
 }

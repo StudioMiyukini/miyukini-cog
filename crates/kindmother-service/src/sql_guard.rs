@@ -16,6 +16,10 @@
 //! **transitoire** `Query`/`Execute`/`Transaction`, sous cette garde, jusqu'à la
 //! migration de tous les services (puis retrait).
 
+use std::ops::{Deref, DerefMut};
+use std::sync::{Arc, Mutex, PoisonError};
+
+use rusqlite::fallible_iterator::FallibleIterator as _;
 use rusqlite::hooks::{AuthAction, AuthContext, Authorization};
 use rusqlite::{Batch, Connection, ErrorCode, Statement};
 
@@ -165,7 +169,9 @@ pub fn decide(policy: SqlPolicy, ctx: &AuthContext<'_>) -> Authorization {
         AuthAction::DropTable { .. } => Authorization::Deny,
 
         // Table interne créée par SQLite à la première table `AUTOINCREMENT`.
-        AuthAction::CreateTable { table_name } if table_name.eq_ignore_ascii_case("sqlite_sequence") => {
+        AuthAction::CreateTable { table_name }
+            if table_name.eq_ignore_ascii_case("sqlite_sequence") =>
+        {
             allow_if(policy.can_ddl && main)
         }
 
@@ -183,9 +189,9 @@ pub fn decide(policy: SqlPolicy, ctx: &AuthContext<'_>) -> Authorization {
         AuthAction::AlterTable {
             database_name,
             table_name,
-        } => allow_if(
-            policy.can_alter && database_name == "main" && !is_protected_table(table_name),
-        ),
+        } => {
+            allow_if(policy.can_alter && database_name == "main" && !is_protected_table(table_name))
+        }
 
         AuthAction::CreateView { view_name } => {
             allow_if(policy.can_ddl && main && !is_protected_table(view_name))
@@ -194,15 +200,12 @@ pub fn decide(policy: SqlPolicy, ctx: &AuthContext<'_>) -> Authorization {
             allow_if(policy.can_alter && main && !is_protected_table(view_name))
         }
 
-        AuthAction::Reindex { .. } | AuthAction::Analyze { .. } => {
-            allow_if(policy.can_ddl && main)
-        }
+        AuthAction::Reindex { .. } | AuthAction::Analyze { .. } => allow_if(policy.can_ddl && main),
 
         AuthAction::Pragma { pragma_name, .. } => {
             let name = pragma_name.to_ascii_lowercase();
             allow_if(
-                PRAGMA_ALLOW_LIST.contains(&name.as_str())
-                    && (ctx.database_name.is_none() || main),
+                PRAGMA_ALLOW_LIST.contains(&name.as_str()) && (ctx.database_name.is_none() || main),
             )
         }
 
@@ -218,26 +221,92 @@ pub fn decide(policy: SqlPolicy, ctx: &AuthContext<'_>) -> Authorization {
     }
 }
 
-/// Installe l'autorisateur sur une connexion et le retire à la destruction.
-///
-/// Doit vivre plus longtemps que toute instruction préparée sous sa politique
-/// (SQLite rappelle l'autorisateur en cas de re-préparation pendant l'exécution).
-pub struct AuthorizerGuard<'c> {
-    conn: &'c Connection,
-}
+/// Politique en vigueur sur une connexion : `None` hors des opérations d'opérateur
+/// (instructions du service lui-même). Consultée par l'autorisateur SQLite.
+#[derive(Clone, Default)]
+pub struct PolitiqueActive(Arc<Mutex<Option<SqlPolicy>>>);
 
-impl<'c> AuthorizerGuard<'c> {
-    /// Installe la politique `policy` sur `conn`.
-    pub fn install(conn: &'c Connection, policy: SqlPolicy) -> Self {
-        conn.authorizer(Some(move |ctx: AuthContext<'_>| decide(policy, &ctx)));
-        Self { conn }
+impl PolitiqueActive {
+    /// Décision pour une action ; verrou empoisonné ⇒ refus (fail-closed, C-12).
+    fn decider(&self, ctx: &AuthContext<'_>) -> Authorization {
+        match self.0.lock().map(|p| *p) {
+            Ok(None) => Authorization::Allow,
+            Ok(Some(policy)) => decide(policy, ctx),
+            Err(_) => Authorization::Deny,
+        }
+    }
+
+    fn remplacer(&self, policy: Option<SqlPolicy>) -> Option<SqlPolicy> {
+        // Un verrou empoisonné le reste : `decider` refuse alors toute action.
+        let mut active = self.0.lock().unwrap_or_else(PoisonError::into_inner);
+        std::mem::replace(&mut *active, policy)
     }
 }
 
-impl Drop for AuthorizerGuard<'_> {
+/// Connexion SQLite munie de l'autorisateur (sqlite3_set_authorizer), posé une fois
+/// pour toutes à l'ouverture.
+///
+/// `rusqlite` n'accepte de poser l'autorisateur que sur une connexion empruntée
+/// exclusivement, donc jamais pendant une transaction : la politique appliquée est
+/// changée par [`AuthorizerGuard`], pas l'autorisateur.
+pub struct ConnexionGardee {
+    conn: Connection,
+    politique: PolitiqueActive,
+}
+
+impl ConnexionGardee {
+    /// Pose l'autorisateur sur `conn` (échec ⇒ connexion refusée).
+    pub fn new(mut conn: Connection) -> Result<Self, ServiceError> {
+        let politique = PolitiqueActive::default();
+        let active = politique.clone();
+        conn.authorizer(Some(move |ctx: AuthContext<'_>| active.decider(&ctx)))
+            .map_err(|e| ServiceError::Database(format!("Cannot install authorizer: {e}")))?;
+        Ok(Self { conn, politique })
+    }
+
+    /// Accès à la politique de cette connexion, utilisable pendant une transaction.
+    pub fn politique(&self) -> PolitiqueActive {
+        self.politique.clone()
+    }
+}
+
+impl Deref for ConnexionGardee {
+    type Target = Connection;
+
+    fn deref(&self) -> &Connection {
+        &self.conn
+    }
+}
+
+impl DerefMut for ConnexionGardee {
+    fn deref_mut(&mut self) -> &mut Connection {
+        &mut self.conn
+    }
+}
+
+/// Applique une politique à une connexion et rétablit la précédente à la destruction.
+///
+/// Doit vivre plus longtemps que toute instruction préparée sous sa politique
+/// (SQLite rappelle l'autorisateur en cas de re-préparation pendant l'exécution).
+#[must_use = "la politique cesse à la destruction de la garde"]
+pub struct AuthorizerGuard {
+    politique: PolitiqueActive,
+    precedente: Option<SqlPolicy>,
+}
+
+impl AuthorizerGuard {
+    /// Met `policy` en vigueur sur la connexion de `politique`.
+    pub fn install(politique: &PolitiqueActive, policy: SqlPolicy) -> Self {
+        Self {
+            precedente: politique.remplacer(Some(policy)),
+            politique: politique.clone(),
+        }
+    }
+}
+
+impl Drop for AuthorizerGuard {
     fn drop(&mut self) {
-        self.conn
-            .authorizer(None::<fn(AuthContext<'_>) -> Authorization>);
+        self.politique.remplacer(self.precedente);
     }
 }
 
@@ -276,7 +345,7 @@ mod tests {
     const ADMIN: SqlPolicy = SqlPolicy::ADMIN_RAW;
     const MIGRATION: SqlPolicy = SqlPolicy::MIGRATION;
 
-    fn base() -> Connection {
+    fn base() -> ConnexionGardee {
         let conn = Connection::open_in_memory().expect("mem");
         conn.execute_batch(
             "CREATE TABLE t (id INTEGER PRIMARY KEY AUTOINCREMENT, v TEXT);
@@ -284,15 +353,14 @@ mod tests {
              CREATE TABLE _kindmother_audit (id INTEGER PRIMARY KEY, x TEXT);",
         )
         .expect("schema");
-        conn
+        ConnexionGardee::new(conn).expect("autorisateur")
     }
 
     /// Prépare et exécute `sql` sous `policy` ; `Ok` si l'instruction a pu s'exécuter.
-    fn run(conn: &Connection, policy: SqlPolicy, sql: &str) -> Result<(), ServiceError> {
-        let _guard = AuthorizerGuard::install(conn, policy);
+    fn run(conn: &ConnexionGardee, policy: SqlPolicy, sql: &str) -> Result<(), ServiceError> {
+        let _guard = AuthorizerGuard::install(&conn.politique(), policy);
         let mut stmt = prepare_single(conn, sql)?;
-        let mut rows = stmt
-            .raw_query();
+        let mut rows = stmt.raw_query();
         while rows
             .next()
             .map_err(|e| ServiceError::Database(e.to_string()))?
@@ -410,7 +478,12 @@ mod tests {
         // ReadWrite : données oui, schéma non
         assert!(run(&conn, RW, "INSERT INTO t (v) VALUES ('b')").is_ok());
         assert!(run(&conn, RW, "UPDATE t SET v = 'c' WHERE id = 2").is_ok());
-        assert!(run(&conn, RW, "WITH x AS (SELECT 2 AS i) DELETE FROM t WHERE id IN (SELECT i FROM x)").is_ok());
+        assert!(run(
+            &conn,
+            RW,
+            "WITH x AS (SELECT 2 AS i) DELETE FROM t WHERE id IN (SELECT i FROM x)"
+        )
+        .is_ok());
         assert!(run(&conn, RW, "CREATE TABLE u (x)").is_err());
         assert!(run(&conn, RW, "DROP TABLE t").is_err());
         // Admin (SQL brut) : création additive oui, modification ou retrait non
@@ -427,7 +500,12 @@ mod tests {
         assert!(run(&conn, MIGRATION, "DELETE FROM t").is_err());
         assert!(run(&conn, MIGRATION, "DROP TABLE u").is_err());
         assert!(run(&conn, MIGRATION, "DROP TABLE IF EXISTS u").is_err());
-        assert!(run(&conn, MIGRATION, "ALTER TABLE _kindmother_audit ADD COLUMN z").is_err());
+        assert!(run(
+            &conn,
+            MIGRATION,
+            "ALTER TABLE _kindmother_audit ADD COLUMN z"
+        )
+        .is_err());
         assert_eq!(count(&conn), 1);
     }
 
@@ -435,7 +513,7 @@ mod tests {
     fn autorisateur_retire_apres_garde() {
         let conn = base();
         {
-            let _guard = AuthorizerGuard::install(&conn, SqlPolicy::READ_ONLY);
+            let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::READ_ONLY);
             assert!(conn.execute("INSERT INTO t (v) VALUES ('x')", []).is_err());
         }
         // Le service (sans autorisateur) peut écrire l'audit.
@@ -455,7 +533,13 @@ mod tests {
             SqlPolicy::for_permission(&Permission::Read, AccessMode::Write),
             SqlPolicy::READ_ONLY
         );
-        assert_eq!(SqlPolicy::for_permission(&Permission::ReadWrite, AccessMode::Write), RW);
-        assert_eq!(SqlPolicy::for_permission(&Permission::Admin, AccessMode::Write), ADMIN);
+        assert_eq!(
+            SqlPolicy::for_permission(&Permission::ReadWrite, AccessMode::Write),
+            RW
+        );
+        assert_eq!(
+            SqlPolicy::for_permission(&Permission::Admin, AccessMode::Write),
+            ADMIN
+        );
     }
 }

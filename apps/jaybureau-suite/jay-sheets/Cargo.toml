@@ -1,6 +1,7 @@
 [package]
 name = "jay-sheets"
 version = "0.1.0"
+publish = false
 edition = "2021"
 description = "Jay Sheets — tableur collaboratif"
 authors = ["Miyukini Contributors"]

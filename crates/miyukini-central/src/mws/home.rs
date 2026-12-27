@@ -168,10 +168,21 @@ async fn traiter_connexion(
     contenu: &ContenuHome,
     limites: LimitesHome,
 ) -> std::io::Result<()> {
-    let Ok(lecture) = timeout(limites.delai_lecture, lire_entete(&mut stream, limites.taille_max)).await
+    let Ok(lecture) = timeout(
+        limites.delai_lecture,
+        lire_entete(&mut stream, limites.taille_max),
+    )
+    .await
     else {
         // Slow-loris : on ferme sans attendre davantage.
-        let _ = ecrire(&mut stream, "408 Request Timeout", "", false, limites.delai_ecriture).await;
+        let _ = ecrire(
+            &mut stream,
+            "408 Request Timeout",
+            "",
+            false,
+            limites.delai_ecriture,
+        )
+        .await;
         return Ok(());
     };
     let lecture = lecture?;
@@ -200,13 +211,31 @@ async fn traiter_connexion(
         "GET" => true,
         "HEAD" => false,
         _ => {
-            return ecrire(&mut stream, "405 Method Not Allowed", "", false, limites.delai_ecriture).await;
+            return ecrire(
+                &mut stream,
+                "405 Method Not Allowed",
+                "",
+                false,
+                limites.delai_ecriture,
+            )
+            .await;
         }
     };
 
-    let (statut, corps) =
-        super::route_request(chemin, &contenu.cog_id, &contenu.core_version, &contenu.services);
-    ecrire(&mut stream, statut, &corps, avec_corps, limites.delai_ecriture).await
+    let (statut, corps) = super::route_request(
+        chemin,
+        &contenu.cog_id,
+        &contenu.core_version,
+        &contenu.services,
+    );
+    ecrire(
+        &mut stream,
+        statut,
+        &corps,
+        avec_corps,
+        limites.delai_ecriture,
+    )
+    .await
 }
 
 #[cfg(test)]
@@ -236,7 +265,9 @@ mod tests {
     async fn requete_valide_servie() {
         let (addr, _arret) = demarrer(LimitesHome::default()).await;
         let mut s = TcpStream::connect(addr).await.unwrap();
-        s.write_all(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n").await.unwrap();
+        s.write_all(b"GET / HTTP/1.1\r\nHost: x\r\n\r\n")
+            .await
+            .unwrap();
         let r = lire_tout(&mut s).await;
         assert!(r.starts_with("HTTP/1.1 200 OK"), "{r}");
     }
@@ -254,7 +285,10 @@ mod tests {
 
     #[tokio::test]
     async fn slow_loris_coupe_par_le_delai() {
-        let limites = LimitesHome { delai_lecture: Duration::from_millis(200), ..Default::default() };
+        let limites = LimitesHome {
+            delai_lecture: Duration::from_millis(200),
+            ..Default::default()
+        };
         let (addr, _arret) = demarrer(limites).await;
         let mut s = TcpStream::connect(addr).await.unwrap();
         s.write_all(b"GET / HTTP/1.1\r\nX-Lent: ").await.unwrap();
@@ -266,7 +300,11 @@ mod tests {
 
     #[tokio::test]
     async fn plafond_de_connexions() {
-        let limites = LimitesHome { max_connexions: 1, delai_lecture: Duration::from_secs(2), ..Default::default() };
+        let limites = LimitesHome {
+            max_connexions: 1,
+            delai_lecture: Duration::from_secs(2),
+            ..Default::default()
+        };
         let (addr, _arret) = demarrer(limites).await;
         // La 1re connexion muette occupe l'unique place.
         let _occupe = TcpStream::connect(addr).await.unwrap();
@@ -274,7 +312,10 @@ mod tests {
         let mut s = TcpStream::connect(addr).await.unwrap();
         let _ = s.write_all(b"GET / HTTP/1.1\r\n\r\n").await;
         let r = lire_tout(&mut s).await;
-        assert!(r.is_empty(), "connexion au-delà du plafond fermée sans réponse : {r}");
+        assert!(
+            r.is_empty(),
+            "connexion au-delà du plafond fermée sans réponse : {r}"
+        );
     }
 
     #[tokio::test]

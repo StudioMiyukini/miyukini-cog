@@ -1,6 +1,7 @@
 [package]
 name = "miyuregistre"
 version.workspace = true
+publish = false
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -20,7 +21,7 @@ miyauth = { path = "../miyauth", optional = true }
 # Éditeur du registre de révocation (fonctionnalité `editeur`) : signature des
 # enveloppes A-014, corps JSON, tampons effacés. Tous déjà dans le graphe du
 # workspace ; licences MIT OR Apache-2.0 (C-71 : aucun copyleft).
-ed25519-dalek = { version = "2", optional = true }
+ed25519-dalek = { version = "3", optional = true }
 serde_json = { version = "1", optional = true }
 zeroize = { version = "1", optional = true }
 # Transport HTTP du binaire `miyuregistre-publier` (fonctionnalité `publier`) :

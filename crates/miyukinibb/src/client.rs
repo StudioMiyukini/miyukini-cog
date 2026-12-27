@@ -48,19 +48,25 @@ impl MiyukiniBbClient {
     /// Crée un client pointant vers l'Origin donné, signant avec la clé d'identité du COG.
     ///
     /// `origin_base_url` doit être en `https://` (hors `http://127.0.0.1` / `localhost`).
-    pub fn new(origin_base_url: impl Into<String>, cle_cog: CleSignature) -> Result<Self, MiyukiniBbError> {
+    pub fn new(
+        origin_base_url: impl Into<String>,
+        cle_cog: CleSignature,
+    ) -> Result<Self, MiyukiniBbError> {
         let url = origin_base_url.into().trim().to_string();
         let minuscule = url.to_ascii_lowercase();
         let local = ["http://127.0.0.1", "http://localhost"].iter().any(|p| {
-            minuscule
-                .strip_prefix(p)
-                .is_some_and(|reste| reste.is_empty() || reste.starts_with(':') || reste.starts_with('/'))
+            minuscule.strip_prefix(p).is_some_and(|reste| {
+                reste.is_empty() || reste.starts_with(':') || reste.starts_with('/')
+            })
         });
         if url.is_empty() || !(minuscule.starts_with("https://") || local) {
             return Err(MiyukiniBbError::InvalidOriginUrl);
         }
         let origin_base_url = url.trim_end_matches('/').to_string();
-        Ok(Self { origin_base_url, cle_cog })
+        Ok(Self {
+            origin_base_url,
+            cle_cog,
+        })
     }
 
     /// Corps JSON et en-têtes signés d'une synchronisation (séparés pour les tests).
@@ -70,7 +76,9 @@ impl MiyukiniBbClient {
         horodatage: u64,
     ) -> Result<(Vec<u8>, EntetesSignees), MiyukiniBbError> {
         if profile.central_id.is_empty() || profile.email.trim().is_empty() {
-            return Err(MiyukiniBbError::InvalidProfile("central_id et email requis".to_string()));
+            return Err(MiyukiniBbError::InvalidProfile(
+                "central_id et email requis".to_string(),
+            ));
         }
         let corps = serde_json::to_vec(&json!({
             "central_id": profile.central_id,
@@ -79,7 +87,15 @@ impl MiyukiniBbClient {
             "pseudonyme": profile.pseudonyme,
         }))
         .map_err(|e| MiyukiniBbError::Json(e.to_string()))?;
-        let entetes = signer_requete(&self.cle_cog, USAGE_SYNC, "POST", SYNC_PATH, &corps, horodatage).en_entetes();
+        let entetes = signer_requete(
+            &self.cle_cog,
+            USAGE_SYNC,
+            "POST",
+            SYNC_PATH,
+            &corps,
+            horodatage,
+        )
+        .en_entetes();
         Ok((corps, entetes))
     }
 
@@ -94,20 +110,31 @@ impl MiyukiniBbClient {
         let response = match requete.send_bytes(&corps) {
             Ok(r) => r,
             Err(ureq::Error::Status(status, r)) => {
-                return Err(MiyukiniBbError::Api { status, body: r.into_string().unwrap_or_default() });
+                return Err(MiyukiniBbError::Api {
+                    status,
+                    body: r.into_string().unwrap_or_default(),
+                });
             }
             Err(e) => return Err(MiyukiniBbError::Http(Box::new(e))),
         };
 
         let status = response.status();
-        let body_str = response.into_string().map_err(|e| MiyukiniBbError::Json(e.to_string()))?;
+        let body_str = response
+            .into_string()
+            .map_err(|e| MiyukiniBbError::Json(e.to_string()))?;
         if status != 200 {
-            return Err(MiyukiniBbError::Api { status, body: body_str });
+            return Err(MiyukiniBbError::Api {
+                status,
+                body: body_str,
+            });
         }
         let data: serde_json::Value =
             serde_json::from_str(&body_str).map_err(|e| MiyukiniBbError::Json(e.to_string()))?;
         if data.get("ok").and_then(serde_json::Value::as_bool) != Some(true) {
-            return Err(MiyukiniBbError::Api { status: 200, body: body_str });
+            return Err(MiyukiniBbError::Api {
+                status: 200,
+                body: body_str,
+            });
         }
         Ok(())
     }
@@ -119,15 +146,30 @@ mod tests {
     use miyauth::http::{verifier_requete_signee, EntetesSignees, RegistreNonces};
 
     fn profil() -> ForumProfileSync {
-        ForumProfileSync::new("c1", "a@b.c", "$argon2id$v=19$m=19456,t=2,p=1$c2Fs$aGFzaA", Some("Pseudo"))
+        ForumProfileSync::new(
+            "c1",
+            "a@b.c",
+            "$argon2id$v=19$m=19456,t=2,p=1$c2Fs$aGFzaA",
+            Some("Pseudo"),
+        )
     }
 
     #[test]
     fn url_non_https_refusee() {
-        for url in ["http://origin.miyukini.com", "", "http://localhost.evil.com", "ftp://x"] {
-            assert!(MiyukiniBbClient::new(url, CleSignature::generer()).is_err(), "{url}");
+        for url in [
+            "http://origin.miyukini.com",
+            "",
+            "http://localhost.evil.com",
+            "ftp://x",
+        ] {
+            assert!(
+                MiyukiniBbClient::new(url, CleSignature::generer()).is_err(),
+                "{url}"
+            );
         }
-        assert!(MiyukiniBbClient::new("https://origin.miyukini.com/", CleSignature::generer()).is_ok());
+        assert!(
+            MiyukiniBbClient::new("https://origin.miyukini.com/", CleSignature::generer()).is_ok()
+        );
         assert!(MiyukiniBbClient::new("http://127.0.0.1:8080", CleSignature::generer()).is_ok());
     }
 
@@ -146,11 +188,17 @@ mod tests {
         .unwrap();
         assert_eq!(e.signataire, cle_publique);
         let nonces = RegistreNonces::default();
-        assert!(verifier_requete_signee(&e, USAGE_SYNC, "POST", SYNC_PATH, &corps, &nonces, 1_000).is_ok());
+        assert!(
+            verifier_requete_signee(&e, USAGE_SYNC, "POST", SYNC_PATH, &corps, &nonces, 1_000)
+                .is_ok()
+        );
         // Corps modifié : refus.
         let mut altere = corps.clone();
         altere[0] ^= 1;
-        assert!(verifier_requete_signee(&e, USAGE_SYNC, "POST", SYNC_PATH, &altere, &nonces, 1_000).is_err());
+        assert!(verifier_requete_signee(
+            &e, USAGE_SYNC, "POST", SYNC_PATH, &altere, &nonces, 1_000
+        )
+        .is_err());
     }
 
     #[test]

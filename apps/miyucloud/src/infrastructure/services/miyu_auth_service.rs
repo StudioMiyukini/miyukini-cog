@@ -144,16 +144,26 @@ impl AncreCog {
         racine: Option<&str>,
         delegations: Option<&str>,
     ) -> Result<Option<Self>, String> {
-        let nettoyer = |v: Option<&str>| v.map(str::trim).filter(|s| !s.is_empty()).map(str::to_string);
-        let (cog, cle, racine, delegations) =
-            (nettoyer(cog), nettoyer(cle), nettoyer(racine), nettoyer(delegations));
+        let nettoyer = |v: Option<&str>| {
+            v.map(str::trim)
+                .filter(|s| !s.is_empty())
+                .map(str::to_string)
+        };
+        let (cog, cle, racine, delegations) = (
+            nettoyer(cog),
+            nettoyer(cle),
+            nettoyer(racine),
+            nettoyer(delegations),
+        );
         let cog_id = match (&cog, &cle, &racine) {
             (None, None, None) if delegations.is_none() => return Ok(None),
             (Some(c), Some(_), None) | (Some(c), None, Some(_)) => {
                 CogId::new(c).ok_or_else(|| format!("MIYUCLOUD_MIYU_COG_ID invalide « {c} »"))?
             }
             (Some(_), Some(_), Some(_)) => {
-                return Err("MIYUCLOUD_MIYU_CLE_EMISSION et MIYUCLOUD_MIYU_RACINE s'excluent".to_string());
+                return Err(
+                    "MIYUCLOUD_MIYU_CLE_EMISSION et MIYUCLOUD_MIYU_RACINE s'excluent".to_string(),
+                );
             }
             _ => {
                 return Err(
@@ -175,7 +185,10 @@ impl AncreCog {
                     "MIYUCLOUD_MIYU_RACINE : clé publique Ed25519 (64 hex ou base64 URL) attendue",
                 )?;
                 if miyusceau::cog_id_depuis_cle(&r) != cog_id.as_str() {
-                    return Err("MIYUCLOUD_MIYU_RACINE : cog_id différent de MIYUCLOUD_MIYU_COG_ID".to_string());
+                    return Err(
+                        "MIYUCLOUD_MIYU_RACINE : cog_id différent de MIYUCLOUD_MIYU_COG_ID"
+                            .to_string(),
+                    );
                 }
                 Some(r)
             }
@@ -185,8 +198,9 @@ impl AncreCog {
             Some(_) if racine.is_none() => {
                 return Err("MIYUCLOUD_MIYU_DELEGATIONS exige MIYUCLOUD_MIYU_RACINE".to_string());
             }
-            Some(d) => miyauth::http::analyser_delegations(&d)
-                .map_err(|_| "MIYUCLOUD_MIYU_DELEGATIONS : délégations base64 URL séparées par « . »")?,
+            Some(d) => miyauth::http::analyser_delegations(&d).map_err(
+                |_| "MIYUCLOUD_MIYU_DELEGATIONS : délégations base64 URL séparées par « . »",
+            )?,
         };
         Ok(Some(Self {
             cog_id,
@@ -568,8 +582,14 @@ impl<S: MiyuIdentityStore> MiyuAuthService<S> {
             annuaire: &annuaire,
             revocations: &hote.revocations,
         };
-        miyauth::verifier_visa(&visa, &passeport, AUDIENCE_MIYUCLOUD, &politique, maintenant)
-            .map_err(|e| RefusMiyu::Http(RefusHttp::Identite(e)))?;
+        miyauth::verifier_visa(
+            &visa,
+            &passeport,
+            AUDIENCE_MIYUCLOUD,
+            &politique,
+            maintenant,
+        )
+        .map_err(|e| RefusMiyu::Http(RefusHttp::Identite(e)))?;
         Ok(())
     }
 
@@ -631,8 +651,13 @@ impl<S: MiyuIdentityStore> MiyuAuthService<S> {
         delegations: Option<&str>,
         maintenant: u64,
     ) -> Result<(Uuid, String), RefusMiyu> {
-        let identite =
-            self.verifier_visa_avec_delegations(requete, autorisation, pop, delegations, maintenant)?;
+        let identite = self.verifier_visa_avec_delegations(
+            requete,
+            autorisation,
+            pop,
+            delegations,
+            maintenant,
+        )?;
         if self
             .store
             .device_key_revoked(&identite.cle_appareil)
@@ -694,10 +719,16 @@ impl<S: MiyuIdentityStore> MiyuAuthService<S> {
 
     /// Vérifie une demande de liaison `MLA2` pour le COG épinglé et brûle sa
     /// preuve (usage unique, registre de nonces persistant).
-    fn verifier_demande(&self, texte: &str, maintenant: u64) -> Result<DemandeLiaisonAppareil, RefusMiyu> {
+    fn verifier_demande(
+        &self,
+        texte: &str,
+        maintenant: u64,
+    ) -> Result<DemandeLiaisonAppareil, RefusMiyu> {
         let hote = self.hote.as_ref().ok_or(RefusMiyu::VisaDesactive)?;
         let demande = DemandeLiaisonAppareil::decoder(texte).map_err(RefusMiyu::Liaison)?;
-        demande.verifier(&hote.cog, maintenant).map_err(RefusMiyu::Liaison)?;
+        demande
+            .verifier(&hote.cog, maintenant)
+            .map_err(RefusMiyu::Liaison)?;
         let kid = miyauth::passeport::kid_appareil(&demande.cle);
         self.nonces
             .consommer(kid, &demande.preuve, maintenant)
@@ -736,7 +767,11 @@ impl<S: MiyuIdentityStore> MiyuAuthService<S> {
             .filter(|c| !c.is_control())
             .take(255)
             .collect();
-        let nom = if nom.is_empty() { "Appareil".to_string() } else { nom };
+        let nom = if nom.is_empty() {
+            "Appareil".to_string()
+        } else {
+            nom
+        };
         self.store
             .register_device_key(user_id, &d.cle, &nom, &portees)
             .await
@@ -1145,22 +1180,45 @@ pub(crate) mod tests {
                 .unwrap()
         };
         let valide = b64_encoder(&delegation(t - 60, t + 86_400));
-        let a = AncreCog::depuis_valeurs_chaine(Some(&cog), None, Some(&hex::encode(racine)), Some(&valide))
-            .unwrap()
-            .unwrap();
+        let a = AncreCog::depuis_valeurs_chaine(
+            Some(&cog),
+            None,
+            Some(&hex::encode(racine)),
+            Some(&valide),
+        )
+        .unwrap()
+        .unwrap();
         let annuaire = a.annuaire(t).unwrap();
         assert!(annuaire.est_strict() && annuaire.delegation(&visas.kid()).is_some());
         // Les deux modes à la fois, racine d'un autre COG, délégations sans racine : refus.
         let cle = hex::encode(CleSignature::generer().cle_publique());
-        assert!(AncreCog::depuis_valeurs_chaine(Some(&cog), Some(&cle), Some(&hex::encode(racine)), None).is_err());
+        assert!(
+            AncreCog::depuis_valeurs_chaine(
+                Some(&cog),
+                Some(&cle),
+                Some(&hex::encode(racine)),
+                None
+            )
+            .is_err()
+        );
         let autre = miyusceau::cog_id_depuis_cle(&CleSignature::generer().cle_publique());
-        assert!(AncreCog::depuis_valeurs_chaine(Some(&autre), None, Some(&hex::encode(racine)), None).is_err());
-        assert!(AncreCog::depuis_valeurs_chaine(Some(&cog), Some(&cle), None, Some(&valide)).is_err());
+        assert!(
+            AncreCog::depuis_valeurs_chaine(Some(&autre), None, Some(&hex::encode(racine)), None)
+                .is_err()
+        );
+        assert!(
+            AncreCog::depuis_valeurs_chaine(Some(&cog), Some(&cle), None, Some(&valide)).is_err()
+        );
         // Délégation expirée au démarrage : refus de démarrer.
         let expiree = b64_encoder(&delegation(t - 86_400, t - 600));
-        let b = AncreCog::depuis_valeurs_chaine(Some(&cog), None, Some(&hex::encode(racine)), Some(&expiree))
-            .unwrap()
-            .unwrap();
+        let b = AncreCog::depuis_valeurs_chaine(
+            Some(&cog),
+            None,
+            Some(&hex::encode(racine)),
+            Some(&expiree),
+        )
+        .unwrap()
+        .unwrap();
         assert!(b.annuaire(t).is_err());
     }
 
@@ -1632,14 +1690,27 @@ pub(crate) mod tests {
         );
         let b = instance(&m, &dossier);
         assert!(
-            b.verifier_visa(req("GET", "/api/files", b""), Some(&aut), Some(&pop), maintenant())
-                .is_ok()
+            b.verifier_visa(
+                req("GET", "/api/files", b""),
+                Some(&aut),
+                Some(&pop),
+                maintenant()
+            )
+            .is_ok()
         );
         // Rejeu après « redémarrage » (nouvelle instance) : défi déjà consommé.
         drop((a, b));
         let c = instance(&m, &dossier);
-        let r = c.verifier_visa(req("GET", "/api/files", b""), Some(&aut), Some(&pop), maintenant());
-        assert!(matches!(r, Err(RefusMiyu::Http(RefusHttp::DefiInvalide))), "{r:?}");
+        let r = c.verifier_visa(
+            req("GET", "/api/files", b""),
+            Some(&aut),
+            Some(&pop),
+            maintenant(),
+        );
+        assert!(
+            matches!(r, Err(RefusMiyu::Http(RefusHttp::DefiInvalide))),
+            "{r:?}"
+        );
         let _ = std::fs::remove_dir_all(dossier.parent().unwrap());
     }
 
@@ -1649,7 +1720,11 @@ pub(crate) mod tests {
         let dossier = dossier_etat("nonces");
         let a = instance(&m, &dossier);
         let user = Uuid::new_v4();
-        bloquer(a.store().register_device_key(user, &m.appareil.cle_publique(), "t", "webdav")).unwrap();
+        bloquer(
+            a.store()
+                .register_device_key(user, &m.appareil.cle_publique(), "t", "webdav"),
+        )
+        .unwrap();
         let t = maintenant();
         let e = signer_requete(&m.appareil, USAGE_APPAREIL, "GET", "/webdav/", b"", t);
         let h = e.en_entetes();
@@ -1681,8 +1756,14 @@ pub(crate) mod tests {
             Some(&h[3].1),
             t,
         ));
-        assert!(matches!(rejeu, Err(RefusMiyu::Http(RefusHttp::Rejeu))), "{rejeu:?}");
-        assert_eq!(b.verifier_appareil(&en, r, t).err().map(|e| e.statut()), Some(401));
+        assert!(
+            matches!(rejeu, Err(RefusMiyu::Http(RefusHttp::Rejeu))),
+            "{rejeu:?}"
+        );
+        assert_eq!(
+            b.verifier_appareil(&en, r, t).err().map(|e| e.statut()),
+            Some(401)
+        );
         let _ = std::fs::remove_dir_all(dossier.parent().unwrap());
     }
 
@@ -1691,7 +1772,11 @@ pub(crate) mod tests {
         use std::os::unix::fs::PermissionsExt;
         let dossier = dossier_etat("droits");
         std::fs::create_dir_all(dossier.join("defis")).unwrap();
-        std::fs::set_permissions(dossier.join("defis"), std::fs::Permissions::from_mode(0o777)).unwrap();
+        std::fs::set_permissions(
+            dossier.join("defis"),
+            std::fs::Permissions::from_mode(0o777),
+        )
+        .unwrap();
         let s = MiyuAuthService::new(Arc::new(MemoireIdentites::default()), None).unwrap();
         assert!(s.avec_etat_persistant(&dossier).is_err());
         let _ = std::fs::remove_dir_all(dossier.parent().unwrap());
@@ -1770,8 +1855,12 @@ pub(crate) mod tests {
         )
         .unwrap();
         let mut vue = AnnuaireEmetteurs::new();
-        vue.ajouter(c.cog.clone(), &c.emission.cle_publique(), NiveauConfiance::Souverain)
-            .unwrap();
+        vue.ajouter(
+            c.cog.clone(),
+            &c.emission.cle_publique(),
+            NiveauConfiance::Souverain,
+        )
+        .unwrap();
         let pol = PolitiqueIdentite {
             cog_local: c.cog.clone(),
             annuaire: &vue,
@@ -1796,15 +1885,28 @@ pub(crate) mod tests {
             let d = svc.emettre_defi(maintenant()).unwrap();
             let liaison = liaison_requete("GET", "/api/files", b"");
             let sig = signer_pop(&m.appareil, &d.defi, AUDIENCE_MIYUCLOUD, &liaison);
-            (formater_autorisation_visa(&visa, &passeport), formater_pop(&d.id, &sig))
+            (
+                formater_autorisation_visa(&visa, &passeport),
+                formater_pop(&d.id, &sig),
+            )
         };
         let deleg_visas = b64_encoder(&c.delegation(5, &c.visas));
         // Sans la délégation `visas` : refus au précontrôle et à la preuve (strict).
         let (a, p) = entetes(&service);
-        assert!(service.precontroler_visa(Some(&a), Some(&p), None, t).is_err());
         assert!(
             service
-                .verifier_visa_avec_delegations(req("GET", "/api/files", b""), Some(&a), Some(&p), None, t)
+                .precontroler_visa(Some(&a), Some(&p), None, t)
+                .is_err()
+        );
+        assert!(
+            service
+                .verifier_visa_avec_delegations(
+                    req("GET", "/api/files", b""),
+                    Some(&a),
+                    Some(&p),
+                    None,
+                    t
+                )
                 .is_err()
         );
         // Avec la délégation présentée : accepté.
@@ -1827,9 +1929,17 @@ pub(crate) mod tests {
         let intrus = Chaine::new();
         let fausse = b64_encoder(&intrus.delegation(5, &c.visas));
         let (a, p) = entetes(&service);
-        assert!(service.precontroler_visa(Some(&a), Some(&p), Some(&fausse), t).is_err());
+        assert!(
+            service
+                .precontroler_visa(Some(&a), Some(&p), Some(&fausse), t)
+                .is_err()
+        );
         // En-tête mal formé : refus.
-        assert!(service.precontroler_visa(Some(&a), Some(&p), Some("!!"), t).is_err());
+        assert!(
+            service
+                .precontroler_visa(Some(&a), Some(&p), Some("!!"), t)
+                .is_err()
+        );
     }
 
     #[test]
@@ -1844,17 +1954,30 @@ pub(crate) mod tests {
             .verifier_visa(req("GET", "/x", b""), Some(&a), Some(&p), maintenant())
             .unwrap();
         bloquer(store.link_identity(user, &id.cog_id, &id.sujet, "t")).unwrap();
-        let cle = bloquer(store.register_device_key(user, &m.appareil.cle_publique(), "tel", "api"))
-            .unwrap();
+        let cle =
+            bloquer(store.register_device_key(user, &m.appareil.cle_publique(), "tel", "api"))
+                .unwrap();
         let (a, p) = m.entetes_visa(&titres, "GET", "/x", b"");
         assert!(
-            bloquer(m.service.authentifier_visa(req("GET", "/x", b""), Some(&a), Some(&p), None, maintenant()))
-                .is_ok()
+            bloquer(m.service.authentifier_visa(
+                req("GET", "/x", b""),
+                Some(&a),
+                Some(&p),
+                None,
+                maintenant()
+            ))
+            .is_ok()
         );
         // Retrait de l'appareil : son visa ne passe plus.
         assert!(bloquer(store.revoke_device_key(user, cle.id)).unwrap());
         let (a, p) = m.entetes_visa(&titres, "GET", "/x", b"");
-        let r = bloquer(m.service.authentifier_visa(req("GET", "/x", b""), Some(&a), Some(&p), None, maintenant()));
+        let r = bloquer(m.service.authentifier_visa(
+            req("GET", "/x", b""),
+            Some(&a),
+            Some(&p),
+            None,
+            maintenant(),
+        ));
         assert!(matches!(r, Err(RefusMiyu::AppareilRetire)), "{r:?}");
     }
 
@@ -1871,13 +1994,20 @@ pub(crate) mod tests {
         let t = maintenant();
         let nouvelle = CleSignature::generer();
         let texte = demande_mla2(&m.cog, &graine(&nouvelle), None, t + 120).encoder();
-        let cle = bloquer(m.service.lier_appareil(user, &texte, " Téléphone\n", "api,webdav,api", t))
+        let cle =
+            bloquer(
+                m.service
+                    .lier_appareil(user, &texte, " Téléphone\n", "api,webdav,api", t),
+            )
             .unwrap();
         assert_eq!(cle.public_key, b64_encoder(&nouvelle.cle_publique()));
         assert_eq!(cle.client_name, "Téléphone");
         assert_eq!(cle.scopes, "api,webdav");
         // Rejeu : refusé (preuve brûlée).
-        let r = bloquer(m.service.lier_appareil(Uuid::new_v4(), &texte, "x", "api", t));
+        let r = bloquer(
+            m.service
+                .lier_appareil(Uuid::new_v4(), &texte, "x", "api", t),
+        );
         assert!(matches!(r, Err(RefusMiyu::CleDejaLiee)), "{r:?}");
         // Portées inconnues ou vides : refus, preuve non brûlée.
         let autre = CleSignature::generer();
@@ -1888,8 +2018,10 @@ pub(crate) mod tests {
         }
         assert!(bloquer(m.service.lier_appareil(user, &texte2, "", "caldav", t)).is_ok());
         // Demande d'un autre COG, expirée ou de rotation : refus.
-        let ailleurs = CogId::new(&miyusceau::cog_id_depuis_cle(&CleSignature::generer().cle_publique()))
-            .unwrap();
+        let ailleurs = CogId::new(&miyusceau::cog_id_depuis_cle(
+            &CleSignature::generer().cle_publique(),
+        ))
+        .unwrap();
         let k = CleSignature::generer();
         for texte in [
             demande_mla2(&ailleurs, &graine(&k), None, t + 60).encoder(),
@@ -1899,7 +2031,12 @@ pub(crate) mod tests {
             let r = bloquer(m.service.lier_appareil(user, &texte, "x", "api", t));
             assert!(matches!(r, Err(RefusMiyu::Liaison(_))), "{r:?}");
         }
-        assert_eq!(bloquer(m.service.store().list_device_keys(user)).unwrap().len(), 2);
+        assert_eq!(
+            bloquer(m.service.store().list_device_keys(user))
+                .unwrap()
+                .len(),
+            2
+        );
         // Sans COG épinglé : liaison impossible.
         let sans = MiyuAuthService::new(Arc::new(MemoireIdentites::default()), None).unwrap();
         let texte = demande_mla2(&m.cog, &graine(&k), None, t + 60).encoder();
@@ -1915,13 +2052,25 @@ pub(crate) mod tests {
         let user = Uuid::new_v4();
         let t = maintenant();
         let store = m.service.store();
-        let ancienne = bloquer(store.register_device_key(user, &m.appareil.cle_publique(), "tel", "webdav"))
-            .unwrap();
+        let ancienne =
+            bloquer(store.register_device_key(user, &m.appareil.cle_publique(), "tel", "webdav"))
+                .unwrap();
         let nouvelle = CleSignature::generer();
-        let rotation = demande_mla2(&m.cog, &graine(&nouvelle), Some(&graine(&m.appareil)), t + 60).encoder();
+        let rotation = demande_mla2(
+            &m.cog,
+            &graine(&nouvelle),
+            Some(&graine(&m.appareil)),
+            t + 60,
+        )
+        .encoder();
         // Requête signée par une autre clé que l'autorisante : refus.
-        let tierce = bloquer(store.register_device_key(user, &CleSignature::generer().cle_publique(), "pc", "api"))
-            .unwrap();
+        let tierce = bloquer(store.register_device_key(
+            user,
+            &CleSignature::generer().cle_publique(),
+            "pc",
+            "api",
+        ))
+        .unwrap();
         assert!(matches!(
             bloquer(m.service.faire_tourner_appareil(&tierce, &rotation, t)),
             Err(RefusMiyu::Liaison(RefusLiaison::Signature))
@@ -1936,9 +2085,17 @@ pub(crate) mod tests {
         assert_eq!(cle.client_name, "tel");
         assert_eq!(cle.scopes, "webdav");
         // L'ancienne est révoquée, la nouvelle active.
-        assert!(bloquer(store.active_device_key(&m.appareil.cle_publique())).unwrap().is_none());
+        assert!(
+            bloquer(store.active_device_key(&m.appareil.cle_publique()))
+                .unwrap()
+                .is_none()
+        );
         assert!(bloquer(store.device_key_revoked(&m.appareil.cle_publique())).unwrap());
-        assert!(bloquer(store.active_device_key(&nouvelle.cle_publique())).unwrap().is_some());
+        assert!(
+            bloquer(store.active_device_key(&nouvelle.cle_publique()))
+                .unwrap()
+                .is_some()
+        );
         // Rejeu de la rotation : refusé.
         assert!(bloquer(m.service.faire_tourner_appareil(&ancienne, &rotation, t)).is_err());
         // Nouvelle rotation par l'ancienne clé (déjà révoquée) : refusée.
@@ -1957,7 +2114,10 @@ pub(crate) mod tests {
 
     #[test]
     fn device_scopes_are_strict() {
-        assert_eq!(portees_appareil("webdav, api,webdav").as_deref(), Some("webdav,api"));
+        assert_eq!(
+            portees_appareil("webdav, api,webdav").as_deref(),
+            Some("webdav,api")
+        );
         assert_eq!(portees_appareil(" , "), None);
         assert_eq!(portees_appareil("webdav,all"), None);
     }

@@ -36,7 +36,7 @@ use dav_server::fs::{
     DavDirEntry, DavFile, DavFileSystem, DavMetaData, FsError, FsFuture, FsResult, FsStream,
     OpenOptions, ReadDirMeta,
 };
-use dav_server::{DavHandler, davpath::DavPath, memls::MemLs};
+use dav_server::{davpath::DavPath, memls::MemLs, DavHandler};
 
 use crate::operators::files_op::{FileEntry, FilesOp, FilesOpError};
 
@@ -347,9 +347,7 @@ impl DavFile for JayCloudDavFile {
                 SeekFrom::End(d) => i64::try_from(self.content.len())
                     .ok()
                     .and_then(|l| l.checked_add(d)),
-                SeekFrom::Current(d) => i64::try_from(self.pos)
-                    .ok()
-                    .and_then(|p| p.checked_add(d)),
+                SeekFrom::Current(d) => i64::try_from(self.pos).ok().and_then(|p| p.checked_add(d)),
             };
             self.pos = new_pos
                 .and_then(|p| u64::try_from(p).ok())
@@ -359,10 +357,7 @@ impl DavFile for JayCloudDavFile {
     }
 
     fn flush(&'_ mut self) -> FsFuture<'_, ()> {
-        Box::pin(async move {
-            self.flush_to_files()
-                .map_err(map_files_err)
-        })
+        Box::pin(async move { self.flush_to_files().map_err(map_files_err) })
     }
 }
 
@@ -374,7 +369,9 @@ impl JayCloudDavFile {
     /// [`FsError::GeneralFailure`] si la position ne tient pas dans la mémoire adressable.
     fn append_at_pos(&mut self, chunk: &[u8]) -> Result<(), FsError> {
         let pos = usize::try_from(self.pos).map_err(|_| FsError::GeneralFailure)?;
-        let end = pos.checked_add(chunk.len()).ok_or(FsError::GeneralFailure)?;
+        let end = pos
+            .checked_add(chunk.len())
+            .ok_or(FsError::GeneralFailure)?;
         if end > self.content.len() {
             self.content.resize(end, 0);
         }
@@ -437,7 +434,8 @@ impl DavMetaData for JayCloudDavMeta {
     }
 
     fn modified(&self) -> FsResult<SystemTime> {
-        Ok(SystemTime::UNIX_EPOCH + std::time::Duration::from_secs(u64::try_from(self.modified_unix).unwrap_or(0)))
+        Ok(SystemTime::UNIX_EPOCH
+            + std::time::Duration::from_secs(u64::try_from(self.modified_unix).unwrap_or(0)))
     }
 
     fn is_dir(&self) -> bool {
@@ -514,7 +512,11 @@ mod tests {
     fn setup() -> (JayCloudDavFs, Arc<FilesOp>, tempfile::TempDir) {
         let dir = tempfile::tempdir().unwrap();
         let cas_root = dir.path().join("cas");
-        let files = Arc::new(FilesOp::new(cas_root, Key32::generate(), CasConfig::default()));
+        let files = Arc::new(FilesOp::new(
+            cas_root,
+            Key32::generate(),
+            CasConfig::default(),
+        ));
         let dav = JayCloudDavFs::new(Arc::clone(&files));
         (dav, files, dir)
     }
@@ -528,7 +530,9 @@ mod tests {
     #[tokio::test]
     async fn metadata_file() {
         let (dav, files, _dir) = setup();
-        files.put("hello.txt", b"Hello WebDAV!", 1_700_000_000).unwrap();
+        files
+            .put("hello.txt", b"Hello WebDAV!", 1_700_000_000)
+            .unwrap();
         let meta = dav.metadata(&dp("/hello.txt")).await.unwrap();
         assert!(!meta.is_dir());
         assert_eq!(meta.len(), 13);
@@ -647,7 +651,9 @@ mod tests {
             )
             .await
             .unwrap();
-        file.write_bytes(Bytes::from_static(b"hello from PUT")).await.unwrap();
+        file.write_bytes(Bytes::from_static(b"hello from PUT"))
+            .await
+            .unwrap();
         file.flush().await.unwrap();
         drop(file);
 
@@ -687,7 +693,9 @@ mod tests {
             )
             .await
             .unwrap();
-        file.write_bytes(Bytes::from_static(b"AAAAAAA")).await.unwrap();
+        file.write_bytes(Bytes::from_static(b"AAAAAAA"))
+            .await
+            .unwrap();
         // 7 'A' écrits, pos = 7. Seek à 2, on overwrite 2 chars puis pos=4.
         // Résultat final : positions [0..2]=AA, [2..4]=BB, [4..7]=AAA.
         file.seek(SeekFrom::Start(2)).await.unwrap();

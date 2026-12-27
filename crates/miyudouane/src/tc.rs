@@ -210,14 +210,19 @@ pub struct DescriptionTc {
 fn interface_syntaxe(nom: &str) -> bool {
     !nom.is_empty()
         && nom.len() <= LONGUEUR_MAX_INTERFACE
-        && nom.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        && nom
+            .bytes()
+            .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
 }
 
 impl DescriptionTc {
     /// Analyse stricte (voir le format au module).
     pub fn analyser(texte: &str) -> Result<Self, ErreurDescription> {
         if texte.len() > TAILLE_MAX_DESCRIPTION {
-            return Err(ErreurDescription { ligne: 0, motif: "taille maximale dépassée".into() });
+            return Err(ErreurDescription {
+                ligne: 0,
+                motif: "taille maximale dépassée".into(),
+            });
         }
         let mut entete = false;
         let mut d = Self::default();
@@ -227,7 +232,10 @@ impl DescriptionTc {
             if brute.len() > LONGUEUR_MAX_LIGNE {
                 return Err(refus("ligne trop longue".into()));
             }
-            if !brute.bytes().all(|b| (0x20..=0x7e).contains(&b) || b == b'\t') {
+            if !brute
+                .bytes()
+                .all(|b| (0x20..=0x7e).contains(&b) || b == b'\t')
+            {
                 return Err(refus("caractère non ASCII ou de contrôle".into()));
             }
             let l = brute.trim();
@@ -258,12 +266,17 @@ impl DescriptionTc {
                         return Err(refus("nombre maximal d'entrées dépassé".into()));
                     }
                 }
-                [mot, ..] => return Err(refus(format!("directive inconnue ou mal formée « {mot} »"))),
+                [mot, ..] => {
+                    return Err(refus(format!("directive inconnue ou mal formée « {mot} »")))
+                }
                 [] => {}
             }
         }
         if !entete {
-            return Err(ErreurDescription { ligne: 0, motif: "en-tête absent".into() });
+            return Err(ErreurDescription {
+                ligne: 0,
+                motif: "en-tête absent".into(),
+            });
         }
         Ok(d)
     }
@@ -377,13 +390,17 @@ pub fn planifier(
             a.frontiere
         )));
     }
-    let def = plan.frontiere(a.frontiere).ok_or_else(|| ErreurTc("frontière externe absente du plan".into()))?;
+    let def = plan
+        .frontiere(a.frontiere)
+        .ok_or_else(|| ErreurTc("frontière externe absente du plan".into()))?;
     if def.mode != ModeFrontiere::Routage {
         return Err(ErreurTc("frontière externe hors mode routage".into()));
     }
     let noms = interfaces_frontiere(def);
     if let Some(i) = description.capacites.keys().find(|i| !noms.contains(*i)) {
-        return Err(ErreurTc(format!("capacité pour « {i} » : interface absente de la frontière externe")));
+        return Err(ErreurTc(format!(
+            "capacité pour « {i} » : interface absente de la frontière externe"
+        )));
     }
     let regles = compiler(arrete, plan).map_err(|e| ErreurTc(e.to_string()))?;
     let rangs: BTreeMap<&str, u16> = {
@@ -399,16 +416,26 @@ pub fn planifier(
         m
     };
     // interface → voie → (service, classe, feuilles)
-    let mut arbre: BTreeMap<String, BTreeMap<String, VoieTc>> = noms.iter().map(|n| (n.clone(), BTreeMap::new())).collect();
+    let mut arbre: BTreeMap<String, BTreeMap<String, VoieTc>> =
+        noms.iter().map(|n| (n.clone(), BTreeMap::new())).collect();
     for r in regles.iter().filter(|r| !coupees.contains(&r.voie)) {
         if r.crochet != Crochet::Transit {
-            return Err(ErreurTc(format!("voie {} : règle hors transit sur la frontière externe", r.voie)));
+            return Err(ErreurTc(format!(
+                "voie {} : règle hors transit sur la frontière externe",
+                r.voie
+            )));
         }
         let (Some(iif), Some(oif)) = (r.iif.as_deref(), r.oif.as_deref()) else {
-            return Err(ErreurTc(format!("voie {} : interfaces d'entrée / de sortie attendues", r.voie)));
+            return Err(ErreurTc(format!(
+                "voie {} : interfaces d'entrée / de sortie attendues",
+                r.voie
+            )));
         };
         if r.marque == 0 || r.marque > MARQUE_MAX {
-            return Err(ErreurTc(format!("voie {} : marque {:#x} hors 1..={MARQUE_MAX:#x}", r.voie, r.marque)));
+            return Err(ErreurTc(format!(
+                "voie {} : marque {:#x} hors 1..={MARQUE_MAX:#x}",
+                r.voie, r.marque
+            )));
         }
         if r.debit_max_kio_s == 0 || r.debit_max_kio_s > CAPACITE_MAX_KIO_S {
             return Err(ErreurTc(format!(
@@ -416,11 +443,17 @@ pub fn planifier(
                 r.voie, r.debit_max_kio_s
             )));
         }
-        let classe = rangs.get(r.voie.as_str()).copied().ok_or_else(|| ErreurTc("voie sans rang".into()))?;
+        let classe = rangs
+            .get(r.voie.as_str())
+            .copied()
+            .ok_or_else(|| ErreurTc("voie sans rang".into()))?;
         for (interface, sens) in [(oif, Sens::Original), (iif, Sens::Reponse)] {
-            let voies = arbre
-                .get_mut(interface)
-                .ok_or_else(|| ErreurTc(format!("voie {} : interface « {interface} » hors frontière", r.voie)))?;
+            let voies = arbre.get_mut(interface).ok_or_else(|| {
+                ErreurTc(format!(
+                    "voie {} : interface « {interface} » hors frontière",
+                    r.voie
+                ))
+            })?;
             let v = voies.entry(r.voie.clone()).or_insert_with(|| VoieTc {
                 voie: r.voie.clone(),
                 service: r.service.clone(),
@@ -438,15 +471,26 @@ pub fn planifier(
     }
     let mut interfaces = Vec::new();
     for (interface, voies) in arbre {
-        let capacite = description.capacites.get(&interface).copied().unwrap_or(CAPACITE_DEFAUT_KIO_S);
+        let capacite = description
+            .capacites
+            .get(&interface)
+            .copied()
+            .unwrap_or(CAPACITE_DEFAUT_KIO_S);
         let mut voies: Vec<VoieTc> = voies.into_values().collect();
         for v in &mut voies {
             v.flux.sort_by_key(|f| f.marque);
             if v.flux.windows(2).any(|w| w[0].marque == w[1].marque) {
-                return Err(ErreurTc(format!("voie {} : marque en double sur {interface}", v.voie)));
+                return Err(ErreurTc(format!(
+                    "voie {} : marque en double sur {interface}",
+                    v.voie
+                )));
             }
         }
-        let i = InterfaceTc { interface, capacite_kio_s: capacite, voies };
+        let i = InterfaceTc {
+            interface,
+            capacite_kio_s: capacite,
+            voies,
+        };
         if i.somme_kio_s() >= u64::from(capacite) {
             return Err(ErreurTc(format!(
                 "{} : somme des débits déclarés {} Kio/s ≥ capacité {capacite} Kio/s (déclarer « capacite »)",
@@ -457,13 +501,28 @@ pub fn planifier(
         interfaces.push(i);
     }
     let mut informations = vec![
-        format!("frontiere={} arrete={} empreinte={}", a.frontiere, a.numero, arrete.empreinte_hex()),
-        format!("validite={}..{} emetteur={}", a.pas_avant, a.pas_apres, a.emetteur),
+        format!(
+            "frontiere={} arrete={} empreinte={}",
+            a.frontiere,
+            a.numero,
+            arrete.empreinte_hex()
+        ),
+        format!(
+            "validite={}..{} emetteur={}",
+            a.pas_avant, a.pas_apres, a.emetteur
+        ),
     ];
     if !coupees.is_empty() {
-        informations.push(format!("voies coupees : {}", coupees.iter().cloned().collect::<Vec<_>>().join(",")));
+        informations.push(format!(
+            "voies coupees : {}",
+            coupees.iter().cloned().collect::<Vec<_>>().join(",")
+        ));
     }
-    Ok(PlanTc { netns: def.netns.clone(), informations, interfaces })
+    Ok(PlanTc {
+        netns: def.netns.clone(),
+        informations,
+        interfaces,
+    })
 }
 
 fn classe_htb(t: &mut String, dev: &str, parent: &str, classe: u16, rate: u64, ceil: u64) {
@@ -480,7 +539,14 @@ fn rafale_u64(debit_kio_s: u64) -> u64 {
     (debit_kio_s * 1024).div_ceil(100) + TRAME_MAX
 }
 
-fn file_fq_codel(t: &mut String, dev: &str, parent: u16, poignee: u16, debit_kio_s: u64, taille: u16) {
+fn file_fq_codel(
+    t: &mut String,
+    dev: &str,
+    parent: u16,
+    poignee: u16,
+    debit_kio_s: u64,
+    taille: u16,
+) {
     let (cible, intervalle) = codel_us(u32::try_from(debit_kio_s).unwrap_or(u32::MAX), taille);
     let _ = writeln!(
         t,
@@ -496,7 +562,11 @@ const TAILLE_DEFAUT: u16 = 1500;
 pub fn generer_tc(p: &PlanTc) -> String {
     let mut t = String::new();
     let _ = writeln!(t, "# Généré par miyudouane tc — ne pas modifier à la main.");
-    let _ = writeln!(t, "# Douane — mise en forme du trafic (A-022 §7), espace {} : tc -batch", p.netns);
+    let _ = writeln!(
+        t,
+        "# Douane — mise en forme du trafic (A-022 §7), espace {} : tc -batch",
+        p.netns
+    );
     for l in &p.informations {
         let _ = writeln!(t, "# {l}");
     }
@@ -511,14 +581,38 @@ pub fn generer_tc(p: &PlanTc) -> String {
         let cap = u64::from(i.capacite_kio_s);
         let somme = i.somme_kio_s();
         let _ = writeln!(t);
-        let _ = writeln!(t, "# interface {dev} capacite {cap} KiB/s, garanti aux voies {somme} KiB/s");
-        let _ = writeln!(t, "qdisc add dev {dev} root handle {POIGNEE_RACINE:x}: htb default {CLASSE_DEFAUT:x}");
-        classe_htb(&mut t, dev, &format!("{POIGNEE_RACINE:x}:"), CLASSE_RACINE, cap, cap);
+        let _ = writeln!(
+            t,
+            "# interface {dev} capacite {cap} KiB/s, garanti aux voies {somme} KiB/s"
+        );
+        let _ = writeln!(
+            t,
+            "qdisc add dev {dev} root handle {POIGNEE_RACINE:x}: htb default {CLASSE_DEFAUT:x}"
+        );
+        classe_htb(
+            &mut t,
+            dev,
+            &format!("{POIGNEE_RACINE:x}:"),
+            CLASSE_RACINE,
+            cap,
+            cap,
+        );
         classe_htb(&mut t, dev, &racine, CLASSE_DEFAUT, cap - somme, cap);
-        file_fq_codel(&mut t, dev, CLASSE_DEFAUT, POIGNEE_FILE_DEFAUT, cap - somme, TAILLE_DEFAUT);
+        file_fq_codel(
+            &mut t,
+            dev,
+            CLASSE_DEFAUT,
+            POIGNEE_FILE_DEFAUT,
+            cap - somme,
+            TAILLE_DEFAUT,
+        );
         for v in &i.voies {
             let dv = v.debit_kio_s();
-            let _ = writeln!(t, "# voie={} service={} debit={dv} KiB/s", v.voie, v.service);
+            let _ = writeln!(
+                t,
+                "# voie={} service={} debit={dv} KiB/s",
+                v.voie, v.service
+            );
             classe_htb(&mut t, dev, &racine, v.classe, dv, dv);
             for f in &v.flux {
                 let d = u64::from(f.debit_kio_s);
@@ -531,7 +625,14 @@ pub fn generer_tc(p: &PlanTc) -> String {
                     f.taille_max_paquet
                 );
                 let m = u16::try_from(f.marque).unwrap_or(u16::MAX);
-                classe_htb(&mut t, dev, &format!("{POIGNEE_RACINE:x}:{:x}", v.classe), m, d, d);
+                classe_htb(
+                    &mut t,
+                    dev,
+                    &format!("{POIGNEE_RACINE:x}:{:x}", v.classe),
+                    m,
+                    d,
+                    d,
+                );
                 file_fq_codel(&mut t, dev, m, m, d, f.taille_max_paquet);
                 let _ = writeln!(
                     t,
@@ -548,13 +649,16 @@ pub fn generer_tc(p: &PlanTc) -> String {
 /// Mots interdits dans un texte `tc` de la Douane (suppression, remplacement,
 /// actions, entrée, programmes).
 const MOTS_INTERDITS: [&str; 16] = [
-    "del", "delete", "replace", "change", "link", "ingress", "clsact", "action", "police", "mirred", "bpf",
-    "exec", "block", "flush", "egress", "skbedit",
+    "del", "delete", "replace", "change", "link", "ingress", "clsact", "action", "police",
+    "mirred", "bpf", "exec", "block", "flush", "egress", "skbedit",
 ];
 
 /// Valeur suivant `cle` dans une ligne découpée.
 fn apres<'a>(mots: &[&'a str], cle: &str) -> Option<&'a str> {
-    mots.iter().position(|m| *m == cle).and_then(|i| mots.get(i + 1)).copied()
+    mots.iter()
+        .position(|m| *m == cle)
+        .and_then(|i| mots.get(i + 1))
+        .copied()
 }
 
 /// Audit d'un texte `tc -batch` contre le plan attendu. Renvoie les écarts
@@ -575,7 +679,13 @@ pub fn auditer_tc(texte: &str, attendu: &PlanTc) -> Vec<String> {
     let feuilles: BTreeMap<(&str, u32), &FluxTc> = attendu
         .interfaces
         .iter()
-        .flat_map(|i| i.voies.iter().flat_map(move |v| v.flux.iter().map(move |f| ((i.interface.as_str(), f.marque), f))))
+        .flat_map(|i| {
+            i.voies.iter().flat_map(move |v| {
+                v.flux
+                    .iter()
+                    .map(move |f| ((i.interface.as_str(), f.marque), f))
+            })
+        })
         .collect();
     let mut racines: BTreeSet<String> = BTreeSet::new();
     let mut classes: BTreeSet<(String, String)> = BTreeSet::new();
@@ -594,9 +704,17 @@ pub fn auditer_tc(texte: &str, attendu: &PlanTc) -> Vec<String> {
             ecarts.push(format!("ligne {n} : mot interdit « {m} »"));
             continue;
         }
-        let (objet, verbe) = (mots.first().copied().unwrap_or(""), mots.get(1).copied().unwrap_or(""));
-        if !matches!(objet, "qdisc" | "class" | "filter") || verbe != "add" || mots.get(2) != Some(&"dev") {
-            ecarts.push(format!("ligne {n} : commande hors qdisc/class/filter add dev"));
+        let (objet, verbe) = (
+            mots.first().copied().unwrap_or(""),
+            mots.get(1).copied().unwrap_or(""),
+        );
+        if !matches!(objet, "qdisc" | "class" | "filter")
+            || verbe != "add"
+            || mots.get(2) != Some(&"dev")
+        {
+            ecarts.push(format!(
+                "ligne {n} : commande hors qdisc/class/filter add dev"
+            ));
             continue;
         }
         let dev = mots.get(3).copied().unwrap_or("");
@@ -607,7 +725,16 @@ pub fn auditer_tc(texte: &str, attendu: &PlanTc) -> Vec<String> {
         match objet {
             "qdisc" if mots.get(4) == Some(&"root") => {
                 let defaut = format!("{CLASSE_DEFAUT:x}");
-                if mots[4..] != ["root", "handle", racine.as_str(), "htb", "default", defaut.as_str()] {
+                if mots[4..]
+                    != [
+                        "root",
+                        "handle",
+                        racine.as_str(),
+                        "htb",
+                        "default",
+                        defaut.as_str(),
+                    ]
+                {
                     ecarts.push(format!("ligne {n} : racine étrangère à la Douane"));
                 }
                 if !racines.insert(dev.to_owned()) {
@@ -623,7 +750,10 @@ pub fn auditer_tc(texte: &str, attendu: &PlanTc) -> Vec<String> {
             "class" => {
                 let parent = apres(&mots, "parent").unwrap_or("");
                 let classid = apres(&mots, "classid").unwrap_or("");
-                if !parent.starts_with(&racine) || !classid.starts_with(&racine) || !mots.contains(&"htb") {
+                if !parent.starts_with(&racine)
+                    || !classid.starts_with(&racine)
+                    || !mots.contains(&"htb")
+                {
                     ecarts.push(format!("ligne {n} : classe hors de l'arbre de la Douane"));
                     continue;
                 }
@@ -632,25 +762,40 @@ pub fn auditer_tc(texte: &str, attendu: &PlanTc) -> Vec<String> {
                 }
                 let mineur = u32::from_str_radix(&classid[racine.len()..], 16).unwrap_or(u32::MAX);
                 if (1..u32::from(BASE_CLASSE_VOIE)).contains(&mineur) {
-                    let attendue = format!("{}KiBps", feuilles.get(&(dev, mineur)).map_or(0, |f| f.debit_kio_s));
+                    let attendue = format!(
+                        "{}KiBps",
+                        feuilles.get(&(dev, mineur)).map_or(0, |f| f.debit_kio_s)
+                    );
                     match feuilles.get(&(dev, mineur)) {
-                        None => ecarts.push(format!("ligne {n} : feuille {classid} non déclarée sur {dev}")),
-                        Some(_) if apres(&mots, "rate") != Some(&attendue) || apres(&mots, "ceil") != Some(&attendue) => {
-                            ecarts.push(format!("ligne {n} : feuille {classid} sur {dev} : débit ≠ {attendue}"));
+                        None => ecarts.push(format!(
+                            "ligne {n} : feuille {classid} non déclarée sur {dev}"
+                        )),
+                        Some(_)
+                            if apres(&mots, "rate") != Some(&attendue)
+                                || apres(&mots, "ceil") != Some(&attendue) =>
+                        {
+                            ecarts.push(format!(
+                                "ligne {n} : feuille {classid} sur {dev} : débit ≠ {attendue}"
+                            ));
                         }
                         Some(_) => {}
                     }
                 }
             }
             _ => {
-                let handle = apres(&mots, "handle").and_then(|h| u32::from_str_radix(h.trim_start_matches("0x"), 16).ok());
+                let handle = apres(&mots, "handle")
+                    .and_then(|h| u32::from_str_radix(h.trim_start_matches("0x"), 16).ok());
                 let classid = apres(&mots, "classid").unwrap_or("");
                 let correct = mots.get(4) == Some(&"parent")
                     && mots.get(5) == Some(&racine.as_str())
                     && mots.contains(&"fw")
-                    && handle.is_some_and(|m| classid == format!("{racine}{m:x}") && feuilles.contains_key(&(dev, m)));
+                    && handle.is_some_and(|m| {
+                        classid == format!("{racine}{m:x}") && feuilles.contains_key(&(dev, m))
+                    });
                 if !correct {
-                    ecarts.push(format!("ligne {n} : filtre hors classification marque → feuille déclarée"));
+                    ecarts.push(format!(
+                        "ligne {n} : filtre hors classification marque → feuille déclarée"
+                    ));
                 } else if let Some(m) = handle {
                     filtres.insert((dev.to_owned(), m));
                 }
@@ -659,11 +804,16 @@ pub fn auditer_tc(texte: &str, attendu: &PlanTc) -> Vec<String> {
     }
     for i in &attendu.interfaces {
         if !racines.contains(&i.interface) {
-            ecarts.push(format!("interface {} sans racine de la Douane", i.interface));
+            ecarts.push(format!(
+                "interface {} sans racine de la Douane",
+                i.interface
+            ));
         }
     }
     for (dev, m) in feuilles.keys() {
-        if !classes.contains(&((*dev).to_owned(), format!("{racine}{m:x}"))) || !filtres.contains(&((*dev).to_owned(), *m)) {
+        if !classes.contains(&((*dev).to_owned(), format!("{racine}{m:x}")))
+            || !filtres.contains(&((*dev).to_owned(), *m))
+        {
             ecarts.push(format!("feuille ou filtre absent : {dev} marque {m:#x}"));
         }
     }
@@ -710,11 +860,18 @@ pub enum RacineTc {
 
 /// Classe la sortie de `tc qdisc show dev <i> root` (pur).
 pub fn classer_racine(sortie: &str) -> RacineTc {
-    let Some(l) = sortie.lines().map(str::trim).find(|l| l.starts_with("qdisc ")) else {
+    let Some(l) = sortie
+        .lines()
+        .map(str::trim)
+        .find(|l| l.starts_with("qdisc "))
+    else {
         return RacineTc::Defaut;
     };
     let mots: Vec<&str> = l.split_whitespace().collect();
-    let (genre, poignee) = (mots.get(1).copied().unwrap_or(""), mots.get(2).copied().unwrap_or(""));
+    let (genre, poignee) = (
+        mots.get(1).copied().unwrap_or(""),
+        mots.get(2).copied().unwrap_or(""),
+    );
     if poignee == "0:" {
         RacineTc::Defaut
     } else if genre == "htb" && poignee == format!("{POIGNEE_RACINE:x}:") {

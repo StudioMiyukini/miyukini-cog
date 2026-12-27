@@ -62,7 +62,12 @@ pub struct DemandeRotation {
 }
 
 /// Octets signés par les deux clés pour le COG `cog`.
-pub fn message(cog: &CogId, ancienne: &[u8; 32], nouvelle: &[u8; 32], pas_apres: u64) -> Option<Vec<u8>> {
+pub fn message(
+    cog: &CogId,
+    ancienne: &[u8; 32],
+    nouvelle: &[u8; 32],
+    pas_apres: u64,
+) -> Option<Vec<u8>> {
     message_rotation(cog.as_str(), ancienne, nouvelle, pas_apres)
 }
 
@@ -70,7 +75,11 @@ fn cle_valide(cle: &[u8; 32]) -> Option<VerifyingKey> {
     VerifyingKey::from_bytes(cle).ok().filter(|k| !k.is_weak())
 }
 
-fn verifier_signature(cle: &VerifyingKey, message: &[u8], sig: &[u8; 64]) -> Result<(), RefusRotation> {
+fn verifier_signature(
+    cle: &VerifyingKey,
+    message: &[u8],
+    sig: &[u8; 64],
+) -> Result<(), RefusRotation> {
     cle.verify_strict(message, &Signature::from_bytes(sig))
         .map_err(|_| RefusRotation::Signature)
 }
@@ -126,7 +135,8 @@ impl DemandeRotation {
         }
         let nouvelle = cle_valide(&self.nouvelle).ok_or(RefusRotation::Cle)?;
         let ancienne = cle_valide(&self.ancienne).ok_or(RefusRotation::Cle)?;
-        let m = message(cog, &self.ancienne, &self.nouvelle, self.pas_apres).ok_or(RefusRotation::Format)?;
+        let m = message(cog, &self.ancienne, &self.nouvelle, self.pas_apres)
+            .ok_or(RefusRotation::Format)?;
         verifier_signature(&nouvelle, &m, &self.preuve)?;
         verifier_signature(&ancienne, &m, &self.autorisation)
     }
@@ -146,7 +156,12 @@ pub(crate) mod tests {
     }
 
     /// Demande de rotation `ancienne` → `nouvelle` (graines) pour `cog`.
-    pub(crate) fn demande(cog: &CogId, nouvelle: &[u8; 32], ancienne: &[u8; 32], pas_apres: u64) -> DemandeRotation {
+    pub(crate) fn demande(
+        cog: &CogId,
+        nouvelle: &[u8; 32],
+        ancienne: &[u8; 32],
+        pas_apres: u64,
+    ) -> DemandeRotation {
         let (cle, vieille) = (publique(nouvelle), publique(ancienne));
         let m = message(cog, &vieille, &cle, pas_apres).unwrap();
         DemandeRotation {
@@ -165,8 +180,9 @@ pub(crate) mod tests {
     /// Vecteur de référence partagé avec `apps/central-mobile` (même texte attendu).
     const VECTEUR: &str = include_str!("../../central-remote-protocol/src/rotation.vecteur");
     /// Demande `MLA2` de rotation de MiyuCloud (mêmes clés, même COG, même échéance).
-    const VECTEUR_MLA2: &str =
-        include_str!("../../../apps/miyucloud/src/infrastructure/services/miyu_liaison_appareil.vecteur");
+    const VECTEUR_MLA2: &str = include_str!(
+        "../../../apps/miyucloud/src/infrastructure/services/miyu_liaison_appareil.vecteur"
+    );
 
     #[test]
     fn shared_test_vector_matches_mobile_encoding() {
@@ -179,27 +195,44 @@ pub(crate) mod tests {
     #[test]
     fn miyucloud_mla2_request_is_not_a_central_rotation() {
         // En-tête MLA2 : refusé au décodage.
-        assert_eq!(DemandeRotation::decoder(VECTEUR_MLA2), Err(RefusRotation::Format));
+        assert_eq!(
+            DemandeRotation::decoder(VECTEUR_MLA2),
+            Err(RefusRotation::Format)
+        );
         // Même en réétiquetant l'en-tête, les signatures MLA2 ne valent pas ici
         // (domaine différent) ; et réciproquement une demande MRA1 ne porte
         // aucune signature du message de liaison MLA2.
         let mut o = miyauth::http::b64_decoder(VECTEUR_MLA2.trim()).unwrap();
         o[..4].copy_from_slice(&MAGIC_ROTATION);
         let d = DemandeRotation::decoder(&miyauth::http::b64_encoder(&o)).unwrap();
-        assert_eq!(d.verifier(&cog(), 1_800_000_000 - 60), Err(RefusRotation::Signature));
+        assert_eq!(
+            d.verifier(&cog(), 1_800_000_000 - 60),
+            Err(RefusRotation::Signature)
+        );
         let central = demande(&cog(), &[1; 32], &[2; 32], 1_800_000_000);
-        let liaison = miyauth::message_liaison(&cog(), &cog(), &central.nouvelle, central.pas_apres);
+        let liaison =
+            miyauth::message_liaison(&cog(), &cog(), &central.nouvelle, central.pas_apres);
         let nouvelle = VerifyingKey::from_bytes(&central.nouvelle).unwrap();
-        assert!(nouvelle.verify_strict(&liaison, &Signature::from_bytes(&central.preuve)).is_err());
+        assert!(nouvelle
+            .verify_strict(&liaison, &Signature::from_bytes(&central.preuve))
+            .is_err());
     }
 
     #[test]
     fn deadline_is_enforced() {
         let t = 1_000_000;
-        assert_eq!(demande(&cog(), &[1; 32], &[2; 32], t - 1).verifier(&cog(), t), Err(RefusRotation::Echeance));
+        assert_eq!(
+            demande(&cog(), &[1; 32], &[2; 32], t - 1).verifier(&cog(), t),
+            Err(RefusRotation::Echeance)
+        );
         let loin = t + miyauth::DUREE_MAX_LIAISON_SECS + miyusceau::TOLERANCE_HORLOGE_SECS + 1;
-        assert_eq!(demande(&cog(), &[1; 32], &[2; 32], loin).verifier(&cog(), t), Err(RefusRotation::Echeance));
-        assert!(demande(&cog(), &[1; 32], &[2; 32], loin - 1).verifier(&cog(), t).is_ok());
+        assert_eq!(
+            demande(&cog(), &[1; 32], &[2; 32], loin).verifier(&cog(), t),
+            Err(RefusRotation::Echeance)
+        );
+        assert!(demande(&cog(), &[1; 32], &[2; 32], loin - 1)
+            .verifier(&cog(), t)
+            .is_ok());
     }
 
     #[test]
@@ -248,17 +281,32 @@ pub(crate) mod tests {
         let octets = miyauth::http::b64_decoder(&texte).unwrap();
         // Forme tronquée (108 octets, possession seule) : refusée par Central.
         let simple = miyauth::http::b64_encoder(&octets[..108]);
-        assert_eq!(DemandeRotation::decoder(&simple), Err(RefusRotation::Format));
+        assert_eq!(
+            DemandeRotation::decoder(&simple),
+            Err(RefusRotation::Format)
+        );
         // En-tête altéré.
         let mut autre = octets.clone();
         autre[3] = b'2';
-        assert_eq!(DemandeRotation::decoder(&miyauth::http::b64_encoder(&autre)), Err(RefusRotation::Format));
+        assert_eq!(
+            DemandeRotation::decoder(&miyauth::http::b64_encoder(&autre)),
+            Err(RefusRotation::Format)
+        );
         // Octet en trop, vide, non base64, trop long.
         let mut long = octets;
         long.push(0);
-        assert_eq!(DemandeRotation::decoder(&miyauth::http::b64_encoder(&long)), Err(RefusRotation::Format));
+        assert_eq!(
+            DemandeRotation::decoder(&miyauth::http::b64_encoder(&long)),
+            Err(RefusRotation::Format)
+        );
         assert_eq!(DemandeRotation::decoder(""), Err(RefusRotation::Format));
-        assert_eq!(DemandeRotation::decoder("pas du base64 !"), Err(RefusRotation::Format));
-        assert_eq!(DemandeRotation::decoder(&"A".repeat(TAILLE_MAX_TEXTE + 1)), Err(RefusRotation::Format));
+        assert_eq!(
+            DemandeRotation::decoder("pas du base64 !"),
+            Err(RefusRotation::Format)
+        );
+        assert_eq!(
+            DemandeRotation::decoder(&"A".repeat(TAILLE_MAX_TEXTE + 1)),
+            Err(RefusRotation::Format)
+        );
     }
 }

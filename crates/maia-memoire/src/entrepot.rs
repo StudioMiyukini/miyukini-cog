@@ -125,7 +125,10 @@ pub trait Entrepot: Send + Sync {
     /// Lit tout le contenu.
     fn lire(&self) -> impl Future<Output = Result<Contenu, ErreurMemoire>> + Send;
     /// Applique un lot **atomiquement** (tout ou rien).
-    fn appliquer(&self, lot: Vec<Ecriture>) -> impl Future<Output = Result<(), ErreurMemoire>> + Send;
+    fn appliquer(
+        &self,
+        lot: Vec<Ecriture>,
+    ) -> impl Future<Output = Result<(), ErreurMemoire>> + Send;
 }
 
 /// Entrepôt en mémoire vive (essais, tests, profil S0 sans persistance) : rien
@@ -157,7 +160,10 @@ impl Entrepot for EntrepotMemoire {
         std::future::ready(self.verrou().map(|c| c.clone()))
     }
 
-    fn appliquer(&self, lot: Vec<Ecriture>) -> impl Future<Output = Result<(), ErreurMemoire>> + Send {
+    fn appliquer(
+        &self,
+        lot: Vec<Ecriture>,
+    ) -> impl Future<Output = Result<(), ErreurMemoire>> + Send {
         let r = self.verrou().and_then(|mut c| {
             let nouveau = c.appliquer(&lot)?;
             *c = nouveau;

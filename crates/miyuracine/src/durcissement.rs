@@ -222,9 +222,15 @@ mod tests {
     fn limite_suffisante_budget_borne() {
         let besoin = 256 * MIO + MARGE_VERROUILLAGE;
         assert_eq!(decider_verrouillage(besoin, besoin, false), Some(256 * MIO));
-        assert_eq!(decider_verrouillage(u64::MAX, besoin, false), Some(u64::MAX - MARGE_VERROUILLAGE));
+        assert_eq!(
+            decider_verrouillage(u64::MAX, besoin, false),
+            Some(u64::MAX - MARGE_VERROUILLAGE)
+        );
         // Jamais 0 (0 = « pas de verrouillage actif »).
-        assert_eq!(decider_verrouillage(MARGE_VERROUILLAGE, MARGE_VERROUILLAGE, false), Some(1));
+        assert_eq!(
+            decider_verrouillage(MARGE_VERROUILLAGE, MARGE_VERROUILLAGE, false),
+            Some(1)
+        );
     }
 
     /// B1 : limite basse mais `CAP_IPC_LOCK` (root, capacité) ⇒ pas de refus

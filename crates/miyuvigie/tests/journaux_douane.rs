@@ -65,7 +65,10 @@ fn ligne_pour(prefixe: &str, groupe: u16) -> String {
 fn tous_les_prefixes_generes_par_la_douane_sont_lus() {
     let lecteur = LecteurNftables::new(PlanAdressage::indicatif());
     let prefixes = prefixes_reels();
-    assert!(prefixes.len() >= 20, "fichiers de référence lus : {prefixes:?}");
+    assert!(
+        prefixes.len() >= 20,
+        "fichiers de référence lus : {prefixes:?}"
+    );
     let mut lieux = BTreeSet::new();
     for (p, g) in &prefixes {
         let parties: Vec<&str> = p.split('|').collect();
@@ -79,7 +82,11 @@ fn tous_les_prefixes_generes_par_la_douane_sont_lus() {
         let ResultatLigne::Evenement(e) = lecteur.analyser(&l) else {
             panic!("préfixe réel refusé : {l} → {:?}", lecteur.analyser(&l));
         };
-        assert_eq!(e.verdict, Verdict::Bloque, "toute règle journalisée rejette");
+        assert_eq!(
+            e.verdict,
+            Verdict::Bloque,
+            "toute règle journalisée rejette"
+        );
         if motif == MotifJournal::SortieCog {
             assert_eq!(e.zone_src, Zone::Cog);
         }

@@ -49,14 +49,22 @@ enum Plage {
 fn lire_plage(entetes: &[String], taille: usize) -> Plage {
     let valeur = entetes.iter().find_map(|l| {
         let (nom, v) = l.split_once(':')?;
-        nom.trim().eq_ignore_ascii_case("range").then(|| v.trim().to_string())
+        nom.trim()
+            .eq_ignore_ascii_case("range")
+            .then(|| v.trim().to_string())
     });
-    let Some(valeur) = valeur else { return Plage::Entiere };
-    let Some(spec) = valeur.strip_prefix("bytes=") else { return Plage::Entiere };
+    let Some(valeur) = valeur else {
+        return Plage::Entiere;
+    };
+    let Some(spec) = valeur.strip_prefix("bytes=") else {
+        return Plage::Entiere;
+    };
     if spec.contains(',') || taille == 0 {
         return Plage::Entiere;
     }
-    let Some((a, b)) = spec.split_once('-') else { return Plage::Invalide };
+    let Some((a, b)) = spec.split_once('-') else {
+        return Plage::Invalide;
+    };
     let (a, b) = (a.trim(), b.trim());
     let dernier = taille - 1;
     let (debut, fin) = if a.is_empty() {
@@ -66,7 +74,9 @@ fn lire_plage(entetes: &[String], taille: usize) -> Plage {
             Ok(n) => (taille.saturating_sub(n), dernier),
         }
     } else {
-        let Ok(debut) = a.parse::<usize>() else { return Plage::Invalide };
+        let Ok(debut) = a.parse::<usize>() else {
+            return Plage::Invalide;
+        };
         let fin = if b.is_empty() {
             dernier
         } else {
@@ -87,7 +97,10 @@ fn lire_plage(entetes: &[String], taille: usize) -> Plage {
 ///
 /// `tete` : requête `HEAD` (en-têtes seuls).
 pub fn reponse(chemin: &str, entetes: &[String], tete: bool) -> Option<Vec<u8>> {
-    let nom = chemin.split_once('?').map_or(chemin, |(p, _)| p).strip_prefix(PREFIXE)?;
+    let nom = chemin
+        .split_once('?')
+        .map_or(chemin, |(p, _)| p)
+        .strip_prefix(PREFIXE)?;
     let (donnees, type_contenu) = trouver(nom)?;
     let taille = donnees.len();
     let (statut, corps, plage) = match lire_plage(entetes, taille) {
@@ -126,16 +139,31 @@ mod tests {
     #[test]
     fn plages() {
         assert_eq!(lire_plage(&[], 100), Plage::Entiere);
-        assert_eq!(lire_plage(&r("bytes=0-"), 100), Plage::Partielle { debut: 0, fin: 99 });
-        assert_eq!(lire_plage(&r("bytes=10-19"), 100), Plage::Partielle { debut: 10, fin: 19 });
-        assert_eq!(lire_plage(&r("bytes=90-500"), 100), Plage::Partielle { debut: 90, fin: 99 });
-        assert_eq!(lire_plage(&r("bytes=-10"), 100), Plage::Partielle { debut: 90, fin: 99 });
+        assert_eq!(
+            lire_plage(&r("bytes=0-"), 100),
+            Plage::Partielle { debut: 0, fin: 99 }
+        );
+        assert_eq!(
+            lire_plage(&r("bytes=10-19"), 100),
+            Plage::Partielle { debut: 10, fin: 19 }
+        );
+        assert_eq!(
+            lire_plage(&r("bytes=90-500"), 100),
+            Plage::Partielle { debut: 90, fin: 99 }
+        );
+        assert_eq!(
+            lire_plage(&r("bytes=-10"), 100),
+            Plage::Partielle { debut: 90, fin: 99 }
+        );
         assert_eq!(lire_plage(&r("bytes=100-"), 100), Plage::Invalide);
         assert_eq!(lire_plage(&r("bytes=20-10"), 100), Plage::Invalide);
         assert_eq!(lire_plage(&r("bytes=-0"), 100), Plage::Invalide);
         assert_eq!(lire_plage(&r("bytes=x-1"), 100), Plage::Invalide);
         assert_eq!(lire_plage(&r("bytes=0-1,5-6"), 100), Plage::Entiere);
-        assert_eq!(lire_plage(&["range: bytes=1-2\r\n".into()], 100), Plage::Partielle { debut: 1, fin: 2 });
+        assert_eq!(
+            lire_plage(&["range: bytes=1-2\r\n".into()], 100),
+            Plage::Partielle { debut: 1, fin: 2 }
+        );
     }
 
     #[test]

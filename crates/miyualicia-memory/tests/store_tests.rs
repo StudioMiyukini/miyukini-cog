@@ -31,7 +31,10 @@ fn recall_empty_query_returns_nothing() {
     let s = store();
     let f = Fact::new("voice".into(), "user".into(), "x".into(), "user".into());
     s.remember(&f).unwrap();
-    assert_eq!(s.recall("   ", 5).unwrap(), [] as [miyualicia_memory::Fact; 0]);
+    assert_eq!(
+        s.recall("   ", 5).unwrap(),
+        [] as [miyualicia_memory::Fact; 0]
+    );
 }
 
 #[test]
@@ -47,14 +50,22 @@ fn forget_removes_fact_and_fts_entry() {
     assert_eq!(s.recall("Mochi", 5).unwrap().len(), 1);
     let n = s.forget(f.id, "user", "test").unwrap();
     assert_eq!(n, 1);
-    assert_eq!(s.recall("Mochi", 5).unwrap(), [] as [miyualicia_memory::Fact; 0]);
+    assert_eq!(
+        s.recall("Mochi", 5).unwrap(),
+        [] as [miyualicia_memory::Fact; 0]
+    );
 }
 
 #[test]
 fn facts_for_persona_filters_correctly() {
     let s = store();
-    s.remember(&Fact::new("work".into(), "user".into(), "A".into(), "user".into()))
-        .unwrap();
+    s.remember(&Fact::new(
+        "work".into(),
+        "user".into(),
+        "A".into(),
+        "user".into(),
+    ))
+    .unwrap();
     s.remember(&Fact::new(
         "family".into(),
         "user".into(),
@@ -160,7 +171,10 @@ fn recent_episodes_for_personas_filtre_en_sql() {
     assert_eq!(un.len(), 1);
     assert_ne!(un[0].persona, "intrus");
     // Aucune persona autorisée → rien.
-    assert_eq!(s.recent_episodes_for_personas(&[], 10).unwrap(), [] as [miyualicia_memory::Episode; 0]);
+    assert_eq!(
+        s.recent_episodes_for_personas(&[], 10).unwrap(),
+        [] as [miyualicia_memory::Episode; 0]
+    );
 }
 
 #[test]
@@ -235,10 +249,7 @@ fn upsert_persona_rejects_empty_id() {
     let s = store();
     let p = Persona::new(String::new(), "X".into(), "Y".into(), false);
     let err = s.upsert_persona(&p).unwrap_err();
-    assert!(matches!(
-        err,
-        miyualicia_memory::MemoryError::InvalidId(_)
-    ));
+    assert!(matches!(err, miyualicia_memory::MemoryError::InvalidId(_)));
 }
 
 #[test]
@@ -251,8 +262,13 @@ fn personas_list_sorted() {
         false,
     ))
     .unwrap();
-    s.upsert_persona(&Persona::new("work".into(), "Travail".into(), String::new(), false))
-        .unwrap();
+    s.upsert_persona(&Persona::new(
+        "work".into(),
+        "Travail".into(),
+        String::new(),
+        false,
+    ))
+    .unwrap();
     let list = s.personas().unwrap();
     let ids: Vec<_> = list.iter().map(|p| p.id.clone()).collect();
     assert_eq!(ids, vec!["voice", "work"]);
@@ -393,9 +409,7 @@ fn confirmation_pref_round_trip() {
 #[test]
 fn set_confirmation_pref_rejects_empty_args() {
     let s = store();
-    assert!(s
-        .set_confirmation_preference("", "jaykoa.x", true)
-        .is_err());
+    assert!(s.set_confirmation_preference("", "jaykoa.x", true).is_err());
     assert!(s.set_confirmation_preference("voice", "", true).is_err());
 }
 
@@ -441,9 +455,7 @@ fn propose_learned_skill_creates_proposed_status() {
 #[test]
 fn propose_learned_skill_rejects_empty_args() {
     let s = store();
-    assert!(s
-        .propose_learned_skill("", "ph", "qid", json!({}))
-        .is_err());
+    assert!(s.propose_learned_skill("", "ph", "qid", json!({})).is_err());
     assert!(s
         .propose_learned_skill("voice", "", "qid", json!({}))
         .is_err());
@@ -647,7 +659,10 @@ fn match_learned_skill_persona_isolated() {
         .match_learned_skill("work", "café matin")
         .unwrap()
         .is_none());
-    assert!(s.match_learned_skill("voice", "café matin").unwrap().is_some());
+    assert!(s
+        .match_learned_skill("voice", "café matin")
+        .unwrap()
+        .is_some());
 }
 
 #[test]
@@ -941,7 +956,10 @@ fn executing_older_than_ttl_becomes_failed_and_is_never_reclaimable() {
     assert_eq!(rapport.cancelled.len(), 0);
     let got = s.pending_confirmation(pc.id).unwrap().unwrap();
     assert_eq!(got.status, PendingStatus::Failed);
-    assert_eq!(got.reason.as_deref(), Some(miyualicia_memory::PENDING_REASON_EXPIRED));
+    assert_eq!(
+        got.reason.as_deref(),
+        Some(miyualicia_memory::PENDING_REASON_EXPIRED)
+    );
     assert!(got.resolved_at.is_some());
     // Terminal : ni réclamation ni finalisation tardive.
     assert!(s.claim_pending_confirmation(pc.id).is_err());
@@ -1013,4 +1031,3 @@ fn fresh_pending_is_untouched_and_terminal_records_are_ignored() {
     assert_eq!(got.status, PendingStatus::Confirmed);
     assert!(got.reason.is_none());
 }
-

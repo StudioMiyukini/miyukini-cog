@@ -44,7 +44,6 @@ impl AppointmentStatus {
     }
 }
 
-
 /// Statut d'un créneau.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "snake_case")]
@@ -60,7 +59,6 @@ pub enum SlotStatus {
     /// Bloqué manuellement par le professionnel.
     Blocked,
 }
-
 
 /// Qui a annulé un rendez-vous.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]

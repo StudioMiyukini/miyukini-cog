@@ -9,9 +9,9 @@
 //! Compilé seulement avec la feature "whisper" (nécessite whisper.cpp compilé).
 //! Sans la feature, seuls les types publics et les stubs sont disponibles.
 
-use crate::{SttError, TranscriptResult};
 use crate::confidence::{ConfidenceConfig, ConfidenceScorer};
 use crate::vad::VadConfig;
+use crate::{SttError, TranscriptResult};
 
 /// Configuration du moteur Whisper.
 #[derive(Debug, Clone)]
@@ -40,7 +40,8 @@ impl WhisperConfig {
         Self {
             model_path: model_path.into(),
             language: "fr".into(),
-            initial_prompt: "Miyukini, COG, MAIA, Alicia, Miou, Sophie. Vocabulaire technique français.".into(),
+            initial_prompt:
+                "Miyukini, COG, MAIA, Alicia, Miou, Sophie. Vocabulaire technique français.".into(),
             beam_size: 5,
             n_threads: 0,
             translate: false,
@@ -124,13 +125,14 @@ impl WhisperEngine {
 
     #[cfg(feature = "whisper")]
     fn transcribe_real(&self, audio: &[f32]) -> Result<TranscriptResult, SttError> {
-        let ctx = self.ctx.lock().map_err(|e| {
-            SttError::Transcription(format!("Mutex poisoned : {e}"))
-        })?;
+        let ctx = self
+            .ctx
+            .lock()
+            .map_err(|e| SttError::Transcription(format!("Mutex poisoned : {e}")))?;
 
-        let mut state = ctx.create_state().map_err(|e| {
-            SttError::Transcription(format!("Création state : {e}"))
-        })?;
+        let mut state = ctx
+            .create_state()
+            .map_err(|e| SttError::Transcription(format!("Création state : {e}")))?;
 
         let mut params = whisper_rs::FullParams::new(whisper_rs::SamplingStrategy::BeamSearch {
             beam_size: self.config.beam_size as i32,
@@ -153,14 +155,14 @@ impl WhisperEngine {
             params.set_n_threads(self.config.n_threads as i32);
         }
 
-        state.full(params, audio).map_err(|e| {
-            SttError::Transcription(format!("Transcription : {e}"))
-        })?;
+        state
+            .full(params, audio)
+            .map_err(|e| SttError::Transcription(format!("Transcription : {e}")))?;
 
         // Collecter les segments et log-probs
-        let n_segments = state.full_n_segments().map_err(|e| {
-            SttError::Transcription(format!("n_segments : {e}"))
-        })?;
+        let n_segments = state
+            .full_n_segments()
+            .map_err(|e| SttError::Transcription(format!("n_segments : {e}")))?;
 
         let mut text = String::new();
         let mut all_logprobs: Vec<f32> = Vec::new();
@@ -188,7 +190,8 @@ impl WhisperEngine {
 
         // Détecter la langue si mode auto
         let language = if self.config.language == "auto" {
-            state.full_lang_id()
+            state
+                .full_lang_id()
                 .ok()
                 .and_then(|id| whisper_rs::get_lang_str(id).ok())
                 .map(|s| s.to_string())

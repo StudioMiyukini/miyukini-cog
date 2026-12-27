@@ -41,7 +41,8 @@ pub fn controler_provenance(
     maintenant_secs: u64,
     dev_non_signe: bool,
 ) -> Result<Provenance, String> {
-    controler_provenance_signee(service, ancres, maintenant_secs, dev_non_signe).map(|c| c.provenance)
+    controler_provenance_signee(service, ancres, maintenant_secs, dev_non_signe)
+        .map(|c| c.provenance)
 }
 
 /// Provenance contrôlée et signataire (pour l'intention StrongFather).
@@ -75,10 +76,16 @@ pub fn controler_provenance_signee(
                     }
                     let officiel = v.niveau() == miyusceau::NiveauConfiance::Souverain;
                     if crate::service_manager::confiance::id_reserve_officiel(id) && !officiel {
-                        return Err(format!("identifiant réservé '{id}' signé par un éditeur non officiel"));
+                        return Err(format!(
+                            "identifiant réservé '{id}' signé par un éditeur non officiel"
+                        ));
                     }
                     Ok(ProvenanceControlee {
-                        provenance: if officiel { Provenance::SigneeOfficielle } else { Provenance::SigneeTierce },
+                        provenance: if officiel {
+                            Provenance::SigneeOfficielle
+                        } else {
+                            Provenance::SigneeTierce
+                        },
                         niveau: Some(v.niveau()),
                         signataire: Some(*v.signataire()),
                     })
@@ -92,7 +99,11 @@ pub fn controler_provenance_signee(
                 "⚠⚠ DÉROGATION DEV : lancement de '{id}' sans signature valide ({motif}) — \
                  aucun secret ne lui est transmis. Interdit en production. ⚠⚠"
             );
-            Ok(ProvenanceControlee { provenance: Provenance::NonSigneeDev, niveau: None, signataire: None })
+            Ok(ProvenanceControlee {
+                provenance: Provenance::NonSigneeDev,
+                niveau: None,
+                signataire: None,
+            })
         }
         Err(motif) => Err(format!("Lancement de '{id}' refusé : {motif}")),
     }
@@ -130,7 +141,10 @@ impl ServiceProcesses {
 
         // Vérifier si déjà en cours d'exécution
         {
-            let procs = self.processes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+            let procs = self
+                .processes
+                .lock()
+                .unwrap_or_else(std::sync::PoisonError::into_inner);
             if procs.contains_key(service_id) {
                 return Err(format!("Service '{service_id}' déjà en cours d'exécution"));
             }
@@ -171,10 +185,7 @@ impl ServiceProcesses {
         };
 
         if !binary_path.exists() {
-            return Err(format!(
-                "Binaire introuvable : {}",
-                binary_path.display()
-            ));
+            return Err(format!("Binaire introuvable : {}", binary_path.display()));
         }
 
         // Répertoire de données du service
@@ -206,9 +217,10 @@ impl ServiceProcesses {
         }
         // Lot 2 : MAIA épingle la clé publique de Central (pas un secret) pour
         // accepter ses requêtes signées sans édition manuelle de bridge.toml.
-        if let Some((cle, valeur)) =
-            crate::cle_service::env_lancement(service_id, crate::cle_service::cle_publique_b64().as_deref())
-        {
+        if let Some((cle, valeur)) = crate::cle_service::env_lancement(
+            service_id,
+            crate::cle_service::cle_publique_b64().as_deref(),
+        ) {
             command.env(cle, valeur);
         }
 
@@ -219,7 +231,10 @@ impl ServiceProcesses {
         let pid = child.id();
         tracing::info!("Service '{}' lancé (PID: {})", service_id, pid);
 
-        let mut procs = self.processes.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut procs = self
+            .processes
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         procs.insert(
             service_id.clone(),
             RunningService {
@@ -290,11 +305,12 @@ pub fn action_pour(
     service: &InstalledService,
     controle: &ProvenanceControlee,
 ) -> ActionMarket {
-    ActionMarket::nouvelle(operation, &service.manifest.id, &service.manifest.version).avec_provenance(
-        controle.provenance,
-        controle.niveau,
-        controle.signataire.as_ref().map(<[u8; 32]>::as_slice),
-    )
+    ActionMarket::nouvelle(operation, &service.manifest.id, &service.manifest.version)
+        .avec_provenance(
+            controle.provenance,
+            controle.niveau,
+            controle.signataire.as_ref().map(<[u8; 32]>::as_slice),
+        )
 }
 
 fn build_service_env(
@@ -318,7 +334,8 @@ fn build_service_env(
     if secrets_miyucloud_autorises(service, provenance) {
         // K-11 : remise de secrets soumise à sa propre décision StrongFather ;
         // les secrets ne sont lus que dans la fermeture autorisée.
-        let action = action_pour(OperationMarket::InjecterSecrets, service, controle).par(profile_id);
+        let action =
+            action_pour(OperationMarket::InjecterSecrets, service, controle).par(profile_id);
         gouvernance.executer_action_market(&action, |_jeton| {
             inserer_secrets_miyucloud(&mut env, profile_id, data_dir)
         })??;
@@ -338,7 +355,10 @@ fn inserer_secrets_miyucloud(
     let central_db = miyukini_central::chemins::chemin_base_auth()
         .map_err(|e| format!("Chemin de la base Central : {e}"))?;
     env.insert("MIYUCLOUD_PORT".to_string(), config.api_port.to_string());
-    env.insert("MIYUCLOUD_WEB_PORT".to_string(), config.web_port.to_string());
+    env.insert(
+        "MIYUCLOUD_WEB_PORT".to_string(),
+        config.web_port.to_string(),
+    );
     env.insert(
         "MIYUCLOUD_WEB_ENABLED".to_string(),
         if config.web_enabled { "1" } else { "0" }.to_string(),
@@ -385,7 +405,10 @@ fn inserer_secrets_miyucloud(
         if config.ssh.enabled { "1" } else { "0" }.to_string(),
     );
     env.insert("MIYUCLOUD_SSH_HOST".to_string(), config.ssh.host);
-    env.insert("MIYUCLOUD_SSH_PORT".to_string(), config.ssh.port.to_string());
+    env.insert(
+        "MIYUCLOUD_SSH_PORT".to_string(),
+        config.ssh.port.to_string(),
+    );
     env.insert("MIYUCLOUD_SSH_USERNAME".to_string(), config.ssh.username);
     env.insert("MIYUCLOUD_SSH_ROOT_PATH".to_string(), config.ssh.root_path);
     env.insert(
@@ -425,7 +448,7 @@ fn dev_binary_override(registered_path: &std::path::Path) -> Option<std::path::P
 #[cfg(test)]
 mod tests {
     use super::*;
-    use miyumarket::signature::{hex_encoder, signer_paquet, separer_enveloppe};
+    use miyumarket::signature::{hex_encoder, separer_enveloppe, signer_paquet};
     use miyusceau::{CleSignature, NiveauConfiance};
 
     fn service(id: &str, sceau: Option<String>) -> InstalledService {
@@ -452,14 +475,16 @@ mod tests {
     /// Ancres d'un éditeur officiel (bundle).
     fn ancres(cle: &CleSignature) -> AncresDeConfiance {
         let mut a = AncresDeConfiance::new();
-        a.ajouter(&cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+        a.ajouter(&cle.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
         a
     }
 
     /// Ancres d'un éditeur ajouté localement.
     fn ancres_tierces(cle: &CleSignature) -> AncresDeConfiance {
         let mut a = AncresDeConfiance::new();
-        a.ajouter(&cle.cle_publique(), NiveauConfiance::Reconnu).unwrap();
+        a.ajouter(&cle.cle_publique(), NiveauConfiance::Reconnu)
+            .unwrap();
         a
     }
 
@@ -488,7 +513,10 @@ mod tests {
     fn signe_par_editeur_epingle_accepte() {
         let cle = CleSignature::generer();
         let s = service("svc", Some(sceau_pour("svc", &cle)));
-        assert_eq!(controler_provenance(&s, &ancres(&cle), 0, false), Ok(Provenance::SigneeOfficielle));
+        assert_eq!(
+            controler_provenance(&s, &ancres(&cle), 0, false),
+            Ok(Provenance::SigneeOfficielle)
+        );
     }
 
     #[test]
@@ -508,13 +536,18 @@ mod tests {
         // Dérogation dev : jamais de secrets.
         assert!(!secrets_miyucloud_autorises(&s, Provenance::NonSigneeDev));
         let tmp = std::env::temp_dir();
-        let dev = ProvenanceControlee { provenance: Provenance::NonSigneeDev, niveau: None, signataire: None };
+        let dev = ProvenanceControlee {
+            provenance: Provenance::NonSigneeDev,
+            niveau: None,
+            signataire: None,
+        };
         assert!(build_service_env(&s, &dev, "p", &tmp, &gouvernance_base()).is_err());
     }
 
     fn gouvernance_base() -> GouvernanceMarket {
         GouvernanceMarket::depuis_fichier(
-            &std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../config/strongfather/market.toml"),
+            &std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+                .join("../../config/strongfather/market.toml"),
         )
     }
 
@@ -529,11 +562,15 @@ mod tests {
             signataire: Some([3u8; 32]),
         };
         let tmp = std::env::temp_dir();
-        let absente = GouvernanceMarket::depuis_fichier(std::path::Path::new("/inexistant/market.toml"));
+        let absente =
+            GouvernanceMarket::depuis_fichier(std::path::Path::new("/inexistant/market.toml"));
         let r = build_service_env(&s, &officiel, "p", &tmp, &absente);
         assert!(r.unwrap_err().contains("refusée"));
         // Niveau incohérent (provenance officielle, ancre « reconnue ») : refus par la base.
-        let incoherent = ProvenanceControlee { niveau: Some(NiveauConfiance::Reconnu), ..officiel };
+        let incoherent = ProvenanceControlee {
+            niveau: Some(NiveauConfiance::Reconnu),
+            ..officiel
+        };
         assert!(build_service_env(&s, &incoherent, "p", &tmp, &gouvernance_base()).is_err());
         // Service ordinaire : aucune décision de secrets requise, aucun secret.
         let svc = service("svc", None);

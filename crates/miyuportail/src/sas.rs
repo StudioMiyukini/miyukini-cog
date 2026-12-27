@@ -133,7 +133,12 @@ impl RequeteSas {
             trames.push(c.prendre(n)?.to_vec());
         }
         c.fin()?;
-        Ok(Self { service, ancres: Ancres { emetteur, auteurs }, traite, trames })
+        Ok(Self {
+            service,
+            ancres: Ancres { emetteur, auteurs },
+            traite,
+            trames,
+        })
     }
 }
 
@@ -182,7 +187,9 @@ pub fn decoder_reponse(octets: &[u8], attendus: usize) -> Result<Vec<ResultatTra
             }
             sortie.push(Ok(c.prendre(lg).map_err(e)?.to_vec()));
         } else {
-            sortie.push(Err(RefusDecodage::depuis_code(statut).ok_or(ErreurSas::Reponse)?));
+            sortie.push(Err(
+                RefusDecodage::depuis_code(statut).ok_or(ErreurSas::Reponse)?
+            ));
         }
     }
     c.fin().map_err(e)?;
@@ -193,10 +200,17 @@ pub fn decoder_reponse(octets: &[u8], attendus: usize) -> Result<Vec<ResultatTra
 /// requête et produit la réponse. Pur calcul : aucune entrée/sortie.
 pub fn traiter_requete(octets: &[u8]) -> Result<Vec<u8>, RefusDecodage> {
     let requete = RequeteSas::decoder(octets)?;
-    let ctx =
-        Contexte { service: &requete.service, sens: Sens::Entrante, traite: &requete.traite, ancres: &requete.ancres };
-    let resultats: Vec<ResultatTrame> =
-        requete.trames.iter().map(|t| decoder_trame(t, &ctx).map(|d| encoder_interne(&d))).collect();
+    let ctx = Contexte {
+        service: &requete.service,
+        sens: Sens::Entrante,
+        traite: &requete.traite,
+        ancres: &requete.ancres,
+    };
+    let resultats: Vec<ResultatTrame> = requete
+        .trames
+        .iter()
+        .map(|t| decoder_trame(t, &ctx).map(|d| encoder_interne(&d)))
+        .collect();
     Ok(encoder_reponse(&resultats))
 }
 
@@ -235,9 +249,16 @@ impl Essai {
     }
 
     fn depuis_argument(a: &str) -> Option<Self> {
-        [Self::Socket, Self::Ecriture, Self::Plantage, Self::Boucle, Self::Divergence, Self::Landlock]
-            .into_iter()
-            .find(|e| e.argument() == a)
+        [
+            Self::Socket,
+            Self::Ecriture,
+            Self::Plantage,
+            Self::Boucle,
+            Self::Divergence,
+            Self::Landlock,
+        ]
+        .into_iter()
+        .find(|e| e.argument() == a)
     }
 }
 
@@ -319,10 +340,18 @@ pub fn executer(arguments: &[String]) -> i32 {
         return SORTIE_REQUETE;
     };
     #[cfg(debug_assertions)]
-    let reponse = if essai == Some(Essai::Divergence) { alterer(&reponse) } else { reponse };
+    let reponse = if essai == Some(Essai::Divergence) {
+        alterer(&reponse)
+    } else {
+        reponse
+    };
 
     let mut sortie = std::io::stdout().lock();
-    if sortie.write_all(&reponse).and_then(|()| sortie.flush()).is_err() {
+    if sortie
+        .write_all(&reponse)
+        .and_then(|()| sortie.flush())
+        .is_err()
+    {
         return SORTIE_REQUETE;
     }
     SORTIE_OK
@@ -336,9 +365,7 @@ fn essai_landlock() -> i32 {
         Ok(()) => {}
         Err(_) => return SORTIE_LANDLOCK,
     }
-    let refuse = |r: std::io::Result<std::fs::File>| {
-        matches!(r, Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied)
-    };
+    let refuse = |r: std::io::Result<std::fs::File>| matches!(r, Err(e) if e.kind() == std::io::ErrorKind::PermissionDenied);
     let lecture = refuse(std::fs::File::open("/"));
     let lecture_fichier = refuse(std::fs::File::open("/proc/self/status"));
     let ecriture = refuse(std::fs::OpenOptions::new().write(true).open("/dev/null"));
@@ -353,7 +380,8 @@ fn essai_landlock() -> i32 {
 /// Altère la séquence de la première déclaration admise (essai de divergence).
 #[cfg(debug_assertions)]
 fn alterer(reponse: &[u8]) -> Vec<u8> {
-    let Ok(mut resultats) = decoder_reponse(reponse, reponse.get(4).map_or(0, |n| usize::from(*n))) else {
+    let Ok(mut resultats) = decoder_reponse(reponse, reponse.get(4).map_or(0, |n| usize::from(*n)))
+    else {
         return reponse.to_vec();
     };
     if let Some(Ok(interne)) = resultats.iter_mut().find(|r| r.is_ok()) {
@@ -439,7 +467,12 @@ impl SasProcessus {
             return Err(ErreurSas::DescripteurHerite);
         }
         let mut commande = Command::new(&self.binaire);
-        commande.env_clear().current_dir("/").stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::null());
+        commande
+            .env_clear()
+            .current_dir("/")
+            .stdin(Stdio::piped())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null());
         #[cfg(debug_assertions)]
         if let Some(essai) = self.essai {
             commande.arg(essai.argument());
@@ -453,7 +486,11 @@ impl SasProcessus {
         let ecrivain = std::thread::spawn(move || stdin.write_all(&entree).is_ok());
         let lecteur = std::thread::spawn(move || {
             let mut tampon = Vec::new();
-            stdout.take(MAX_REPONSE as u64 + 1).read_to_end(&mut tampon).map(|_| tampon).ok()
+            stdout
+                .take(MAX_REPONSE as u64 + 1)
+                .read_to_end(&mut tampon)
+                .map(|_| tampon)
+                .ok()
         });
 
         let debut = Instant::now();

@@ -27,8 +27,9 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use miyuracine::fichier_cle::{lire_parametres, MEMOIRE_ARGON2_MAX};
 use miyuracine::{
-    durcir_processus, ecrire_fichier_cle, lire_fichier_cle, lire_fichier_secret, verifier_passation, ParametresArgon2,
-    PartsRacine, Passation, PolitiqueVerrouillage, Racine, Usage, EXPOSANT_DEFAUT, NOMBRE_PARTS,
+    durcir_processus, ecrire_fichier_cle, lire_fichier_cle, lire_fichier_secret,
+    verifier_passation, ParametresArgon2, PartsRacine, Passation, PolitiqueVerrouillage, Racine,
+    Usage, EXPOSANT_DEFAUT, NOMBRE_PARTS,
 };
 use sha2::{Digest, Sha256};
 use zeroize::Zeroizing;
@@ -150,7 +151,11 @@ fn definir<T>(champ: &mut Option<T>, valeur: T, nom: &str) -> Result<(), String>
     Ok(())
 }
 
-fn analyser(arguments: &[String], autorisees: &[&str], usage_multiple: bool) -> Result<Options, String> {
+fn analyser(
+    arguments: &[String],
+    autorisees: &[&str],
+    usage_multiple: bool,
+) -> Result<Options, String> {
     let mut o = Options::default();
     let mut iter = arguments.iter();
     while let Some(nom) = iter.next() {
@@ -190,11 +195,15 @@ fn analyser(arguments: &[String], autorisees: &[&str], usage_multiple: bool) -> 
                 }
             }
             "--debut" => {
-                let d: u64 = valeur.parse().map_err(|_| erreur("début invalide (secondes Unix)"))?;
+                let d: u64 = valeur
+                    .parse()
+                    .map_err(|_| erreur("début invalide (secondes Unix)"))?;
                 definir(&mut o.debut, d, nom)?;
             }
             "--duree-jours" => {
-                let j: u64 = valeur.parse().map_err(|_| erreur("durée invalide (1 à 90 jours)"))?;
+                let j: u64 = valeur
+                    .parse()
+                    .map_err(|_| erreur("durée invalide (1 à 90 jours)"))?;
                 if !(1..=90).contains(&j) {
                     return Err(erreur("durée invalide (1 à 90 jours)"));
                 }
@@ -218,7 +227,11 @@ fn analyser(arguments: &[String], autorisees: &[&str], usage_multiple: bool) -> 
                 definir(&mut o.mot_de_passe_fichier, PathBuf::from(valeur), nom)?;
             }
             "--nouveau-mot-de-passe-fichier" => {
-                definir(&mut o.nouveau_mot_de_passe_fichier, PathBuf::from(valeur), nom)?;
+                definir(
+                    &mut o.nouveau_mot_de_passe_fichier,
+                    PathBuf::from(valeur),
+                    nom,
+                )?;
             }
             "--argon2-memoire-mio" => {
                 let m: u32 = valeur
@@ -252,7 +265,10 @@ fn lire_secret(chemin: &Path) -> Result<Zeroizing<String>, String> {
         Err(e) => {
             // Octets invalides effacés avant libération.
             drop(Zeroizing::new(e.into_bytes()));
-            Err(erreur(format!("lecture de {} : texte non UTF-8", chemin.display())))
+            Err(erreur(format!(
+                "lecture de {} : texte non UTF-8",
+                chemin.display()
+            )))
         }
     }
 }
@@ -288,7 +304,9 @@ fn creer_neuf(_chemin: &Path, _mode: u32) -> io::Result<File> {
 }
 
 fn ecrire_neuf(chemin: &Path, mode: u32, octets: &[u8]) -> Result<(), String> {
-    ecrire_neuf_avec(chemin, mode, |f| f.write_all(octets).and_then(|()| f.sync_all()))
+    ecrire_neuf_avec(chemin, mode, |f| {
+        f.write_all(octets).and_then(|()| f.sync_all())
+    })
 }
 
 /// Crée `chemin` (neuf) et y écrit par `ecrire` ; en cas d'échec d'écriture,
@@ -585,21 +603,43 @@ fn destinations_delegations(o: &Options, generation: u32) -> Result<Vec<(Usage, 
     let destinations: Vec<(Usage, PathBuf)> = match (o.sortie.as_deref(), o.dossier.as_deref()) {
         (Some(sortie), None) => match o.usages.as_slice() {
             [u] => vec![(*u, sortie.to_path_buf())],
-            _ => return Err(erreur("--sortie n'accepte qu'un usage ; utiliser --dossier")),
+            _ => {
+                return Err(erreur(
+                    "--sortie n'accepte qu'un usage ; utiliser --dossier",
+                ))
+            }
         },
         (None, Some(dossier)) => {
             if !dossier.is_dir() {
-                return Err(erreur(format!("{} n'est pas un répertoire", dossier.display())));
+                return Err(erreur(format!(
+                    "{} n'est pas un répertoire",
+                    dossier.display()
+                )));
             }
             o.usages
                 .iter()
-                .map(|u| (*u, dossier.join(format!("delegation-{u}-g{generation}.sceau"))))
+                .map(|u| {
+                    (
+                        *u,
+                        dossier.join(format!("delegation-{u}-g{generation}.sceau")),
+                    )
+                })
                 .collect()
         }
-        _ => return Err(erreur("préciser exactement une option : --sortie ou --dossier")),
+        _ => {
+            return Err(erreur(
+                "préciser exactement une option : --sortie ou --dossier",
+            ))
+        }
     };
-    if let Some((_, existant)) = destinations.iter().find(|(_, c)| fs::symlink_metadata(c).is_ok()) {
-        return Err(erreur(format!("{} existe déjà : refus", existant.display())));
+    if let Some((_, existant)) = destinations
+        .iter()
+        .find(|(_, c)| fs::symlink_metadata(c).is_ok())
+    {
+        return Err(erreur(format!(
+            "{} existe déjà : refus",
+            existant.display()
+        )));
     }
     Ok(destinations)
 }

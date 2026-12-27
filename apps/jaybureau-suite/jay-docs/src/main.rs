@@ -15,8 +15,8 @@ use std::sync::Arc;
 use std::sync::Mutex;
 use yrs::{Doc, GetString, Observable, Text, Transact};
 
-mod toolbar;
 mod presence_bar;
+mod toolbar;
 
 fn main() {
     tracing_subscriber::fmt()

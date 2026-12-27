@@ -32,6 +32,7 @@
 //! ```
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use rand_core::{OsRng, RngCore};
 
 use crate::erreurs::{ErreurPortail, RefusDecodage};
@@ -61,14 +62,16 @@ pub struct CleJetons(SigningKey);
 
 impl std::fmt::Debug for CleJetons {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CleJetons").field("ancre", &crate::hex(&self.ancre())).finish_non_exhaustive()
+        f.debug_struct("CleJetons")
+            .field("ancre", &crate::hex(&self.ancre()))
+            .finish_non_exhaustive()
     }
 }
 
 impl CleJetons {
     /// Paire éphémère tirée par les Cores à l'ouverture d'une session.
     pub fn generer() -> Self {
-        Self(SigningKey::generate(&mut OsRng))
+        Self(SigningKey::generate(&mut UnwrapErr(SysRng)))
     }
 
     /// Clé depuis sa graine (descripteur de voie de l'entrée).
@@ -99,7 +102,13 @@ impl CleJetons {
         message.extend_from_slice(DOMAINE_JETON);
         message.extend_from_slice(&octets);
         octets.extend_from_slice(&self.0.sign(&message).to_bytes());
-        JetonReponse { service: service.clone(), session: *session, empreinte: *empreinte, emis_le, octets }
+        JetonReponse {
+            service: service.clone(),
+            session: *session,
+            empreinte: *empreinte,
+            emis_le,
+            octets,
+        }
     }
 }
 
@@ -164,14 +173,22 @@ impl JetonReponse {
         }
         let ls = usize::from(c.u8()?);
         let so = c.prendre(ls)?;
-        let service =
-            std::str::from_utf8(so).ok().and_then(|s| IdService::new(s).ok()).ok_or(RefusDecodage::Service)?;
+        let service = std::str::from_utf8(so)
+            .ok()
+            .and_then(|s| IdService::new(s).ok())
+            .ok_or(RefusDecodage::Service)?;
         let session = c.b32()?;
         let empreinte = c.b32()?;
         let emis_le = c.u64()?;
         c.prendre(64)?;
         c.fin()?;
-        Ok(Self { service, session, empreinte, emis_le, octets: octets.to_vec() })
+        Ok(Self {
+            service,
+            session,
+            empreinte,
+            emis_le,
+            octets: octets.to_vec(),
+        })
     }
 
     /// Vérifie la signature contre l'ancre de la session (côté sortie).
@@ -185,7 +202,8 @@ impl JetonReponse {
         let mut message = Vec::with_capacity(DOMAINE_JETON.len() + corps.len());
         message.extend_from_slice(DOMAINE_JETON);
         message.extend_from_slice(corps);
-        vk.verify_strict(&message, &Signature::from_bytes(&sig)).map_err(|_| ErreurPortail::JetonInvalide)
+        vk.verify_strict(&message, &Signature::from_bytes(&sig))
+            .map_err(|_| ErreurPortail::JetonInvalide)
     }
 }
 
@@ -202,7 +220,10 @@ mod tests {
         let d = JetonReponse::decoder(j.octets()).unwrap();
         assert_eq!(d, j);
         d.verifier(&cle.ancre()).unwrap();
-        assert_eq!(d.verifier(&CleJetons::generer().ancre()), Err(ErreurPortail::JetonInvalide));
+        assert_eq!(
+            d.verifier(&CleJetons::generer().ancre()),
+            Err(ErreurPortail::JetonInvalide)
+        );
     }
 
     #[test]
@@ -214,7 +235,11 @@ mod tests {
             let mut o = j.octets().to_vec();
             o[i] ^= 0x01;
             if let Ok(d) = JetonReponse::decoder(&o) {
-                assert_eq!(d.verifier(&cle.ancre()), Err(ErreurPortail::JetonInvalide), "octet {i}");
+                assert_eq!(
+                    d.verifier(&cle.ancre()),
+                    Err(ErreurPortail::JetonInvalide),
+                    "octet {i}"
+                );
             }
         }
         let mut long = j.octets().to_vec();

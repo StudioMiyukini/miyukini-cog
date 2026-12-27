@@ -5,19 +5,16 @@
 //! @human  mipower — module « views dashboard ».
 
 use crate::models::SequenceMeta;
-use crate::state::{View, load_sequences, MipowerCtx};
+use crate::state::{load_sequences, MipowerCtx, View};
 use dioxus::prelude::*;
 
 const CLASS_ORDER: &[&str] = &["T1", "T2", "T3", "T4", "T5"];
 const STATUS_ORDER: &[&str] = &["active", "done", "archived"];
 
 #[component]
-pub fn Dashboard(
-    mut view: Signal<View>,
-    mut sequences: Signal<Vec<SequenceMeta>>,
-) -> Element {
-    let ctx     = use_context::<MipowerCtx>();
-    let mut search  = use_signal(|| String::new());
+pub fn Dashboard(mut view: Signal<View>, mut sequences: Signal<Vec<SequenceMeta>>) -> Element {
+    let ctx = use_context::<MipowerCtx>();
+    let mut search = use_signal(|| String::new());
     let mut status_filter = use_signal(|| String::new());
     let mut sort_by = use_signal(|| "date-desc".to_string());
 
@@ -29,28 +26,45 @@ pub fn Dashboard(
     });
 
     let seqs = sequences.read().clone();
-    let search_val  = search.read().to_lowercase();
-    let status_val  = status_filter.read().clone();
-    let sort_val    = sort_by.read().clone();
+    let search_val = search.read().to_lowercase();
+    let status_val = status_filter.read().clone();
+    let sort_val = sort_by.read().clone();
 
-    let mut filtered: Vec<&SequenceMeta> = seqs.iter().filter(|s| {
-        (search_val.is_empty() || s.slug.to_lowercase().contains(&search_val) || s.name.to_lowercase().contains(&search_val))
-        && (status_val.is_empty() || s.status == status_val)
-    }).collect();
+    let mut filtered: Vec<&SequenceMeta> = seqs
+        .iter()
+        .filter(|s| {
+            (search_val.is_empty()
+                || s.slug.to_lowercase().contains(&search_val)
+                || s.name.to_lowercase().contains(&search_val))
+                && (status_val.is_empty() || s.status == status_val)
+        })
+        .collect();
 
     filtered.sort_by(|a, b| match sort_val.as_str() {
-        "date-asc"  => a.date.cmp(&b.date),
-        "name-asc"  => a.name.cmp(&b.name),
+        "date-asc" => a.date.cmp(&b.date),
+        "name-asc" => a.name.cmp(&b.name),
         "class-asc" => {
-            let ia = CLASS_ORDER.iter().position(|&x| Some(x) == a.task_class.as_deref()).unwrap_or(99);
-            let ib = CLASS_ORDER.iter().position(|&x| Some(x) == b.task_class.as_deref()).unwrap_or(99);
+            let ia = CLASS_ORDER
+                .iter()
+                .position(|&x| Some(x) == a.task_class.as_deref())
+                .unwrap_or(99);
+            let ib = CLASS_ORDER
+                .iter()
+                .position(|&x| Some(x) == b.task_class.as_deref())
+                .unwrap_or(99);
             ia.cmp(&ib)
-        },
+        }
         "status" => {
-            let ia = STATUS_ORDER.iter().position(|&x| x == a.status).unwrap_or(99);
-            let ib = STATUS_ORDER.iter().position(|&x| x == b.status).unwrap_or(99);
+            let ia = STATUS_ORDER
+                .iter()
+                .position(|&x| x == a.status)
+                .unwrap_or(99);
+            let ib = STATUS_ORDER
+                .iter()
+                .position(|&x| x == b.status)
+                .unwrap_or(99);
             ia.cmp(&ib)
-        },
+        }
         _ => b.date.cmp(&a.date), // date-desc
     });
 
@@ -125,7 +139,7 @@ fn sequence_card(seq: &SequenceMeta, mut view: Signal<View>) -> Element {
     let complexity = seq.complexity.clone().unwrap_or_default();
     let current_phase = seq.current_phase.clone().unwrap_or_default();
     let status_cls = format!("badge badge-{status}");
-    let class_cls  = format!("badge badge-{}", task_class.to_lowercase());
+    let class_cls = format!("badge badge-{}", task_class.to_lowercase());
 
     rsx! {
         div {

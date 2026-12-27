@@ -928,7 +928,7 @@ impl FileReadPort for FileBlobReadRepository {
                 Option<Uuid>,
                 i64,
             ),
-        >(&sql)
+        >(sqlx::AssertSqlSafe(sql))
         .bind(user_id);
 
         if let Some(fid) = folder_id {
@@ -1093,7 +1093,7 @@ impl FileReadPort for FileBlobReadRepository {
                 Option<Uuid>,
                 i64,
             ),
-        >(&sql)
+        >(sqlx::AssertSqlSafe(sql))
         .bind(user_id)
         .bind(root_id);
 

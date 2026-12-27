@@ -38,7 +38,6 @@ impl RadiusScale {
         }
     }
 
-
     /// Convert a radius value to CSS string.
     pub fn to_css(value: f32) -> String {
         if value == 0.0 {

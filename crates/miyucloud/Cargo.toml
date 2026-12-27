@@ -1,6 +1,7 @@
 [package]
 name = "miyucloud"
 version.workspace = true
+publish = false
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -18,17 +19,20 @@ thiserror = "2"
 sha2 = "0.10"
 # Chiffrement (Decision D4)
 chacha20poly1305 = "0.10"
-x25519-dalek = { version = "2", features = ["static_secrets"] }
+x25519-dalek = { version = "3", features = ["static_secrets"] }
+# Aléa du système (successeur d'OsRng) attendu par les crates dalek 3.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 argon2 = "0.5"
 hkdf = "0.12"
 rand = "0.8"
 # SQLite direct (feature legacy-sqlite)
-rusqlite = { version = "0.32", features = ["bundled"], optional = true }
+# fallible_uint : compteurs lus en u64 (erreur si négatifs).
+rusqlite = { version = "0.42", features = ["bundled", "fallible_uint"], optional = true }
 # KindMother client (feature kindmother-only)
 kindmother-client = { path = "../kindmother-client", optional = true }
 kindmother-db-key = { path = "../kindmother-db-key", optional = true }
 tokio = { version = "1", features = ["rt-multi-thread", "fs", "io-util"], optional = true }
-zip = { version = "2", default-features = false, features = ["deflate"] }
+zip = { version = "9.0.5", default-features = false, features = ["deflate"] }
 tracing = "0.1"
 # V2: Securite + Auth 2FA
 subtle = "2"

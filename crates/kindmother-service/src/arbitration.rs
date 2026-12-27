@@ -217,7 +217,8 @@ impl ArbitrationEngine {
     pub async fn register_maia_users(&self, users: &[String]) {
         for user in users {
             let id = format!("{MAIA_PREFIX}{user}");
-            self.register_operator(OperatorConfig::owner(&id, &id)).await;
+            self.register_operator(OperatorConfig::owner(&id, &id))
+                .await;
         }
     }
 
@@ -409,14 +410,24 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("km-maia-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("dir");
         assert!(read_maia_users(&dir).expect("absent").is_empty());
-        std::fs::write(dir.join(MAIA_USERS_FILE), "# utilisateurs\nalice\n\nbob\nalice\n").expect("w");
+        std::fs::write(
+            dir.join(MAIA_USERS_FILE),
+            "# utilisateurs\nalice\n\nbob\nalice\n",
+        )
+        .expect("w");
         let users = read_maia_users(&dir).expect("lecture");
         assert_eq!(users, vec!["alice".to_string(), "bob".to_string()]);
 
         let engine = ArbitrationEngine::new();
         engine.register_maia_users(&users).await;
-        assert!(engine.authorize("maia-alice", "maia-alice", AccessMode::Write).await.is_ok());
-        assert!(engine.authorize("maia-alice", "maia-bob", AccessMode::Read).await.is_err());
+        assert!(engine
+            .authorize("maia-alice", "maia-alice", AccessMode::Write)
+            .await
+            .is_ok());
+        assert!(engine
+            .authorize("maia-alice", "maia-bob", AccessMode::Read)
+            .await
+            .is_err());
 
         for invalide in ["Alice", "-a", "a b", "a/../b", &"a".repeat(49)] {
             std::fs::write(dir.join(MAIA_USERS_FILE), invalide).expect("w");

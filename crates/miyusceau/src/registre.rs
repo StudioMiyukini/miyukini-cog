@@ -31,7 +31,9 @@
 
 use crate::ancres::AncresDeConfiance;
 use crate::erreurs::{ErreurRegistre, ErreurSceau, PreuveEquivoque};
-use crate::format::{decoder_titre, verifier_seuil, Sceau, TypeSceau, MAX_SIGNATURES, TOLERANCE_HORLOGE_SECS};
+use crate::format::{
+    decoder_titre, verifier_seuil, Sceau, TypeSceau, MAX_SIGNATURES, TOLERANCE_HORLOGE_SECS,
+};
 use crate::merkle::{racine_vide, Empreinte, PreuveCoherence, PreuveInclusion};
 use crate::titre::{Titre, Verifie};
 use crate::tlv::{EcrivainTlv, LecteurTlv};
@@ -81,7 +83,14 @@ impl TeteRegistre {
         emise_a: u64,
         validite_max_secs: u64,
     ) -> Result<Self, ErreurSceau> {
-        let tete = Self { registre, taille, racine, sequence, emise_a, validite_max_secs };
+        let tete = Self {
+            registre,
+            taille,
+            racine,
+            sequence,
+            emise_a,
+            validite_max_secs,
+        };
         tete.valider()?;
         Ok(tete)
     }
@@ -134,7 +143,10 @@ impl Titre for TeteRegistre {
     }
 
     fn fenetre_validite(&self) -> Option<(u64, u64)> {
-        Some((self.emise_a, self.emise_a.saturating_add(self.validite_max_secs)))
+        Some((
+            self.emise_a,
+            self.emise_a.saturating_add(self.validite_max_secs),
+        ))
     }
 }
 
@@ -148,20 +160,33 @@ pub struct PolitiqueTete {
 impl PolitiqueTete {
     /// Journal d'un COG : 1 signataire (clé de journal), 24 h.
     pub const fn journal_cog() -> Self {
-        Self { seuil: 1, age_max_secs: AGE_MAX_TETE_DEFAUT_SECS }
+        Self {
+            seuil: 1,
+            age_max_secs: AGE_MAX_TETE_DEFAUT_SECS,
+        }
     }
 
     /// Registre du canal officiel (Market Origin, mises à jour) : 2 sur 2, 24 h.
     pub const fn canal_officiel() -> Self {
-        Self { seuil: 2, age_max_secs: AGE_MAX_TETE_DEFAUT_SECS }
+        Self {
+            seuil: 2,
+            age_max_secs: AGE_MAX_TETE_DEFAUT_SECS,
+        }
     }
 
     /// Politique explicite : `seuil` dans `1..=8`, âge dans `1..=AGE_MAX_TETE_PLAFOND_SECS`.
     pub fn nouvelle(seuil: usize, age_max_secs: u64) -> Result<Self, ErreurRegistre> {
-        if seuil == 0 || seuil > MAX_SIGNATURES || age_max_secs == 0 || age_max_secs > AGE_MAX_TETE_PLAFOND_SECS {
+        if seuil == 0
+            || seuil > MAX_SIGNATURES
+            || age_max_secs == 0
+            || age_max_secs > AGE_MAX_TETE_PLAFOND_SECS
+        {
             return Err(ErreurRegistre::PolitiqueInvalide);
         }
-        Ok(Self { seuil, age_max_secs })
+        Ok(Self {
+            seuil,
+            age_max_secs,
+        })
     }
 
     /// Seuil de signataires épinglés requis.
@@ -185,8 +210,13 @@ pub fn controler_fraicheur(
         return Err(ErreurRegistre::Sceau(ErreurSceau::PasEncoreValide));
     }
     let age_max_secs = tete.validite_max_secs.min(politique.age_max_secs);
-    if maintenant_secs.saturating_sub(TOLERANCE_HORLOGE_SECS) > tete.emise_a.saturating_add(age_max_secs) {
-        return Err(ErreurRegistre::TeteGelee { emise_a: tete.emise_a, age_max_secs });
+    if maintenant_secs.saturating_sub(TOLERANCE_HORLOGE_SECS)
+        > tete.emise_a.saturating_add(age_max_secs)
+    {
+        return Err(ErreurRegistre::TeteGelee {
+            emise_a: tete.emise_a,
+            age_max_secs,
+        });
     }
     Ok(())
 }
@@ -226,22 +256,29 @@ pub fn verifier_tete(
     registre_attendu: &[u8; 32],
     maintenant_secs: u64,
 ) -> Result<TeteVerifiee, ErreurRegistre> {
-    let verifie = match verifier_seuil::<TeteRegistre>(octets, ancres, politique.seuil, maintenant_secs) {
-        Ok(v) => v,
-        Err(ErreurSceau::Expire) => {
-            // `Expire` n'est produit qu'après signatures et seuil vérifiés :
-            // fenêtre annoncée par la tête dépassée = registre gelé.
-            let tete = decoder_titre::<TeteRegistre>(&Sceau::decoder(octets)?.charge)?;
-            let age_max_secs = tete.validite_max_secs.min(politique.age_max_secs);
-            return Err(ErreurRegistre::TeteGelee { emise_a: tete.emise_a, age_max_secs });
-        }
-        Err(e) => return Err(e.into()),
-    };
+    let verifie =
+        match verifier_seuil::<TeteRegistre>(octets, ancres, politique.seuil, maintenant_secs) {
+            Ok(v) => v,
+            Err(ErreurSceau::Expire) => {
+                // `Expire` n'est produit qu'après signatures et seuil vérifiés :
+                // fenêtre annoncée par la tête dépassée = registre gelé.
+                let tete = decoder_titre::<TeteRegistre>(&Sceau::decoder(octets)?.charge)?;
+                let age_max_secs = tete.validite_max_secs.min(politique.age_max_secs);
+                return Err(ErreurRegistre::TeteGelee {
+                    emise_a: tete.emise_a,
+                    age_max_secs,
+                });
+            }
+            Err(e) => return Err(e.into()),
+        };
     if &verifie.titre().registre != registre_attendu {
         return Err(ErreurRegistre::RegistreInattendu);
     }
     controler_fraicheur(verifie.titre(), politique, maintenant_secs)?;
-    Ok(TeteVerifiee { verifie, sceau: octets.to_vec() })
+    Ok(TeteVerifiee {
+        verifie,
+        sceau: octets.to_vec(),
+    })
 }
 
 /// Issue d'une acceptation réussie.
@@ -268,7 +305,10 @@ impl EtatRegistre {
     /// État initial à partir d'une première tête vérifiée (confiance au
     /// premier usage : l'appelant décide de l'amorçage).
     pub fn initial(tete: TeteVerifiee) -> Self {
-        Self { tete: tete.verifie.into_titre(), sceau: tete.sceau }
+        Self {
+            tete: tete.verifie.into_titre(),
+            sceau: tete.sceau,
+        }
     }
 
     /// Dernière tête acceptée.
@@ -318,7 +358,11 @@ impl EtatRegistre {
             return Err(ErreurRegistre::RetourArriere);
         }
         if n.sequence == a.sequence {
-            return if n == a { Ok(Acceptation::Identique) } else { Err(equivoque(self)) };
+            return if n == a {
+                Ok(Acceptation::Identique)
+            } else {
+                Err(equivoque(self))
+            };
         }
         if n.taille < a.taille || (n.taille == a.taille && n.racine != a.racine) {
             return Err(equivoque(self));
@@ -338,7 +382,11 @@ impl EtatRegistre {
     }
 
     /// Exige que la dernière tête acceptée soit encore fraîche (registre non gelé).
-    pub fn exiger_fraicheur(&self, politique: &PolitiqueTete, maintenant_secs: u64) -> Result<&TeteRegistre, ErreurRegistre> {
+    pub fn exiger_fraicheur(
+        &self,
+        politique: &PolitiqueTete,
+        maintenant_secs: u64,
+    ) -> Result<&TeteRegistre, ErreurRegistre> {
         controler_fraicheur(&self.tete, politique, maintenant_secs)?;
         Ok(&self.tete)
     }
@@ -382,7 +430,11 @@ impl EtatRegistre {
         if octets.len() < 9 || &octets[0..4] != MAGIC_ETAT || octets[4] != VERSION_ETAT {
             return Err(ErreurRegistre::EtatInvalide);
         }
-        let longueur = u32::from_be_bytes(octets[5..9].try_into().map_err(|_| ErreurRegistre::EtatInvalide)?) as usize;
+        let longueur = u32::from_be_bytes(
+            octets[5..9]
+                .try_into()
+                .map_err(|_| ErreurRegistre::EtatInvalide)?,
+        ) as usize;
         let sceau = &octets[9..];
         if sceau.len() != longueur {
             return Err(ErreurRegistre::EtatInvalide);
@@ -395,6 +447,9 @@ impl EtatRegistre {
         if &verifie.titre().registre != registre_attendu {
             return Err(ErreurRegistre::RegistreInattendu);
         }
-        Ok(Self { tete: verifie.into_titre(), sceau: sceau.to_vec() })
+        Ok(Self {
+            tete: verifie.into_titre(),
+            sceau: sceau.to_vec(),
+        })
     }
 }

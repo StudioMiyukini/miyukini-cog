@@ -5,6 +5,7 @@
 [package]
 name = "maia"
 version.workspace = true
+publish = false
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -83,7 +84,7 @@ kindmother-client = { path = "../../crates/kindmother-client" }
 [dev-dependencies]
 # Serveur KindMother réel pour les tests de la route de publication (étiquettes v2).
 kindmother-service = { path = "../../crates/kindmother-service" }
-ed25519-dalek = "2"
+ed25519-dalek = "3"
 # Racine d'essai (délégations `emission` et `visas`) des tests des routes mémoire par visa (I4).
 miyuracine = { path = "../../crates/miyuracine" }
 

@@ -22,10 +22,9 @@ const MAX_OUTPUT_SIZE: usize = 4_096;
 /// S-04: powershell et cmd retires (interpreters shell = reintroduction des risques).
 const ALLOWED_COMMANDS: &[&str] = &[
     // Build & dev
-    "cargo", "rustc", "git", "python", "python3", "node", "npm", "npx",
-    // Utilitaires
-    "ls", "dir", "cat", "head", "tail", "wc", "sort", "find", "grep", "rg",
-    "echo", "mkdir", "cp", "mv", "curl", "ping",
+    "cargo", "rustc", "git", "python", "python3", "node", "npm", "npx", // Utilitaires
+    "ls", "dir", "cat", "head", "tail", "wc", "sort", "find", "grep", "rg", "echo", "mkdir", "cp",
+    "mv", "curl", "ping",
 ];
 
 /// Patterns bloques (defense en profondeur).
@@ -49,10 +48,7 @@ const SHELL_METACHARS: &[char] = &['|', ';', '&', '`', '$', '(', ')', '>', '<', 
 /// Execute une commande sandboxee.
 /// S-04: Execution directe (pas d'interpreteur shell sh -c / cmd /C).
 /// S-09: Normalisation des espaces avant check blocklist.
-pub async fn run_command(
-    workspace: &Path,
-    args: &serde_json::Value,
-) -> String {
+pub async fn run_command(workspace: &Path, args: &serde_json::Value) -> String {
     let command = match args["command"].as_str() {
         Some(cmd) if !cmd.is_empty() => cmd,
         _ => return "Erreur: parametre 'command' requis".to_string(),
@@ -69,7 +65,11 @@ pub async fn run_command(
     }
 
     // S-09: Normaliser les espaces avant check blocklist
-    let cmd_normalized: String = command.to_lowercase().split_whitespace().collect::<Vec<_>>().join(" ");
+    let cmd_normalized: String = command
+        .to_lowercase()
+        .split_whitespace()
+        .collect::<Vec<_>>()
+        .join(" ");
     for blocked in BLOCKED_PATTERNS {
         if cmd_normalized.contains(&blocked.to_lowercase()) {
             return format!("Erreur: commande bloquee par politique de securite: {command}");
@@ -108,13 +108,14 @@ pub async fn run_command(
     cmd.stdout(std::process::Stdio::piped());
     cmd.stderr(std::process::Stdio::piped());
 
-    println!("  [Tool:run_command] {} {} (timeout={timeout_secs}s)", program, arguments.join(" "));
+    println!(
+        "  [Tool:run_command] {} {} (timeout={timeout_secs}s)",
+        program,
+        arguments.join(" ")
+    );
 
-    let result = tokio::time::timeout(
-        std::time::Duration::from_secs(timeout_secs),
-        cmd.output(),
-    )
-    .await;
+    let result =
+        tokio::time::timeout(std::time::Duration::from_secs(timeout_secs), cmd.output()).await;
 
     match result {
         Ok(Ok(output)) => {

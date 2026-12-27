@@ -220,8 +220,16 @@ impl CleConnexion {
     fn de(meta: &MetaFlux) -> Self {
         let depart = (meta.source, meta.port_source);
         let arrivee = (meta.destination, meta.port_destination);
-        let (a, b) = if depart <= arrivee { (depart, arrivee) } else { (arrivee, depart) };
-        Self { a, b, protocole: meta.protocole }
+        let (a, b) = if depart <= arrivee {
+            (depart, arrivee)
+        } else {
+            (arrivee, depart)
+        };
+        Self {
+            a,
+            b,
+            protocole: meta.protocole,
+        }
     }
 }
 
@@ -306,7 +314,13 @@ impl MoteurIps {
         }
     }
 
-    fn etat(&mut self, maintenant: u64, gravite: Gravite, nature: NatureEvenement, voie: Option<String>) {
+    fn etat(
+        &mut self,
+        maintenant: u64,
+        gravite: Gravite,
+        nature: NatureEvenement,
+        voie: Option<String>,
+    ) {
         let ev = EvenementDouane {
             horodatage_secs: maintenant,
             frontiere: self.frontiere,
@@ -324,21 +338,44 @@ impl MoteurIps {
     /// Applique une décision de WorrySentinel.
     pub fn appliquer(&mut self, decision: DecisionSentinelle, maintenant_secs: u64) {
         match decision {
-            DecisionSentinelle::Bannir { adresse, jusqua_secs } => {
+            DecisionSentinelle::Bannir {
+                adresse,
+                jusqua_secs,
+            } => {
                 self.bannis.insert(adresse, jusqua_secs);
-                self.connexions.retain(|k, _| k.a.0 != adresse && k.b.0 != adresse);
-                self.etat(maintenant_secs, Gravite::Elevee, NatureEvenement::Bannissement { jusqua_secs }, None);
+                self.connexions
+                    .retain(|k, _| k.a.0 != adresse && k.b.0 != adresse);
+                self.etat(
+                    maintenant_secs,
+                    Gravite::Elevee,
+                    NatureEvenement::Bannissement { jusqua_secs },
+                    None,
+                );
             }
             DecisionSentinelle::CouperVoie(v) => {
-                let indices: BTreeSet<usize> =
-                    self.regles.iter().filter(|r| r.voie == v).map(|r| r.index_flux).collect();
+                let indices: BTreeSet<usize> = self
+                    .regles
+                    .iter()
+                    .filter(|r| r.voie == v)
+                    .map(|r| r.index_flux)
+                    .collect();
                 self.connexions.retain(|_, (i, _)| !indices.contains(i));
                 self.voies_coupees.insert(v.clone());
-                self.etat(maintenant_secs, Gravite::Info, NatureEvenement::VoieCoupee, Some(v));
+                self.etat(
+                    maintenant_secs,
+                    Gravite::Info,
+                    NatureEvenement::VoieCoupee,
+                    Some(v),
+                );
             }
             DecisionSentinelle::RetablirVoie(v) => {
                 self.voies_coupees.remove(&v);
-                self.etat(maintenant_secs, Gravite::Info, NatureEvenement::VoieRetablie, Some(v));
+                self.etat(
+                    maintenant_secs,
+                    Gravite::Info,
+                    NatureEvenement::VoieRetablie,
+                    Some(v),
+                );
             }
             DecisionSentinelle::Geler => {
                 self.gele = true;
@@ -356,11 +393,15 @@ impl MoteurIps {
         r.protocole == m.protocole
             && r.port == m.port_destination
             && (r.sources.is_empty() || r.sources.iter().any(|s| s.contient(m.source)))
-            && (r.destinations.is_empty() || r.destinations.iter().any(|d| d.contient(m.destination)))
+            && (r.destinations.is_empty()
+                || r.destinations.iter().any(|d| d.contient(m.destination)))
     }
 
     fn nature_non_declare(&self, m: &MetaFlux) -> NatureEvenement {
-        match (self.plan.zone_de(m.source), self.plan.zone_de(m.destination)) {
+        match (
+            self.plan.zone_de(m.source),
+            self.plan.zone_de(m.destination),
+        ) {
             (Zone::Cog, _) => NatureEvenement::SortieZoneCog,
             (_, Zone::Cog) => NatureEvenement::EntreeZoneCog,
             _ => NatureEvenement::FluxNonDeclare,
@@ -381,7 +422,9 @@ impl MoteurIps {
             | NatureEvenement::Gel
             | NatureEvenement::TableSaturee => Gravite::Elevee,
             NatureEvenement::SourceBannie => Gravite::Avertissement,
-            NatureEvenement::VoieCoupee | NatureEvenement::VoieRetablie | NatureEvenement::Degel => Gravite::Info,
+            NatureEvenement::VoieCoupee
+            | NatureEvenement::VoieRetablie
+            | NatureEvenement::Degel => Gravite::Info,
         }
     }
 
@@ -411,7 +454,10 @@ impl MoteurIps {
                 .iter()
                 .find(|r| !self.voies_coupees.contains(&r.voie) && Self::correspond(r, m))
                 .map(|r| r.index_flux);
-            let coupee = self.regles.iter().any(|r| self.voies_coupees.contains(&r.voie) && Self::correspond(r, m));
+            let coupee = self
+                .regles
+                .iter()
+                .any(|r| self.voies_coupees.contains(&r.voie) && Self::correspond(r, m));
             match trouve {
                 Some(i) => i,
                 None if coupee => return (Verdict::Bloquer(NatureEvenement::VoieCoupee), None),
@@ -428,12 +474,21 @@ impl MoteurIps {
         };
         let voie = regle.voie.clone();
         if m.taille > u32::from(regle.taille_max_paquet) {
-            return (Verdict::Bloquer(NatureEvenement::TailleDepassee), Some(voie));
+            return (
+                Verdict::Bloquer(NatureEvenement::TailleDepassee),
+                Some(voie),
+            );
         }
         let plafond = u64::from(regle.debit_max_kio_s) * 1024;
-        let d = self.debits.entry(index).or_insert(Debit { seconde: t, octets: 0 });
+        let d = self.debits.entry(index).or_insert(Debit {
+            seconde: t,
+            octets: 0,
+        });
         if d.seconde != t {
-            *d = Debit { seconde: t, octets: 0 };
+            *d = Debit {
+                seconde: t,
+                octets: 0,
+            };
         }
         if d.octets + u64::from(m.taille) > plafond {
             return (Verdict::Bloquer(NatureEvenement::DebitDepasse), Some(voie));
@@ -441,14 +496,21 @@ impl MoteurIps {
         d.octets += u64::from(m.taille);
         if m.nouvelle_connexion && !self.connexions.contains_key(&cle) {
             if self.connexions.len() >= MAX_CONNEXIONS {
-                self.connexions.retain(|_, (_, vu)| t.saturating_sub(*vu) < INACTIVITE_CONNEXION_SECS);
+                self.connexions
+                    .retain(|_, (_, vu)| t.saturating_sub(*vu) < INACTIVITE_CONNEXION_SECS);
             }
             if self.connexions.len() >= MAX_CONNEXIONS {
                 return (Verdict::Bloquer(NatureEvenement::TableSaturee), Some(voie));
             }
         }
         self.connexions.insert(cle, (index, t));
-        (Verdict::Autoriser { voie: voie.clone(), index_flux: index }, Some(voie))
+        (
+            Verdict::Autoriser {
+                voie: voie.clone(),
+                index_flux: index,
+            },
+            Some(voie),
+        )
     }
 
     /// Évalue une métadonnée : verdict, événement éventuel, bannissement automatique.
@@ -460,7 +522,10 @@ impl MoteurIps {
         if *nature == NatureEvenement::CanalVigiesFerme {
             return verdict;
         }
-        let zones = (self.plan.zone_de(m.source), self.plan.zone_de(m.destination));
+        let zones = (
+            self.plan.zone_de(m.source),
+            self.plan.zone_de(m.destination),
+        );
         let ev = EvenementDouane {
             horodatage_secs: m.horodatage_secs,
             frontiere: self.frontiere,
@@ -479,7 +544,9 @@ impl MoteurIps {
         // usurpée ne compte pas), jamais un pair de la liste blanche.
         let automatique = !matches!(
             nature,
-            NatureEvenement::SourceBannie | NatureEvenement::Gel | NatureEvenement::ArreteHorsVigueur
+            NatureEvenement::SourceBannie
+                | NatureEvenement::Gel
+                | NatureEvenement::ArreteHorsVigueur
         );
         if automatique
             && m.nouvelle_connexion
@@ -495,7 +562,10 @@ impl MoteurIps {
             if e.1 >= SEUIL_BANNISSEMENT {
                 self.blocages.remove(&m.source);
                 self.appliquer(
-                    DecisionSentinelle::Bannir { adresse: m.source, jusqua_secs: t + DUREE_BANNISSEMENT_SECS },
+                    DecisionSentinelle::Bannir {
+                        adresse: m.source,
+                        jusqua_secs: t + DUREE_BANNISSEMENT_SECS,
+                    },
                     t,
                 );
             }

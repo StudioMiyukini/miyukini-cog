@@ -115,17 +115,27 @@ impl DepotRevocations {
             Err(e) if e.kind() == std::io::ErrorKind::AlreadyExists => {}
             Err(e) => return Err(e.into()),
         }
-        let dossier = rustix::fs::open(chemin, OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC, Mode::empty())
-            .map_err(|e| match e {
-                Errno::LOOP | Errno::NOTDIR => ErreurDepot::Refuse("le dépôt doit être un dossier, pas un lien symbolique"),
-                e => es(e),
-            })?;
+        let dossier = rustix::fs::open(
+            chemin,
+            OFlags::RDONLY | OFlags::DIRECTORY | OFlags::NOFOLLOW | OFlags::CLOEXEC,
+            Mode::empty(),
+        )
+        .map_err(|e| match e {
+            Errno::LOOP | Errno::NOTDIR => {
+                ErreurDepot::Refuse("le dépôt doit être un dossier, pas un lien symbolique")
+            }
+            e => es(e),
+        })?;
         let meta = rustix::fs::fstat(&dossier).map_err(es)?;
         if meta.st_uid != rustix::process::geteuid().as_raw() {
-            return Err(ErreurDepot::Refuse("dossier : propriétaire différent de l'utilisateur effectif"));
+            return Err(ErreurDepot::Refuse(
+                "dossier : propriétaire différent de l'utilisateur effectif",
+            ));
         }
         if meta.st_mode & 0o027 != 0 {
-            return Err(ErreurDepot::Refuse("dossier : droits trop larges (attendu 0750 ou plus strict)"));
+            return Err(ErreurDepot::Refuse(
+                "dossier : droits trop larges (attendu 0750 ou plus strict)",
+            ));
         }
         rustix::fs::flock(&dossier, FlockOperation::NonBlockingLockExclusive).map_err(|e| {
             if e == Errno::WOULDBLOCK {
@@ -134,7 +144,11 @@ impl DepotRevocations {
                 es(e)
             }
         })?;
-        let depot = Self { chemin: chemin.to_path_buf(), dossier, publiees: None };
+        let depot = Self {
+            chemin: chemin.to_path_buf(),
+            dossier,
+            publiees: None,
+        };
         // Temporaires d'une publication interrompue (verrou tenu : aucun autre écrivain).
         for nom in [FICHIER_ENTREES, FICHIER_TETE] {
             depot.retirer(&temporaire(nom))?;
@@ -191,9 +205,12 @@ impl DepotRevocations {
 
     /// Vrai si `FICHIER_ENTREES` est un fichier ordinaire de `longueur` octets.
     fn entrees_en_place(&self, longueur: u64) -> bool {
-        rustix::fs::statat(&self.dossier, FICHIER_ENTREES, AtFlags::SYMLINK_NOFOLLOW)
-            .is_ok_and(|m| rustix::fs::FileType::from_raw_mode(m.st_mode) == rustix::fs::FileType::RegularFile
-                && u64::try_from(m.st_size).ok() == Some(longueur))
+        rustix::fs::statat(&self.dossier, FICHIER_ENTREES, AtFlags::SYMLINK_NOFOLLOW).is_ok_and(
+            |m| {
+                rustix::fs::FileType::from_raw_mode(m.st_mode) == rustix::fs::FileType::RegularFile
+                    && u64::try_from(m.st_size).ok() == Some(longueur)
+            },
+        )
     }
 
     /// Publie `instantane` : entrées (si changées) **puis** tête (voir le module).
@@ -207,14 +224,21 @@ impl DepotRevocations {
         let longueur = instantane
             .entrees
             .iter()
-            .fold(entete_fichier().len() as u64, |t, e| t.saturating_add(12).saturating_add(e.len() as u64));
+            .fold(entete_fichier().len() as u64, |t, e| {
+                t.saturating_add(12).saturating_add(e.len() as u64)
+            });
         if longueur > TAILLE_MAX_FICHIER_ENTREES {
             return Err(ErreurDepot::Bornes("fichier d'entrées"));
         }
-        let inchangees = self.publiees == Some((instantane.taille, instantane.racine, longueur)) && self.entrees_en_place(longueur);
+        let inchangees = self.publiees == Some((instantane.taille, instantane.racine, longueur))
+            && self.entrees_en_place(longueur);
         if !inchangees {
             // Contrôle de toutes les entrées avant d'écrire quoi que ce soit.
-            if instantane.entrees.iter().any(|e| e.is_empty() || e.len() > TAILLE_MAX_ENREGISTREMENT) {
+            if instantane
+                .entrees
+                .iter()
+                .any(|e| e.is_empty() || e.len() > TAILLE_MAX_ENREGISTREMENT)
+            {
                 return Err(crate::erreurs::ErreurStockage::TailleInvalide.into());
             }
             self.publiees = None;
@@ -225,7 +249,9 @@ impl DepotRevocations {
                 })
             })?;
             if ecrite != longueur {
-                return Err(ErreurDepot::Refuse("longueur du fichier d'entrées inattendue"));
+                return Err(ErreurDepot::Refuse(
+                    "longueur du fichier d'entrées inattendue",
+                ));
             }
             self.publiees = Some((instantane.taille, instantane.racine, longueur));
         }

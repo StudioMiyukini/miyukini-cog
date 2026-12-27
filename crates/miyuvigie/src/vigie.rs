@@ -120,13 +120,18 @@ impl Vigie {
     /// capteur dégradé. Panne accompagnée de lignes ([`crate::ReleveJournal::echec`])
     /// ⇒ lignes analysées (leurs signaux sont rendus) **et** lot en échec dans
     /// la même relève.
-    pub fn relever_journal(&mut self, source: &mut dyn SourceJournal, maintenant_ms: u64) -> LotVigie {
+    pub fn relever_journal(
+        &mut self,
+        source: &mut dyn SourceJournal,
+        maintenant_ms: u64,
+    ) -> LotVigie {
         if source.capteur() != &self.config.capteur {
             return self.lot_en_echec(maintenant_ms, "source rattachée à un autre capteur");
         }
         match source.relever_lignes() {
             Ok(releve) => {
-                let mut lot = self.analyser_journal(releve.lignes.iter().map(String::as_str), maintenant_ms);
+                let mut lot =
+                    self.analyser_journal(releve.lignes.iter().map(String::as_str), maintenant_ms);
                 if releve.mal_formees > 0 {
                     self.cumul.mal_formees += releve.mal_formees;
                     lot.compteurs.mal_formees += releve.mal_formees;
@@ -457,7 +462,10 @@ mod tests {
         assert!(lot.pouls.is_none());
         assert_eq!(lot.compteurs.acceptees, 1, "la ligne est analysée");
         assert_eq!(lot.compteurs.mal_formees, 1);
-        assert!(lot.signaux.iter().any(|s| s.severite == Severite::Critique), "signal de la ligne gardé");
+        assert!(
+            lot.signaux.iter().any(|s| s.severite == Severite::Critique),
+            "signal de la ligne gardé"
+        );
         assert!(lot
             .signaux
             .iter()
@@ -480,14 +488,19 @@ mod tests {
             fenetre_rejeu_ms: 60_000,
         });
         let ligne = "1729760000.123456 hote nflog-110: MDOU|zone-cog|sortie|SORTIE-COG| IN= OUT=eth0 SRC=192.0.2.10 DST=93.184.216.34 LEN=60 TTL=64 PROTO=TCP SPT=40000 DPT=443 SYN";
-        let releve = ReleveJournal { lignes: vec![ligne.to_owned()], mal_formees: 0, echec: None };
+        let releve = ReleveJournal {
+            lignes: vec![ligne.to_owned()],
+            mal_formees: 0,
+            echec: None,
+        };
         let mut s = Source(CapteurId::new("relais-hote").unwrap(), Some(releve));
         let lot = v.relever_journal(&mut s, 1_729_760_001_000);
         assert_eq!(lot.compteurs.acceptees, 1, "{lot:?}");
         assert!(
             lot.signaux
                 .iter()
-                .any(|s| s.regle.as_str() == crate::regles::REGLE_SORTIE && s.severite == Severite::Critique),
+                .any(|s| s.regle.as_str() == crate::regles::REGLE_SORTIE
+                    && s.severite == Severite::Critique),
             "{:?}",
             lot.signaux
         );
@@ -496,7 +509,11 @@ mod tests {
     #[test]
     fn releve_sans_panne_nominale() {
         let mut v = vigie();
-        let releve = ReleveJournal { lignes: vec![LIGNE.to_owned()], mal_formees: 0, echec: None };
+        let releve = ReleveJournal {
+            lignes: vec![LIGNE.to_owned()],
+            mal_formees: 0,
+            echec: None,
+        };
         let mut s = Source(CapteurId::new("relais").unwrap(), Some(releve));
         let lot = v.relever_journal(&mut s, 1_729_760_001_000);
         assert_eq!(lot.etat, EtatCapteur::Nominal);

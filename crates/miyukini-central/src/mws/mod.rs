@@ -23,8 +23,7 @@
 //! - Souveraineté complète des données
 
 use miyuwebway_participant::{
-    CogIdentity, CogInfo, IdentiteCog, LobbyInfo, LobbySearchResult, MwsService,
-    MwsServiceConfig,
+    CogIdentity, CogInfo, IdentiteCog, LobbyInfo, LobbySearchResult, MwsService, MwsServiceConfig,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::{Arc, Mutex};
@@ -310,12 +309,7 @@ impl CentralMwsManager {
 
     /// Crée un gestionnaire en mode Lone (isolé).
     pub fn lone(cog_id: String, core_version: String) -> Self {
-        Self::new(
-            CentralMwsConfig::lone(),
-            cog_id,
-            core_version,
-            Vec::new(),
-        )
+        Self::new(CentralMwsConfig::lone(), cog_id, core_version, Vec::new())
     }
 
     /// Définit un callback pour les changements d'état.
@@ -1067,10 +1061,7 @@ fn route_request(
     let path = if path.is_empty() { "/" } else { path };
 
     match path {
-        "/" => (
-            "200 OK",
-            home_portal_html(cog_id, core_version, services),
-        ),
+        "/" => ("200 OK", home_portal_html(cog_id, core_version, services)),
         _ => ("404 Not Found", not_found_html("Page non trouvée")),
     }
 }
@@ -1087,11 +1078,7 @@ fn not_found_html(message: &str) -> String {
 }
 
 /// Génère la page portail du COG avec liens vers les services locaux.
-fn home_portal_html(
-    cog_id: &str,
-    core_version: &str,
-    services: &[String],
-) -> String {
+fn home_portal_html(cog_id: &str, core_version: &str, services: &[String]) -> String {
     // Génère des cartes pour chaque service exposé avec lien local
     let services_cards: String = if services.is_empty() {
         r#"<p class="text-muted">Aucun service exposé pour le moment.</p>"#.to_string()
@@ -1180,7 +1167,6 @@ fn home_portal_html(
     )
 }
 
-
 fn html_escape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     for c in s.chars() {
@@ -1248,7 +1234,10 @@ mod tests {
     fn test_should_connect() {
         let default_config = CentralMwsConfig::default();
         assert!(!default_config.should_connect());
-        let active = CentralMwsConfig { enabled: true, ..CentralMwsConfig::default() };
+        let active = CentralMwsConfig {
+            enabled: true,
+            ..CentralMwsConfig::default()
+        };
         assert!(active.should_connect());
 
         let lone_config = CentralMwsConfig::lone();
@@ -1285,8 +1274,15 @@ mod tests {
 
     #[test]
     fn chemin_identite_relatif_sous_dossier_donnees() {
-        let abs = if cfg!(windows) { "C:\\k\\cle" } else { "/k/cle" };
-        assert_eq!(resoudre_chemin_identite(abs).unwrap(), std::path::PathBuf::from(abs));
+        let abs = if cfg!(windows) {
+            "C:\\k\\cle"
+        } else {
+            "/k/cle"
+        };
+        assert_eq!(
+            resoudre_chemin_identite(abs).unwrap(),
+            std::path::PathBuf::from(abs)
+        );
         let r = resoudre_chemin_identite("data/mws/identite_cog.key").unwrap();
         assert!(r.is_absolute());
         assert!(r.ends_with("data/mws/identite_cog.key"));

@@ -6,14 +6,14 @@
 
 //! Client Market -- Communication HTTPS avec Origin pour le catalogue et les packages.
 
+use miyauth::http::signer_requete;
 use miyumarket::manifest::ServiceManifest;
-use sha2::{Digest, Sha256};
 use miyumarket::protocol::{
     encoder_corps_publication, MarketCatalog, MarketEntry, MarketResponse, MarketSearchResult,
     PublishResponse, UnpublishResponse, USAGE_PUBLICATION, USAGE_RETRAIT,
 };
-use miyauth::http::signer_requete;
 use miyusceau::CleSignature;
+use sha2::{Digest, Sha256};
 
 /// Client HTTP pour le Service Market d'Origin.
 #[derive(Debug, Clone)]
@@ -242,8 +242,16 @@ impl MarketClient {
             return Err(MarketError::NonSigne);
         }
         let chemin = "/api/market/publish";
-        let corps = encoder_corps_publication(manifest, paquet_signe).map_err(MarketError::Server)?;
-        let entetes = signer_requete(cle_editeur, USAGE_PUBLICATION, "POST", chemin, &corps, maintenant());
+        let corps =
+            encoder_corps_publication(manifest, paquet_signe).map_err(MarketError::Server)?;
+        let entetes = signer_requete(
+            cle_editeur,
+            USAGE_PUBLICATION,
+            "POST",
+            chemin,
+            &corps,
+            maintenant(),
+        );
         let url = format!("{}{chemin}", self.origin_url);
         let mut requete = self
             .client
@@ -268,7 +276,14 @@ impl MarketClient {
         validate_path_segment("Identifiant de service", service_id)?;
         validate_path_segment("Version", version)?;
         let chemin = format!("/api/market/package/{service_id}/{version}");
-        let entetes = signer_requete(cle_editeur, USAGE_RETRAIT, "DELETE", &chemin, b"", maintenant());
+        let entetes = signer_requete(
+            cle_editeur,
+            USAGE_RETRAIT,
+            "DELETE",
+            &chemin,
+            b"",
+            maintenant(),
+        );
         let url = format!("{}{chemin}", self.origin_url);
         let mut requete = self.client.delete(&url);
         for (nom, valeur) in entetes.en_entetes() {

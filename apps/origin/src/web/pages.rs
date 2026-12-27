@@ -1670,9 +1670,10 @@ pub async fn downloads_page(content_mgr: &ContentManager) -> String {
     let downloads = content_mgr.get_downloads().await;
 
     let pick = |platform: Platform| -> (String, String, String, String) {
-        match downloads.iter().find(|d| {
-            d.category == DownloadCategory::Cog && d.platforms.contains(&platform)
-        }) {
+        match downloads
+            .iter()
+            .find(|d| d.category == DownloadCategory::Cog && d.platforms.contains(&platform))
+        {
             Some(d) => (
                 html_escape(&d.download_url),
                 html_escape(&d.version),
@@ -2017,8 +2018,8 @@ pub async fn services_page(content_mgr: &ContentManager) -> String {
     // Couleur de rareté par catégorie (style Genshin)
     let rarity_for = |id: &str| -> &str {
         match id {
-            "jaykoa" | "jaykonta" => "rarity-4",        // violet — productivité
-            "jay1tribu" => "rarity-4",                  // violet — social
+            "jaykoa" | "jaykonta" => "rarity-4", // violet — productivité
+            "jay1tribu" => "rarity-4",           // violet — social
             "jaymanga" | "miyukiniwatch" => "rarity-3", // bleu — style de vie
             _ => "rarity-3",
         }
@@ -3704,4 +3705,3 @@ pub fn html_escape(s: &str) -> String {
         .replace('"', "&quot;")
         .replace('\'', "&#39;")
 }
-

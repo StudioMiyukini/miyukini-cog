@@ -74,28 +74,42 @@ pub fn lire_cle_journal(chemin: &Path) -> Result<CleSignature, ErreurCle> {
         OFlags::RDONLY | OFlags::NOFOLLOW | OFlags::CLOEXEC | OFlags::NOCTTY | OFlags::NONBLOCK,
         Mode::empty(),
     )
-    .map_err(|e| if e == rustix::io::Errno::LOOP { ErreurCle::Refuse("lien symbolique") } else { std::io::Error::from(e).into() })?;
+    .map_err(|e| {
+        if e == rustix::io::Errno::LOOP {
+            ErreurCle::Refuse("lien symbolique")
+        } else {
+            std::io::Error::from(e).into()
+        }
+    })?;
     let fichier = File::from(fd);
     let meta = fichier.metadata()?;
     if !meta.file_type().is_file() {
         return Err(ErreurCle::Refuse("pas un fichier ordinaire"));
     }
     if meta.mode() & 0o077 != 0 {
-        return Err(ErreurCle::Refuse("droits trop larges (attendu 0600, aucun accès groupe/autres)"));
+        return Err(ErreurCle::Refuse(
+            "droits trop larges (attendu 0600, aucun accès groupe/autres)",
+        ));
     }
     if meta.uid() != rustix::process::geteuid().as_raw() {
-        return Err(ErreurCle::Refuse("propriétaire différent de l'utilisateur effectif"));
+        return Err(ErreurCle::Refuse(
+            "propriétaire différent de l'utilisateur effectif",
+        ));
     }
     if meta.len() > TAILLE_MAX_FICHIER_CLE {
         return Err(ErreurCle::Refuse("fichier trop grand"));
     }
     // Capacité fixée d'avance : aucune réallocation (pas de copie non effacée).
     let mut octets = Zeroizing::new(Vec::with_capacity(TAILLE_MAX_FICHIER_CLE as usize + 1));
-    fichier.take(TAILLE_MAX_FICHIER_CLE + 1).read_to_end(&mut octets)?;
+    fichier
+        .take(TAILLE_MAX_FICHIER_CLE + 1)
+        .read_to_end(&mut octets)?;
     if octets.len() as u64 > TAILLE_MAX_FICHIER_CLE {
         return Err(ErreurCle::Refuse("fichier trop grand"));
     }
-    let mut g = graine(&octets).ok_or(ErreurCle::Refuse("contenu attendu : graine de 32 octets (brute ou 64 hex)"))?;
+    let mut g = graine(&octets).ok_or(ErreurCle::Refuse(
+        "contenu attendu : graine de 32 octets (brute ou 64 hex)",
+    ))?;
     let cle = CleSignature::depuis_graine(&g);
     g.zeroize();
     Ok(cle)
@@ -123,18 +137,33 @@ mod tests {
             s
         });
         let p = ecrire(d.path(), "hex", format!("{hex}\n").as_bytes(), 0o600);
-        assert_eq!(lire_cle_journal(&p).unwrap().cle_publique(), cle.cle_publique());
+        assert_eq!(
+            lire_cle_journal(&p).unwrap().cle_publique(),
+            cle.cle_publique()
+        );
         let p = ecrire(d.path(), "brute", &cle.graine(), 0o400);
-        assert_eq!(lire_cle_journal(&p).unwrap().cle_publique(), cle.cle_publique());
+        assert_eq!(
+            lire_cle_journal(&p).unwrap().cle_publique(),
+            cle.cle_publique()
+        );
         let p = ecrire(d.path(), "large", &cle.graine(), 0o640);
         assert!(matches!(lire_cle_journal(&p), Err(ErreurCle::Refuse(_))));
         let lien = d.path().join("lien");
         std::os::unix::fs::symlink(d.path().join("brute"), &lien).unwrap();
-        assert!(matches!(lire_cle_journal(&lien), Err(ErreurCle::Refuse("lien symbolique"))));
+        assert!(matches!(
+            lire_cle_journal(&lien),
+            Err(ErreurCle::Refuse("lien symbolique"))
+        ));
         let p = ecrire(d.path(), "court", b"abcd", 0o600);
         assert!(matches!(lire_cle_journal(&p), Err(ErreurCle::Refuse(_))));
         let p = ecrire(d.path(), "gros", &[b'a'; 300], 0o600);
-        assert!(matches!(lire_cle_journal(&p), Err(ErreurCle::Refuse("fichier trop grand"))));
-        assert!(matches!(lire_cle_journal(d.path()), Err(ErreurCle::Refuse(_))));
+        assert!(matches!(
+            lire_cle_journal(&p),
+            Err(ErreurCle::Refuse("fichier trop grand"))
+        ));
+        assert!(matches!(
+            lire_cle_journal(d.path()),
+            Err(ErreurCle::Refuse(_))
+        ));
     }
 }

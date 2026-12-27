@@ -32,9 +32,8 @@ impl ContentHash {
     /// [`MiyucloudError::Internal`] si la chaîne n'est pas de l'hexadécimal valide
     /// ou ne décode pas exactement 32 octets.
     pub fn from_hex(hex: &str) -> Result<Self, MiyucloudError> {
-        let bytes = hex_decode(hex).map_err(|e| {
-            MiyucloudError::Internal(format!("Invalid content hash hex: {e}"))
-        })?;
+        let bytes = hex_decode(hex)
+            .map_err(|e| MiyucloudError::Internal(format!("Invalid content hash hex: {e}")))?;
         if bytes.len() != 32 {
             return Err(MiyucloudError::Internal(
                 "Content hash must be 32 bytes".into(),
@@ -103,11 +102,13 @@ pub trait ContentAddressableStorage {
 
 fn hex_encode(bytes: &[u8]) -> String {
     use std::fmt::Write as _;
-    bytes.iter().fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
-        // Écrire dans une String ne peut pas échouer.
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    bytes
+        .iter()
+        .fold(String::with_capacity(bytes.len() * 2), |mut s, b| {
+            // Écrire dans une String ne peut pas échouer.
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }
 
 fn hex_decode(hex: &str) -> Result<Vec<u8>, String> {

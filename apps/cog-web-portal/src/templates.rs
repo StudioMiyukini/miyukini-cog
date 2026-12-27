@@ -177,7 +177,12 @@ pub fn render_error(status: u16, message: &str, nonce: &str) -> String {
            </section>"#,
         message = escape_html(message),
     );
-    base_layout(&format!("Erreur {status} — COG Portal"), &content, nonce, None)
+    base_layout(
+        &format!("Erreur {status} — COG Portal"),
+        &content,
+        nonce,
+        None,
+    )
 }
 
 /// Layout HTML de base avec CSP nonce sur les balises style/script.

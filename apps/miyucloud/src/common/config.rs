@@ -667,14 +667,12 @@ impl Default for CentralClientConfig {
 }
 
 /// Web connection management — MWS tunnel, DDNS, and Central client.
-#[derive(Debug, Clone)]
-#[derive(Default)]
+#[derive(Debug, Clone, Default)]
 pub struct WebConnectionConfig {
     pub mws: MwsTunnelConfig,
     pub ddns: DdnsConfig,
     pub central: CentralClientConfig,
 }
-
 
 /// Best-effort hostname detection for default COG ID.
 fn gethostname() -> String {

@@ -54,8 +54,9 @@ use crate::erreurs::{ErreurPortail, RefusDecodage};
 use crate::jeton::{CleJetons, IdSession};
 use crate::msce::{decoder_interne, kid, Ancres, Contexte, Kid, MAGIC};
 use crate::portail::{
-    cle_valide, desarmer, empreinte, maintenant, verrouiller_voie, CompteursVoie, ContratVoies, DeclarationAdmise,
-    EtatVoie, Fenetre, Identite, PoigneeCoupure, VoieGeree, Voies, MAX_AUTEURS_CONNUS,
+    cle_valide, desarmer, empreinte, maintenant, verrouiller_voie, CompteursVoie, ContratVoies,
+    DeclarationAdmise, EtatVoie, Fenetre, Identite, PoigneeCoupure, VoieGeree, Voies,
+    MAX_AUTEURS_CONNUS,
 };
 use crate::registre::{Evenement, Inscription, MotifCoupure};
 use crate::sas::{DecodeurIsole, RequeteSas, MAX_AUTEURS, MAX_LOT};
@@ -97,11 +98,25 @@ pub(crate) struct Session {
 
 impl Session {
     fn new(s: SessionEntree) -> Self {
-        let suivi =
-            s.auteurs.iter().map(|a| (kid(a), SuiviAuteur { epingle: true, derniere_sequence: None })).collect();
+        let suivi = s
+            .auteurs
+            .iter()
+            .map(|a| {
+                (
+                    kid(a),
+                    SuiviAuteur {
+                        epingle: true,
+                        derniere_sequence: None,
+                    },
+                )
+            })
+            .collect();
         Self {
             id: s.id,
-            ancres: Ancres { emetteur: s.cle_facade, auteurs: s.auteurs },
+            ancres: Ancres {
+                emetteur: s.cle_facade,
+                auteurs: s.auteurs,
+            },
             auteurs: suivi,
             jetons: s.cle_jetons,
         }
@@ -177,7 +192,10 @@ impl VoieGeree for VoieEntree {
 
 impl VoieEntree {
     fn identite(&self) -> Identite {
-        Identite { instance: self.instance, generation: self.generation }
+        Identite {
+            instance: self.instance,
+            generation: self.generation,
+        }
     }
 }
 
@@ -203,8 +221,17 @@ impl crate::portail::CoupureVoie for PortailEntree {
 
 impl PortailEntree {
     /// Entrée sans voie. `sas` : en production, [`crate::sas::SasProcessus`].
-    pub fn new(sas: Box<dyn DecodeurIsole>, cdr: Box<dyn Desarmement>, registre: Arc<dyn Inscription>) -> Self {
-        Self { voies: Voies::new(), sas, cdr, registre }
+    pub fn new(
+        sas: Box<dyn DecodeurIsole>,
+        cdr: Box<dyn Desarmement>,
+        registre: Arc<dyn Inscription>,
+    ) -> Self {
+        Self {
+            voies: Voies::new(),
+            sas,
+            cdr,
+            registre,
+        }
     }
 
     pub(crate) fn table(&self) -> Voies<VoieEntree> {
@@ -265,7 +292,11 @@ impl PortailEntree {
 
     /// Ouvre une session : épingle la clé de session de la façade et les
     /// auteurs ; installe la clé de jetons de la session.
-    pub fn ouvrir_session(&self, service: &IdService, session: SessionEntree) -> Result<(), ErreurPortail> {
+    pub fn ouvrir_session(
+        &self,
+        service: &IdService,
+        session: SessionEntree,
+    ) -> Result<(), ErreurPortail> {
         if session.auteurs.is_empty() || session.auteurs.len() > MAX_AUTEURS {
             return Err(ErreurPortail::CleInvalide);
         }
@@ -300,7 +331,11 @@ impl PortailEntree {
     /// réépinglé : sa marque haute est **conservée** (aucun rejeu possible).
     /// Refus : clé invalide ou égale à la clé de façade, auteur déjà épinglé,
     /// plus de [`MAX_AUTEURS`] épinglés ou de [`MAX_AUTEURS_CONNUS`] connus.
-    pub fn ajouter_auteur(&self, service: &IdService, auteur: [u8; 32]) -> Result<(), ErreurPortail> {
+    pub fn ajouter_auteur(
+        &self,
+        service: &IdService,
+        auteur: [u8; 32],
+    ) -> Result<(), ErreurPortail> {
         cle_valide(&auteur)?;
         let partagee = self.voies.voie(service)?;
         let mut garde = verrouiller_voie(&partagee)?;
@@ -313,7 +348,9 @@ impl PortailEntree {
         let k = kid(&auteur);
         match session.auteurs.get(&k) {
             Some(s) if s.epingle => return Err(ErreurPortail::AuteurDejaEpingle),
-            None if session.auteurs.len() >= MAX_AUTEURS_CONNUS => return Err(ErreurPortail::TropDAuteurs),
+            None if session.auteurs.len() >= MAX_AUTEURS_CONNUS => {
+                return Err(ErreurPortail::TropDAuteurs)
+            }
             _ => {}
         }
         if session.ancres.auteurs.len() >= MAX_AUTEURS {
@@ -324,7 +361,10 @@ impl PortailEntree {
             .auteurs
             .entry(k)
             .and_modify(|s| s.epingle = true)
-            .or_insert(SuiviAuteur { epingle: true, derniere_sequence: None });
+            .or_insert(SuiviAuteur {
+                epingle: true,
+                derniere_sequence: None,
+            });
         Ok(())
     }
 
@@ -332,13 +372,20 @@ impl PortailEntree {
     /// refusées dès maintenant, y compris celles déjà en quarantaine ou en
     /// cours de décodage ; les autres auteurs continuent. Sa marque haute est
     /// conservée. Le dernier auteur ne se retire pas (fermer la session).
-    pub fn retirer_auteur(&self, service: &IdService, auteur: &[u8; 32]) -> Result<(), ErreurPortail> {
+    pub fn retirer_auteur(
+        &self,
+        service: &IdService,
+        auteur: &[u8; 32],
+    ) -> Result<(), ErreurPortail> {
         let partagee = self.voies.voie(service)?;
         let mut garde = verrouiller_voie(&partagee)?;
         let voie = &mut *garde;
         let session = voie.session.as_mut().ok_or(ErreurPortail::SessionAbsente)?;
-        let suivi =
-            session.auteurs.get_mut(&kid(auteur)).filter(|s| s.epingle).ok_or(ErreurPortail::AuteurNonEpingle)?;
+        let suivi = session
+            .auteurs
+            .get_mut(&kid(auteur))
+            .filter(|s| s.epingle)
+            .ok_or(ErreurPortail::AuteurNonEpingle)?;
         if session.ancres.auteurs.len() <= 1 {
             return Err(ErreurPortail::TransitionRefusee);
         }
@@ -351,18 +398,32 @@ impl PortailEntree {
     pub fn auteurs(&self, service: &IdService) -> Result<Vec<[u8; 32]>, ErreurPortail> {
         let partagee = self.voies.voie(service)?;
         let voie = verrouiller_voie(&partagee)?;
-        Ok(voie.session.as_ref().ok_or(ErreurPortail::SessionAbsente)?.ancres.auteurs.clone())
+        Ok(voie
+            .session
+            .as_ref()
+            .ok_or(ErreurPortail::SessionAbsente)?
+            .ancres
+            .auteurs
+            .clone())
     }
 
     /// Marques anti-rejeu de la session ouverte (persistées par le processus
     /// `portail-entree` dans son propre état) : `(session, marques)`.
-    pub fn marques(&self, service: &IdService) -> Result<Option<(IdSession, Vec<Marque>)>, ErreurPortail> {
+    pub fn marques(
+        &self,
+        service: &IdService,
+    ) -> Result<Option<(IdSession, Vec<Marque>)>, ErreurPortail> {
         let partagee = self.voies.voie(service)?;
         let voie = verrouiller_voie(&partagee)?;
-        Ok(voie
-            .session
-            .as_ref()
-            .map(|s| (s.id, s.auteurs.iter().filter_map(|(k, v)| v.derniere_sequence.map(|q| (*k, q))).collect())))
+        Ok(voie.session.as_ref().map(|s| {
+            (
+                s.id,
+                s.auteurs
+                    .iter()
+                    .filter_map(|(k, v)| v.derniere_sequence.map(|q| (*k, q)))
+                    .collect(),
+            )
+        }))
     }
 
     /// Restaure des marques anti-rejeu persistées pour la **même** session
@@ -377,7 +438,10 @@ impl PortailEntree {
     ) -> Result<(), ErreurPortail> {
         let partagee = self.voies.voie(service)?;
         let mut garde = verrouiller_voie(&partagee)?;
-        let s = garde.session.as_mut().ok_or(ErreurPortail::SessionAbsente)?;
+        let s = garde
+            .session
+            .as_mut()
+            .ok_or(ErreurPortail::SessionAbsente)?;
         if s.id != *session {
             return Err(ErreurPortail::TransitionRefusee);
         }
@@ -385,7 +449,10 @@ impl PortailEntree {
             if !s.auteurs.contains_key(k) && s.auteurs.len() >= MAX_AUTEURS_CONNUS {
                 return Err(ErreurPortail::TropDAuteurs);
             }
-            let suivi = s.auteurs.entry(*k).or_insert(SuiviAuteur { epingle: false, derniere_sequence: None });
+            let suivi = s.auteurs.entry(*k).or_insert(SuiviAuteur {
+                epingle: false,
+                derniere_sequence: None,
+            });
             suivi.derniere_sequence = Some(suivi.derniere_sequence.map_or(*q, |d| d.max(*q)));
         }
         Ok(())
@@ -442,7 +509,12 @@ impl PortailEntree {
             let mut garde = verrouiller_voie(&partagee)?;
             let voie = &mut *garde;
             voie.exiger(Sens::Entrante)?;
-            let ancres = voie.session.as_ref().ok_or(ErreurPortail::SessionAbsente)?.ancres.clone();
+            let ancres = voie
+                .session
+                .as_ref()
+                .ok_or(ErreurPortail::SessionAbsente)?
+                .ancres
+                .clone();
             let n = max.min(MAX_LOT).min(voie.quarantaine.len());
             if n == 0 {
                 return Ok(Vec::new());
@@ -460,16 +532,22 @@ impl PortailEntree {
 
         // 2. Sas isolé, deuxième validation, CDR (hors verrou : les autres voies continuent).
         let candidats: Vec<Result<Candidat, ErreurPortail>> = match self.sas.decoder_lot(&requete) {
-            Err(e) => requete.trames.iter().map(|_| Err(ErreurPortail::Sas(e.clone()))).collect(),
+            Err(e) => requete
+                .trames
+                .iter()
+                .map(|_| Err(ErreurPortail::Sas(e.clone())))
+                .collect(),
             Ok(resultats) if resultats.len() == requete.trames.len() => requete
                 .trames
                 .iter()
                 .zip(resultats)
                 .map(|(trame, resultat)| self.controler(&requete, trame, resultat))
                 .collect(),
-            Ok(_) => {
-                requete.trames.iter().map(|_| Err(ErreurPortail::Sas(crate::erreurs::ErreurSas::Reponse))).collect()
-            }
+            Ok(_) => requete
+                .trames
+                .iter()
+                .map(|_| Err(ErreurPortail::Sas(crate::erreurs::ErreurSas::Reponse)))
+                .collect(),
         };
 
         // 3. Anti-rejeu, inscription, jeton (verrou) ; voie coupée entre-temps = tout refusé.
@@ -501,34 +579,61 @@ impl PortailEntree {
         resultat: Result<Vec<u8>, RefusDecodage>,
     ) -> Result<Candidat, ErreurPortail> {
         let interne = resultat?;
-        let selon_sas = decoder_interne(&interne).map_err(|_| ErreurPortail::ValidationDivergente)?;
+        let selon_sas =
+            decoder_interne(&interne).map_err(|_| ErreurPortail::ValidationDivergente)?;
         let ctx = Contexte {
             service: &requete.service,
             sens: Sens::Entrante,
             traite: &requete.traite,
             ancres: &requete.ancres,
         };
-        let selon_zone_cog = validation2::valider(trame, &ctx).map_err(|_| ErreurPortail::ValidationDivergente)?;
+        let selon_zone_cog =
+            validation2::valider(trame, &ctx).map_err(|_| ErreurPortail::ValidationDivergente)?;
         if selon_sas != selon_zone_cog {
             return Err(ErreurPortail::ValidationDivergente);
         }
         let declaration = desarmer(self.cdr.as_ref(), selon_zone_cog, &requete.traite)?;
-        Ok(Candidat { declaration, empreinte: empreinte(trame) })
+        Ok(Candidat {
+            declaration,
+            empreinte: empreinte(trame),
+        })
     }
 
-    fn admettre(&self, voie: &mut VoieEntree, c: Candidat) -> Result<DeclarationAdmise, ErreurPortail> {
+    fn admettre(
+        &self,
+        voie: &mut VoieEntree,
+        c: Candidat,
+    ) -> Result<DeclarationAdmise, ErreurPortail> {
         let session = voie.session.as_mut().ok_or(ErreurPortail::SessionAbsente)?;
         let auteur = session.auteur_epingle(&c.declaration.signataires)?;
-        let suivi = session.auteurs.get_mut(&auteur).ok_or(ErreurPortail::AuteurNonEpingle)?;
-        if suivi.derniere_sequence.is_some_and(|s| c.declaration.sequence <= s) {
+        let suivi = session
+            .auteurs
+            .get_mut(&auteur)
+            .ok_or(ErreurPortail::AuteurNonEpingle)?;
+        if suivi
+            .derniere_sequence
+            .is_some_and(|s| c.declaration.sequence <= s)
+        {
             return Err(ErreurPortail::Rejeu);
         }
         self.registre
-            .inscrire(&Evenement::Entree { service: c.declaration.service.clone(), empreinte: c.empreinte })
+            .inscrire(&Evenement::Entree {
+                service: c.declaration.service.clone(),
+                empreinte: c.empreinte,
+            })
             .map_err(|_| ErreurPortail::Inscription)?;
         suivi.derniere_sequence = Some(c.declaration.sequence);
-        let jeton = session.jetons.emettre(&c.declaration.service, &session.id, &c.empreinte, maintenant());
-        Ok(DeclarationAdmise { declaration: c.declaration, empreinte: c.empreinte, jeton })
+        let jeton = session.jetons.emettre(
+            &c.declaration.service,
+            &session.id,
+            &c.empreinte,
+            maintenant(),
+        );
+        Ok(DeclarationAdmise {
+            declaration: c.declaration,
+            empreinte: c.empreinte,
+            jeton,
+        })
     }
 
     /// Compteurs du sens entrant (`publiees` et `lues` restent à zéro : ils
@@ -590,7 +695,12 @@ mod tests {
     }
 
     fn session(facade: &SigningKey, auteurs: Vec<[u8; 32]>) -> SessionEntree {
-        SessionEntree { id: nouvel_id_session(), cle_facade: pk(facade), auteurs, cle_jetons: CleJetons::generer() }
+        SessionEntree {
+            id: nouvel_id_session(),
+            cle_facade: pk(facade),
+            auteurs,
+            cle_jetons: CleJetons::generer(),
+        }
     }
 
     fn monde(auteurs: &[&SigningKey]) -> Monde {
@@ -600,7 +710,11 @@ mod tests {
             types: vec![TypeDeclaration {
                 code: ENTRANT,
                 sens: Sens::Entrante,
-                champs: vec![ChampTraite { tag: 1, nature: NatureChamp::Entier, obligatoire: true }],
+                champs: vec![ChampTraite {
+                    tag: 1,
+                    nature: NatureChamp::Entier,
+                    obligatoire: true,
+                }],
             }],
         };
         let contrat = ContratVoies {
@@ -611,13 +725,25 @@ mod tests {
             debit_max_par_minute: 1000,
             quota_file: 64,
         };
-        let portail =
-            PortailEntree::new(Box::new(SasEnProcessus), Box::new(RefusParDefaut), Arc::new(RegistreMemoire::new()));
+        let portail = PortailEntree::new(
+            Box::new(SasEnProcessus),
+            Box::new(RefusParDefaut),
+            Arc::new(RegistreMemoire::new()),
+        );
         portail.declarer(contrat).unwrap();
         portail.activer(&service).unwrap();
         let facade = cle(7);
-        portail.ouvrir_session(&service, session(&facade, auteurs.iter().map(|a| pk(a)).collect())).unwrap();
-        Monde { portail, service, facade }
+        portail
+            .ouvrir_session(
+                &service,
+                session(&facade, auteurs.iter().map(|a| pk(a)).collect()),
+            )
+            .unwrap();
+        Monde {
+            portail,
+            service,
+            facade,
+        }
     }
 
     impl Monde {
@@ -629,7 +755,10 @@ mod tests {
                 type_code: ENTRANT,
                 sequence,
                 emise_le: 1_790_000_000,
-                champs: vec![Champ { tag: 1, valeur: Valeur::Entier(sequence) }],
+                champs: vec![Champ {
+                    tag: 1,
+                    valeur: Valeur::Entier(sequence),
+                }],
                 signataires: Vec::new(),
             };
             sceller(&d, &[&self.facade, auteur]).unwrap()
@@ -654,13 +783,31 @@ mod tests {
         let (a, b) = (cle(9), cle(11));
         let m = monde(&[&a, &b]);
         assert_eq!(
-            m.passer(vec![m.trame(&a, 1), m.trame(&b, 1), m.trame(&b, 2), m.trame(&a, 2), m.trame(&b, 3)]),
+            m.passer(vec![
+                m.trame(&a, 1),
+                m.trame(&b, 1),
+                m.trame(&b, 2),
+                m.trame(&a, 2),
+                m.trame(&b, 3)
+            ]),
             vec![Ok(1), Ok(1), Ok(2), Ok(2), Ok(3)]
         );
         let t_a2 = m.trame(&a, 2);
         assert_eq!(
-            m.passer(vec![t_a2.clone(), m.trame(&a, 1), m.trame(&b, 4), m.trame(&a, 3), t_a2]),
-            vec![Err(ErreurPortail::Rejeu), Err(ErreurPortail::Rejeu), Ok(4), Ok(3), Err(ErreurPortail::Rejeu)]
+            m.passer(vec![
+                t_a2.clone(),
+                m.trame(&a, 1),
+                m.trame(&b, 4),
+                m.trame(&a, 3),
+                t_a2
+            ]),
+            vec![
+                Err(ErreurPortail::Rejeu),
+                Err(ErreurPortail::Rejeu),
+                Ok(4),
+                Ok(3),
+                Err(ErreurPortail::Rejeu)
+            ]
         );
     }
 
@@ -680,8 +827,14 @@ mod tests {
     fn auteur_non_epingle_refuse() {
         let (a, intrus) = (cle(9), cle(13));
         let m = monde(&[&a]);
-        assert_eq!(m.passer(vec![m.trame(&intrus, 1)]), vec![Err(ErreurPortail::Decodage(RefusDecodage::Signataires))]);
-        assert_eq!(m.portail.retirer_auteur(&m.service, &pk(&intrus)), Err(ErreurPortail::AuteurNonEpingle));
+        assert_eq!(
+            m.passer(vec![m.trame(&intrus, 1)]),
+            vec![Err(ErreurPortail::Decodage(RefusDecodage::Signataires))]
+        );
+        assert_eq!(
+            m.portail.retirer_auteur(&m.service, &pk(&intrus)),
+            Err(ErreurPortail::AuteurNonEpingle)
+        );
     }
 
     #[test]
@@ -691,8 +844,14 @@ mod tests {
         assert_eq!(m.passer(vec![m.trame(&a, 5)]), vec![Ok(5)]);
 
         m.portail.ajouter_auteur(&m.service, pk(&b)).unwrap();
-        assert_eq!(m.portail.ajouter_auteur(&m.service, pk(&b)), Err(ErreurPortail::AuteurDejaEpingle));
-        assert_eq!(m.portail.ajouter_auteur(&m.service, pk(&m.facade)), Err(ErreurPortail::CleInvalide));
+        assert_eq!(
+            m.portail.ajouter_auteur(&m.service, pk(&b)),
+            Err(ErreurPortail::AuteurDejaEpingle)
+        );
+        assert_eq!(
+            m.portail.ajouter_auteur(&m.service, pk(&m.facade)),
+            Err(ErreurPortail::CleInvalide)
+        );
         assert_eq!(m.passer(vec![m.trame(&b, 1)]), vec![Ok(1)]);
 
         m.portail.deposer(&m.service, m.trame(&a, 6)).unwrap();
@@ -706,7 +865,10 @@ mod tests {
             ]
         );
         assert_eq!(m.portail.auteurs(&m.service).unwrap(), vec![pk(&b)]);
-        assert_eq!(m.portail.retirer_auteur(&m.service, &pk(&b)), Err(ErreurPortail::TransitionRefusee));
+        assert_eq!(
+            m.portail.retirer_auteur(&m.service, &pk(&b)),
+            Err(ErreurPortail::TransitionRefusee)
+        );
 
         m.portail.ajouter_auteur(&m.service, pk(&a)).unwrap();
         assert_eq!(
@@ -719,23 +881,39 @@ mod tests {
     fn marques_restaurees_pour_la_meme_session_seulement() {
         let (a, b) = (cle(9), cle(11));
         let m = monde(&[&a, &b]);
-        assert_eq!(m.passer(vec![m.trame(&a, 4), m.trame(&b, 2)]), vec![Ok(4), Ok(2)]);
+        assert_eq!(
+            m.passer(vec![m.trame(&a, 4), m.trame(&b, 2)]),
+            vec![Ok(4), Ok(2)]
+        );
         let (id, marques) = m.portail.marques(&m.service).unwrap().unwrap();
         assert_eq!(marques.len(), 2);
 
         // « Redémarrage » : nouvelle entrée, même session (même id), marques restaurées.
         let m2 = monde(&[&a, &b]);
-        let s =
-            SessionEntree { id, cle_facade: pk(&m.facade), auteurs: vec![pk(&a)], cle_jetons: CleJetons::generer() };
+        let s = SessionEntree {
+            id,
+            cle_facade: pk(&m.facade),
+            auteurs: vec![pk(&a)],
+            cle_jetons: CleJetons::generer(),
+        };
         m2.portail.ouvrir_session(&m2.service, s).unwrap();
-        m2.portail.restaurer_marques(&m2.service, &id, &marques).unwrap();
-        assert_eq!(m2.passer(vec![m2.trame(&a, 4), m2.trame(&a, 5)]), vec![Err(ErreurPortail::Rejeu), Ok(5)]);
+        m2.portail
+            .restaurer_marques(&m2.service, &id, &marques)
+            .unwrap();
+        assert_eq!(
+            m2.passer(vec![m2.trame(&a, 4), m2.trame(&a, 5)]),
+            vec![Err(ErreurPortail::Rejeu), Ok(5)]
+        );
         // b marqué mais non épinglé : connu comme retiré, réépinglé il reprend au-delà de 2.
         m2.portail.ajouter_auteur(&m2.service, pk(&b)).unwrap();
-        assert_eq!(m2.passer(vec![m2.trame(&b, 2), m2.trame(&b, 3)]), vec![Err(ErreurPortail::Rejeu), Ok(3)]);
+        assert_eq!(
+            m2.passer(vec![m2.trame(&b, 2), m2.trame(&b, 3)]),
+            vec![Err(ErreurPortail::Rejeu), Ok(3)]
+        );
         // Autre session : refus.
         assert_eq!(
-            m2.portail.restaurer_marques(&m2.service, &[0; 32], &marques),
+            m2.portail
+                .restaurer_marques(&m2.service, &[0; 32], &marques),
             Err(ErreurPortail::TransitionRefusee)
         );
     }
@@ -762,7 +940,10 @@ mod tests {
         let declencheur = Arc::new(Mutex::new(None));
         m.portail.sas = Box::new(SasRetirant(Arc::clone(&declencheur)));
         *declencheur.lock().unwrap() = Some((m.portail.table(), m.service.clone(), pk(&a)));
-        assert_eq!(m.passer(vec![m.trame(&a, 1), m.trame(&b, 1)]), vec![Err(ErreurPortail::AuteurNonEpingle), Ok(1)]);
+        assert_eq!(
+            m.passer(vec![m.trame(&a, 1), m.trame(&b, 1)]),
+            vec![Err(ErreurPortail::AuteurNonEpingle), Ok(1)]
+        );
     }
 
     #[test]
@@ -770,13 +951,19 @@ mod tests {
         let premiers: Vec<SigningKey> = (0..MAX_AUTEURS as u8).map(|i| cle(100 + i)).collect();
         let refs: Vec<&SigningKey> = premiers.iter().collect();
         let m = monde(&refs);
-        assert_eq!(m.portail.ajouter_auteur(&m.service, pk(&cle(50))), Err(ErreurPortail::TropDAuteurs));
+        assert_eq!(
+            m.portail.ajouter_auteur(&m.service, pk(&cle(50))),
+            Err(ErreurPortail::TropDAuteurs)
+        );
         let a = cle(9);
         assert_eq!(
-            m.portail.ouvrir_session(&m.service, session(&m.facade, vec![pk(&a), pk(&a)])),
+            m.portail
+                .ouvrir_session(&m.service, session(&m.facade, vec![pk(&a), pk(&a)])),
             Err(ErreurPortail::CleInvalide)
         );
-        m.portail.ouvrir_session(&m.service, session(&m.facade, vec![pk(&a)])).unwrap();
+        m.portail
+            .ouvrir_session(&m.service, session(&m.facade, vec![pk(&a)]))
+            .unwrap();
         let mut refus = None;
         for i in 0..=MAX_AUTEURS_CONNUS as u16 {
             let mut graine = [0xA5; 32];
@@ -798,14 +985,30 @@ mod tests {
         use crate::portail::CoupureVoie;
         let (a, b) = (cle(9), cle(11));
         let m = monde(&[&a, &b]);
-        assert_eq!(m.passer(vec![m.trame(&a, 3), m.trame(&b, 3)]), vec![Ok(3), Ok(3)]);
-        m.portail.couper(&m.service, MotifCoupure::Anomalie).unwrap();
-        assert_eq!(m.portail.deposer(&m.service, m.trame(&a, 4)), Err(ErreurPortail::VoieCoupee));
-        assert_eq!(m.portail.ajouter_auteur(&m.service, pk(&cle(13))), Err(ErreurPortail::VoieCoupee));
-        assert_eq!(m.portail.retirer_auteur(&m.service, &pk(&a)), Err(ErreurPortail::SessionAbsente));
+        assert_eq!(
+            m.passer(vec![m.trame(&a, 3), m.trame(&b, 3)]),
+            vec![Ok(3), Ok(3)]
+        );
+        m.portail
+            .couper(&m.service, MotifCoupure::Anomalie)
+            .unwrap();
+        assert_eq!(
+            m.portail.deposer(&m.service, m.trame(&a, 4)),
+            Err(ErreurPortail::VoieCoupee)
+        );
+        assert_eq!(
+            m.portail.ajouter_auteur(&m.service, pk(&cle(13))),
+            Err(ErreurPortail::VoieCoupee)
+        );
+        assert_eq!(
+            m.portail.retirer_auteur(&m.service, &pk(&a)),
+            Err(ErreurPortail::SessionAbsente)
+        );
         m.portail.retablir(&m.service).unwrap();
         m.portail.activer(&m.service).unwrap();
-        m.portail.ouvrir_session(&m.service, session(&m.facade, vec![pk(&a)])).unwrap();
+        m.portail
+            .ouvrir_session(&m.service, session(&m.facade, vec![pk(&a)]))
+            .unwrap();
         assert_eq!(m.passer(vec![m.trame(&a, 1)]), vec![Ok(1)]);
     }
 }

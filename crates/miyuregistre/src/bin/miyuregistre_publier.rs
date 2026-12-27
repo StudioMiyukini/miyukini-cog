@@ -42,10 +42,10 @@ use miyuregistre::editeur::cle::lire_cle_journal;
 use miyuregistre::editeur::depot::DepotRevocations;
 use miyuregistre::editeur::http::TransportHttp;
 use miyuregistre::editeur::origin::{maintenant_unix, PublicationOrigin};
+use miyuregistre::editeur::verrou::{verrouiller_exclusif, DELAI_VERROU};
 use miyuregistre::editeur::{Instantane, INTERVALLE_MAX_SECS};
 use miyuregistre::{Journal, StockageFichier};
 use miyusceau::CleSignature;
-use miyuregistre::editeur::verrou::{verrouiller_exclusif, DELAI_VERROU};
 use rustix::fs::{Mode, OFlags};
 
 /// Fichier des entrées du journal.
@@ -57,7 +57,8 @@ const JOURNAL_VERROU: &str = "verrou";
 const INTERVALLE_DEFAUT_SECS: u64 = 240;
 const INTERVALLE_MIN_SECS: u64 = 30;
 
-const USAGE: &str = "usage : miyuregistre-publier --journal <dossier> --registre <64 hex> --cle-journal <fichier> \
+const USAGE: &str =
+    "usage : miyuregistre-publier --journal <dossier> --registre <64 hex> --cle-journal <fichier> \
 [--depot <dossier>] [--origin <url> --cog <cog_id>] [--intervalle <30..=300 s>] [--une-fois]";
 
 fn journaliser(message: &str) {
@@ -88,20 +89,31 @@ fn hex32(texte: &str) -> Option<[u8; 32]> {
 }
 
 fn analyser(args: impl Iterator<Item = String>) -> Result<Options, String> {
-    let (mut journal, mut registre, mut cle, mut depot, mut origin, mut cog) = (None, None, None, None, None, None);
+    let (mut journal, mut registre, mut cle, mut depot, mut origin, mut cog) =
+        (None, None, None, None, None, None);
     let (mut intervalle, mut une_fois) = (INTERVALLE_DEFAUT_SECS, false);
     let mut args = args;
     while let Some(a) = args.next() {
         let mut valeur = || args.next().ok_or(format!("{a} : valeur manquante"));
         match a.as_str() {
             "--journal" => journal = Some(PathBuf::from(valeur()?)),
-            "--registre" => registre = Some(hex32(&valeur()?).ok_or("--registre : 64 caractères hexadécimaux attendus")?),
+            "--registre" => {
+                registre = Some(
+                    hex32(&valeur()?).ok_or("--registre : 64 caractères hexadécimaux attendus")?,
+                )
+            }
             "--cle-journal" => cle = Some(PathBuf::from(valeur()?)),
             "--depot" => depot = Some(PathBuf::from(valeur()?)),
             "--origin" => origin = Some(valeur()?),
-            "--cog" => cog = Some(CogId::new(valeur()?.trim()).ok_or("--cog : identifiant de COG invalide")?),
+            "--cog" => {
+                cog = Some(
+                    CogId::new(valeur()?.trim()).ok_or("--cog : identifiant de COG invalide")?,
+                )
+            }
             "--intervalle" => {
-                intervalle = valeur()?.parse().map_err(|_| "--intervalle : entier attendu")?;
+                intervalle = valeur()?
+                    .parse()
+                    .map_err(|_| "--intervalle : entier attendu")?;
                 if !(INTERVALLE_MIN_SECS..=INTERVALLE_MAX_SECS).contains(&intervalle) {
                     return Err(format!("--intervalle : {INTERVALLE_MIN_SECS} à {INTERVALLE_MAX_SECS} s (fraîcheur 15 min)"));
                 }
@@ -117,7 +129,9 @@ fn analyser(args: impl Iterator<Item = String>) -> Result<Options, String> {
         _ => return Err("--origin et --cog vont ensemble".into()),
     };
     if depot.is_none() && origin.is_none() {
-        return Err(format!("aucune destination (--depot et/ou --origin)\n{USAGE}"));
+        return Err(format!(
+            "aucune destination (--depot et/ou --origin)\n{USAGE}"
+        ));
     }
     Ok(Options {
         journal: journal.ok_or(USAGE)?,
@@ -132,12 +146,19 @@ fn analyser(args: impl Iterator<Item = String>) -> Result<Options, String> {
 
 /// Contrôle le dossier du journal (dossier réel, propriétaire, aucune écriture groupe/autres).
 fn controler_journal(dossier: &Path) -> Result<(), String> {
-    let m = std::fs::symlink_metadata(dossier).map_err(|e| format!("journal {} : {e}", dossier.display()))?;
+    let m = std::fs::symlink_metadata(dossier)
+        .map_err(|e| format!("journal {} : {e}", dossier.display()))?;
     if !m.is_dir() {
-        return Err(format!("journal {} : dossier attendu (lien symbolique refusé)", dossier.display()));
+        return Err(format!(
+            "journal {} : dossier attendu (lien symbolique refusé)",
+            dossier.display()
+        ));
     }
     if m.uid() != rustix::process::geteuid().as_raw() || m.mode() & 0o022 != 0 {
-        return Err(format!("journal {} : propriétaire ou droits refusés (écriture groupe/autres)", dossier.display()));
+        return Err(format!(
+            "journal {} : propriétaire ou droits refusés (écriture groupe/autres)",
+            dossier.display()
+        ));
     }
     Ok(())
 }
@@ -159,26 +180,37 @@ fn verrouiller(dossier: &Path) -> Result<File, String> {
 fn instantane(o: &Options, cle: &CleSignature) -> Result<Instantane, String> {
     controler_journal(&o.journal)?;
     let _verrou = verrouiller(&o.journal)?;
-    let entrees = StockageFichier::ouvrir(o.journal.join(JOURNAL_ENTREES)).map_err(|e| format!("{JOURNAL_ENTREES} : {e}"))?;
-    let tetes = StockageFichier::ouvrir(o.journal.join(JOURNAL_TETES)).map_err(|e| format!("{JOURNAL_TETES} : {e}"))?;
-    let mut journal = Journal::ouvrir(o.registre, entrees, tetes).map_err(|e| format!("journal : {e}"))?;
-    Instantane::emettre(&mut journal, cle, maintenant_unix()).map_err(|e| format!("émission de la tête : {e}"))
+    let entrees = StockageFichier::ouvrir(o.journal.join(JOURNAL_ENTREES))
+        .map_err(|e| format!("{JOURNAL_ENTREES} : {e}"))?;
+    let tetes = StockageFichier::ouvrir(o.journal.join(JOURNAL_TETES))
+        .map_err(|e| format!("{JOURNAL_TETES} : {e}"))?;
+    let mut journal =
+        Journal::ouvrir(o.registre, entrees, tetes).map_err(|e| format!("journal : {e}"))?;
+    Instantane::emettre(&mut journal, cle, maintenant_unix())
+        .map_err(|e| format!("émission de la tête : {e}"))
 }
 
 fn principal() -> Result<(), (u8, String)> {
     let o = analyser(std::env::args().skip(1)).map_err(|e| (2, e))?;
     let cle = lire_cle_journal(&o.cle).map_err(|e| (2, e.to_string()))?;
-    let publique = cle.cle_publique().iter().fold(String::with_capacity(64), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    });
+    let publique = cle
+        .cle_publique()
+        .iter()
+        .fold(String::with_capacity(64), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        });
     journaliser(&format!("clé publique de journal {publique}"));
     let mut depot = match &o.depot {
         Some(d) => Some(DepotRevocations::ouvrir(d).map_err(|e| (2, e.to_string()))?),
         None => None,
     };
     let mut origin = match &o.origin {
-        Some((url, cog)) => Some(PublicationOrigin::new(cog.clone(), &cle, TransportHttp::new(url).map_err(|e| (2, e))?)),
+        Some((url, cog)) => Some(PublicationOrigin::new(
+            cog.clone(),
+            &cle,
+            TransportHttp::new(url).map_err(|e| (2, e))?,
+        )),
         None => None,
     };
     loop {
@@ -220,7 +252,11 @@ fn principal() -> Result<(), (u8, String)> {
             }
         }
         if o.une_fois {
-            return if echec { Err((1, "cycle en échec".into())) } else { Ok(()) };
+            return if echec {
+                Err((1, "cycle en échec".into()))
+            } else {
+                Ok(())
+            };
         }
         std::thread::sleep(Duration::from_secs(o.intervalle).saturating_sub(debut.elapsed()));
     }

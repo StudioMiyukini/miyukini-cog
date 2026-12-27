@@ -12,8 +12,14 @@ use std::process::Command;
 use borderguard::{sceller_arrete, Arrete, Constitution};
 use commun::*;
 
-const SANDBOXES: [&str; 6] =
-    ["cog:jayoffice", "franche:jayoffice", "franche:site", "cog:alicia", "locale:alicia", "cog:site"];
+const SANDBOXES: [&str; 6] = [
+    "cog:jayoffice",
+    "franche:jayoffice",
+    "franche:site",
+    "cog:alicia",
+    "locale:alicia",
+    "cog:site",
+];
 
 struct Banc {
     dossier: PathBuf,
@@ -22,7 +28,8 @@ struct Banc {
 
 impl Banc {
     fn nouveau(nom: &str) -> Self {
-        let dossier = std::env::temp_dir().join(format!("miyudouane-cli-{nom}-{}", std::process::id()));
+        let dossier =
+            std::env::temp_dir().join(format!("miyudouane-cli-{nom}-{}", std::process::id()));
         std::fs::create_dir_all(&dossier).unwrap();
         let ancre = cle().cle_publique().iter().fold(String::new(), |mut s, b| {
             use std::fmt::Write as _;
@@ -34,7 +41,11 @@ impl Banc {
 
     fn sceller(&self, nom: &str, a: &Arrete) -> String {
         let chemin = self.dossier.join(nom);
-        std::fs::write(&chemin, sceller_arrete(a, &cle(), &Constitution::reference()).unwrap()).unwrap();
+        std::fs::write(
+            &chemin,
+            sceller_arrete(a, &cle(), &Constitution::reference()).unwrap(),
+        )
+        .unwrap();
         chemin.display().to_string()
     }
 
@@ -46,7 +57,11 @@ impl Banc {
             c.args(["--sandbox", s]);
         }
         let o = c.output().unwrap();
-        (o.status.success(), String::from_utf8_lossy(&o.stdout).into_owned(), String::from_utf8_lossy(&o.stderr).into_owned())
+        (
+            o.status.success(),
+            String::from_utf8_lossy(&o.stdout).into_owned(),
+            String::from_utf8_lossy(&o.stderr).into_owned(),
+        )
     }
 }
 
@@ -74,7 +89,10 @@ fn zone_cog_depuis_deux_frontieres() {
     ]);
     assert!(ok, "{err}");
     // Même texte que la référence de bibliothèque (même plan, mêmes arrêtés).
-    let reference = std::fs::read_to_string(PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/zone-cog.nft")).unwrap();
+    let reference = std::fs::read_to_string(
+        PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("tests/golden/zone-cog.nft"),
+    )
+    .unwrap();
     assert_eq!(texte, reference);
 
     // Coupure d'une voie : ses règles disparaissent du pont, les autres restent.
@@ -102,17 +120,43 @@ fn zone_refuse_les_incoherences() {
     let pi = b.sceller("pi.arrete", &arrete_portail(1));
     let ext = b.sceller("ext.arrete", &arrete_externe(1));
     // Frontière annoncée ≠ frontière de l'arrêté.
-    let (ok, _, err) = b.lancer(&["zone", "--zone", "cog", "--arrete", &format!("portail-local={pi}"), "--ancre", &b.ancre]);
+    let (ok, _, err) = b.lancer(&[
+        "zone",
+        "--zone",
+        "cog",
+        "--arrete",
+        &format!("portail-local={pi}"),
+        "--ancre",
+        &b.ancre,
+    ]);
     assert!(!ok && err.contains("portail-interne"), "{err}");
     // Frontière qui ne touche pas la zone.
-    let (ok, _, err) = b.lancer(&["zone", "--zone", "cog", "--arrete", &format!("externe={ext}"), "--ancre", &b.ancre]);
+    let (ok, _, err) = b.lancer(&[
+        "zone",
+        "--zone",
+        "cog",
+        "--arrete",
+        &format!("externe={ext}"),
+        "--ancre",
+        &b.ancre,
+    ]);
     assert!(!ok && err.contains("ne touche pas"), "{err}");
     // Mauvaise ancre : refus (fail-closed).
     let autre = "11".repeat(32);
-    let (ok, _, _) = b.lancer(&["zone", "--zone", "cog", "--arrete", &format!("portail-interne={pi}"), "--ancre", &autre]);
+    let (ok, _, _) = b.lancer(&[
+        "zone",
+        "--zone",
+        "cog",
+        "--arrete",
+        &format!("portail-interne={pi}"),
+        "--ancre",
+        &autre,
+    ]);
     assert!(!ok);
     // Forme sans « frontière= ».
-    let (ok, _, _) = b.lancer(&["zone", "--zone", "cog", "--arrete", &pi, "--ancre", &b.ancre]);
+    let (ok, _, _) = b.lancer(&[
+        "zone", "--zone", "cog", "--arrete", &pi, "--ancre", &b.ancre,
+    ]);
     assert!(!ok);
 }
 
@@ -120,16 +164,40 @@ fn zone_refuse_les_incoherences() {
 fn regles_avec_coupure() {
     let b = Banc::nouveau("coupure");
     let pi = b.sceller("pi.arrete", &arrete_portail(1));
-    let (ok, texte, err) =
-        b.lancer(&["regles", "--frontiere", "portail-interne", "--arrete", &pi, "--ancre", &b.ancre, "--couper", "site"]);
+    let (ok, texte, err) = b.lancer(&[
+        "regles",
+        "--frontiere",
+        "portail-interne",
+        "--arrete",
+        &pi,
+        "--ancre",
+        &b.ancre,
+        "--couper",
+        "site",
+    ]);
     assert!(ok, "{err}");
     assert!(texte.contains("voies coupees : site"));
     assert!(!texte.contains("voie=site"));
     assert!(texte.contains("voie=jayoffice"));
-    let (ok, _, err) =
-        b.lancer(&["regles", "--frontiere", "portail-interne", "--arrete", &pi, "--ancre", &b.ancre, "--couper", "absente"]);
+    let (ok, _, err) = b.lancer(&[
+        "regles",
+        "--frontiere",
+        "portail-interne",
+        "--arrete",
+        &pi,
+        "--ancre",
+        &b.ancre,
+        "--couper",
+        "absente",
+    ]);
     assert!(!ok && err.contains("absente"), "{err}");
-    let (ok, _, _) = b.lancer(&["fermeture", "--frontiere", "portail-interne", "--couper", "site"]);
+    let (ok, _, _) = b.lancer(&[
+        "fermeture",
+        "--frontiere",
+        "portail-interne",
+        "--couper",
+        "site",
+    ]);
     assert!(!ok);
 }
 

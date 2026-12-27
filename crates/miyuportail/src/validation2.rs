@@ -16,7 +16,9 @@ use ed25519_dalek::{Signature, VerifyingKey};
 
 use crate::erreurs::RefusDecodage;
 use crate::msce::{Ancres, Champ, Contexte, Declaration, Kid, Valeur};
-use crate::traite::{IdService, NatureChamp, Sens, TypeDeclaration, MAX_ID_SERVICE, TAILLE_MAX_CHARGE};
+use crate::traite::{
+    IdService, NatureChamp, Sens, TypeDeclaration, MAX_ID_SERVICE, TAILLE_MAX_CHARGE,
+};
 
 const ENTETE_ATTENDUE: [u8; 7] = [b'M', b'S', b'C', b'E', 0x02, 0x01, 0x08];
 const DOMAINE_V2: &[u8] = b"miyukini/sceau/v1.1\x00";
@@ -82,7 +84,9 @@ fn valeur_v2(nature: NatureChamp, v: &[u8]) -> Result<Valeur, RefusDecodage> {
         }
         NatureChamp::Texte { max } if v.len() <= max as usize => Valeur::Texte(texte_v2(v)?),
         NatureChamp::Octets { max } if v.len() <= max as usize => Valeur::Octets(v.to_vec()),
-        NatureChamp::Document { max, .. } if v.len() <= max as usize => Valeur::Document(v.to_vec()),
+        NatureChamp::Document { max, .. } if v.len() <= max as usize => {
+            Valeur::Document(v.to_vec())
+        }
         _ => return Err(RefusDecodage::Champ),
     })
 }
@@ -97,7 +101,10 @@ fn champs_v2(t: &[u8], ty: &TypeDeclaration) -> Result<Vec<Champ>, RefusDecodage
         loop {
             let s = schema.next().ok_or(RefusDecodage::Champ)?;
             if s.tag == tag {
-                sortie.push(Champ { tag, valeur: valeur_v2(s.nature, v)? });
+                sortie.push(Champ {
+                    tag,
+                    valeur: valeur_v2(s.nature, v)?,
+                });
                 break;
             }
             if s.tag > tag || s.obligatoire {
@@ -186,10 +193,14 @@ pub fn valider(trame: &[u8], ctx: &Contexte<'_>) -> Result<Declaration, RefusDec
         if vus.last().is_some_and(|p| *p >= kid) {
             return Err(RefusDecodage::Signataires);
         }
-        let (_, vk, est_emetteur) = table.iter().find(|(t, _, _)| *t == kid).ok_or(RefusDecodage::Signataires)?;
+        let (_, vk, est_emetteur) = table
+            .iter()
+            .find(|(t, _, _)| *t == kid)
+            .ok_or(RefusDecodage::Signataires)?;
         let mut sig = [0u8; 64];
         sig.copy_from_slice(&r[3..]);
-        vk.verify_strict(&message, &Signature::from_bytes(&sig)).map_err(|_| RefusDecodage::Signature)?;
+        vk.verify_strict(&message, &Signature::from_bytes(&sig))
+            .map_err(|_| RefusDecodage::Signature)?;
         emetteur |= *est_emetteur;
         vus.push(kid);
     }
@@ -246,5 +257,14 @@ pub fn valider(trame: &[u8], ctx: &Contexte<'_>) -> Result<Declaration, RefusDec
     let sequence = entier(sequence_brut)?;
     let emise_le = entier(emise_brut)?;
     let champs = champs_v2(champs_brut, ty)?;
-    Ok(Declaration { service, sens, version_traite, type_code, sequence, emise_le, champs, signataires: vus })
+    Ok(Declaration {
+        service,
+        sens,
+        version_traite,
+        type_code,
+        sequence,
+        emise_le,
+        champs,
+        signataires: vus,
+    })
 }

@@ -38,7 +38,9 @@ fn token_with(scopes: Vec<JwtScope>, personas: &[&str]) -> String {
 }
 
 /// Construit un AppState minimal + un token JWT de test à scope admin.
-async fn setup_with_runtime(services_dir: Option<&Path>) -> (axum::Router, String, Arc<CapabilitiesRuntime>) {
+async fn setup_with_runtime(
+    services_dir: Option<&Path>,
+) -> (axum::Router, String, Arc<CapabilitiesRuntime>) {
     setup_with_runtime_cfg(CapabilitiesRuntimeConfig {
         services_dir: services_dir.map(std::path::Path::to_path_buf),
         ..Default::default()
@@ -151,7 +153,10 @@ async fn tools_returns_loaded_capabilities() {
     assert_eq!(status, StatusCode::OK);
     let tools = body["tools"].as_array().unwrap();
     assert_eq!(tools.len(), 2);
-    let names: Vec<&str> = tools.iter().filter_map(|t| t["function"]["name"].as_str()).collect();
+    let names: Vec<&str> = tools
+        .iter()
+        .filter_map(|t| t["function"]["name"].as_str())
+        .collect();
     assert!(names.contains(&"demo.ping"));
     assert!(names.contains(&"demo.shout"));
 }
@@ -240,7 +245,11 @@ async fn dispatch_write_capability_returns_pending() {
     assert_eq!(body["kind"], "pending_confirmation");
     // R-016 : la pending est enregistrée et référencée par son id
     let id: uuid::Uuid = body["id"].as_str().expect("id").parse().expect("uuid");
-    let pc = runtime.pending_confirmation(id).await.unwrap().expect("stockée");
+    let pc = runtime
+        .pending_confirmation(id)
+        .await
+        .unwrap()
+        .expect("stockée");
     assert_eq!(pc.persona, "voice");
 }
 
@@ -274,7 +283,10 @@ async fn dispatch_confirm_executes_stored_pending_by_id() {
     write_demo_manifest(tmp.path());
     let (router, token, runtime) = setup_with_runtime(Some(tmp.path())).await;
     let mock = Arc::new(MockServiceClient::new());
-    mock.expect("demo.shout", ServiceCallResult::ok(json!({"shouted": true})));
+    mock.expect(
+        "demo.shout",
+        ServiceCallResult::ok(json!({"shouted": true})),
+    );
     runtime.register_service_client("demo", mock.clone()).await;
 
     let (_, pending) = json_post(
@@ -298,7 +310,10 @@ async fn dispatch_confirm_executes_stored_pending_by_id() {
     assert_eq!(body["kind"], "executed");
     assert_eq!(body["service_result"]["data"]["shouted"], true);
     // Paramètres exécutés = ceux stockés
-    assert_eq!(mock.calls(), vec![("demo.shout".to_string(), json!({"loud": true}))]);
+    assert_eq!(
+        mock.calls(),
+        vec![("demo.shout".to_string(), json!({"loud": true}))]
+    );
 }
 
 /// R-016 (négatif) : l'ancien body stateless est refusé, rien n'est exécuté.
@@ -317,7 +332,10 @@ async fn dispatch_confirm_with_arbitrary_qualified_id_is_refused() {
         json!({"qualified_id": "demo.shout", "params": {}, "persona": "voice", "user_phrase": "shout"}),
     )
     .await;
-    assert!(status.is_client_error(), "body stateless refusé, obtenu {status}");
+    assert!(
+        status.is_client_error(),
+        "body stateless refusé, obtenu {status}"
+    );
 
     // id sans enregistrement en attente → 404
     let (status, _) = json_post(
@@ -332,9 +350,9 @@ async fn dispatch_confirm_with_arbitrary_qualified_id_is_refused() {
     // id + champs supplémentaires (tentative de substitution) → refusé
     let id = queued_id(
         runtime
-        .dispatch_and_queue("demo.shout", &json!({"a": 1}), "voice", "x")
-        .await
-        .unwrap(),
+            .dispatch_and_queue("demo.shout", &json!({"a": 1}), "voice", "x")
+            .await
+            .unwrap(),
     );
     let (status, _) = json_post(
         router,
@@ -383,7 +401,10 @@ async fn dispatch_cancel_by_id_records_episode_returns_204() {
 
     let recent = runtime.memory().recent_episodes(10).unwrap();
     assert_eq!(recent.len(), 1);
-    assert_eq!(recent[0].outcome, miyualicia_memory::EpisodeOutcome::Cancelled);
+    assert_eq!(
+        recent[0].outcome,
+        miyualicia_memory::EpisodeOutcome::Cancelled
+    );
 }
 
 // -------------------------------------------------------------------
@@ -394,8 +415,13 @@ async fn dispatch_cancel_by_id_records_episode_returns_204() {
 async fn pending_learnings_returns_proposed_skills() {
     let (router, token, runtime) = setup_with_runtime(None).await;
     let mem = runtime.memory();
-    mem.upsert_persona(&Persona::new("voice".into(), "Voix".into(), String::new(), true))
-        .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "voice".into(),
+        "Voix".into(),
+        String::new(),
+        true,
+    ))
+    .unwrap();
     mem.propose_learned_skill("voice", "x", "demo.x", json!({}))
         .unwrap();
     let (status, body) = json_get(
@@ -413,17 +439,20 @@ async fn pending_learnings_returns_proposed_skills() {
 async fn accept_learning_makes_it_active() {
     let (router, token, runtime) = setup_with_runtime(None).await;
     let mem = runtime.memory();
-    mem.upsert_persona(&Persona::new("voice".into(), "Voix".into(), String::new(), true))
-        .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "voice".into(),
+        "Voix".into(),
+        String::new(),
+        true,
+    ))
+    .unwrap();
     let ls = mem
         .propose_learned_skill("voice", "x", "demo.x", json!({}))
         .unwrap();
     let id = ls.id.to_string();
 
     let req = Request::builder()
-        .uri(format!(
-            "/api/v1/alicia/capabilities/learnings/{id}/accept"
-        ))
+        .uri(format!("/api/v1/alicia/capabilities/learnings/{id}/accept"))
         .method("POST")
         .header(header::AUTHORIZATION, format!("Bearer {token}"))
         .body(Body::empty())
@@ -481,12 +510,8 @@ async fn persona_active_returns_default() {
             true,
         ))
         .unwrap();
-    let (status, body) = json_get(
-        router,
-        "/api/v1/alicia/capabilities/persona/active",
-        &token,
-    )
-    .await;
+    let (status, body) =
+        json_get(router, "/api/v1/alicia/capabilities/persona/active", &token).await;
     assert_eq!(status, StatusCode::OK);
     assert_eq!(body["persona_id"], "voice");
 }
@@ -495,10 +520,20 @@ async fn persona_active_returns_default() {
 async fn persona_activate_switches_active() {
     let (router, token, runtime) = setup_with_runtime(None).await;
     let mem = runtime.memory();
-    mem.upsert_persona(&Persona::new("voice".into(), "Voix".into(), String::new(), true))
-        .unwrap();
-    mem.upsert_persona(&Persona::new("work".into(), "Travail".into(), String::new(), false))
-        .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "voice".into(),
+        "Voix".into(),
+        String::new(),
+        true,
+    ))
+    .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "work".into(),
+        "Travail".into(),
+        String::new(),
+        false,
+    ))
+    .unwrap();
 
     let req = Request::builder()
         .uri("/api/v1/alicia/capabilities/persona/work/activate")
@@ -715,7 +750,10 @@ async fn pending_confirm_endpoint_executes_and_resolves() {
     write_demo_with_writes(tmp.path());
     let (router, token, runtime) = setup_with_runtime(Some(tmp.path())).await;
     let mock = MockServiceClient::new();
-    mock.expect("demo.shout", ServiceCallResult::ok(json!({"shouted": true})));
+    mock.expect(
+        "demo.shout",
+        ServiceCallResult::ok(json!({"shouted": true})),
+    );
     runtime
         .register_service_client("demo", Arc::new(mock))
         .await;
@@ -731,9 +769,7 @@ async fn pending_confirm_endpoint_executes_and_resolves() {
 
     let (status, body) = json_post(
         router,
-        &format!(
-            "/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"
-        ),
+        &format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"),
         &token,
         json!({}),
     )
@@ -772,7 +808,10 @@ async fn pending_cancel_endpoint_returns_204() {
 
     // Episode Cancelled posé
     let recent = runtime.memory().recent_episodes(10).unwrap();
-    assert_eq!(recent[0].outcome, miyualicia_memory::EpisodeOutcome::Cancelled);
+    assert_eq!(
+        recent[0].outcome,
+        miyualicia_memory::EpisodeOutcome::Cancelled
+    );
 }
 
 #[tokio::test]
@@ -781,9 +820,7 @@ async fn pending_confirm_unknown_id_returns_404() {
     let id = uuid::Uuid::new_v4();
     let (status, _body) = json_post(
         router,
-        &format!(
-            "/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"
-        ),
+        &format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"),
         &token,
         json!({}),
     )
@@ -906,16 +943,28 @@ async fn confirm_or_cancel_pending_of_foreign_persona_returns_403() {
     runtime.register_service_client("demo", mock.clone()).await;
     let id = queued_id(
         runtime
-        .dispatch_and_queue("demo.shout", &Value::Null, "work", "x")
-        .await
-        .unwrap(),
+            .dispatch_and_queue("demo.shout", &Value::Null, "work", "x")
+            .await
+            .unwrap(),
     );
     let voice_only = token_with(vec![JwtScope::Write], &["voice"]);
     for (uri, body) in [
-        (format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"), json!({})),
-        (format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/cancel"), json!({})),
-        ("/api/v1/alicia/capabilities/dispatch/confirm".to_string(), json!({"id": id})),
-        ("/api/v1/alicia/capabilities/dispatch/cancel".to_string(), json!({"id": id})),
+        (
+            format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"),
+            json!({}),
+        ),
+        (
+            format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/cancel"),
+            json!({}),
+        ),
+        (
+            "/api/v1/alicia/capabilities/dispatch/confirm".to_string(),
+            json!({"id": id}),
+        ),
+        (
+            "/api/v1/alicia/capabilities/dispatch/cancel".to_string(),
+            json!({"id": id}),
+        ),
     ] {
         let (status, _) = json_post(router.clone(), &uri, &voice_only, body).await;
         assert_eq!(status, StatusCode::FORBIDDEN, "{uri}");
@@ -962,10 +1011,20 @@ async fn pending_list_only_shows_authorized_personas() {
 async fn persona_paths_require_authorized_persona() {
     let (router, _admin, runtime) = setup_with_runtime(None).await;
     let mem = runtime.memory();
-    mem.upsert_persona(&Persona::new("voice".into(), "Voix".into(), String::new(), true))
-        .unwrap();
-    mem.upsert_persona(&Persona::new("work".into(), "Travail".into(), String::new(), false))
-        .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "voice".into(),
+        "Voix".into(),
+        String::new(),
+        true,
+    ))
+    .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "work".into(),
+        "Travail".into(),
+        String::new(),
+        false,
+    ))
+    .unwrap();
     let ls = mem
         .propose_learned_skill("work", "x", "demo.x", json!({}))
         .unwrap();
@@ -1004,9 +1063,7 @@ impl miyualicia_dispatcher::ServiceClient for SlowCountingClient {
         &'life0 self,
         _qualified_id: &'life1 str,
         _params: &'life2 Value,
-    ) -> std::pin::Pin<
-        Box<dyn std::future::Future<Output = ServiceCallResult> + Send + 'async_trait>,
-    >
+    ) -> std::pin::Pin<Box<dyn std::future::Future<Output = ServiceCallResult> + Send + 'async_trait>>
     where
         'life0: 'async_trait,
         'life1: 'async_trait,
@@ -1029,12 +1086,14 @@ async fn concurrent_http_confirms_execute_once() {
     let client = Arc::new(SlowCountingClient {
         calls: std::sync::atomic::AtomicUsize::new(0),
     });
-    runtime.register_service_client("demo", client.clone()).await;
+    runtime
+        .register_service_client("demo", client.clone())
+        .await;
     let id = queued_id(
         runtime
-        .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
-        .await
-        .unwrap(),
+            .dispatch_and_queue("demo.shout", &Value::Null, "voice", "x")
+            .await
+            .unwrap(),
     );
     let uri = format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm");
     let ((s1, _), (s2, _)) = tokio::join!(
@@ -1068,8 +1127,13 @@ fn token_all_personas(scopes: Vec<JwtScope>) -> String {
 fn seed_personas(runtime: &CapabilitiesRuntime, ids: &[&str]) {
     let mem = runtime.memory();
     for (i, id) in ids.iter().enumerate() {
-        mem.upsert_persona(&Persona::new((*id).into(), (*id).into(), String::new(), i == 0))
-            .unwrap();
+        mem.upsert_persona(&Persona::new(
+            (*id).into(),
+            (*id).into(),
+            String::new(),
+            i == 0,
+        ))
+        .unwrap();
     }
 }
 
@@ -1107,7 +1171,12 @@ async fn admin_all_personas_sees_and_acts_on_every_persona() {
         .dispatch_and_queue("demo.shout", &Value::Null, "voice", "v")
         .await
         .unwrap();
-    let (st, body) = json_get(router.clone(), "/api/v1/alicia/capabilities/pending_confirmations", &root).await;
+    let (st, body) = json_get(
+        router.clone(),
+        "/api/v1/alicia/capabilities/pending_confirmations",
+        &root,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(body["count"], 2);
     let (st, body) = json_get(
@@ -1135,7 +1204,12 @@ async fn admin_all_personas_sees_and_acts_on_every_persona() {
         .memory()
         .propose_learned_skill("work", "x", "demo.x", json!({}))
         .unwrap();
-    let (st, body) = json_get(router.clone(), "/api/v1/alicia/capabilities/learnings/pending/work", &root).await;
+    let (st, body) = json_get(
+        router.clone(),
+        "/api/v1/alicia/capabilities/learnings/pending/work",
+        &root,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(body["pending"].as_array().unwrap().len(), 1);
     let (st, _) = json_post(
@@ -1146,14 +1220,30 @@ async fn admin_all_personas_sees_and_acts_on_every_persona() {
     )
     .await;
     assert_eq!(st, StatusCode::NO_CONTENT);
-    let (st, _) = json_post(router.clone(), "/api/v1/alicia/capabilities/persona/family/activate", &root, json!({})).await;
+    let (st, _) = json_post(
+        router.clone(),
+        "/api/v1/alicia/capabilities/persona/family/activate",
+        &root,
+        json!({}),
+    )
+    .await;
     assert_eq!(st, StatusCode::NO_CONTENT);
-    let (st, body) = json_get(router.clone(), "/api/v1/alicia/capabilities/persona/active", &root).await;
+    let (st, body) = json_get(
+        router.clone(),
+        "/api/v1/alicia/capabilities/persona/active",
+        &root,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(body["persona_id"], "family");
 
     // Épisodes : requête non filtrée (family + work au moins).
-    let (st, body) = json_get(router.clone(), "/api/v1/alicia/capabilities/episodes/recent", &root).await;
+    let (st, body) = json_get(
+        router.clone(),
+        "/api/v1/alicia/capabilities/episodes/recent",
+        &root,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
     let personas: std::collections::BTreeSet<String> = body["episodes"]
         .as_array()
@@ -1161,7 +1251,10 @@ async fn admin_all_personas_sees_and_acts_on_every_persona() {
         .iter()
         .map(|e| e["persona"].as_str().unwrap().to_string())
         .collect();
-    assert!(personas.contains("family") && personas.contains("work"), "{personas:?}");
+    assert!(
+        personas.contains("family") && personas.contains("work"),
+        "{personas:?}"
+    );
 }
 
 #[tokio::test]
@@ -1181,7 +1274,12 @@ async fn admin_all_personas_refuses_unknown_persona_and_executes_nothing() {
     )
     .await;
     assert_eq!(st, StatusCode::NOT_FOUND);
-    let (st, _) = json_get(router, "/api/v1/alicia/capabilities/learnings/pending/fantome", &root).await;
+    let (st, _) = json_get(
+        router,
+        "/api/v1/alicia/capabilities/learnings/pending/fantome",
+        &root,
+    )
+    .await;
     assert_eq!(st, StatusCode::NOT_FOUND);
     assert_eq!(mock.calls().len(), 0);
 }
@@ -1219,10 +1317,20 @@ async fn all_personas_claim_without_admin_scope_is_inert() {
     )
     .await;
     assert_eq!(st, StatusCode::FORBIDDEN);
-    let (st, body) = json_get(router.clone(), "/api/v1/alicia/capabilities/pending_confirmations", &ecrivain).await;
+    let (st, body) = json_get(
+        router.clone(),
+        "/api/v1/alicia/capabilities/pending_confirmations",
+        &ecrivain,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(body["count"], 0);
-    let (st, body) = json_get(router, "/api/v1/alicia/capabilities/episodes/recent", &ecrivain).await;
+    let (st, body) = json_get(
+        router,
+        "/api/v1/alicia/capabilities/episodes/recent",
+        &ecrivain,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(body["count"], 0);
     assert_eq!(mock.calls().len(), 0);
@@ -1257,8 +1365,14 @@ async fn expired_pending_cannot_be_confirmed_over_http() {
     // TTL nul : laisser s'écouler quelques millisecondes (conversion ms SQLite).
     tokio::time::sleep(std::time::Duration::from_millis(20)).await;
     for (uri, body) in [
-        (format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"), json!({})),
-        ("/api/v1/alicia/capabilities/dispatch/confirm".to_string(), json!({"id": id})),
+        (
+            format!("/api/v1/alicia/capabilities/pending_confirmations/{id}/confirm"),
+            json!({}),
+        ),
+        (
+            "/api/v1/alicia/capabilities/dispatch/confirm".to_string(),
+            json!({"id": id}),
+        ),
     ] {
         let (st, _) = json_post(router.clone(), &uri, &token, body).await;
         assert_eq!(st, StatusCode::CONFLICT, "{uri}");
@@ -1267,7 +1381,12 @@ async fn expired_pending_cannot_be_confirmed_over_http() {
     let pc = runtime.pending_confirmation(id).await.unwrap().unwrap();
     assert_eq!(pc.status, miyualicia_memory::PendingStatus::Cancelled);
     assert_eq!(pc.reason.as_deref(), Some("expired"));
-    let (st, body) = json_get(router, "/api/v1/alicia/capabilities/pending_confirmations", &token).await;
+    let (st, body) = json_get(
+        router,
+        "/api/v1/alicia/capabilities/pending_confirmations",
+        &token,
+    )
+    .await;
     assert_eq!(st, StatusCode::OK);
     assert_eq!(body["count"], 0);
 }

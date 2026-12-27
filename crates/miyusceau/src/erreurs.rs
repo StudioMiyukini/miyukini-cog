@@ -83,7 +83,10 @@ impl fmt::Display for ErreurSceau {
             Self::VersionNonSupportee(v) => write!(f, "version de sceau non supportée : {v}"),
             Self::TypeInconnu(t) => write!(f, "type de sceau inconnu : {t:#04x}"),
             Self::TypeInattendu { attendu, trouve } => {
-                write!(f, "type de sceau inattendu : {trouve:#04x} au lieu de {attendu:#04x}")
+                write!(
+                    f,
+                    "type de sceau inattendu : {trouve:#04x} au lieu de {attendu:#04x}"
+                )
             }
             Self::ChargeTropGrande => write!(f, "charge utile trop grande"),
             Self::SignataireInconnu => write!(f, "signataire inconnu (aucune ancre de confiance)"),
@@ -95,14 +98,23 @@ impl fmt::Display for ErreurSceau {
             Self::ChampManquant(t) => write!(f, "champ obligatoire manquant : {t}"),
             Self::ValeurInvalide(t) => write!(f, "valeur invalide pour le champ {t}"),
             Self::AlgorithmeInconnu(a) => write!(f, "algorithme de signature inconnu : {a:#04x}"),
-            Self::AlgorithmeNonPrisEnCharge(a) => write!(f, "algorithme de signature non pris en charge : {a:#04x}"),
-            Self::AlgorithmeIncoherent => write!(f, "algorithme de signature incohérent avec l'entête"),
+            Self::AlgorithmeNonPrisEnCharge(a) => {
+                write!(f, "algorithme de signature non pris en charge : {a:#04x}")
+            }
+            Self::AlgorithmeIncoherent => {
+                write!(f, "algorithme de signature incohérent avec l'entête")
+            }
             Self::NombreSignaturesInvalide(n) => write!(f, "nombre de signatures invalide : {n}"),
-            Self::SignaturesNonTriees => write!(f, "signatures non canoniques (kid non croissants)"),
+            Self::SignaturesNonTriees => {
+                write!(f, "signatures non canoniques (kid non croissants)")
+            }
             Self::SignataireDuplique => write!(f, "signataire présent deux fois"),
             Self::SeuilInvalide => write!(f, "seuil de signatures invalide"),
             Self::SeuilNonAtteint { requis, obtenu } => {
-                write!(f, "seuil non atteint : {obtenu} signataire(s) valide(s) sur {requis} requis")
+                write!(
+                    f,
+                    "seuil non atteint : {obtenu} signataire(s) valide(s) sur {requis} requis"
+                )
             }
             Self::PasEncoreValide => write!(f, "titre pas encore valide"),
             Self::Expire => write!(f, "titre expiré"),
@@ -166,11 +178,20 @@ impl fmt::Display for ErreurRegistre {
         match self {
             Self::Sceau(e) => write!(f, "tête de registre refusée : {e}"),
             Self::PolitiqueInvalide => write!(f, "politique de tête de registre invalide"),
-            Self::TeteGelee { emise_a, age_max_secs } => {
-                write!(f, "registre gelé : tête émise à {emise_a}, âge maximal {age_max_secs} s dépassé")
+            Self::TeteGelee {
+                emise_a,
+                age_max_secs,
+            } => {
+                write!(
+                    f,
+                    "registre gelé : tête émise à {emise_a}, âge maximal {age_max_secs} s dépassé"
+                )
             }
             Self::RegistreInattendu => write!(f, "tête d'un autre registre"),
-            Self::RetourArriere => write!(f, "tête plus ancienne que la dernière acceptée (retour en arrière)"),
+            Self::RetourArriere => write!(
+                f,
+                "tête plus ancienne que la dernière acceptée (retour en arrière)"
+            ),
             Self::Equivoque(_) => write!(f, "équivoque : deux têtes signées contradictoires"),
             Self::CoherenceManquante => write!(f, "preuve de cohérence manquante"),
             Self::PreuveInvalide => write!(f, "preuve Merkle invalide"),

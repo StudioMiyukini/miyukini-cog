@@ -126,18 +126,15 @@ impl WopiTokenService {
             iat: now,
         };
 
-        let token = encode(
-            &Header::new(Algorithm::HS256),
-            &claims,
-            &EncodingKey::from_secret(&self.cle),
-        )
-        .map_err(|e| {
-            DomainError::new(
-                ErrorKind::InternalError,
-                "WopiTokenService",
-                format!("Failed to generate WOPI token: {}", e),
-            )
-        })?;
+        let token = EncodingKey::from_secret(&self.cle)
+            .and_then(|cle| encode(&Header::new(Algorithm::HS256), &claims, &cle))
+            .map_err(|e| {
+                DomainError::new(
+                    ErrorKind::InternalError,
+                    "WopiTokenService",
+                    format!("Failed to generate WOPI token: {}", e),
+                )
+            })?;
 
         Ok((token, claims.exp * 1000))
     }
@@ -149,20 +146,20 @@ impl WopiTokenService {
         validation.validate_exp = true;
         validation.set_required_spec_claims(&["exp"]);
 
-        let token_data =
-            decode::<WopiTokenClaims>(token, &DecodingKey::from_secret(&self.cle), &validation)
-                .map_err(|e| match e.kind() {
-                    jsonwebtoken::errors::ErrorKind::ExpiredSignature => DomainError::new(
-                        ErrorKind::AccessDenied,
-                        "WopiTokenService",
-                        "WOPI token expired",
-                    ),
-                    _ => DomainError::new(
-                        ErrorKind::AccessDenied,
-                        "WopiTokenService",
-                        "Invalid WOPI token",
-                    ),
-                })?;
+        let token_data = DecodingKey::from_secret(&self.cle)
+            .and_then(|cle| decode::<WopiTokenClaims>(token, &cle, &validation))
+            .map_err(|e| match e.kind() {
+                jsonwebtoken::errors::ErrorKind::ExpiredSignature => DomainError::new(
+                    ErrorKind::AccessDenied,
+                    "WopiTokenService",
+                    "WOPI token expired",
+                ),
+                _ => DomainError::new(
+                    ErrorKind::AccessDenied,
+                    "WopiTokenService",
+                    "Invalid WOPI token",
+                ),
+            })?;
 
         let claims = token_data.claims;
         if claims.scope != "wopi" || claims.exp - claims.iat > WOPI_TTL_MAX_SECS {

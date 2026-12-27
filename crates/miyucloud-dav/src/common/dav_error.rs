@@ -69,7 +69,12 @@ impl IntoResponse for DavError {
 
         let body = format!("<?xml version=\"1.0\" encoding=\"utf-8\"?>\n<d:error xmlns:d=\"DAV:\">\n  <d:message>{self}</d:message>\n</d:error>");
 
-        (status, [("content-type", "application/xml; charset=utf-8")], body).into_response()
+        (
+            status,
+            [("content-type", "application/xml; charset=utf-8")],
+            body,
+        )
+            .into_response()
     }
 }
 

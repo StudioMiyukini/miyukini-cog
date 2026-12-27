@@ -489,7 +489,9 @@ fn MwsConfigCard(mut state: Signal<MwsViewState>, mut tick: Signal<u64>) -> Elem
         persist_config(&state);
         feedback_is_error.set(false);
         feedback.set(match now_enabled {
-            Some(addr) => format!("Page Home activée sur {addr} (appliquée à la prochaine connexion MWS)."),
+            Some(addr) => {
+                format!("Page Home activée sur {addr} (appliquée à la prochaine connexion MWS).")
+            }
             None => "Page Home désactivée (appliquée à la prochaine connexion MWS).".to_string(),
         });
         let n = *tick.read();

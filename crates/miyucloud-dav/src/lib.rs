@@ -17,9 +17,9 @@
     )
 )]
 
-pub mod common;
-pub mod webdav;
 pub mod caldav;
 pub mod carddav;
+pub mod common;
 pub mod thumbnails;
+pub mod webdav;
 pub mod wopi;

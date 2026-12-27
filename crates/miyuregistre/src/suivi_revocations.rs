@@ -55,7 +55,9 @@ use miyusceau::{verifier_tete, AncresDeConfiance, NiveauConfiance, PolitiqueTete
 use sha2::{Digest, Sha256};
 
 use crate::erreurs::ErreurJournal;
-use crate::revocation::{controler_fraicheur, revocations_des, RevocationsRegistre, FRAICHEUR_REVOCATIONS_SECS};
+use crate::revocation::{
+    controler_fraicheur, revocations_des, RevocationsRegistre, FRAICHEUR_REVOCATIONS_SECS,
+};
 use crate::stockage::StockageMemoire;
 use crate::suivi::{MiroirRegistre, SuiviTetes};
 use crate::temps::HorlogeConfiance;
@@ -149,7 +151,10 @@ impl SuiviRevocationsRegistre {
             .ajouter(cle_journal, NIVEAU_CLE_JOURNAL)
             .map_err(|e| RefusSuivi::Registre(format!("clé de journal : {e}")))?;
         let politique = PolitiqueTete::journal_cog();
-        let miroir = MiroirRegistre::ouvrir(SuiviTetes::new(registre, ancres.clone(), politique), StockageMemoire::new())?;
+        let miroir = MiroirRegistre::ouvrir(
+            SuiviTetes::new(registre, ancres.clone(), politique),
+            StockageMemoire::new(),
+        )?;
         let liste = RevocationsRegistre::new(cog.clone(), ancres.clone(), 1);
         Ok(Self {
             cog,
@@ -157,7 +162,13 @@ impl SuiviRevocationsRegistre {
             ancres,
             politique,
             application: Mutex::new(()),
-            etat: RwLock::new(Etat { miroir, liste, horloge: HorlogeConfiance::new(), tete: None, octets: 0 }),
+            etat: RwLock::new(Etat {
+                miroir,
+                liste,
+                horloge: HorlogeConfiance::new(),
+                tete: None,
+                octets: 0,
+            }),
         })
     }
 
@@ -205,7 +216,10 @@ impl SuiviRevocationsRegistre {
     ) -> Result<Application, RefusSuivi> {
         // Applications sérialisées : l'état ne change pas entre la préparation
         // (sous lecture) et l'écriture.
-        let _application = self.application.lock().map_err(|_| RefusSuivi::EtatIndisponible)?;
+        let _application = self
+            .application
+            .lock()
+            .map_err(|_| RefusSuivi::EtatIndisponible)?;
         let empreinte_tete = empreinte(tete);
         let fin = depuis.saturating_add(entrees.len() as u64);
 
@@ -213,7 +227,12 @@ impl SuiviRevocationsRegistre {
             let etat = self.etat.read().map_err(|_| RefusSuivi::EtatIndisponible)?;
             let m = etat.miroir.taille();
             if depuis > m {
-                return Err(RefusSuivi::Couverture { depuis, fin, taille: m, attendue: 0 });
+                return Err(RefusSuivi::Couverture {
+                    depuis,
+                    fin,
+                    taille: m,
+                    attendue: 0,
+                });
             }
             if etat.tete == Some(empreinte_tete) && fin <= m {
                 // Rejeu à l'identique : déjà vérifié et appliqué, rien de neuf.
@@ -225,22 +244,39 @@ impl SuiviRevocationsRegistre {
                 });
             }
             let mut horloge = etat.horloge.clone();
-            let maintenant = horloge.maintenant(maintenant).map_err(ErreurJournal::from)?;
+            let maintenant = horloge
+                .maintenant(maintenant)
+                .map_err(ErreurJournal::from)?;
             // Signature de la tête avant tout calcul (taille annoncée).
-            let n = verifier_tete(tete, &self.ancres, &self.politique, &self.registre, maintenant)
-                .map_err(ErreurJournal::from)?
-                .tete()
-                .taille;
+            let n = verifier_tete(
+                tete,
+                &self.ancres,
+                &self.politique,
+                &self.registre,
+                maintenant,
+            )
+            .map_err(ErreurJournal::from)?
+            .tete()
+            .taille;
             if n > MAX_ENTREES_SUIVI {
                 return Err(RefusSuivi::Bornes);
             }
             if fin < n {
-                return Err(RefusSuivi::Couverture { depuis, fin, taille: m, attendue: n });
+                return Err(RefusSuivi::Couverture {
+                    depuis,
+                    fin,
+                    taille: m,
+                    attendue: n,
+                });
             }
-            let debut = usize::try_from(m.saturating_sub(depuis)).map_err(|_| RefusSuivi::Bornes)?;
-            let arret = usize::try_from(n.saturating_sub(depuis)).map_err(|_| RefusSuivi::Bornes)?;
+            let debut =
+                usize::try_from(m.saturating_sub(depuis)).map_err(|_| RefusSuivi::Bornes)?;
+            let arret =
+                usize::try_from(n.saturating_sub(depuis)).map_err(|_| RefusSuivi::Bornes)?;
             let nouvelles = entrees.get(debut..arret.max(debut)).unwrap_or(&[]);
-            let octets = nouvelles.iter().fold(etat.octets, |t, e| t.saturating_add(e.len() as u64));
+            let octets = nouvelles
+                .iter()
+                .fold(etat.octets, |t, e| t.saturating_add(e.len() as u64));
             if octets > MAX_OCTETS_SUIVI {
                 return Err(RefusSuivi::Bornes);
             }
@@ -249,8 +285,17 @@ impl SuiviRevocationsRegistre {
             (preparee, nouvelles, cibles, horloge, octets)
         };
 
-        let mut etat = self.etat.write().map_err(|_| RefusSuivi::EtatIndisponible)?;
-        let Etat { miroir, liste, horloge: horloge_etat, tete: tete_etat, octets: octets_etat } = &mut *etat;
+        let mut etat = self
+            .etat
+            .write()
+            .map_err(|_| RefusSuivi::EtatIndisponible)?;
+        let Etat {
+            miroir,
+            liste,
+            horloge: horloge_etat,
+            tete: tete_etat,
+            octets: octets_etat,
+        } = &mut *etat;
         let emise_a = preparee.tete().emise_a;
         let mut horloge = horloge;
         let intervalle = miroir.appliquer_synchro(preparee, nouvelles, &mut horloge)?;
@@ -268,13 +313,23 @@ impl SuiviRevocationsRegistre {
 }
 
 impl SourceRevocation for SuiviRevocationsRegistre {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
         if emetteur != &self.cog {
             return Err(ErreurRevocation::ListeAbsente);
         }
-        let etat = self.etat.read().map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
-        let a_jour_au = etat.liste.a_jour_au().ok_or(ErreurRevocation::ListeAbsente)?;
+        let etat = self
+            .etat
+            .read()
+            .map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
+        let a_jour_au = etat
+            .liste
+            .a_jour_au()
+            .ok_or(ErreurRevocation::ListeAbsente)?;
         // Plafond du type (15 min) contrôlé ici aussi : il ne dépend d'aucun réglage de la liste.
         controler_fraicheur(a_jour_au, maintenant_secs)?;
         etat.liste.est_revoque(emetteur, cible, maintenant_secs)
@@ -304,7 +359,8 @@ mod tests {
         fn new() -> Self {
             Self {
                 cle: CleSignature::generer(),
-                journal: Journal::ouvrir(REG, StockageMemoire::new(), StockageMemoire::new()).unwrap(),
+                journal: Journal::ouvrir(REG, StockageMemoire::new(), StockageMemoire::new())
+                    .unwrap(),
             }
         }
 
@@ -313,12 +369,23 @@ mod tests {
         }
 
         fn revoquer(&mut self, kid: [u8; 32], t: u64) {
-            let e = EntreeRegistre { inscrite_a: t, corps: Corps::Revocation { cible: Cible::Cle(kid), motif: "x".into() } };
-            self.journal.ajouter(&sceller(&e, &self.cle).unwrap()).unwrap();
+            let e = EntreeRegistre {
+                inscrite_a: t,
+                corps: Corps::Revocation {
+                    cible: Cible::Cle(kid),
+                    motif: "x".into(),
+                },
+            };
+            self.journal
+                .ajouter(&sceller(&e, &self.cle).unwrap())
+                .unwrap();
         }
 
         fn publier(&mut self, t: u64) -> (Vec<u8>, Vec<Vec<u8>>) {
-            (self.journal.emettre_tete(&[&self.cle], t, 86_400).unwrap(), self.journal.entrees(0, u64::MAX).unwrap())
+            (
+                self.journal.emettre_tete(&[&self.cle], t, 86_400).unwrap(),
+                self.journal.entrees(0, u64::MAX).unwrap(),
+            )
         }
     }
 
@@ -330,20 +397,43 @@ mod tests {
         c.revoquer([2; 32], T0);
         let (tete, entrees) = c.publier(T0);
         let a = s.appliquer(&tete, 0, &entrees, T0).unwrap();
-        assert_eq!((a.taille, a.ajoutees, a.a_jour_au, a.rejeu), (2, 2, T0, false));
+        assert_eq!(
+            (a.taille, a.ajoutees, a.a_jour_au, a.rejeu),
+            (2, 2, T0, false)
+        );
         // Nouvelle entrée, envoi depuis 0 (chevauchement) : accepté, seule la nouvelle compte.
         c.revoquer([3; 32], T0 + 10);
         let (tete, entrees) = c.publier(T0 + 10);
-        assert_eq!(s.appliquer(&tete, 0, &entrees, T0 + 10).unwrap().ajoutees, 1);
+        assert_eq!(
+            s.appliquer(&tete, 0, &entrees, T0 + 10).unwrap().ajoutees,
+            1
+        );
         // Trou (depuis > taille) et manque (fin < taille de la tête) : refus.
         c.revoquer([4; 32], T0 + 20);
         let (tete, entrees) = c.publier(T0 + 20);
-        assert!(matches!(s.appliquer(&tete, 4, &entrees[3..], T0 + 20), Err(RefusSuivi::Couverture { .. })));
-        assert!(matches!(s.appliquer(&tete, 0, &entrees[..3], T0 + 20), Err(RefusSuivi::Couverture { attendue: 4, .. })));
+        assert!(matches!(
+            s.appliquer(&tete, 4, &entrees[3..], T0 + 20),
+            Err(RefusSuivi::Couverture { .. })
+        ));
+        assert!(matches!(
+            s.appliquer(&tete, 0, &entrees[..3], T0 + 20),
+            Err(RefusSuivi::Couverture { attendue: 4, .. })
+        ));
         assert_eq!(s.taille(), Some(3));
-        assert_eq!(s.est_revoque(&cog(), &CibleRevocation::Cle([4; 32]), T0 + 20), Ok(false));
-        assert_eq!(s.appliquer(&tete, 3, &entrees[3..], T0 + 20).unwrap().ajoutees, 1);
-        assert_eq!(s.est_revoque(&cog(), &CibleRevocation::Cle([4; 32]), T0 + 20), Ok(true));
+        assert_eq!(
+            s.est_revoque(&cog(), &CibleRevocation::Cle([4; 32]), T0 + 20),
+            Ok(false)
+        );
+        assert_eq!(
+            s.appliquer(&tete, 3, &entrees[3..], T0 + 20)
+                .unwrap()
+                .ajoutees,
+            1
+        );
+        assert_eq!(
+            s.est_revoque(&cog(), &CibleRevocation::Cle([4; 32]), T0 + 20),
+            Ok(true)
+        );
     }
 
     #[test]
@@ -360,7 +450,11 @@ mod tests {
         assert_eq!((r.taille, r.ajoutees, r.a_jour_au), (1, 0, T0));
         // Un rejeu ne rafraîchit pas : la liste se périme 15 min après la tête.
         assert!(matches!(
-            s.est_revoque(&cog(), &CibleRevocation::Cle([9; 32]), T0 + FRAICHEUR_REVOCATIONS_SECS + 1),
+            s.est_revoque(
+                &cog(),
+                &CibleRevocation::Cle([9; 32]),
+                T0 + FRAICHEUR_REVOCATIONS_SECS + 1
+            ),
             Err(ErreurRevocation::Perimee { .. })
         ));
     }
@@ -369,13 +463,27 @@ mod tests {
     fn fraicheur_imposee_et_cle_unique() {
         let mut c = Cog::new();
         let s = c.suivi();
-        assert_eq!(s.est_revoque(&cog(), &CibleRevocation::Cle([1; 32]), T0), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            s.est_revoque(&cog(), &CibleRevocation::Cle([1; 32]), T0),
+            Err(ErreurRevocation::ListeAbsente)
+        );
         assert!(s.liste().is_none());
         let (tete, entrees) = c.publier(T0);
         s.appliquer(&tete, 0, &entrees, T0).unwrap();
-        assert_eq!(s.est_revoque(&cog(), &CibleRevocation::Cle([1; 32]), T0 + FRAICHEUR_REVOCATIONS_SECS), Ok(false));
+        assert_eq!(
+            s.est_revoque(
+                &cog(),
+                &CibleRevocation::Cle([1; 32]),
+                T0 + FRAICHEUR_REVOCATIONS_SECS
+            ),
+            Ok(false)
+        );
         assert!(matches!(
-            s.est_revoque(&cog(), &CibleRevocation::Cle([1; 32]), T0 + FRAICHEUR_REVOCATIONS_SECS + 1),
+            s.est_revoque(
+                &cog(),
+                &CibleRevocation::Cle([1; 32]),
+                T0 + FRAICHEUR_REVOCATIONS_SECS + 1
+            ),
             Err(ErreurRevocation::Perimee { .. })
         ));
         assert_eq!(
@@ -383,11 +491,17 @@ mod tests {
             Err(ErreurRevocation::HorlogeIncoherente)
         );
         let autre = CogId::new("zyxwvutsrqponmlkjihgfedcba").unwrap();
-        assert_eq!(s.est_revoque(&autre, &CibleRevocation::Cle([1; 32]), T0), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            s.est_revoque(&autre, &CibleRevocation::Cle([1; 32]), T0),
+            Err(ErreurRevocation::ListeAbsente)
+        );
         // Tête d'un autre journal : refus, état inchangé.
         let mut intrus = Cog::new();
         let (tete, entrees) = intrus.publier(T0 + 1);
-        assert!(matches!(s.appliquer(&tete, 0, &entrees, T0 + 1), Err(RefusSuivi::Registre(_))));
+        assert!(matches!(
+            s.appliquer(&tete, 0, &entrees, T0 + 1),
+            Err(RefusSuivi::Registre(_))
+        ));
         assert_eq!(s.a_jour_au(), Some(T0));
         assert!(SuiviRevocationsRegistre::new(cog(), REG, &[0; 32]).is_err());
     }

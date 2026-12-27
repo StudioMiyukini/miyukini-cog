@@ -190,7 +190,11 @@ pub fn import_archive(
             .by_index(i)
             .map_err(|e| MiyucloudError::Io(std::io::Error::other(e)))?;
 
-        let name = entry.name().to_string();
+        // Nom non décodable : conversion avec perte, comme avant zip 9.
+        let name = entry.name().map_or_else(
+            |_| String::from_utf8_lossy(entry.name_raw()).into_owned(),
+            std::borrow::Cow::into_owned,
+        );
 
         // Skip manifest.json and directories
         if name == "manifest.json" || entry.is_dir() {
@@ -331,7 +335,7 @@ mod tests {
         let mut has_file = false;
         for i in 0..archive.len() {
             let entry = archive.by_index(i).unwrap();
-            match entry.name() {
+            match entry.name().unwrap().as_ref() {
                 "manifest.json" => {
                     has_manifest = true;
                 }

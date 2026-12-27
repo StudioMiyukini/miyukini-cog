@@ -7,7 +7,7 @@
 //! Clés de signature Ed25519 et identifiants de clé (`kid`).
 
 use ed25519_dalek::{Signer, SigningKey};
-use rand_core::OsRng;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use sha2::{Digest, Sha256};
 
 /// Identifiant de clé : SHA-256 de la clé publique Ed25519 (32 octets).
@@ -25,14 +25,18 @@ pub struct CleSignature {
 }
 
 impl CleSignature {
-    /// Génère une nouvelle clé à partir de l'aléa du système (OsRng).
+    /// Génère une nouvelle clé à partir de l'aléa du système (`SysRng`).
     pub fn generer() -> Self {
-        Self { interne: SigningKey::generate(&mut OsRng) }
+        Self {
+            interne: SigningKey::generate(&mut UnwrapErr(SysRng)),
+        }
     }
 
     /// Reconstruit une clé depuis sa graine de 32 octets.
     pub fn depuis_graine(graine: &[u8; 32]) -> Self {
-        Self { interne: SigningKey::from_bytes(graine) }
+        Self {
+            interne: SigningKey::from_bytes(graine),
+        }
     }
 
     /// Graine secrète (à chiffrer avant tout stockage).
@@ -67,8 +71,10 @@ impl std::fmt::Debug for CleSignature {
 
 pub(crate) fn hex(octets: &[u8]) -> String {
     use std::fmt::Write;
-    octets.iter().fold(String::with_capacity(octets.len() * 2), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    octets
+        .iter()
+        .fold(String::with_capacity(octets.len() * 2), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }

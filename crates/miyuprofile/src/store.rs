@@ -30,17 +30,17 @@ pub fn get(ctx: &GovernedContext, user_id: &str) -> Result<CentralProfile, Miyup
     let guard = central_store()
         .lock()
         .map_err(|_| MiyuprofileError::InvalidInput("central store lock".into()))?;
-    Ok(guard.get(user_id).cloned().unwrap_or_else(|| CentralProfile {
-        user_id: user_id.to_string(),
-        ..Default::default()
-    }))
+    Ok(guard
+        .get(user_id)
+        .cloned()
+        .unwrap_or_else(|| CentralProfile {
+            user_id: user_id.to_string(),
+            ..Default::default()
+        }))
 }
 
 /// tool.profile.central.save — Sauvegarde le profil Central complet.
-pub fn save(
-    ctx: &GovernedContext,
-    profile: &CentralProfile,
-) -> Result<(), MiyuprofileError> {
+pub fn save(ctx: &GovernedContext, profile: &CentralProfile) -> Result<(), MiyuprofileError> {
     if !ctx.has_mandate() {
         return Err(MiyuprofileError::NoMandate);
     }
@@ -172,15 +172,42 @@ pub fn get_section_json(
 ) -> Result<Option<serde_json::Value>, MiyuprofileError> {
     let profile = get(ctx, user_id)?;
     let value = match section_key {
-        "identity" => profile.identity.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "contacts" => profile.contacts.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "documents" => profile.documents.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "health" => profile.health.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "professional" => profile.professional.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "enterprises" => profile.enterprises.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "contracts" => profile.contracts.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "finance" => profile.finance.as_ref().and_then(|v| serde_json::to_value(v).ok()),
-        "credentials" => profile.credentials.as_ref().and_then(|v| serde_json::to_value(v).ok()),
+        "identity" => profile
+            .identity
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "contacts" => profile
+            .contacts
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "documents" => profile
+            .documents
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "health" => profile
+            .health
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "professional" => profile
+            .professional
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "enterprises" => profile
+            .enterprises
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "contracts" => profile
+            .contracts
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "finance" => profile
+            .finance
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
+        "credentials" => profile
+            .credentials
+            .as_ref()
+            .and_then(|v| serde_json::to_value(v).ok()),
         other => {
             return Err(MiyuprofileError::InvalidInput(format!(
                 "unknown section: {other}"

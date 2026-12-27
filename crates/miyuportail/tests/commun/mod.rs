@@ -39,8 +39,16 @@ pub fn traite() -> Traite {
                 code: ENTRANT,
                 sens: Sens::Entrante,
                 champs: vec![
-                    ChampTraite { tag: 1, nature: NatureChamp::Texte { max: 128 }, obligatoire: true },
-                    ChampTraite { tag: 2, nature: NatureChamp::Entier, obligatoire: false },
+                    ChampTraite {
+                        tag: 1,
+                        nature: NatureChamp::Texte { max: 128 },
+                        obligatoire: true,
+                    },
+                    ChampTraite {
+                        tag: 2,
+                        nature: NatureChamp::Entier,
+                        obligatoire: false,
+                    },
                     ChampTraite {
                         tag: 3,
                         nature: NatureChamp::Document {
@@ -56,10 +64,18 @@ pub fn traite() -> Traite {
                 code: SORTANT,
                 sens: Sens::Sortante,
                 champs: vec![
-                    ChampTraite { tag: 1, nature: NatureChamp::Texte { max: 128 }, obligatoire: true },
+                    ChampTraite {
+                        tag: 1,
+                        nature: NatureChamp::Texte { max: 128 },
+                        obligatoire: true,
+                    },
                     ChampTraite {
                         tag: 2,
-                        nature: NatureChamp::Document { max: 1024, nature: NatureDocument::Image, mime: None },
+                        nature: NatureChamp::Document {
+                            max: 1024,
+                            nature: NatureDocument::Image,
+                            mime: None,
+                        },
                         obligatoire: false,
                     },
                 ],
@@ -100,32 +116,61 @@ pub fn cle(graine: u8) -> SigningKey {
 
 pub fn monde(sas: Box<dyn DecodeurIsole>, cdr: Box<dyn Desarmement>) -> Monde {
     let registre = Arc::new(RegistreMemoire::new());
-    Monde { portail: PortailInterne::new(sas, cdr, registre.clone()), registre, facade: cle(7), auteur: cle(9) }
+    Monde {
+        portail: PortailInterne::new(sas, cdr, registre.clone()),
+        registre,
+        facade: cle(7),
+        auteur: cle(9),
+    }
 }
 
 impl Monde {
     /// Déclare, active et ouvre une session sur une voie H2.
     pub fn voie_ouverte(&self, nom: &str) -> IdService {
         let s = id(nom);
-        self.portail.declarer(contrat(nom, ClasseExposition::H2)).unwrap();
+        self.portail
+            .declarer(contrat(nom, ClasseExposition::H2))
+            .unwrap();
         self.portail.activer(&s).unwrap();
         self.portail
-            .ouvrir_session(&s, self.facade.verifying_key().to_bytes(), vec![self.auteur.verifying_key().to_bytes()])
+            .ouvrir_session(
+                &s,
+                self.facade.verifying_key().to_bytes(),
+                vec![self.auteur.verifying_key().to_bytes()],
+            )
             .unwrap();
         s
     }
 
     pub fn trame(&self, service: &IdService, sequence: u64) -> Vec<u8> {
-        sceller(&declaration(service, Sens::Entrante, ENTRANT, sequence, champs_simples()), &[&self.facade, &self.auteur])
-            .unwrap()
+        sceller(
+            &declaration(service, Sens::Entrante, ENTRANT, sequence, champs_simples()),
+            &[&self.facade, &self.auteur],
+        )
+        .unwrap()
     }
 }
 
 pub fn champs_simples() -> Vec<Champ> {
-    vec![Champ { tag: 1, valeur: Valeur::Texte("bonjour".into()) }, Champ { tag: 2, valeur: Valeur::Entier(42) }]
+    vec![
+        Champ {
+            tag: 1,
+            valeur: Valeur::Texte("bonjour".into()),
+        },
+        Champ {
+            tag: 2,
+            valeur: Valeur::Entier(42),
+        },
+    ]
 }
 
-pub fn declaration(service: &IdService, sens: Sens, type_code: u64, sequence: u64, champs: Vec<Champ>) -> Declaration {
+pub fn declaration(
+    service: &IdService,
+    sens: Sens,
+    type_code: u64,
+    sequence: u64,
+    champs: Vec<Champ>,
+) -> Declaration {
     Declaration {
         service: service.clone(),
         sens,

@@ -42,8 +42,7 @@ use crate::domain::purse::{
 use chrono::Local;
 use kindmother::{InstanceIdentity, InstanceType};
 use kindmother_client::{
-    ClientError, KindMotherClient, OperatorCredential, TypedSelect,
-    TypedWriteIntent,
+    ClientError, KindMotherClient, OperatorCredential, TypedSelect, TypedWriteIntent,
 };
 use serde_json::Value;
 use std::collections::HashMap;
@@ -198,7 +197,10 @@ impl JayKontaDb {
     /// Initialise la connexion globale (async) ; idempotent.
     pub async fn init_global_async(addr: Option<&str>) -> Result<Arc<KindMotherClient>, DbError> {
         let addr = addr.map_or_else(
-            || std::env::var(ENV_KINDMOTHER_ADDR).unwrap_or_else(|_| DEFAULT_KINDMOTHER_ADDR.to_string()),
+            || {
+                std::env::var(ENV_KINDMOTHER_ADDR)
+                    .unwrap_or_else(|_| DEFAULT_KINDMOTHER_ADDR.to_string())
+            },
             str::to_string,
         );
         CLIENT
@@ -824,7 +826,10 @@ impl JayKontaDb {
         account_id: &str,
         filters: &MovementFilters,
     ) -> Result<(Vec<Movement>, u32), DbError> {
-        let mut where_clauses = vec!["m.scope = 'purse'".to_string(), "m.account_id = ?1".to_string()];
+        let mut where_clauses = vec![
+            "m.scope = 'purse'".to_string(),
+            "m.account_id = ?1".to_string(),
+        ];
         let mut params = vec![account_id.to_string()];
         if let Some(month) = &filters.month {
             params.push(month.clone());
@@ -916,7 +921,15 @@ impl JayKontaDb {
         let rows = self
             .select(
                 TypedSelect::from("categories")
-                    .columns(["id", "name", "icon", "color", "parent_id", "is_income", "sort_order"])
+                    .columns([
+                        "id",
+                        "name",
+                        "icon",
+                        "color",
+                        "parent_id",
+                        "is_income",
+                        "sort_order",
+                    ])
                     .filter("account_id", account_id)
                     .order_by("sort_order", false)
                     .order_by("name", false),
@@ -948,9 +961,9 @@ impl JayKontaDb {
         is_income: bool,
         sort_order: i32,
     ) -> Result<(), DbError> {
-        run_blocking(self.create_category_async(
-            id, account_id, name, icon, color, is_income, sort_order,
-        ))
+        run_blocking(
+            self.create_category_async(id, account_id, name, icon, color, is_income, sort_order),
+        )
     }
 
     /// Variante async de [`Self::create_category`].
@@ -990,9 +1003,19 @@ impl JayKontaDb {
         }
     }
 
-    async fn category_exists(&self, id: &str, account_id: &str, name: &str) -> Result<bool, DbError> {
+    async fn category_exists(
+        &self,
+        id: &str,
+        account_id: &str,
+        name: &str,
+    ) -> Result<bool, DbError> {
         let by_id = self
-            .select(TypedSelect::from("categories").columns(["id"]).filter("id", id).limit(1))
+            .select(
+                TypedSelect::from("categories")
+                    .columns(["id"])
+                    .filter("id", id)
+                    .limit(1),
+            )
             .await?;
         if !by_id.is_empty() {
             return Ok(true);
@@ -1069,7 +1092,10 @@ impl JayKontaDb {
     }
 
     /// Variante async de [`Self::list_budgets`].
-    pub async fn list_budgets_async(&self, account_id: &str) -> Result<Vec<OccasionalBudget>, DbError> {
+    pub async fn list_budgets_async(
+        &self,
+        account_id: &str,
+    ) -> Result<Vec<OccasionalBudget>, DbError> {
         // Lecture SQL brut transitoire (lot C) : à passer en lecture typée/nommée
         let rows = self
             .raw(
@@ -1173,7 +1199,13 @@ impl JayKontaDb {
             .select(
                 TypedSelect::from("goals")
                     .columns([
-                        "id", "name", "target", "current", "currency", "goal_type", "deadline",
+                        "id",
+                        "name",
+                        "target",
+                        "current",
+                        "currency",
+                        "goal_type",
+                        "deadline",
                         "status",
                     ])
                     .filter("account_id", account_id)
@@ -1229,7 +1261,11 @@ impl JayKontaDb {
     /// L'incrément est atomique côté service (`current = current + ?`) ; le passage à
     /// `reached` (conditionnel en SQL hérité) est décidé côté client à partir de la
     /// valeur lue juste avant, dans la même intention. Objectif absent : sans effet.
-    pub async fn update_goal_progress_async(&self, goal_id: &str, amount: f64) -> Result<(), DbError> {
+    pub async fn update_goal_progress_async(
+        &self,
+        goal_id: &str,
+        amount: f64,
+    ) -> Result<(), DbError> {
         let rows = self
             .select(
                 TypedSelect::from("goals")
@@ -1245,7 +1281,9 @@ impl JayKontaDb {
             .key("id", goal_id)
             .increment("current", amount)
             .purpose("jaykonta.purse.goal.progress");
-        if str_of(goal, "status") == "active" && f64_of(goal, "current") + amount >= f64_of(goal, "target") {
+        if str_of(goal, "status") == "active"
+            && f64_of(goal, "current") + amount >= f64_of(goal, "target")
+        {
             intent = intent.value("status", "reached");
         }
         self.submit(intent).await
@@ -1486,7 +1524,11 @@ impl JayKontaDb {
     }
 
     /// Variante async de [`Self::toggle_recurring`].
-    pub async fn toggle_recurring_async(&self, recurring_id: &str, active: bool) -> Result<(), DbError> {
+    pub async fn toggle_recurring_async(
+        &self,
+        recurring_id: &str,
+        active: bool,
+    ) -> Result<(), DbError> {
         self.submit(
             TypedWriteIntent::update("recurring_transactions")
                 .key("id", recurring_id)
@@ -1517,7 +1559,10 @@ impl JayKontaDb {
     }
 
     /// Variante async de [`Self::recurring_monthly_totals`].
-    pub async fn recurring_monthly_totals_async(&self, account_id: &str) -> Result<(f64, f64), DbError> {
+    pub async fn recurring_monthly_totals_async(
+        &self,
+        account_id: &str,
+    ) -> Result<(f64, f64), DbError> {
         let rows = self
             .select(
                 TypedSelect::from("recurring_transactions")
@@ -1552,7 +1597,12 @@ impl JayKontaDb {
     // ═══════════════════════════════════════════════════════════
 
     /// Retourne ou crée le compte d'un utilisateur pour un scope.
-    pub fn ensure_account(&self, scope: &str, user_id: &str, label: &str) -> Result<String, DbError> {
+    pub fn ensure_account(
+        &self,
+        scope: &str,
+        user_id: &str,
+        label: &str,
+    ) -> Result<String, DbError> {
         run_blocking(self.ensure_account_async(scope, user_id, label))
     }
 
@@ -1571,7 +1621,8 @@ impl JayKontaDb {
                 .filter("user_id", user_id)
                 .limit(1)
         };
-        self.find_or_create_account(lookup, scope, user_id, label).await
+        self.find_or_create_account(lookup, scope, user_id, label)
+            .await
     }
 
     /// Compte d'un scope (tout utilisateur), créé pour `default` au besoin.
@@ -1584,7 +1635,8 @@ impl JayKontaDb {
                 .limit(1)
         };
         let label = format!("JayKonta {scope}");
-        self.find_or_create_account(lookup, scope, "default", &label).await
+        self.find_or_create_account(lookup, scope, "default", &label)
+            .await
     }
 
     /// Premier compte existant, ou compte `account` par défaut.
@@ -1595,7 +1647,8 @@ impl JayKontaDb {
                 .order_by("created_at", false)
                 .limit(1)
         };
-        self.find_or_create_account(lookup, "account", "default", "JayKonta").await
+        self.find_or_create_account(lookup, "account", "default", "JayKonta")
+            .await
     }
 
     async fn find_or_create_account(
@@ -1605,7 +1658,12 @@ impl JayKontaDb {
         user_id: &str,
         label: &str,
     ) -> Result<String, DbError> {
-        if let Some(id) = self.select(lookup()).await?.first().and_then(|r| opt_str(r, "id")) {
+        if let Some(id) = self
+            .select(lookup())
+            .await?
+            .first()
+            .and_then(|r| opt_str(r, "id"))
+        {
             return Ok(id);
         }
         let id = uuid::Uuid::new_v4().to_string();
@@ -1631,7 +1689,11 @@ impl JayKontaDb {
     }
 
     /// Contrepartie d'un compte par nom (créée au besoin).
-    async fn ensure_counterparty_inner(&self, account_id: &str, cp_ref: &str) -> Result<String, DbError> {
+    async fn ensure_counterparty_inner(
+        &self,
+        account_id: &str,
+        cp_ref: &str,
+    ) -> Result<String, DbError> {
         let rows = self
             .select(
                 TypedSelect::from("counterparties")

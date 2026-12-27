@@ -1,6 +1,7 @@
 [package]
 name = "jay-club"
 version = "0.1.0"
+publish = false
 edition = "2021"
 description = "JayClub — réseau social Miyukini (Instagram/Meta-like)"
 authors = ["Miyukini Contributors"]

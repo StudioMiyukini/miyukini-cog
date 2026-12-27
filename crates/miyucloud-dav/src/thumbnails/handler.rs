@@ -56,8 +56,12 @@ pub async fn handle_thumbnail(
     }
 
     // Resolve file from store
-    let resource = state.store.resolve_path(&owner_id, &format!("/{file_id}"))?;
-    let crate::common::dav_store::DavResource::File(file) = resource else { return Err(DavError::BadRequest("Not a file".into())) };
+    let resource = state
+        .store
+        .resolve_path(&owner_id, &format!("/{file_id}"))?;
+    let crate::common::dav_store::DavResource::File(file) = resource else {
+        return Err(DavError::BadRequest("Not a file".into()));
+    };
 
     // Check if thumbnailable
     if !miyucloud::domain::thumbnail_ops::is_thumbnailable(&file.mime_type) {
@@ -75,7 +79,9 @@ pub async fn handle_thumbnail(
         .map_err(|e| DavError::Internal(format!("Thumbnail generation failed: {e}")))?;
 
     // Cache it
-    state.cache.insert(&file_id, width, height, thumbnail.clone());
+    state
+        .cache
+        .insert(&file_id, width, height, thumbnail.clone());
 
     Ok((
         StatusCode::OK,

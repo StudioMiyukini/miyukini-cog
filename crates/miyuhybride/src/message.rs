@@ -23,7 +23,9 @@
 //! Les documents (CDR obligatoire) ne sont pas exprimables ici : un service
 //! qui en échange les déclare directement dans son traité.
 
-use miyuportail::{Champ, ChampTraite, Declaration, NatureChamp, Sens, Traite, TypeDeclaration, Valeur};
+use miyuportail::{
+    Champ, ChampTraite, Declaration, NatureChamp, Sens, Traite, TypeDeclaration, Valeur,
+};
 
 use crate::erreurs::ErreurTraite;
 
@@ -180,7 +182,11 @@ pub fn valeur_de(champs: &[Champ], tag: u8) -> Option<&Valeur> {
 
 #[doc(hidden)]
 pub fn champ_traite<T: ChampType>(tag: u8, max: u32) -> ChampTraite {
-    ChampTraite { tag, nature: T::nature(max), obligatoire: T::OBLIGATOIRE }
+    ChampTraite {
+        tag,
+        nature: T::nature(max),
+        obligatoire: T::OBLIGATOIRE,
+    }
 }
 
 /// Assemble un traité versionné depuis les schémas des messages.
@@ -272,9 +278,18 @@ mod tests {
 
     #[test]
     fn aller_retour_et_schema() {
-        let m = Essai { nom: "a".into(), age: 3, note: None, drapeau: true, empreinte: Some(vec![1; 32]) };
+        let m = Essai {
+            nom: "a".into(),
+            age: 3,
+            note: None,
+            drapeau: true,
+            empreinte: Some(vec![1; 32]),
+        };
         let champs = m.en_champs();
-        assert_eq!(champs.iter().map(|c| c.tag).collect::<Vec<_>>(), vec![1, 2, 4, 5]);
+        assert_eq!(
+            champs.iter().map(|c| c.tag).collect::<Vec<_>>(),
+            vec![1, 2, 4, 5]
+        );
         assert_eq!(Essai::depuis_champs(&champs).unwrap(), m);
         let t = Essai::type_declaration();
         assert_eq!((t.code, t.sens), (7, Sens::Entrante));
@@ -285,21 +300,39 @@ mod tests {
 
     #[test]
     fn decodage_strict() {
-        let m = Essai { nom: "a".into(), age: 3, note: None, drapeau: false, empreinte: None };
+        let m = Essai {
+            nom: "a".into(),
+            age: 3,
+            note: None,
+            drapeau: false,
+            empreinte: None,
+        };
         let mut champs = m.en_champs();
         // Champ inconnu.
         let mut inconnu = champs.clone();
-        inconnu.push(Champ { tag: 9, valeur: Valeur::Entier(1) });
-        assert_eq!(Essai::depuis_champs(&inconnu), Err(ErreurTraite::ChampInconnu(9)));
+        inconnu.push(Champ {
+            tag: 9,
+            valeur: Valeur::Entier(1),
+        });
+        assert_eq!(
+            Essai::depuis_champs(&inconnu),
+            Err(ErreurTraite::ChampInconnu(9))
+        );
         // Nature différente.
         champs[1].valeur = Valeur::Texte("3".into());
         assert_eq!(Essai::depuis_champs(&champs), Err(ErreurTraite::Nature(2)));
         // Obligatoire absent.
         let sans_nom: Vec<Champ> = m.en_champs().into_iter().filter(|c| c.tag != 1).collect();
-        assert_eq!(Essai::depuis_champs(&sans_nom), Err(ErreurTraite::ChampAbsent(1)));
+        assert_eq!(
+            Essai::depuis_champs(&sans_nom),
+            Err(ErreurTraite::ChampAbsent(1))
+        );
         // Désordre.
         let mut desordre = m.en_champs();
         desordre.swap(0, 1);
-        assert_eq!(Essai::depuis_champs(&desordre), Err(ErreurTraite::NonCanonique));
+        assert_eq!(
+            Essai::depuis_champs(&desordre),
+            Err(ErreurTraite::NonCanonique)
+        );
     }
 }

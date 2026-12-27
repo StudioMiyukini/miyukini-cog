@@ -79,7 +79,10 @@ impl std::fmt::Debug for TeamConfig {
             .field("noeuds_autorises", &self.noeuds_autorises)
             .field("clients_autorises", &self.clients_autorises)
             .field("cle_service", &self.cle_service)
-            .field("hmac_secret", &self.hmac_secret.as_ref().map(|_| "<masqué>"))
+            .field(
+                "hmac_secret",
+                &self.hmac_secret.as_ref().map(|_| "<masqué>"),
+            )
             .field("cors_allowed_origins", &self.cors_allowed_origins)
             .field("node_allowed_hosts", &self.node_allowed_hosts)
             .field("isolation_policy", &self.isolation_policy)
@@ -126,7 +129,9 @@ impl TeamConfig {
 
     /// Vrai si l'ancien secret partagé est encore configuré (ignoré).
     pub fn ancien_secret_present(&self) -> bool {
-        self.hmac_secret.as_deref().is_some_and(|s| !s.trim().is_empty())
+        self.hmac_secret
+            .as_deref()
+            .is_some_and(|s| !s.trim().is_empty())
     }
 }
 
@@ -206,7 +211,9 @@ pub fn is_loopback_bind(bind_addr: &str) -> bool {
 pub fn validate_startup(cfg: &TeamConfig) -> Result<(), StartupError> {
     let (noeuds, clients) = cfg.cles_autorisees()?;
     if !is_loopback_bind(&cfg.bind_addr) && noeuds.is_empty() && clients.is_empty() {
-        return Err(StartupError::NonLoopbackWithoutCaller(cfg.bind_addr.clone()));
+        return Err(StartupError::NonLoopbackWithoutCaller(
+            cfg.bind_addr.clone(),
+        ));
     }
     Ok(())
 }
@@ -287,7 +294,9 @@ mod tests {
     }
 
     fn cle_b64() -> String {
-        miyauth::http::service::encoder_cle_publique(&miyusceau::CleSignature::generer().cle_publique())
+        miyauth::http::service::encoder_cle_publique(
+            &miyusceau::CleSignature::generer().cle_publique(),
+        )
     }
 
     #[test]
@@ -328,7 +337,10 @@ mod tests {
             clients_autorises: vec!["pas-une-cle".into()],
             ..TeamConfig::default()
         };
-        assert!(matches!(validate_startup(&cfg), Err(StartupError::MalformedKey(_))));
+        assert!(matches!(
+            validate_startup(&cfg),
+            Err(StartupError::MalformedKey(_))
+        ));
     }
 
     #[test]
@@ -347,6 +359,8 @@ mod tests {
         };
         assert!(cfg.ancien_secret_present());
         assert!(!format!("{cfg:?}").contains("super-secret-value-123"));
-        assert!(!toml::to_string(&cfg).unwrap().contains("super-secret-value-123"));
+        assert!(!toml::to_string(&cfg)
+            .unwrap()
+            .contains("super-secret-value-123"));
     }
 }

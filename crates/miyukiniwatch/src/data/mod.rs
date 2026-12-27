@@ -19,7 +19,10 @@ mod db;
 #[cfg(all(feature = "kindmother-only", not(feature = "legacy-sqlite")))]
 mod kindmother_client_db;
 
-#[cfg(any(all(feature = "kindmother-only", not(feature = "legacy-sqlite")), feature = "import-heritage"))]
+#[cfg(any(
+    all(feature = "kindmother-only", not(feature = "legacy-sqlite")),
+    feature = "import-heritage"
+))]
 mod schema_kindmother;
 
 #[cfg(feature = "import-heritage")]

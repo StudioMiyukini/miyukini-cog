@@ -53,16 +53,23 @@ pub fn fichiers_copie_heritee(base: &Path) -> [PathBuf; 4] {
         nom.push(suffixe);
         PathBuf::from(nom)
     };
-    [base.to_path_buf(), compagnon("-wal"), compagnon("-shm"), compagnon("-journal")]
+    [
+        base.to_path_buf(),
+        compagnon("-wal"),
+        compagnon("-shm"),
+        compagnon("-journal"),
+    ]
 }
 
 /// Vrai si un fichier de la copie héritée existe encore (non vide, ou lien
 /// symbolique, ou autre que fichier ordinaire : fail-closed).
 pub fn copie_heritee_presente(base: &Path) -> bool {
-    fichiers_copie_heritee(base).iter().any(|f| match std::fs::symlink_metadata(f) {
-        Ok(m) => !m.file_type().is_file() || m.len() > 0,
-        Err(e) => e.kind() != io::ErrorKind::NotFound,
-    })
+    fichiers_copie_heritee(base)
+        .iter()
+        .any(|f| match std::fs::symlink_metadata(f) {
+            Ok(m) => !m.file_type().is_file() || m.len() > 0,
+            Err(e) => e.kind() != io::ErrorKind::NotFound,
+        })
 }
 
 /// Réécrit de zéros, synchronise puis supprime un fichier ordinaire (absent :
@@ -86,7 +93,10 @@ fn effacer_fichier(chemin: &Path) -> io::Result<bool> {
         use std::os::unix::fs::MetadataExt;
         let ouvert = f.metadata()?;
         if ouvert.dev() != meta.dev() || ouvert.ino() != meta.ino() {
-            return Err(io::Error::other(format!("{} : fichier substitué pendant l'effacement", chemin.display())));
+            return Err(io::Error::other(format!(
+                "{} : fichier substitué pendant l'effacement",
+                chemin.display()
+            )));
         }
     }
     let zeros = vec![0_u8; 64 * 1024];
@@ -187,7 +197,11 @@ mod tests {
             std::os::unix::fs::symlink(&cible, &base).unwrap();
             assert!(copie_heritee_presente(&base));
             assert!(effacer_copie_heritee(&base).is_err());
-            assert_eq!(std::fs::read(&cible).unwrap(), b"CIBLE", "cible du lien jamais touchée");
+            assert_eq!(
+                std::fs::read(&cible).unwrap(),
+                b"CIBLE",
+                "cible du lien jamais touchée"
+            );
         }
     }
 

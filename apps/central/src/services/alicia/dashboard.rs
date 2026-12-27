@@ -504,19 +504,25 @@ fn sample_forecast() -> Vec<WeatherForecastDay> {
     let today = chrono::Local::now().date_naive();
     vec![
         WeatherForecastDay {
-            date_iso: (today + chrono::Duration::days(1)).format("%Y-%m-%d").to_string(),
+            date_iso: (today + chrono::Duration::days(1))
+                .format("%Y-%m-%d")
+                .to_string(),
             max_c: 21.0,
             min_c: 12.0,
             condition: WeatherCondition::Clear,
         },
         WeatherForecastDay {
-            date_iso: (today + chrono::Duration::days(2)).format("%Y-%m-%d").to_string(),
+            date_iso: (today + chrono::Duration::days(2))
+                .format("%Y-%m-%d")
+                .to_string(),
             max_c: 19.0,
             min_c: 11.0,
             condition: WeatherCondition::Cloudy,
         },
         WeatherForecastDay {
-            date_iso: (today + chrono::Duration::days(3)).format("%Y-%m-%d").to_string(),
+            date_iso: (today + chrono::Duration::days(3))
+                .format("%Y-%m-%d")
+                .to_string(),
             max_c: 16.0,
             min_c: 9.0,
             condition: WeatherCondition::Rain,

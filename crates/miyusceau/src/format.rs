@@ -46,7 +46,8 @@ pub const MAX_SIGNATURES: usize = 8;
 pub const TAILLE_MAX_SCEAU: usize = TAILLE_ENTETE
     + TAILLE_MAX_CHARGE
     + 1
-    + MAX_SIGNATURES * (TAILLE_ENTETE_SIGNATURE + Algorithme::HybrideEd25519MlDsa65.taille_signature());
+    + MAX_SIGNATURES
+        * (TAILLE_ENTETE_SIGNATURE + Algorithme::HybrideEd25519MlDsa65.taille_signature());
 
 /// Tolérance d'horloge appliquée aux fenêtres de validité (secondes).
 pub const TOLERANCE_HORLOGE_SECS: u64 = 120;
@@ -199,7 +200,8 @@ impl Sceau {
         let algorithme = Algorithme::try_from(lire(octets, &mut pos, 1)?[0])?;
         let type_sceau = TypeSceau::try_from(lire(octets, &mut pos, 1)?[0])?;
         let longueur = lire(octets, &mut pos, 4)?;
-        let longueur = u32::from_be_bytes([longueur[0], longueur[1], longueur[2], longueur[3]]) as usize;
+        let longueur =
+            u32::from_be_bytes([longueur[0], longueur[1], longueur[2], longueur[3]]) as usize;
         if longueur > TAILLE_MAX_CHARGE {
             return Err(ErreurSceau::ChargeTropGrande);
         }
@@ -223,13 +225,22 @@ impl Sceau {
                 return Err(ErreurSceau::TailleInvalide);
             }
             let sig = lire(octets, &mut pos, sig_len)?.to_vec();
-            signatures.push(SignatureSceau { kid, algorithme: alg_entree, octets: sig });
+            signatures.push(SignatureSceau {
+                kid,
+                algorithme: alg_entree,
+                octets: sig,
+            });
         }
         if pos != octets.len() {
             return Err(ErreurSceau::TailleInvalide);
         }
         controler_ordre(&signatures)?;
-        Ok(Self { algorithme, type_sceau, charge, signatures })
+        Ok(Self {
+            algorithme,
+            type_sceau,
+            charge,
+            signatures,
+        })
     }
 
     /// Invariants du décodeur, contrôlés avant tout encodage : charge d'au
@@ -242,7 +253,9 @@ impl Sceau {
         }
         let nombre = self.signatures.len();
         if nombre == 0 || nombre > MAX_SIGNATURES {
-            return Err(ErreurSceau::NombreSignaturesInvalide(u8::try_from(nombre).unwrap_or(u8::MAX)));
+            return Err(ErreurSceau::NombreSignaturesInvalide(
+                u8::try_from(nombre).unwrap_or(u8::MAX),
+            ));
         }
         for s in &self.signatures {
             if s.algorithme != self.algorithme {
@@ -267,8 +280,11 @@ impl Sceau {
     /// du format). Réservé aux tests de refus et à l'outillage qui forge
     /// volontairement des sceaux invalides : ne jamais l'utiliser pour émettre.
     pub fn encoder_brut(&self) -> Vec<u8> {
-        let taille_sigs: usize =
-            self.signatures.iter().map(|s| TAILLE_ENTETE_SIGNATURE + s.octets.len()).sum();
+        let taille_sigs: usize = self
+            .signatures
+            .iter()
+            .map(|s| TAILLE_ENTETE_SIGNATURE + s.octets.len())
+            .sum();
         let mut sortie = Vec::with_capacity(TAILLE_ENTETE + self.charge.len() + 1 + taille_sigs);
         sortie.extend_from_slice(MAGIC);
         sortie.push(VERSION);
@@ -307,17 +323,28 @@ impl Sceau {
     /// Ajoute une signature Ed25519 en respectant l'ordre canonique.
     fn ajouter_signature(&mut self, cle: &CleSignature) -> Result<(), ErreurSceau> {
         if self.algorithme != Algorithme::Ed25519 {
-            return Err(ErreurSceau::AlgorithmeNonPrisEnCharge(self.algorithme as u8));
+            return Err(ErreurSceau::AlgorithmeNonPrisEnCharge(
+                self.algorithme as u8,
+            ));
         }
         if self.signatures.len() >= MAX_SIGNATURES {
-            return Err(ErreurSceau::NombreSignaturesInvalide((MAX_SIGNATURES + 1) as u8));
+            return Err(ErreurSceau::NombreSignaturesInvalide(
+                (MAX_SIGNATURES + 1) as u8,
+            ));
         }
         let kid = cle.kid();
         let Err(position) = self.signatures.binary_search_by(|s| s.kid.cmp(&kid)) else {
             return Err(ErreurSceau::SignataireDuplique);
         };
         let octets = cle.signer(&self.octets_signes()).to_vec();
-        self.signatures.insert(position, SignatureSceau { kid, algorithme: Algorithme::Ed25519, octets });
+        self.signatures.insert(
+            position,
+            SignatureSceau {
+                kid,
+                algorithme: Algorithme::Ed25519,
+                octets,
+            },
+        );
         Ok(())
     }
 }
@@ -360,7 +387,9 @@ pub fn sceller<T: Titre>(titre: &T, cle: &CleSignature) -> Result<Vec<u8>, Erreu
 /// les mêmes octets signés.
 pub fn sceller_multi<T: Titre>(titre: &T, cles: &[&CleSignature]) -> Result<Vec<u8>, ErreurSceau> {
     if cles.is_empty() || cles.len() > MAX_SIGNATURES {
-        return Err(ErreurSceau::NombreSignaturesInvalide(u8::try_from(cles.len()).unwrap_or(u8::MAX)));
+        return Err(ErreurSceau::NombreSignaturesInvalide(
+            u8::try_from(cles.len()).unwrap_or(u8::MAX),
+        ));
     }
     let mut sceau = Sceau {
         algorithme: Algorithme::Ed25519,
@@ -383,7 +412,10 @@ pub fn sceller_multi<T: Titre>(titre: &T, cles: &[&CleSignature]) -> Result<Vec<
 pub fn cosigner<T: Titre>(octets: &[u8], cle: &CleSignature) -> Result<Vec<u8>, ErreurSceau> {
     let mut sceau = Sceau::decoder(octets)?;
     if sceau.type_sceau != T::TYPE {
-        return Err(ErreurSceau::TypeInattendu { attendu: T::TYPE as u8, trouve: sceau.type_sceau as u8 });
+        return Err(ErreurSceau::TypeInattendu {
+            attendu: T::TYPE as u8,
+            trouve: sceau.type_sceau as u8,
+        });
     }
     controler_aller_retour::<T>(&sceau.charge)?;
     sceau.ajouter_signature(cle)?;
@@ -442,10 +474,15 @@ pub fn verifier_seuil<T: Titre>(
     }
     let sceau = Sceau::decoder(octets)?;
     if sceau.type_sceau != T::TYPE {
-        return Err(ErreurSceau::TypeInattendu { attendu: T::TYPE as u8, trouve: sceau.type_sceau as u8 });
+        return Err(ErreurSceau::TypeInattendu {
+            attendu: T::TYPE as u8,
+            trouve: sceau.type_sceau as u8,
+        });
     }
     if !sceau.algorithme.est_implemente() {
-        return Err(ErreurSceau::AlgorithmeNonPrisEnCharge(sceau.algorithme as u8));
+        return Err(ErreurSceau::AlgorithmeNonPrisEnCharge(
+            sceau.algorithme as u8,
+        ));
     }
 
     let message = sceau.octets_signes();
@@ -455,7 +492,11 @@ pub fn verifier_seuil<T: Titre>(
         let Some((cle, niveau_ancre)) = ancres.trouver(&entree.kid) else {
             continue;
         };
-        let brute: [u8; 64] = entree.octets.as_slice().try_into().map_err(|_| ErreurSceau::TailleInvalide)?;
+        let brute: [u8; 64] = entree
+            .octets
+            .as_slice()
+            .try_into()
+            .map_err(|_| ErreurSceau::TailleInvalide)?;
         cle.verify_strict(&message, &Signature::from_bytes(&brute))
             .map_err(|_| ErreurSceau::SignatureInvalide)?;
         // `kid` uniques (décodage canonique) : chaque signataire compte une fois.
@@ -466,7 +507,10 @@ pub fn verifier_seuil<T: Titre>(
         return Err(ErreurSceau::SignataireInconnu);
     };
     if signataires.len() < seuil {
-        return Err(ErreurSceau::SeuilNonAtteint { requis: seuil, obtenu: signataires.len() });
+        return Err(ErreurSceau::SeuilNonAtteint {
+            requis: seuil,
+            obtenu: signataires.len(),
+        });
     }
 
     let titre = decoder_titre::<T>(&sceau.charge)?;

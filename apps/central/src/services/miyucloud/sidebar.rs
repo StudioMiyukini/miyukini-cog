@@ -55,16 +55,32 @@ pub fn CloudSidebar(state: Signal<MiyuCloudState>) -> Element {
         "2px solid transparent".to_string()
     };
 
-    let calendar_bg = if calendar_active { c.bg_hover } else { "transparent" };
-    let calendar_color = if calendar_active { c.text_white } else { c.text_secondary };
+    let calendar_bg = if calendar_active {
+        c.bg_hover
+    } else {
+        "transparent"
+    };
+    let calendar_color = if calendar_active {
+        c.text_white
+    } else {
+        c.text_secondary
+    };
     let calendar_border = if calendar_active {
         format!("2px solid {}", c.accent_blue)
     } else {
         "2px solid transparent".to_string()
     };
 
-    let contacts_bg = if contacts_active { c.bg_hover } else { "transparent" };
-    let contacts_color = if contacts_active { c.text_white } else { c.text_secondary };
+    let contacts_bg = if contacts_active {
+        c.bg_hover
+    } else {
+        "transparent"
+    };
+    let contacts_color = if contacts_active {
+        c.text_white
+    } else {
+        c.text_secondary
+    };
     let contacts_border = if contacts_active {
         format!("2px solid {}", c.accent_blue)
     } else {

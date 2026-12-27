@@ -61,14 +61,26 @@ impl McpManager {
         let mut clients = HashMap::new();
 
         for server in config.servers {
-            println!("  [MCP] Connexion a '{}' ({} {})...",
-                server.name, server.command, server.args.join(" "));
+            println!(
+                "  [MCP] Connexion a '{}' ({} {})...",
+                server.name,
+                server.command,
+                server.args.join(" ")
+            );
 
             match McpClient::connect(&server).await {
                 Ok(client) => {
-                    println!("  [MCP] '{}' connecte, {} outil(s)", client.name, client.tools.len());
+                    println!(
+                        "  [MCP] '{}' connecte, {} outil(s)",
+                        client.name,
+                        client.tools.len()
+                    );
                     for tool in &client.tools {
-                        println!("    - {}: {}", tool.name, tool.description.chars().take(60).collect::<String>());
+                        println!(
+                            "    - {}: {}",
+                            tool.name,
+                            tool.description.chars().take(60).collect::<String>()
+                        );
                     }
                     clients.insert(client.name.clone(), client);
                 }
@@ -137,9 +149,7 @@ impl McpManager {
 }
 
 /// S-05: Commandes MCP autorisees (whitelist).
-const ALLOWED_MCP_COMMANDS: &[&str] = &[
-    "npx", "node", "python", "python3", "uvx", "uv",
-];
+const ALLOWED_MCP_COMMANDS: &[&str] = &["npx", "node", "python", "python3", "uvx", "uv"];
 
 /// S-05: Metacaracteres interdits dans les arguments MCP.
 const MCP_BLOCKED_CHARS: &[char] = &['|', ';', '&', '`'];
@@ -153,7 +163,10 @@ impl McpClient {
             .and_then(|s| s.to_str())
             .unwrap_or("");
 
-        if !ALLOWED_MCP_COMMANDS.iter().any(|c| cmd_base.eq_ignore_ascii_case(c)) {
+        if !ALLOWED_MCP_COMMANDS
+            .iter()
+            .any(|c| cmd_base.eq_ignore_ascii_case(c))
+        {
             anyhow::bail!(
                 "Commande MCP '{}' non autorisee. Permises: {}",
                 config.command,
@@ -213,7 +226,9 @@ impl McpClient {
             .await?;
 
         // Envoyer initialized notification
-        client.send_notification("notifications/initialized", serde_json::json!({})).await?;
+        client
+            .send_notification("notifications/initialized", serde_json::json!({}))
+            .await?;
 
         // Phase 2 : List tools
         let tools_resp = client
@@ -287,12 +302,9 @@ impl McpClient {
         self.stdin.flush().await?;
 
         // Lire la reponse (une ligne JSON)
-        let resp = tokio::time::timeout(
-            std::time::Duration::from_secs(15),
-            self.read_response(),
-        )
-        .await
-        .map_err(|_| anyhow::anyhow!("MCP timeout (15s)"))??;
+        let resp = tokio::time::timeout(std::time::Duration::from_secs(15), self.read_response())
+            .await
+            .map_err(|_| anyhow::anyhow!("MCP timeout (15s)"))??;
 
         if let Some(error) = resp.get("error") {
             anyhow::bail!("MCP error: {}", serde_json::to_string(error)?);

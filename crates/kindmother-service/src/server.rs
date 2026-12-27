@@ -36,19 +36,21 @@ use tokio::sync::{oneshot, OwnedSemaphorePermit, Semaphore};
 use tracing::{debug, error, info, instrument, warn};
 
 use crate::arbitration::{AccessMode, ArbitrationEngine};
+use crate::audit::{AuditKind, AuditRecord};
 use crate::credentials::{
     decode_hex_fixed, encode_hex, new_nonce, CredentialStore, AUTH_PROTOCOL, NONCE_LEN,
 };
 use crate::database::EncryptedDatabase;
 use crate::errors::ServiceError;
-use crate::audit::{AuditKind, AuditRecord};
+use crate::etiquettes::{
+    lire_bases_nationales, ClesUtilisateurs, Etiquettes, DOSSIER_CLES_UTILISATEURS,
+};
 use crate::protocol::{Operation, Request, Response};
+use crate::sql_guard::SqlPolicy;
+use kindmother::etiquette::{IntentionEtiquette, RefDonnee};
 use kindmother::intent::{
     IntentState, SchemaMigration, TypedSelect, TypedWriteIntent, MAX_INTENTS_PER_BATCH,
 };
-use crate::sql_guard::SqlPolicy;
-use crate::etiquettes::{lire_bases_nationales, ClesUtilisateurs, Etiquettes, DOSSIER_CLES_UTILISATEURS};
-use kindmother::etiquette::{IntentionEtiquette, RefDonnee};
 
 /// Bornes du serveur (C-13).
 #[derive(Debug, Clone, Copy)]
@@ -224,7 +226,11 @@ impl KindMotherServer {
         info!(
             "Publiable labels: {} user key(s) ({})",
             cles_utilisateurs.len(),
-            if cles_utilisateurs.is_empty() { "no label can be set" } else { "user-signed intents only" }
+            if cles_utilisateurs.is_empty() {
+                "no label can be set"
+            } else {
+                "user-signed intents only"
+            }
         );
         let etiquettes = Arc::new(Etiquettes::new(
             cles_utilisateurs,
@@ -611,10 +617,17 @@ impl KindMotherServer {
     /// relais doit pouvoir lire la table ; la signature de l'utilisateur, la
     /// propriété de la base (M5), la sensibilité et le contenu sont vérifiés ensuite.
     /// Refus agrégés par opérateur (M6).
-    async fn handle_etiqueter(&self, operator_id: &str, intention: &IntentionEtiquette) -> Response {
+    async fn handle_etiqueter(
+        &self,
+        operator_id: &str,
+        intention: &IntentionEtiquette,
+    ) -> Response {
         let d = &intention.donnee;
         let operation = intention.action.as_str();
-        if let Err(e) = self.etiquettes.admettre(&self.database, operator_id, d, operation) {
+        if let Err(e) = self
+            .etiquettes
+            .admettre(&self.database, operator_id, d, operation)
+        {
             return error_response(&e);
         }
         if let Err(e) = self
@@ -622,11 +635,20 @@ impl KindMotherServer {
             .authorize_table(operator_id, &d.base, &d.table, AccessMode::Read)
             .await
         {
-            self.etiquettes.refuser(&self.database, operator_id, d, operation, &e);
+            self.etiquettes
+                .refuser(&self.database, operator_id, d, operation, &e);
             return error_response(&e);
         }
-        match self.etiquettes.etiqueter(&self.database, operator_id, intention).await {
-            Ok(etat) => Response::EtiquetteResult { success: true, etat: Some(Box::new(etat)), error: None },
+        match self
+            .etiquettes
+            .etiqueter(&self.database, operator_id, intention)
+            .await
+        {
+            Ok(etat) => Response::EtiquetteResult {
+                success: true,
+                etat: Some(Box::new(etat)),
+                error: None,
+            },
             Err(e) => error_response(&e),
         }
     }
@@ -635,7 +657,10 @@ impl KindMotherServer {
     /// lecture sur la table requis). Lecture autorisée non journalisée ; refus
     /// agrégés par opérateur (M6).
     async fn handle_lire_etiquette(&self, operator_id: &str, donnee: &RefDonnee) -> Response {
-        if let Err(e) = self.etiquettes.admettre(&self.database, operator_id, donnee, "publiable.lire") {
+        if let Err(e) =
+            self.etiquettes
+                .admettre(&self.database, operator_id, donnee, "publiable.lire")
+        {
             return error_response(&e);
         }
         if let Err(e) = self
@@ -643,11 +668,20 @@ impl KindMotherServer {
             .authorize_table(operator_id, &donnee.base, &donnee.table, AccessMode::Read)
             .await
         {
-            self.etiquettes.refuser(&self.database, operator_id, donnee, "publiable.lire", &e);
+            self.etiquettes
+                .refuser(&self.database, operator_id, donnee, "publiable.lire", &e);
             return error_response(&e);
         }
-        match self.etiquettes.lire(&self.database, operator_id, donnee).await {
-            Ok(etat) => Response::EtiquetteResult { success: true, etat: Some(Box::new(etat)), error: None },
+        match self
+            .etiquettes
+            .lire(&self.database, operator_id, donnee)
+            .await
+        {
+            Ok(etat) => Response::EtiquetteResult {
+                success: true,
+                etat: Some(Box::new(etat)),
+                error: None,
+            },
             Err(e) => error_response(&e),
         }
     }
@@ -710,7 +744,14 @@ impl KindMotherServer {
             .authorize(operator_id, database, AccessMode::Read)
             .await
         {
-            self.audit_refusal(AuditKind::Select, operator_id, database, "select", Some(&query.table), &e);
+            self.audit_refusal(
+                AuditKind::Select,
+                operator_id,
+                database,
+                "select",
+                Some(&query.table),
+                &e,
+            );
             return error_response(&e);
         }
         match self.database.select(database, operator_id, query).await {
@@ -742,7 +783,14 @@ impl KindMotherServer {
                 }
             });
         if let Err(e) = permission {
-            self.audit_refusal(AuditKind::Migration, operator_id, database, "migrate", None, &e);
+            self.audit_refusal(
+                AuditKind::Migration,
+                operator_id,
+                database,
+                "migrate",
+                None,
+                &e,
+            );
             return error_response(&e);
         }
         match self
@@ -794,7 +842,11 @@ impl KindMotherServer {
         }
 
         // Exécution (connexion lecture seule + autorisateur lecture seule)
-        match self.database.query(database, operator_id, sql, params).await {
+        match self
+            .database
+            .query(database, operator_id, sql, params)
+            .await
+        {
             Ok(rows) => rows_response(rows),
             Err(e @ (ServiceError::PermissionDenied(_) | ServiceError::Validation(_))) => {
                 warn!("Query refused for '{}': {}", operator_id, e);
@@ -830,7 +882,14 @@ impl KindMotherServer {
         {
             Ok(p) => p,
             Err(e) => {
-                self.audit_refusal(AuditKind::RawWrite, operator_id, database, "execute", None, &e);
+                self.audit_refusal(
+                    AuditKind::RawWrite,
+                    operator_id,
+                    database,
+                    "execute",
+                    None,
+                    &e,
+                );
                 return error_response(&e);
             }
         };
@@ -881,7 +940,14 @@ impl KindMotherServer {
         {
             Ok(p) => p,
             Err(e) => {
-                self.audit_refusal(AuditKind::RawWrite, operator_id, database, "transaction", None, &e);
+                self.audit_refusal(
+                    AuditKind::RawWrite,
+                    operator_id,
+                    database,
+                    "transaction",
+                    None,
+                    &e,
+                );
                 return error_response(&e);
             }
         };
@@ -995,10 +1061,17 @@ fn spawn_backup_purge(database: std::sync::Weak<EncryptedDatabase>) {
             match tokio::task::spawn_blocking(move || db.purger_sauvegardes_expirees()).await {
                 Ok(Ok(r)) if r.echecs.is_empty() => {
                     if !r.purgees.is_empty() {
-                        info!("Periodic backup purge: {} backup(s) erased", r.purgees.len());
+                        info!(
+                            "Periodic backup purge: {} backup(s) erased",
+                            r.purgees.len()
+                        );
                     }
                 }
-                Ok(Ok(r)) => error!("Periodic backup purge: {} failure(s): {:?}", r.echecs.len(), r.echecs),
+                Ok(Ok(r)) => error!(
+                    "Periodic backup purge: {} failure(s): {:?}",
+                    r.echecs.len(),
+                    r.echecs
+                ),
                 Ok(Err(e)) => error!("Periodic backup purge failed: {e}"),
                 Err(e) => error!("Periodic backup purge task failed: {e}"),
             }
@@ -1240,7 +1313,10 @@ mod tests {
                 },
             )
             .await;
-        let Response::IntentsResult { success, outcomes, .. } = resp else {
+        let Response::IntentsResult {
+            success, outcomes, ..
+        } = resp
+        else {
             panic!("IntentsResult attendu");
         };
         assert!(!success);
@@ -1260,7 +1336,10 @@ mod tests {
                 },
             )
             .await;
-        assert!(matches!(resp, Response::IntentsResult { success: false, .. }));
+        assert!(matches!(
+            resp,
+            Response::IntentsResult { success: false, .. }
+        ));
         // Aucune base n'a été créée pour des refus.
         assert!(!dir.join("jaykonta.db").exists());
         let _ = std::fs::remove_dir_all(dir);

@@ -183,7 +183,10 @@ mod tests {
 
         assert_eq!(report.migrated, 1);
         assert_eq!(report.skipped, 0);
-        assert_eq!(report.errors, [] as [(std::string::String, std::string::String); 0]);
+        assert_eq!(
+            report.errors,
+            [] as [(std::string::String, std::string::String); 0]
+        );
 
         // Verify file exists in MiyuCloud
         let files = db.file_list(None, "owner1").unwrap();
@@ -251,6 +254,9 @@ mod tests {
                 .unwrap();
         assert_eq!(report2.migrated, 1);
         assert_eq!(report2.skipped, 2);
-        assert_eq!(report2.errors, [] as [(std::string::String, std::string::String); 0]);
+        assert_eq!(
+            report2.errors,
+            [] as [(std::string::String, std::string::String); 0]
+        );
     }
 }

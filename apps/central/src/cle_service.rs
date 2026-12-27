@@ -82,10 +82,12 @@ pub fn cle_publique_b64() -> Option<String> {
 /// Hexadécimal minuscule (forme alternative acceptée par `cles_appelants`).
 fn hex(octets: &[u8]) -> String {
     use std::fmt::Write;
-    octets.iter().fold(String::with_capacity(octets.len() * 2), |mut s, b| {
-        let _ = write!(s, "{b:02x}");
-        s
-    })
+    octets
+        .iter()
+        .fold(String::with_capacity(octets.len() * 2), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        })
 }
 
 /// Charge la clé au démarrage et journalise la clé publique à épingler.
@@ -131,7 +133,10 @@ pub fn signer_maia(
 
 /// Variables d'environnement à transmettre au lancement d'un service : la clé
 /// publique de Central pour MAIA (pas un secret), rien pour les autres.
-pub fn env_lancement(service_id: &str, cle_publique: Option<&str>) -> Option<(&'static str, String)> {
+pub fn env_lancement(
+    service_id: &str,
+    cle_publique: Option<&str>,
+) -> Option<(&'static str, String)> {
     if !IDS_SERVICE_MAIA.contains(&service_id) {
         return None;
     }
@@ -146,8 +151,14 @@ pub(crate) mod tests {
 
     #[test]
     fn chemin_url_avec_requete() {
-        assert_eq!(chemin_url("http://localhost:11435/v1/models?x=1"), "/v1/models?x=1");
-        assert_eq!(chemin_url("http://localhost:11435/v1/chat/completions"), "/v1/chat/completions");
+        assert_eq!(
+            chemin_url("http://localhost:11435/v1/models?x=1"),
+            "/v1/models?x=1"
+        );
+        assert_eq!(
+            chemin_url("http://localhost:11435/v1/chat/completions"),
+            "/v1/chat/completions"
+        );
         assert_eq!(chemin_url("pas une url"), "");
     }
 
@@ -169,20 +180,39 @@ pub(crate) mod tests {
 
     /// Vérifie une requête construite comme le fait MAIA (`signature::verifier`) :
     /// en-têtes, chemin + requête de l'URI, corps tel qu'envoyé.
-    pub(crate) fn verifier_comme_maia(garde: &GardeSignee, req: &reqwest::Request) -> Result<(), String> {
+    pub(crate) fn verifier_comme_maia(
+        garde: &GardeSignee,
+        req: &reqwest::Request,
+    ) -> Result<(), String> {
         let h = req.headers();
         let v = |n: &str| h.get(n).and_then(|x| x.to_str().ok());
         let t = maintenant_unix();
         let entetes = garde
-            .controler_entetes(v(ENTETE_SIGNATAIRE), v(ENTETE_HORODATAGE), v(ENTETE_NONCE), v(ENTETE_SIGNATURE), t)
+            .controler_entetes(
+                v(ENTETE_SIGNATAIRE),
+                v(ENTETE_HORODATAGE),
+                v(ENTETE_NONCE),
+                v(ENTETE_SIGNATURE),
+                t,
+            )
             .map_err(|e| format!("{e:?}"))?;
-        let corps = req.body().and_then(reqwest::Body::as_bytes).unwrap_or_default();
+        let corps = req
+            .body()
+            .and_then(reqwest::Body::as_bytes)
+            .unwrap_or_default();
         let chemin = match req.url().query() {
             Some(q) => format!("{}?{q}", req.url().path()),
             None => req.url().path().to_string(),
         };
         garde
-            .verifier(&entetes, USAGE_MAIA_API, req.method().as_str(), &chemin, corps, t)
+            .verifier(
+                &entetes,
+                USAGE_MAIA_API,
+                req.method().as_str(),
+                &chemin,
+                corps,
+                t,
+            )
             .map_err(|e| format!("{e:?}"))
     }
 
@@ -192,16 +222,22 @@ pub(crate) mod tests {
         let garde = GardeSignee::new([cle.cle_publique()]);
         let client = reqwest::Client::new();
         let url = "http://localhost:11435/v1/models?filtre=a";
-        let req = signer_maia(client.get(url), Some(&cle), "GET", url, b"").build().unwrap();
+        let req = signer_maia(client.get(url), Some(&cle), "GET", url, b"")
+            .build()
+            .unwrap();
         assert_eq!(verifier_comme_maia(&garde, &req), Ok(()));
         // Rejeu refusé.
         assert!(verifier_comme_maia(&garde, &req).is_err());
         // Sans clé : refusé.
-        let req = signer_maia(client.get(url), None, "GET", url, b"").build().unwrap();
+        let req = signer_maia(client.get(url), None, "GET", url, b"")
+            .build()
+            .unwrap();
         assert!(verifier_comme_maia(&garde, &req).is_err());
         // Clé non épinglée : refusé.
         let autre = CleSignature::generer();
-        let req = signer_maia(client.get(url), Some(&autre), "GET", url, b"").build().unwrap();
+        let req = signer_maia(client.get(url), Some(&autre), "GET", url, b"")
+            .build()
+            .unwrap();
         assert!(verifier_comme_maia(&garde, &req).is_err());
     }
 }

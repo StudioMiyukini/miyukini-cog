@@ -36,19 +36,13 @@ impl AuditChain {
     ) -> Result<(), ConnectError> {
         let index = self.events.len() as u64;
         let unix_ts = crate::service::unix_ts_now()?;
-        let prev_hash = self.events.last().map_or_else(
-            || "GENESIS".to_string(),
-            |event| event.event_hash.clone(),
-        );
+        let prev_hash = self
+            .events
+            .last()
+            .map_or_else(|| "GENESIS".to_string(), |event| event.event_hash.clone());
 
         let event_hash = compute_event_hash(
-            index,
-            unix_ts,
-            event_type,
-            subject_id,
-            session_id,
-            payload,
-            &prev_hash,
+            index, unix_ts, event_type, subject_id, session_id, payload, &prev_hash,
         );
         self.events.push(AuditEvent {
             index,

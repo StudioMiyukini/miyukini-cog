@@ -17,8 +17,8 @@ use std::path::PathBuf;
 use commun::scenarios::{self, fondateurs, premier, recharger, registre, SECRET};
 use commun::{CogTest, T0};
 use miyufederation::{
-    CompteurFichier, CompteurMemoire, ErreurEtat, ErreurTransition, FederationPersistante, Fraicheur, Statut,
-    StockageFederal, SupportMemoire,
+    CompteurFichier, CompteurMemoire, ErreurEtat, ErreurTransition, FederationPersistante,
+    Fraicheur, Statut, StockageFederal, SupportMemoire,
 };
 
 /// Dossier temporaire supprimé à la fin du test.
@@ -26,14 +26,23 @@ struct Temp(PathBuf);
 
 impl Temp {
     fn nouveau(nom: &str) -> Self {
-        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        Self(std::env::temp_dir().join(format!("miyufederation-persistante-{nom}-{}-{n}", std::process::id())))
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        Self(std::env::temp_dir().join(format!(
+            "miyufederation-persistante-{nom}-{}-{n}",
+            std::process::id()
+        )))
     }
 
     /// Rouvre le stockage et son compteur de fraîcheur (même dossier ; les
     /// verrous de l'instance précédente doivent être relâchés).
     fn ouvrir(&self) -> (StockageFederal, CompteurFichier) {
-        (StockageFederal::ouvrir(&self.0, &SECRET).unwrap(), CompteurFichier::ouvrir(&self.0, &SECRET).unwrap())
+        (
+            StockageFederal::ouvrir(&self.0, &SECRET).unwrap(),
+            CompteurFichier::ouvrir(&self.0, &SECRET).unwrap(),
+        )
     }
 }
 
@@ -69,7 +78,13 @@ macro_rules! sur_les_supports {
     };
 }
 
-sur_les_supports!(admission, sanction, contestation, vue_note_carnet, horloge_en_recul);
+sur_les_supports!(
+    admission,
+    sanction,
+    contestation,
+    vue_note_carnet,
+    horloge_en_recul
+);
 
 async fn charger_memoire(
     (m, c): (&SupportMemoire, &CompteurMemoire),
@@ -77,9 +92,18 @@ async fn charger_memoire(
     reg: &scenarios::Registre,
     t: u64,
 ) -> Result<FederationPersistante<SupportMemoire>, ErreurEtat> {
-    FederationPersistante::charger(m.clone(), c.clone(), secret, scenarios::parametres(), None, t, reg, true)
-        .await
-        .map(|r| r.0)
+    FederationPersistante::charger(
+        m.clone(),
+        c.clone(),
+        secret,
+        scenarios::parametres(),
+        None,
+        t,
+        reg,
+        true,
+    )
+    .await
+    .map(|r| r.0)
 }
 
 /// Un octet altéré n'importe où dans l'état stocké ⇒ refus au rechargement,
@@ -96,9 +120,13 @@ async fn etat_altere_ou_supprime_refuse() {
     for c in &f {
         p.ajouter_fondateur(&reg, &c.candidature, T0).await.unwrap();
     }
-    p.recevoir_candidature(&reg, &a.candidature, T0).await.unwrap();
+    p.recevoir_candidature(&reg, &a.candidature, T0)
+        .await
+        .unwrap();
     for c in &f[..2] {
-        p.recevoir_confirmation(&reg, &c.confirmer(&a, T0 + 60), T0 + 60).await.unwrap();
+        p.recevoir_confirmation(&reg, &c.confirmer(&a, T0 + 60), T0 + 60)
+            .await
+            .unwrap();
     }
     p.actualiser(&reg, T0 + 60).await.unwrap();
     assert_eq!(p.federation().statut(&a.cog), Some(Statut::Invite));
@@ -108,14 +136,27 @@ async fn etat_altere_ou_supprime_refuse() {
         let mut x = bon.clone();
         x[i] ^= 0x20;
         m.remplacer(Some(x));
-        assert!(charger_memoire((&m, &c), &SECRET, &reg, T0 + 61).await.is_err(), "octet {i} altéré accepté");
+        assert!(
+            charger_memoire((&m, &c), &SECRET, &reg, T0 + 61)
+                .await
+                .is_err(),
+            "octet {i} altéré accepté"
+        );
     }
     m.remplacer(Some(bon[..bon.len() - 1].to_vec()));
-    assert!(charger_memoire((&m, &c), &SECRET, &reg, T0 + 61).await.is_err());
+    assert!(charger_memoire((&m, &c), &SECRET, &reg, T0 + 61)
+        .await
+        .is_err());
     m.remplacer(None);
-    assert!(matches!(charger_memoire((&m, &c), &SECRET, &reg, T0 + 61).await, Err(ErreurEtat::EtatAbsent)));
+    assert!(matches!(
+        charger_memoire((&m, &c), &SECRET, &reg, T0 + 61).await,
+        Err(ErreurEtat::EtatAbsent)
+    ));
     m.remplacer(Some(bon));
-    assert!(matches!(charger_memoire((&m, &c), &[1; 32], &reg, T0 + 61).await, Err(ErreurEtat::Altere)));
+    assert!(matches!(
+        charger_memoire((&m, &c), &[1; 32], &reg, T0 + 61).await,
+        Err(ErreurEtat::Altere)
+    ));
     let p = recharger((m.clone(), c.clone()), &reg, T0 + 61).await;
     assert_eq!(p.federation().statut(&a.cog), Some(Statut::Invite));
 }
@@ -136,19 +177,34 @@ async fn panne_d_ecriture_fail_closed() {
     let ecritures = m.ecritures();
     m.echouer_ecritures(1);
     let r = p.recevoir_candidature(&reg, &a.candidature, T0 + 1).await;
-    assert!(matches!(r, Err(ErreurTransition::Etat(ErreurEtat::Support(_)))), "{r:?}");
+    assert!(
+        matches!(r, Err(ErreurTransition::Etat(ErreurEtat::Support(_)))),
+        "{r:?}"
+    );
     assert!(!p.en_service());
-    assert_eq!(p.federation().statut(&a.cog), None, "vue en mémoire = dernier état écrit");
-    assert!(matches!(p.actualiser(&reg, T0 + 2).await, Err(ErreurTransition::HorsService)));
+    assert_eq!(
+        p.federation().statut(&a.cog),
+        None,
+        "vue en mémoire = dernier état écrit"
+    );
+    assert!(matches!(
+        p.actualiser(&reg, T0 + 2).await,
+        Err(ErreurTransition::HorsService)
+    ));
     assert_eq!(m.ecritures(), ecritures);
     drop(p);
     let mut p = recharger((m.clone(), c.clone()), &reg, T0 + 3).await;
     assert!(p.en_service());
     assert_eq!(p.federation().statut(&a.cog), None);
-    p.recevoir_candidature(&reg, &a.candidature, T0 + 3).await.unwrap();
+    p.recevoir_candidature(&reg, &a.candidature, T0 + 3)
+        .await
+        .unwrap();
     // Opération refusée sans effet sur la vue : aucune écriture.
     let n = m.ecritures();
-    assert!(p.recevoir_confirmation(&reg, b"pas un sceau", T0 + 3).await.is_err());
+    assert!(p
+        .recevoir_confirmation(&reg, b"pas un sceau", T0 + 3)
+        .await
+        .is_err());
     assert_eq!(m.ecritures(), n);
     drop(p);
     let p = recharger((m.clone(), c.clone()), &reg, T0 + 4).await;
@@ -166,9 +222,14 @@ async fn registre_remplace_en_cours_refuse() {
         p.ajouter_fondateur(&reg, &c.candidature, T0).await.unwrap();
     }
     let (acc, preuve) = scenarios::accusation(p.federation(), &f, &f[7], T0 + 1);
-    let e = p.recevoir_accusation(&reg, &acc, &preuve, T0 + 1).await.unwrap().echeance();
+    let e = p
+        .recevoir_accusation(&reg, &acc, &preuve, T0 + 1)
+        .await
+        .unwrap()
+        .echeance();
     let rev = p.actualiser(&reg, e).await.unwrap();
-    reg.ajouter(&rev[0].sceller_entree(&scenarios::journal_local()).unwrap()).unwrap();
+    reg.ajouter(&rev[0].sceller_entree(&scenarios::journal_local()).unwrap())
+        .unwrap();
     p.actualiser(&reg, e + 1).await.unwrap();
     assert!(matches!(
         p.actualiser(&registre(), e + 2).await,
@@ -187,13 +248,17 @@ async fn premier_usage_ecrit_l_etat() {
     assert!(m.octets().is_some());
     assert_eq!(c.valeur().map(|f| f.generation), Some(1));
     drop(p);
-    let (_, bilan) = scenarios::charger_avec((m.clone(), c.clone()), T0, &reg, true).await.unwrap();
+    let (_, bilan) = scenarios::charger_avec((m.clone(), c.clone()), T0, &reg, true)
+        .await
+        .unwrap();
     assert!(!bilan.premier_usage);
     // État supprimé, compteur présent : absence détectée même si l'appelant ne l'attendait pas.
     m.remplacer(None);
-    assert!(matches!(scenarios::charger_avec((m.clone(), c.clone()), T0, &reg, false).await, Err(ErreurEtat::EtatAbsent)));
+    assert!(matches!(
+        scenarios::charger_avec((m.clone(), c.clone()), T0, &reg, false).await,
+        Err(ErreurEtat::EtatAbsent)
+    ));
 }
-
 
 /// Retour arrière d'un état authentique (restauré dans le support) : refusé
 /// par le compteur de fraîcheur ; même génération d'empreinte différente :
@@ -209,10 +274,14 @@ async fn retour_arriere_refuse_par_le_compteur() {
     for x in &f {
         p.ajouter_fondateur(&reg, &x.candidature, T0).await.unwrap();
     }
-    p.recevoir_candidature(&reg, &a.candidature, T0).await.unwrap();
+    p.recevoir_candidature(&reg, &a.candidature, T0)
+        .await
+        .unwrap();
     let candidat = (m.octets().unwrap(), c.valeur().unwrap());
     for x in &f[..2] {
-        p.recevoir_confirmation(&reg, &x.confirmer(&a, T0 + 60), T0 + 60).await.unwrap();
+        p.recevoir_confirmation(&reg, &x.confirmer(&a, T0 + 60), T0 + 60)
+            .await
+            .unwrap();
     }
     p.actualiser(&reg, T0 + 60).await.unwrap();
     assert_eq!(p.federation().statut(&a.cog), Some(Statut::Invite));
@@ -225,7 +294,10 @@ async fn retour_arriere_refuse_par_le_compteur() {
     // Ancien état authentique restauré : refus (le pair ne redevient pas candidat).
     m.remplacer(Some(candidat.0.clone()));
     let r = charger_memoire((&m, &c), &SECRET, &reg, T0 + 61).await;
-    assert!(matches!(r, Err(ErreurEtat::EtatPerime { etat, compteur }) if etat == candidat.1.generation && compteur == g), "{r:?}");
+    assert!(
+        matches!(r, Err(ErreurEtat::EtatPerime { etat, compteur }) if etat == candidat.1.generation && compteur == g),
+        "{r:?}"
+    );
 
     // Même génération, contenu différent : autre branche écrite depuis l'état candidat.
     let c2 = CompteurMemoire::new();
@@ -243,9 +315,17 @@ async fn retour_arriere_refuse_par_le_compteur() {
     assert_ne!(branche, invite);
     m.remplacer(Some(invite.clone()));
     let r = charger_memoire((&m, &c2), &SECRET, &reg, T0 + 70).await;
-    assert!(matches!(r, Err(ErreurEtat::EtatDivergent(x)) if x == g), "{r:?}");
+    assert!(
+        matches!(r, Err(ErreurEtat::EtatDivergent(x)) if x == g),
+        "{r:?}"
+    );
     m.remplacer(Some(branche));
-    assert!(charger_memoire((&m, &c), &SECRET, &reg, T0 + 70).await.is_err(), "branche refusée par le compteur d'origine");
+    assert!(
+        charger_memoire((&m, &c), &SECRET, &reg, T0 + 70)
+            .await
+            .is_err(),
+        "branche refusée par le compteur d'origine"
+    );
 
     // Compteur en retard d'une génération (état écrit, compteur interrompu) : accepté, compteur avancé.
     m.remplacer(Some(invite.clone()));
@@ -253,7 +333,9 @@ async fn retour_arriere_refuse_par_le_compteur() {
     retard.generation -= 1;
     retard.empreinte = [0; 32];
     c.remplacer(Some(retard));
-    let p = charger_memoire((&m, &c), &SECRET, &reg, T0 + 70).await.unwrap();
+    let p = charger_memoire((&m, &c), &SECRET, &reg, T0 + 70)
+        .await
+        .unwrap();
     assert_eq!(p.federation().statut(&a.cog), Some(Statut::Invite));
     assert_eq!(c.valeur().unwrap(), Fraicheur::de_etat(g, &invite));
     drop(p);
@@ -261,7 +343,10 @@ async fn retour_arriere_refuse_par_le_compteur() {
     let mut loin = c.valeur().unwrap();
     loin.generation -= 2;
     c.remplacer(Some(loin));
-    assert!(matches!(charger_memoire((&m, &c), &SECRET, &reg, T0 + 70).await, Err(ErreurEtat::CompteurIncoherent(_))));
+    assert!(matches!(
+        charger_memoire((&m, &c), &SECRET, &reg, T0 + 70).await,
+        Err(ErreurEtat::CompteurIncoherent(_))
+    ));
 }
 
 /// Compteur local perdu : rechargement refusé (pas de reprise silencieuse)
@@ -280,11 +365,26 @@ async fn compteur_absent_refus_puis_reamorcage_explicite() {
     let g = p.generation();
     drop(p);
     let reamorcer = async |c: &CompteurMemoire| {
-        FederationPersistante::reamorcer_compteur(&m, c, &SECRET, scenarios::parametres(), None, T0 + 1, &reg).await
+        FederationPersistante::reamorcer_compteur(
+            &m,
+            c,
+            &SECRET,
+            scenarios::parametres(),
+            None,
+            T0 + 1,
+            &reg,
+        )
+        .await
     };
-    assert!(matches!(reamorcer(&c).await, Err(ErreurEtat::CompteurIncoherent(_))));
+    assert!(matches!(
+        reamorcer(&c).await,
+        Err(ErreurEtat::CompteurIncoherent(_))
+    ));
     c.remplacer(None);
-    assert!(matches!(charger_memoire((&m, &c), &SECRET, &reg, T0 + 1).await, Err(ErreurEtat::CompteurAbsent)));
+    assert!(matches!(
+        charger_memoire((&m, &c), &SECRET, &reg, T0 + 1).await,
+        Err(ErreurEtat::CompteurAbsent)
+    ));
     // Premier usage simulé (état non attendu) : toujours refusé, l'état existe.
     assert!(matches!(
         scenarios::charger_avec((m.clone(), c.clone()), T0 + 1, &reg, false).await,
@@ -311,12 +411,29 @@ async fn fichier_redemarrages_et_compteur_supprime() {
         assert_eq!(p.federation().membres().len(), i + 1);
         assert_eq!(p.generation(), 2 + i as u64);
     }
-    let chemin = p.support().chemin().with_file_name(miyufederation::FICHIER_COMPTEUR);
+    let chemin = p
+        .support()
+        .chemin()
+        .with_file_name(miyufederation::FICHIER_COMPTEUR);
     drop(p);
     std::fs::remove_file(chemin).unwrap();
     let (s, c) = d.ouvrir();
-    let r = FederationPersistante::charger(s, c, &SECRET, scenarios::parametres(), None, T0 + 9, &reg, true).await;
-    assert!(matches!(r, Err(ErreurEtat::CompteurAbsent)), "{:?}", r.err());
+    let r = FederationPersistante::charger(
+        s,
+        c,
+        &SECRET,
+        scenarios::parametres(),
+        None,
+        T0 + 9,
+        &reg,
+        true,
+    )
+    .await;
+    assert!(
+        matches!(r, Err(ErreurEtat::CompteurAbsent)),
+        "{:?}",
+        r.err()
+    );
 }
 
 /// Les transitions sont des futurs `Send` (utilisables depuis `tokio::spawn`).

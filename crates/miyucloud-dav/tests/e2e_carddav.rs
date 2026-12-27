@@ -130,7 +130,8 @@ fn ctag_changes_on_contact_modification() {
 
     let ctag_after_create = book_after.ctag.clone();
 
-    let vcard_mod = "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Test Contact Modifie\r\nUID:ctag1@test\r\nEND:VCARD";
+    let vcard_mod =
+        "BEGIN:VCARD\r\nVERSION:3.0\r\nFN:Test Contact Modifie\r\nUID:ctag1@test\r\nEND:VCARD";
     svc.update_contact(&book_id, "ctag1@test", vcard_mod)
         .unwrap();
 
@@ -173,10 +174,7 @@ fn vcard_40_support() {
     let ct = svc.create_contact(&book_id, vcard).unwrap();
     assert_eq!(ct.uid, "v4-001@test");
 
-    let fetched = svc
-        .get_contact(&book_id, "v4-001@test")
-        .unwrap()
-        .unwrap();
+    let fetched = svc.get_contact(&book_id, "v4-001@test").unwrap().unwrap();
     assert!(fetched.vcard_data.contains("VERSION:4.0"));
     assert!(fetched.vcard_data.contains("Sophie Durand"));
     assert!(fetched.vcard_data.contains("MiyuCorp"));

@@ -46,8 +46,10 @@ impl LlmRouter {
         println!("  [LLM Router] {} provider(s) configures:", providers.len());
         for p in &providers {
             let key_hint = if p.key.is_some() { " (auth)" } else { "" };
-            println!("    [{}] {} — {} (prio={}){}",
-                p.priority, p.name, p.model, p.priority, key_hint);
+            println!(
+                "    [{}] {} — {} (prio={}){}",
+                p.priority, p.name, p.model, p.priority, key_hint
+            );
         }
         Self {
             providers,
@@ -113,7 +115,12 @@ impl LlmRouter {
                 Ok(resp) => {
                     let status = resp.status();
                     let body_text = resp.text().await.unwrap_or_default();
-                    last_error = format!("{}: HTTP {} — {}", provider.name, status, &body_text[..body_text.len().min(200)]);
+                    last_error = format!(
+                        "{}: HTTP {} — {}",
+                        provider.name,
+                        status,
+                        &body_text[..body_text.len().min(200)]
+                    );
                     // Ne pas marquer comme down pour 4xx (erreur client)
                     if status.is_server_error() {
                         self.mark_healthy(&provider.name, false).await;
@@ -194,7 +201,10 @@ pub fn parse_provider_string(s: &str) -> anyhow::Result<LlmProvider> {
         url: parts[1].to_string(),
         model: parts[2].to_string(),
         priority: parts.get(3).and_then(|s| s.parse().ok()).unwrap_or(0),
-        key: parts.get(4).map(|s| s.to_string()).filter(|s| !s.is_empty()),
+        key: parts
+            .get(4)
+            .map(|s| s.to_string())
+            .filter(|s| !s.is_empty()),
         timeout_secs: 30,
     })
 }

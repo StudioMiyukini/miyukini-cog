@@ -55,9 +55,9 @@ impl AliciaApiServer {
             listener,
             router.into_make_service_with_connect_info::<SocketAddr>(),
         )
-            .with_graceful_shutdown(shutdown_signal())
-            .await
-            .map_err(|e| ApiError::InternalError(format!("erreur serveur : {e}")))?;
+        .with_graceful_shutdown(shutdown_signal())
+        .await
+        .map_err(|e| ApiError::InternalError(format!("erreur serveur : {e}")))?;
 
         tracing::info!("API Alicia arretee proprement");
         Ok(())

@@ -19,7 +19,9 @@
 
 #[cfg(target_os = "linux")]
 fn main() {
-    std::process::exit(miyuportail::demon::cli::executer_entree(&std::env::args().skip(1).collect::<Vec<_>>()));
+    std::process::exit(miyuportail::demon::cli::executer_entree(
+        &std::env::args().skip(1).collect::<Vec<_>>(),
+    ));
 }
 
 #[cfg(not(target_os = "linux"))]

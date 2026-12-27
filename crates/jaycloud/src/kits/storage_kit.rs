@@ -125,7 +125,12 @@ impl From<ClientError> for StorageKitError {
 pub async fn apply_schema(client: &KindMotherClient) -> Result<(), StorageKitError> {
     for stmt in SCHEMA_DDL {
         client
-            .execute_db(JAYCLOUD_DATABASE, stmt, Vec::<String>::new(), DEFAULT_INTENT)
+            .execute_db(
+                JAYCLOUD_DATABASE,
+                stmt,
+                Vec::<String>::new(),
+                DEFAULT_INTENT,
+            )
             .await?;
     }
     Ok(())

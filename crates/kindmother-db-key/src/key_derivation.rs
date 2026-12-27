@@ -98,7 +98,9 @@ impl KeyDerivation {
         Ok(machine_id.trim().as_bytes().to_vec())
     }
 
-    pub(crate) fn get_or_create_install_secret(data_dir: &Path) -> Result<Zeroizing<[u8; 32]>, DbKeyError> {
+    pub(crate) fn get_or_create_install_secret(
+        data_dir: &Path,
+    ) -> Result<Zeroizing<[u8; 32]>, DbKeyError> {
         let secret_path = data_dir.join(".kindmother_secret");
 
         if secret_path.exists() {

@@ -206,10 +206,7 @@ mod tests {
             threshold: 2,
             ..Default::default()
         };
-        assert_eq!(
-            detect_repetitions(&s, "voice", &opts2).unwrap().len(),
-            1
-        );
+        assert_eq!(detect_repetitions(&s, "voice", &opts2).unwrap().len(), 1);
     }
 
     #[test]
@@ -250,7 +247,8 @@ mod tests {
         }
         s.propose_learned_skill("voice", "x", "a.b", json!({}))
             .unwrap();
-        let patterns_default = detect_repetitions(&s, "voice", &DetectorOptions::default()).unwrap();
+        let patterns_default =
+            detect_repetitions(&s, "voice", &DetectorOptions::default()).unwrap();
         assert_eq!(patterns_default.len(), 0);
 
         let opts = DetectorOptions {

@@ -24,8 +24,8 @@
 //! elle répond (corrélation par la façade, sans autre canal retour).
 
 use miyuhybride::{
-    message_traite, ClasseExposition, ContratFacade, ContratService, ContratVoie, Declaration, ErreurTraite,
-    MessageTraite, OrigineExterne, PointEntree, Ressources, Traite, Transport,
+    message_traite, ClasseExposition, ContratFacade, ContratService, ContratVoie, Declaration,
+    ErreurTraite, MessageTraite, OrigineExterne, PointEntree, Ressources, Traite, Transport,
 };
 
 /// Identifiant du service (voie du Portail, audience des visas).
@@ -174,7 +174,9 @@ impl Entrant {
     /// Décodage strict d'une déclaration entrante.
     pub fn depuis(d: &Declaration) -> Result<Self, ErreurTraite> {
         match d.type_code {
-            DemandeCreneaux::CODE => DemandeCreneaux::depuis_declaration(d).map(Self::DemandeCreneaux),
+            DemandeCreneaux::CODE => {
+                DemandeCreneaux::depuis_declaration(d).map(Self::DemandeCreneaux)
+            }
             Reservation::CODE => Reservation::depuis_declaration(d).map(Self::Reservation),
             _ => Err(ErreurTraite::Type),
         }
@@ -198,10 +200,16 @@ impl Sortant {
     /// Décodage strict d'une déclaration sortante.
     pub fn depuis(d: &Declaration) -> Result<Self, ErreurTraite> {
         match d.type_code {
-            CreneauDisponible::CODE => CreneauDisponible::depuis_declaration(d).map(Self::CreneauDisponible),
+            CreneauDisponible::CODE => {
+                CreneauDisponible::depuis_declaration(d).map(Self::CreneauDisponible)
+            }
             FinCreneaux::CODE => FinCreneaux::depuis_declaration(d).map(Self::FinCreneaux),
-            ReservationConfirmee::CODE => ReservationConfirmee::depuis_declaration(d).map(Self::ReservationConfirmee),
-            ReservationRefusee::CODE => ReservationRefusee::depuis_declaration(d).map(Self::ReservationRefusee),
+            ReservationConfirmee::CODE => {
+                ReservationConfirmee::depuis_declaration(d).map(Self::ReservationConfirmee)
+            }
+            ReservationRefusee::CODE => {
+                ReservationRefusee::depuis_declaration(d).map(Self::ReservationRefusee)
+            }
             _ => Err(ErreurTraite::Type),
         }
     }
@@ -222,10 +230,24 @@ impl Sortant {
 pub fn contrat_reference(image: [u8; 32]) -> ContratService {
     ContratService {
         classe: ClasseExposition::H2,
-        ressources: Ressources { cpu_pourcent: 50, memoire_mio: 256, disque_mio: 64, taches_max: 64, sessions_max: 16 },
-        voie: Some(ContratVoie { taille_max_trame: 8192, debit_max_par_minute: 600, quota_file: 256 }),
+        ressources: Ressources {
+            cpu_pourcent: 50,
+            memoire_mio: 256,
+            disque_mio: 64,
+            taches_max: 64,
+            sessions_max: 16,
+        },
+        voie: Some(ContratVoie {
+            taille_max_trame: 8192,
+            debit_max_par_minute: 600,
+            quota_file: 256,
+        }),
         traite: Some(traite()),
-        facade: Some(ContratFacade { image, db_secondaire_max_mio: 8, duree_max_session_secs: 3600 }),
+        facade: Some(ContratFacade {
+            image,
+            db_secondaire_max_mio: 8,
+            duree_max_session_secs: 3600,
+        }),
         entrees: vec![PointEntree {
             origine: OrigineExterne::Federation,
             transport: Transport::Tcp,
@@ -245,14 +267,26 @@ mod tests {
     fn traite_valide_et_classe_h2() {
         let t = traite();
         t.valider().unwrap();
-        assert_eq!(t.types.iter().filter(|t| t.sens == Sens::Entrante).count(), 2);
-        contrat_reference([7; 32]).valider(&IdService::new(SERVICE).unwrap()).unwrap();
+        assert_eq!(
+            t.types.iter().filter(|t| t.sens == Sens::Entrante).count(),
+            2
+        );
+        contrat_reference([7; 32])
+            .valider(&IdService::new(SERVICE).unwrap())
+            .unwrap();
     }
 
     #[test]
     fn aller_retour_des_messages() {
-        let r = Reservation { creneau: "c1".into(), nom: "Ada".into(), contact: None, note: Some("n".into()) };
-        let d = miyuhybride::declaration_entrante(&IdService::new(SERVICE).unwrap(), VERSION, &r, 1, 0).unwrap();
+        let r = Reservation {
+            creneau: "c1".into(),
+            nom: "Ada".into(),
+            contact: None,
+            note: Some("n".into()),
+        };
+        let d =
+            miyuhybride::declaration_entrante(&IdService::new(SERVICE).unwrap(), VERSION, &r, 1, 0)
+                .unwrap();
         assert_eq!(Entrant::depuis(&d).unwrap(), Entrant::Reservation(r));
     }
 }

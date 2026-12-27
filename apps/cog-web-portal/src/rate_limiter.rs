@@ -147,12 +147,8 @@ where
         Box::pin(async move {
             if !allowed {
                 let body = "Trop de requêtes. Veuillez réessayer dans un moment.";
-                let response = (
-                    StatusCode::TOO_MANY_REQUESTS,
-                    [("Retry-After", "60")],
-                    body,
-                )
-                    .into_response();
+                let response =
+                    (StatusCode::TOO_MANY_REQUESTS, [("Retry-After", "60")], body).into_response();
                 return Ok(response);
             }
             inner.call(req).await

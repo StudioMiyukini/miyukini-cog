@@ -13,6 +13,7 @@
 use crate::errors::MiyucloudError;
 use chacha20poly1305::aead::{Aead, KeyInit};
 use chacha20poly1305::{ChaCha20Poly1305, Nonce};
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use hkdf::Hkdf;
 use rand::RngCore;
 use serde::{Deserialize, Serialize};
@@ -67,8 +68,7 @@ impl std::fmt::Debug for EphemeralKeypair {
 ///
 /// Chaque appel produit une nouvelle paire pour garantir le Perfect Forward Secrecy.
 pub fn generate_ephemeral_keypair() -> EphemeralKeypair {
-    let rng = rand::rngs::OsRng;
-    let secret = StaticSecret::random_from_rng(rng);
+    let secret = StaticSecret::random_from_rng(&mut UnwrapErr(SysRng));
     let public = PublicKey::from(&secret);
     EphemeralKeypair { secret, public }
 }

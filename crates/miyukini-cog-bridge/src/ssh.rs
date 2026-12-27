@@ -51,9 +51,9 @@ pub async fn connect(
 /// Génère une paire de clés ed25519 pour l'appairage SSH.
 pub fn generate_keypair() -> BridgeResult<(String, String)> {
     use ed25519_dalek::SigningKey;
-    use rand::rngs::OsRng;
+    use getrandom::{rand_core::UnwrapErr, SysRng};
 
-    let signing_key = SigningKey::generate(&mut OsRng);
+    let signing_key = SigningKey::generate(&mut UnwrapErr(SysRng));
     let verifying_key = signing_key.verifying_key();
 
     // Format OpenSSH pour la clé publique
@@ -110,7 +110,9 @@ impl<W: std::io::Write> Base64Encoder<W> {
         for chunk in self.buf.chunks(3) {
             match chunk.len() {
                 3 => {
-                    let n = (u32::from(chunk[0]) << 16) | (u32::from(chunk[1]) << 8) | u32::from(chunk[2]);
+                    let n = (u32::from(chunk[0]) << 16)
+                        | (u32::from(chunk[1]) << 8)
+                        | u32::from(chunk[2]);
                     out.push(CHARS[((n >> 18) & 63) as usize]);
                     out.push(CHARS[((n >> 12) & 63) as usize]);
                     out.push(CHARS[((n >> 6) & 63) as usize]);

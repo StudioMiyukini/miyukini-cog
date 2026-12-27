@@ -52,12 +52,16 @@ impl ConfigModeles {
     pub fn installateur(&self) -> Result<InstallateurModeles, String> {
         let dossier = PathBuf::from(self.dossier.trim());
         if !dossier.is_absolute() {
-            return Err(format!("modeles.dossier : chemin absolu attendu (« {} »)", self.dossier));
+            return Err(format!(
+                "modeles.dossier : chemin absolu attendu (« {} »)",
+                self.dossier
+            ));
         }
         if self.ancres.is_empty() {
             return Err("modeles.ancres : au moins une ancre de modèles attendue".into());
         }
-        let ancres = maia_modeles::ancres_depuis_hex(&self.ancres).map_err(|e| format!("modeles.ancres : {e}"))?;
+        let ancres = maia_modeles::ancres_depuis_hex(&self.ancres)
+            .map_err(|e| format!("modeles.ancres : {e}"))?;
         Ok(InstallateurModeles::new(dossier, ancres))
     }
 }

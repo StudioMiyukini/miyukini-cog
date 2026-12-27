@@ -210,7 +210,10 @@ async fn bcc_refuse_avant_toute_confirmation() {
         )
         .await;
     assert!(
-        matches!(r, Err(miyualicia_dispatcher::DispatchError::ParamsRefused(_))),
+        matches!(
+            r,
+            Err(miyualicia_dispatcher::DispatchError::ParamsRefused(_))
+        ),
         "refus attendu : {r:?}"
     );
     assert_eq!(backend.snapshot_sent().len(), 0);

@@ -58,8 +58,8 @@ use std::sync::mpsc::{Receiver, TryRecvError};
 use borderguard::Protocole as ProtocoleDouane;
 use miyudouane::{EvenementDouane, MetaFlux, NatureEvenement, PlanReseau, RegleCompilee};
 use miyuvigie::{
-    CapteurId, ErreurSource, EvenementFlux, EvenementId, MotifJournal, Protocole, SourceEvenements, Verdict, VoieId,
-    Zone,
+    CapteurId, ErreurSource, EvenementFlux, EvenementId, MotifJournal, Protocole, SourceEvenements,
+    Verdict, VoieId, Zone,
 };
 
 /// Nombre maximal d'événements rendus par relève (le reste attend la suivante).
@@ -128,7 +128,10 @@ impl AttributionVoies {
             }
         }
         Self {
-            adresses: adresses.into_iter().filter_map(|(a, v)| v.map(|v| (a, v))).collect(),
+            adresses: adresses
+                .into_iter()
+                .filter_map(|(a, v)| v.map(|v| (a, v)))
+                .collect(),
             plan: Some(plan.clone()),
         }
     }
@@ -143,15 +146,21 @@ impl AttributionVoies {
     /// d'entrée sur la frontière `frontiere` (zone de l'interface dans le plan
     /// = zone de l'adresse). Interface absente ou inconnue : faux.
     pub fn entree_coherente(&self, frontiere: borderguard::Frontiere, flux: &MetaFlux) -> bool {
-        let (Some(plan), Some(interface)) = (self.plan.as_ref(), flux.interface_entree.as_deref()) else {
+        let (Some(plan), Some(interface)) = (self.plan.as_ref(), flux.interface_entree.as_deref())
+        else {
             return false;
         };
         let Some(def) = plan.frontiere(frontiere) else {
             return false;
         };
         let zone_source = plan.zone_de(flux.source);
-        def.liens.iter().any(|l| l.interface == interface && l.zone == zone_source)
-            || def.exterieures.iter().any(|e| e.interface == interface && e.zones.contains(&zone_source))
+        def.liens
+            .iter()
+            .any(|l| l.interface == interface && l.zone == zone_source)
+            || def
+                .exterieures
+                .iter()
+                .any(|e| e.interface == interface && e.zones.contains(&zone_source))
     }
 
     /// Voie de la sandbox **émettrice** d'un événement de flux de l'IPS, ou
@@ -165,7 +174,10 @@ impl AttributionVoies {
         if !self.entree_coherente(ev.frontiere, flux) {
             return None;
         }
-        ev.voie.as_deref().and_then(VoieId::new).or_else(|| self.adresses.get(&flux.source).cloned())
+        ev.voie
+            .as_deref()
+            .and_then(VoieId::new)
+            .or_else(|| self.adresses.get(&flux.source).cloned())
     }
 }
 
@@ -183,7 +195,14 @@ pub struct SourceDouane {
 impl SourceDouane {
     /// Source rattachée au capteur `capteur`, sans attribution par sandbox.
     pub fn new(capteur: CapteurId, recepteur: Receiver<EvenementDouane>) -> Self {
-        Self { capteur, recepteur, attribution: AttributionVoies::default(), rang: 0, ferme: false, evenements_etat: 0 }
+        Self {
+            capteur,
+            recepteur,
+            attribution: AttributionVoies::default(),
+            rang: 0,
+            ferme: false,
+            evenements_etat: 0,
+        }
     }
 
     /// Ajoute l'attribution de voie par adresse de sandbox source.
@@ -225,7 +244,11 @@ impl SourceDouane {
             zone_src: zone_vigie(zs),
             zone_dst: zone_vigie(zd),
             voie,
-            verdict: if ev.bloque { Verdict::Bloque } else { Verdict::Autorise },
+            verdict: if ev.bloque {
+                Verdict::Bloque
+            } else {
+                Verdict::Autorise
+            },
             octets: u64::from(flux.taille),
             ip_src: Some(flux.source),
             ip_dst: Some(flux.destination),
@@ -286,7 +309,11 @@ mod tests {
             frontiere: Frontiere::PortailInterne,
             numero_arrete: 7,
             gravite: Gravite::Critique,
-            nature: if flux { NatureEvenement::SortieZoneCog } else { NatureEvenement::VoieCoupee },
+            nature: if flux {
+                NatureEvenement::SortieZoneCog
+            } else {
+                NatureEvenement::VoieCoupee
+            },
             flux: flux.then(|| MetaFlux {
                 horodatage_secs: t,
                 source: ip("10.77.0.10"),
@@ -310,9 +337,12 @@ mod tests {
         let plan = PlanReseau::reference(&[(borderguard::Zone::Cog, "jaymail")]).unwrap();
         let mut s = SourceDouane::new(CapteurId::new("douane").unwrap(), rx)
             .avec_attribution(AttributionVoies::nouvelle(&plan, &[]));
-        tx.send(evenement(1_800_000_000, Some("jaymail"), true)).unwrap();
-        tx.send(evenement(1_800_000_000, Some("jaymail"), true)).unwrap();
-        tx.send(evenement(1_800_000_000, Some("jaymail"), false)).unwrap();
+        tx.send(evenement(1_800_000_000, Some("jaymail"), true))
+            .unwrap();
+        tx.send(evenement(1_800_000_000, Some("jaymail"), true))
+            .unwrap();
+        tx.send(evenement(1_800_000_000, Some("jaymail"), false))
+            .unwrap();
         let evts = s.relever().unwrap();
         assert_eq!(evts.len(), 2, "l'événement d'état n'est pas un flux");
         assert_eq!(s.evenements_etat(), 1);
@@ -325,7 +355,10 @@ mod tests {
         assert_eq!(e.octets, 60);
         assert_eq!(e.port_dst, Some(443));
         assert_ne!(evts[0].id, evts[1].id, "identifiants uniques");
-        assert!(s.relever().unwrap().is_empty(), "source vivante, rien de neuf");
+        assert!(
+            s.relever().unwrap().is_empty(),
+            "source vivante, rien de neuf"
+        );
     }
 
     #[test]
@@ -342,7 +375,10 @@ mod tests {
     fn attribution(plan: &PlanReseau) -> AttributionVoies {
         // Voie « jaymail » revendiquée par la sandbox COG du service.
         let mut a = AttributionVoies::nouvelle(plan, &[]);
-        let cog = plan.sandbox(borderguard::Zone::Cog, "jaymail").unwrap().adresse;
+        let cog = plan
+            .sandbox(borderguard::Zone::Cog, "jaymail")
+            .unwrap()
+            .adresse;
         a.adresses.insert(cog, VoieId::new("jaymail").unwrap());
         a
     }
@@ -354,8 +390,15 @@ mod tests {
         let plan = PlanReseau::reference(&[(borderguard::Zone::Cog, "jaymail")]).unwrap();
         let a = attribution(&plan);
         let mut ev = evenement(1, None, true);
-        ev.flux.as_mut().unwrap().source = plan.sandbox(borderguard::Zone::Cog, "jaymail").unwrap().adresse;
-        assert_eq!(a.voie_emettrice(&ev), Some(VoieId::new("jaymail").unwrap()), "sortie légitime");
+        ev.flux.as_mut().unwrap().source = plan
+            .sandbox(borderguard::Zone::Cog, "jaymail")
+            .unwrap()
+            .adresse;
+        assert_eq!(
+            a.voie_emettrice(&ev),
+            Some(VoieId::new("jaymail").unwrap()),
+            "sortie légitime"
+        );
 
         // Adresse COG usurpée arrivant par le lien Franche : aucune voie.
         let mut usurpe = ev.clone();
@@ -384,15 +427,27 @@ mod tests {
 
     #[test]
     fn natures_vers_motifs() {
-        assert_eq!(motif_douane(&NatureEvenement::FluxNonDeclare), Some(MotifJournal::NonDeclare));
-        assert_eq!(motif_douane(&NatureEvenement::HorsEtat), Some(MotifJournal::Invalide));
+        assert_eq!(
+            motif_douane(&NatureEvenement::FluxNonDeclare),
+            Some(MotifJournal::NonDeclare)
+        );
+        assert_eq!(
+            motif_douane(&NatureEvenement::HorsEtat),
+            Some(MotifJournal::Invalide)
+        );
         assert_eq!(motif_douane(&NatureEvenement::VoieCoupee), None);
     }
 
     #[test]
     fn zones_exterieures() {
         assert_eq!(zone_vigie(borderguard::Zone::Origin), Zone::Exterieur);
-        assert_eq!(zone_vigie(borderguard::Zone::International), Zone::Exterieur);
-        assert_eq!(zone_vigie(borderguard::Zone::FrancheLocale), Zone::FrancheLocale);
+        assert_eq!(
+            zone_vigie(borderguard::Zone::International),
+            Zone::Exterieur
+        );
+        assert_eq!(
+            zone_vigie(borderguard::Zone::FrancheLocale),
+            Zone::FrancheLocale
+        );
     }
 }

@@ -32,7 +32,8 @@ use crate::service_manager::{confiance, version_canal, ServiceManager};
 /// Motif de refus des mises à jour d'OS.
 pub const REFUS_OS: &str = "aucun installateur d'OS dans Central : correctif d'OS refusé";
 /// Motif de refus des modèles IA sans installateur branché.
-pub const REFUS_MODELES: &str = "aucun installateur de modèles IA branché (maia-llm) : modèle refusé";
+pub const REFUS_MODELES: &str =
+    "aucun installateur de modèles IA branché (maia-llm) : modèle refusé";
 
 /// Installateur du canal officiel adossé au cycle de vie des services de Central.
 pub struct InstallateurCentral {
@@ -65,7 +66,15 @@ impl InstallateurCentral {
         fichier_registre: Option<PathBuf>,
         ancres: AncresDeConfiance,
     ) -> Self {
-        Self { registre, processus, gouvernance, racine, fichier_registre, ancres, modeles: None }
+        Self {
+            registre,
+            processus,
+            gouvernance,
+            racine,
+            fichier_registre,
+            ancres,
+            modeles: None,
+        }
     }
 
     /// Installateur du Service Manager de Central (dossiers et éditeurs de production).
@@ -128,7 +137,10 @@ impl Installateur for InstallateurCentral {
                     u64::MAX
                 }))
             }
-            Categorie::ModeleIa => self.modeles.as_ref().and_then(|m| m.version_installee(categorie, composant)),
+            Categorie::ModeleIa => self
+                .modeles
+                .as_ref()
+                .and_then(|m| m.version_installee(categorie, composant)),
             Categorie::Os => None,
         }
     }

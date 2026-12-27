@@ -65,15 +65,14 @@ pub use rank::{list as rank_list, resolve as rank_resolve, RankItem};
 pub use signature::{get as signature_get, set as signature_set};
 
 // ── Ré-exports Central ──────────────────────────────────────────
+pub use export::{CompletenessReport, DossierTemplate};
+pub use reminders::{ReminderEntry, ReminderPriority, ReminderSource, ReminderStatus};
+pub use search::{SearchOptions, SearchResult};
 pub use sections::CentralProfile;
 pub use sections::SectionName;
 pub use signature::{
     handwritten_delete as signature_handwritten_delete,
-    handwritten_get as signature_handwritten_get,
-    handwritten_set as signature_handwritten_set,
+    handwritten_get as signature_handwritten_get, handwritten_set as signature_handwritten_set,
     HandwrittenSignature,
 };
 pub use vault::VaultEntry;
-pub use reminders::{ReminderEntry, ReminderPriority, ReminderSource, ReminderStatus};
-pub use search::{SearchOptions, SearchResult};
-pub use export::{CompletenessReport, DossierTemplate};

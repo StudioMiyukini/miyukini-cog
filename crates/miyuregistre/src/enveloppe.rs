@@ -51,7 +51,13 @@ pub fn empreinte_entrees(entrees: &[Vec<u8>]) -> [u8; 32] {
 }
 
 /// Octets signés par la clé de journal du COG pour un envoi (voir le module).
-pub fn octets_enveloppe(cog: &CogId, depuis: u64, tete: Option<&[u8]>, entrees: &[Vec<u8>], echeance: u64) -> Vec<u8> {
+pub fn octets_enveloppe(
+    cog: &CogId,
+    depuis: u64,
+    tete: Option<&[u8]>,
+    entrees: &[Vec<u8>],
+    echeance: u64,
+) -> Vec<u8> {
     let id = cog.as_str().as_bytes();
     let mut m = Vec::with_capacity(DOMAINE_ENVELOPPE.len() + id.len() + 100);
     m.extend_from_slice(DOMAINE_ENVELOPPE);
@@ -99,7 +105,13 @@ mod tests {
         attendu.extend_from_slice(&99u64.to_be_bytes());
         assert_eq!(m, attendu);
         // Frontières fixées : ["ab","c"] ≠ ["a","bc"] ; tête absente ≠ tête vide.
-        assert_ne!(empreinte_entrees(&entrees), empreinte_entrees(&[b"a".to_vec(), b"bc".to_vec()]));
-        assert_ne!(octets_enveloppe(&cog, 7, None, &[], 99), octets_enveloppe(&cog, 7, Some(b""), &[], 99));
+        assert_ne!(
+            empreinte_entrees(&entrees),
+            empreinte_entrees(&[b"a".to_vec(), b"bc".to_vec()])
+        );
+        assert_ne!(
+            octets_enveloppe(&cog, 7, None, &[], 99),
+            octets_enveloppe(&cog, 7, Some(b""), &[], 99)
+        );
     }
 }

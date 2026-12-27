@@ -46,18 +46,19 @@ pub use admin_cell::{
     MiyauthTestManifest, TOOLKIT_ID,
 };
 pub use appareil::{
-    accepter_liaison, cle_appareil_pour, emettre_passeport_lie, lier_cle_appareil, message_liaison, verifier_liaison,
-    DemandeLiaison, GraineAppareil, LiaisonVerifiee, RegistreLiaisons, RegistreLiaisonsMemoire,
-    DUREE_MAX_LIAISON_SECS,
+    accepter_liaison, cle_appareil_pour, emettre_passeport_lie, lier_cle_appareil, message_liaison,
+    verifier_liaison, DemandeLiaison, GraineAppareil, LiaisonVerifiee, RegistreLiaisons,
+    RegistreLiaisonsMemoire, DUREE_MAX_LIAISON_SECS,
 };
 pub use attest::attest as identity_attest;
 pub use context::GovernedContext;
 pub use errors::MiyauthError;
 pub use pairwise::{identifiant_pairwise, SecretTitulaire};
 pub use passeport::{
-    emettre_passeport, emettre_visa, empreinte_titre, message_possession, prouver_possession, verifier_passeport,
-    verifier_visa, AccesProuve, AccesVerifie, AnnuaireEmetteurs, DemandePasseport, DemandeVisa, PasseportVerifie,
-    PolitiqueIdentite, PossessionProuvee, RefusIdentite, INDICE_USAGE_EMISSION, INDICE_USAGE_VISAS,
+    emettre_passeport, emettre_visa, empreinte_titre, message_possession, prouver_possession,
+    verifier_passeport, verifier_visa, AccesProuve, AccesVerifie, AnnuaireEmetteurs,
+    DemandePasseport, DemandeVisa, PasseportVerifie, PolitiqueIdentite, PossessionProuvee,
+    RefusIdentite, INDICE_USAGE_EMISSION, INDICE_USAGE_VISAS,
 };
 pub use resolve::resolve as identity_resolve;
 pub use revocation::{

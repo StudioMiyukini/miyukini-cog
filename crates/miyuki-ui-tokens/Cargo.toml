@@ -8,6 +8,7 @@ edition = "2021"
 rust-version = "1.75"
 description = "Design tokens for the Miyukini UI ecosystem -- colors, spacing, typography, themes"
 publish = false
+license = "LicenseRef-Miyukini-Dual"
 
 [lints.rust]
 unsafe_code = "forbid"

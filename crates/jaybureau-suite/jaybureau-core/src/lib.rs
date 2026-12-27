@@ -269,8 +269,7 @@ mod hex_bytes {
         }
         let mut out = Vec::with_capacity(s.len() / 2);
         for i in (0..s.len()).step_by(2) {
-            let h = u8::from_str_radix(&s[i..i + 2], 16)
-                .map_err(|e| format!("hex: {e}"))?;
+            let h = u8::from_str_radix(&s[i..i + 2], 16).map_err(|e| format!("hex: {e}"))?;
             out.push(h);
         }
         Ok(out)
@@ -313,7 +312,9 @@ mod tests {
 
     #[test]
     fn collab_event_update_serialize() {
-        let evt = CollabEvent::Update { update: vec![1, 2, 3, 4] };
+        let evt = CollabEvent::Update {
+            update: vec![1, 2, 3, 4],
+        };
         let json = serde_json::to_string(&evt).unwrap();
         assert!(json.contains("01020304"));
     }

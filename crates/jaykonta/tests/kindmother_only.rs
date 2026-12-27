@@ -42,7 +42,8 @@ fn serveur() -> (TempDir, String, OperatorCredential) {
     let tmp = TempDir::new();
     let (addr, creds) =
         kindmother_service::spawn_ephemeral_blocking(&tmp.0).expect("serveur KindMother éphémère");
-    let cred = OperatorCredential::load_from_dir("jaykonta", &creds).expect("justificatif jaykonta");
+    let cred =
+        OperatorCredential::load_from_dir("jaykonta", &creds).expect("justificatif jaykonta");
     (tmp, addr.to_string(), cred)
 }
 
@@ -70,7 +71,10 @@ fn schema_applique_et_reouverture_idempotente() {
 
     // Réouverture : aucune perte, même compte.
     let db2 = JayKontaDb::connect_with(&addr, &cred).expect("réouverture");
-    assert_eq!(db2.ensure_account("purse", "u1", "Budget").expect("compte"), account);
+    assert_eq!(
+        db2.ensure_account("purse", "u1", "Budget").expect("compte"),
+        account
+    );
     assert!(db2.health_check().expect("santé"));
     assert_eq!(JayKontaDb::SCHEMA_VERSION, 1);
 }
@@ -79,16 +83,26 @@ fn schema_applique_et_reouverture_idempotente() {
 fn ecritures_purse_et_agregats() {
     let (_tmp, _addr, _cred, db) = ouvrir();
     let account = db.ensure_account("purse", "u1", "Budget").expect("compte");
-    db.ensure_default_categories(&account).expect("catégories par défaut");
+    db.ensure_default_categories(&account)
+        .expect("catégories par défaut");
     let n_defaut = db.list_categories(&account).expect("liste").len();
     assert!(n_defaut > 0);
     // Idempotent.
-    db.ensure_default_categories(&account).expect("catégories par défaut x2");
+    db.ensure_default_categories(&account)
+        .expect("catégories par défaut x2");
     assert_eq!(db.list_categories(&account).expect("liste").len(), n_defaut);
 
     // create_category : INSERT OR IGNORE (id ou nom déjà pris = ignoré).
-    db.create_category("cat-x", &account, "Voyages", Some("✈"), Some("#00f"), false, 99)
-        .expect("catégorie");
+    db.create_category(
+        "cat-x",
+        &account,
+        "Voyages",
+        Some("✈"),
+        Some("#00f"),
+        false,
+        99,
+    )
+    .expect("catégorie");
     db.create_category("cat-x", &account, "Autre nom", None, None, false, 1)
         .expect("doublon d'id ignoré");
     db.create_category("cat-y", &account, "Voyages", None, None, false, 1)
@@ -102,16 +116,29 @@ fn ecritures_purse_et_agregats() {
 
     // Budget + mouvements (déclencheur de cumul côté service).
     let jour = jour_courant();
-    db.create_budget("b1", &account, "Vacances", 500.0, &jour, None).expect("budget");
-    db.create_purse_movement(&account, "m1", -120.0, Some("cat-x"), Some("Train"), &jour, Some("b1"))
-        .expect("mvt 1");
-    db.create_purse_movement(&account, "m2", -30.0, None, None, &jour, None).expect("mvt 2");
+    db.create_budget("b1", &account, "Vacances", 500.0, &jour, None)
+        .expect("budget");
+    db.create_purse_movement(
+        &account,
+        "m1",
+        -120.0,
+        Some("cat-x"),
+        Some("Train"),
+        &jour,
+        Some("b1"),
+    )
+    .expect("mvt 1");
+    db.create_purse_movement(&account, "m2", -30.0, None, None, &jour, None)
+        .expect("mvt 2");
     db.create_purse_movement(&account, "m3", 1000.0, None, Some("Salaire"), &jour, None)
         .expect("mvt 3");
 
     let budgets = db.list_budgets(&account).expect("budgets");
     assert_eq!(budgets.len(), 1);
-    assert!((budgets[0].spent - 120.0).abs() < 1e-9, "cumul du déclencheur");
+    assert!(
+        (budgets[0].spent - 120.0).abs() < 1e-9,
+        "cumul du déclencheur"
+    );
     assert_eq!(budgets[0].movements_count, 1);
     db.close_budget("b1").expect("clôture");
     assert_eq!(
@@ -130,12 +157,20 @@ fn ecritures_purse_et_agregats() {
         movement_type: Some(MovementType::Expense),
         ..MovementFilters::default()
     };
-    let (depenses, n) = db.list_purse_movements(&account, &filtres).expect("dépenses");
+    let (depenses, n) = db
+        .list_purse_movements(&account, &filtres)
+        .expect("dépenses");
     assert_eq!(n, 2);
     assert!(depenses.iter().all(|m| m.amount < 0.0));
     let train = all.iter().find(|m| m.id == "m1").expect("m1");
-    assert_eq!(train.category.as_ref().map(|c| c.name.as_str()), Some("Voyages"));
-    assert_eq!(train.budget.as_ref().map(|b| b.name.as_str()), Some("Vacances"));
+    assert_eq!(
+        train.category.as_ref().map(|c| c.name.as_str()),
+        Some("Voyages")
+    );
+    assert_eq!(
+        train.budget.as_ref().map(|b| b.name.as_str()),
+        Some("Vacances")
+    );
     let page = MovementFilters {
         per_page: 2,
         page: 1,
@@ -146,7 +181,9 @@ fn ecritures_purse_et_agregats() {
 
     // Agrégats.
     assert!((db.solde_purse().expect("solde") - 850.0).abs() < 1e-9);
-    let (inc, exp) = db.purse_month_totals(&account, &mois_courant()).expect("totaux");
+    let (inc, exp) = db
+        .purse_month_totals(&account, &mois_courant())
+        .expect("totaux");
     assert!((inc - 1000.0).abs() < 1e-9 && (exp - 150.0).abs() < 1e-9);
     let rep = db
         .categories_breakdown_purse(&account, &mois_courant())
@@ -165,16 +202,23 @@ fn ecritures_purse_et_agregats() {
 fn objectifs_progression_et_atteinte() {
     let (_tmp, _addr, _cred, db) = ouvrir();
     let account = db.ensure_account("purse", "u1", "Budget").expect("compte");
-    db.create_goal("g1", &account, "Epargne", 100.0, "savings", None).expect("objectif");
+    db.create_goal("g1", &account, "Epargne", 100.0, "savings", None)
+        .expect("objectif");
     assert_eq!(db.purse_stats().expect("stats").active_goals, 1);
     db.update_goal_progress("g1", 40.0).expect("progression");
     let g = &db.list_goals(&account).expect("objectifs")[0];
     assert!((g.current - 40.0).abs() < 1e-9);
-    assert_eq!(g.status, jaykonta::domain::purse::GoalStatus::from_str("active"));
+    assert_eq!(
+        g.status,
+        jaykonta::domain::purse::GoalStatus::from_str("active")
+    );
     db.update_goal_progress("g1", 60.0).expect("progression");
     let g = &db.list_goals(&account).expect("objectifs")[0];
     assert!((g.progress_pct - 100.0).abs() < 1e-9);
-    assert_eq!(g.status, jaykonta::domain::purse::GoalStatus::from_str("reached"));
+    assert_eq!(
+        g.status,
+        jaykonta::domain::purse::GoalStatus::from_str("reached")
+    );
     // Objectif inconnu : sans effet (comme l'UPDATE hérité).
     db.update_goal_progress("inconnu", 1.0).expect("sans effet");
 }
@@ -185,13 +229,37 @@ fn recurrents_creation_bascule_suppression() {
     let account = db.ensure_account("purse", "u1", "Budget").expect("compte");
     let jour = jour_courant();
     db.create_recurring(
-        "r1", &account, "expense", 30.0, Some(""), "Abonnement", "monthly", Some(5), None,
-        &jour, None, &jour, false, None,
+        "r1",
+        &account,
+        "expense",
+        30.0,
+        Some(""),
+        "Abonnement",
+        "monthly",
+        Some(5),
+        None,
+        &jour,
+        None,
+        &jour,
+        false,
+        None,
     )
     .expect("récurrent 1");
     db.create_recurring(
-        "r2", &account, "income", 1200.0, None, "Salaire", "yearly", None, None, &jour, None,
-        &jour, true, Some("note"),
+        "r2",
+        &account,
+        "income",
+        1200.0,
+        None,
+        "Salaire",
+        "yearly",
+        None,
+        None,
+        &jour,
+        None,
+        &jour,
+        true,
+        Some("note"),
     )
     .expect("récurrent 2");
     assert!(db
@@ -262,7 +330,8 @@ fn flux_account_paiement_facture_atomique() {
         reference_opaque: "tok".into(),
     };
     // Nouveau paiement partiel : déclencheur côté service.
-    db.insert_payment_and_update_invoice(&paiement("pay-1", 40.0)).expect("paiement 1");
+    db.insert_payment_and_update_invoice(&paiement("pay-1", 40.0))
+        .expect("paiement 1");
     let inv = &db.invoices_recent(10).expect("factures")[0];
     assert!((inv.paid_amount - 40.0).abs() < 1e-9);
     assert_eq!(inv.status, "partial");
@@ -273,7 +342,8 @@ fn flux_account_paiement_facture_atomique() {
     assert_eq!(stats.invoices_count, 1);
 
     // Paiement rejoué avec montant corrigé : lot atomique paiement + facture.
-    db.insert_payment_and_update_invoice(&paiement("pay-1", 100.0)).expect("paiement rejoué");
+    db.insert_payment_and_update_invoice(&paiement("pay-1", 100.0))
+        .expect("paiement rejoué");
     let inv = &db.invoices_recent(10).expect("factures")[0];
     assert!((inv.paid_amount - 100.0).abs() < 1e-9);
     assert_eq!(inv.status, "paid");
@@ -308,7 +378,11 @@ fn flux_account_paiement_facture_atomique() {
         source_service: "manual".into(),
     };
     db.insert_movement(&mvt).expect("mouvement");
-    db.insert_movement(&MovementRecord { amount: -15.0, ..mvt }).expect("mouvement remplacé");
+    db.insert_movement(&MovementRecord {
+        amount: -15.0,
+        ..mvt
+    })
+    .expect("mouvement remplacé");
     let recents = db.movements_recent(10).expect("récents");
     assert_eq!(recents.len(), 1);
     assert!((recents[0].amount + 15.0).abs() < 1e-9);
@@ -366,7 +440,13 @@ async fn api_async_et_sync_depuis_un_runtime() {
     // API synchrone appelée depuis un runtime multi-fils (block_in_place + fil dédié).
     db.create_goal("g-async", &account, "Objectif", 10.0, "savings", None)
         .expect("objectif (sync)");
-    assert_eq!(db.list_goals_async(&account).await.expect("objectifs").len(), 1);
+    assert_eq!(
+        db.list_goals_async(&account)
+            .await
+            .expect("objectifs")
+            .len(),
+        1
+    );
 }
 
 #[tokio::test(flavor = "current_thread")]

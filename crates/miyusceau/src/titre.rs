@@ -45,7 +45,11 @@ pub struct Verifie<T> {
 impl<T> Verifie<T> {
     /// `signataires` : non vide, `kid` croissants (garanti par le vérificateur).
     pub(crate) fn nouveau(titre: T, signataires: Vec<Kid>, niveau: NiveauConfiance) -> Self {
-        Self { titre, signataires, niveau }
+        Self {
+            titre,
+            signataires,
+            niveau,
+        }
     }
 
     /// Titre vérifié.

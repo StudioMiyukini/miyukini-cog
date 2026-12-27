@@ -268,10 +268,16 @@ fn nettoyer(v: Option<&str>) -> Option<&str> {
 
 /// Lit au plus `max` octets de `chemin` ; refus si le fichier en contient
 /// davantage (même s'il a grossi depuis un contrôle de taille).
-fn lire_borne(chemin: &Path, max: u64, sortie: &mut impl std::io::Write) -> Result<u64, ErreurReleve> {
-    let nom = chemin.file_name().map_or_else(String::new, |n| n.to_string_lossy().into_owned());
-    let fichier = std::fs::File::open(chemin)
-        .map_err(|e| ErreurReleve::Depot(format!("{nom} : {e}")))?;
+fn lire_borne(
+    chemin: &Path,
+    max: u64,
+    sortie: &mut impl std::io::Write,
+) -> Result<u64, ErreurReleve> {
+    let nom = chemin
+        .file_name()
+        .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+    let fichier =
+        std::fs::File::open(chemin).map_err(|e| ErreurReleve::Depot(format!("{nom} : {e}")))?;
     let copies = std::io::copy(&mut fichier.take(max.saturating_add(1)), sortie)
         .map_err(|e| ErreurReleve::Depot(format!("{nom} : {e}")))?;
     if copies > max {
@@ -293,7 +299,11 @@ fn lire_depot(depot: &Path, depuis: u64) -> Result<(Vec<u8>, Vec<Vec<u8>>), Erre
     // Copie privée **bornée** : `StockageFichier::ouvrir` peut réparer une fin
     // tronquée, jamais sur le dépôt ; au-delà de TAILLE_MAX_JOURNAL, refus.
     let mut copie = tempfile::NamedTempFile::new().map_err(|e| err("copie du journal", &e))?;
-    lire_borne(&depot.join(FICHIER_ENTREES), TAILLE_MAX_JOURNAL, copie.as_file_mut())?;
+    lire_borne(
+        &depot.join(FICHIER_ENTREES),
+        TAILLE_MAX_JOURNAL,
+        copie.as_file_mut(),
+    )?;
     copie
         .as_file_mut()
         .sync_all()

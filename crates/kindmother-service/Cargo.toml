@@ -6,6 +6,7 @@
 [package]
 name = "kindmother-service"
 version.workspace = true
+publish = false
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -27,7 +28,7 @@ kindmother-db-key = { path = "../kindmother-db-key", optional = true }
 # kindmother-service avec ses features par défaut passe *tous* les rusqlite en SQLCipher
 # (sans clé, SQLCipher se comporte comme SQLite : les autres crates restent compatibles).
 # `hooks` : autorisateur SQLite (sqlite3_set_authorizer) pour l'arbitrage SQL (K-05)
-rusqlite = { version = "0.32", features = ["bundled", "hooks"], default-features = false }
+rusqlite = { version = "0.42", features = ["bundled", "hooks"], default-features = false }
 
 # Sérialisation
 serde = { version = "1", features = ["derive"] }
@@ -49,7 +50,9 @@ sha2 = "0.10"
 
 # Authentification des opérateurs (K-04) : signature Ed25519 sur un défi serveur.
 # Primitives autorisées par C-24 (ed25519-dalek, rand_core::OsRng) ; zeroize pour C-25.
-ed25519-dalek = { version = "2", features = ["rand_core", "zeroize"] }
+ed25519-dalek = { version = "3", features = ["rand_core", "zeroize"] }
+# Aléa du système (successeur d'OsRng) attendu par les crates dalek 3.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 rand_core = { version = "0.6", features = ["getrandom"] }
 zeroize = "1"
 

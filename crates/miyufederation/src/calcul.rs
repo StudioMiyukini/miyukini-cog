@@ -61,7 +61,8 @@ pub fn bits_nuls_en_tete(octets: &[u8; 32]) -> u32 {
 
 /// Vrai si `nonce` est une preuve valide de `difficulte` bits.
 pub fn verifier(racine: &[u8; 32], jour: u64, nonce: u64, difficulte: u8) -> bool {
-    difficulte <= DIFFICULTE_MAX && bits_nuls_en_tete(&condense(racine, jour, nonce)) >= u32::from(difficulte)
+    difficulte <= DIFFICULTE_MAX
+        && bits_nuls_en_tete(&condense(racine, jour, nonce)) >= u32::from(difficulte)
 }
 
 /// Cherche le premier nonce valide (au plus `essais_max` essais).
@@ -82,7 +83,9 @@ mod tests {
         let nonce = resoudre(&racine, 20_000, 10, 1 << 20).unwrap();
         assert!(verifier(&racine, 20_000, nonce, 10));
         // Autre jour ou autre identité : la même preuve ne vaut (presque) jamais.
-        let ailleurs = (0..64u8).filter(|i| verifier(&[*i; 32], 20_000, nonce, 10)).count();
+        let ailleurs = (0..64u8)
+            .filter(|i| verifier(&[*i; 32], 20_000, nonce, 10))
+            .count();
         assert!(ailleurs <= 2);
         assert!(!verifier(&racine, 20_000, nonce, DIFFICULTE_MAX + 1));
     }

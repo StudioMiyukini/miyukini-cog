@@ -291,7 +291,9 @@ impl CollabRoom {
             .write()
             .await
             .insert(user_id.clone(), presence.clone());
-        let _ = self.events_tx.send(CollabEvent::Presence { user_id, presence });
+        let _ = self
+            .events_tx
+            .send(CollabEvent::Presence { user_id, presence });
         Ok(())
     }
 
@@ -383,7 +385,12 @@ impl RoomRegistry {
 
     /// Stats de toutes les salles.
     pub async fn all_stats(&self) -> Vec<RoomStats> {
-        self.rooms.read().await.values().map(|r| r.stats()).collect()
+        self.rooms
+            .read()
+            .await
+            .values()
+            .map(|r| r.stats())
+            .collect()
     }
 }
 
@@ -398,8 +405,8 @@ mod tests {
     use super::*;
     use crate::auth::tests::{new_dir, new_key, AUD};
     use crate::auth::{unix_now, KeyDirectory};
-    use std::time::Duration;
     use ed25519_dalek::SigningKey;
+    use std::time::Duration;
     use yrs::{Text, Transact};
 
     struct Fixture {
@@ -422,7 +429,8 @@ mod tests {
         dir.register("alice".into(), alice.verifying_key()).unwrap();
         dir.register("bob".into(), bob.verifying_key()).unwrap();
         dir.register("carol".into(), carol.verifying_key()).unwrap();
-        dir.register("mallory".into(), mallory.verifying_key()).unwrap();
+        dir.register("mallory".into(), mallory.verifying_key())
+            .unwrap();
         Fixture {
             room,
             dir,
@@ -451,7 +459,10 @@ mod tests {
     #[tokio::test]
     async fn join_without_token_refused() {
         let f = fixture();
-        assert!(matches!(f.room.join(None, &f.dir).await, Err(CollabError::AuthMissing)));
+        assert!(matches!(
+            f.room.join(None, &f.dir).await,
+            Err(CollabError::AuthMissing)
+        ));
     }
 
     #[tokio::test]
@@ -485,10 +496,16 @@ mod tests {
     #[tokio::test]
     async fn viewer_cannot_edit() {
         let f = fixture();
-        let grant = f.room.join(Some(&token(&f.bob, "bob")), &f.dir).await.unwrap();
+        let grant = f
+            .room
+            .join(Some(&token(&f.bob, "bob")), &f.dir)
+            .await
+            .unwrap();
         assert_eq!(grant.role, Role::Viewer);
         assert!(matches!(
-            f.room.apply_and_broadcast(&grant.user_id, sample_update()).await,
+            f.room
+                .apply_and_broadcast(&grant.user_id, sample_update())
+                .await,
             Err(CollabError::ReadOnly)
         ));
     }
@@ -496,15 +513,30 @@ mod tests {
     #[tokio::test]
     async fn editor_can_edit_and_others_receive() {
         let f = fixture();
-        let viewer = f.room.join(Some(&token(&f.bob, "bob")), &f.dir).await.unwrap();
+        let viewer = f
+            .room
+            .join(Some(&token(&f.bob, "bob")), &f.dir)
+            .await
+            .unwrap();
         let mut events = viewer.events;
-        let editor = f.room.join(Some(&token(&f.carol, "carol")), &f.dir).await.unwrap();
+        let editor = f
+            .room
+            .join(Some(&token(&f.carol, "carol")), &f.dir)
+            .await
+            .unwrap();
         f.room
             .apply_and_broadcast(&editor.user_id, sample_update())
             .await
             .unwrap();
-        assert!(matches!(events.recv().await, Ok(CollabEvent::Update { .. })));
-        let owner = f.room.join(Some(&token(&f.alice, "alice")), &f.dir).await.unwrap();
+        assert!(matches!(
+            events.recv().await,
+            Ok(CollabEvent::Update { .. })
+        ));
+        let owner = f
+            .room
+            .join(Some(&token(&f.alice, "alice")), &f.dir)
+            .await
+            .unwrap();
         // Un document vide s'encode en 2 octets : le snapshot contient le texte.
         assert!(owner.snapshot.len() > 2);
     }
@@ -512,19 +544,29 @@ mod tests {
     #[tokio::test]
     async fn revoked_editor_cannot_edit() {
         let f = fixture();
-        let editor = f.room.join(Some(&token(&f.carol, "carol")), &f.dir).await.unwrap();
+        let editor = f
+            .room
+            .join(Some(&token(&f.carol, "carol")), &f.dir)
+            .await
+            .unwrap();
         // Carol rétrogradée en lectrice : l'ACL est relue à chaque update.
         let mut acl = DocumentAcl::owner_only("alice".into());
         acl.grant("carol".into(), Role::Viewer);
         f.room.set_acl(acl).await;
         assert!(matches!(
-            f.room.apply_and_broadcast(&editor.user_id, sample_update()).await,
+            f.room
+                .apply_and_broadcast(&editor.user_id, sample_update())
+                .await,
             Err(CollabError::ReadOnly)
         ));
         // Accès retiré : membre expulsé.
-        f.room.set_acl(DocumentAcl::owner_only("alice".into())).await;
+        f.room
+            .set_acl(DocumentAcl::owner_only("alice".into()))
+            .await;
         assert!(matches!(
-            f.room.apply_and_broadcast(&editor.user_id, sample_update()).await,
+            f.room
+                .apply_and_broadcast(&editor.user_id, sample_update())
+                .await,
             Err(CollabError::NotJoined)
         ));
     }
@@ -542,7 +584,11 @@ mod tests {
     #[tokio::test]
     async fn oversized_update_refused() {
         let f = fixture();
-        let editor = f.room.join(Some(&token(&f.carol, "carol")), &f.dir).await.unwrap();
+        let editor = f
+            .room
+            .join(Some(&token(&f.carol, "carol")), &f.dir)
+            .await
+            .unwrap();
         assert!(matches!(
             f.room
                 .apply_and_broadcast(&editor.user_id, vec![0u8; MAX_UPDATE_BYTES + 1])
@@ -565,8 +611,16 @@ mod tests {
     #[tokio::test]
     async fn revoked_member_stops_receiving_events() {
         let f = fixture();
-        let mut bob = f.room.join(Some(&token(&f.bob, "bob")), &f.dir).await.unwrap();
-        let editor = f.room.join(Some(&token(&f.carol, "carol")), &f.dir).await.unwrap();
+        let mut bob = f
+            .room
+            .join(Some(&token(&f.bob, "bob")), &f.dir)
+            .await
+            .unwrap();
+        let editor = f
+            .room
+            .join(Some(&token(&f.carol, "carol")), &f.dir)
+            .await
+            .unwrap();
         // Bob perd tout accès au document.
         let mut acl = DocumentAcl::owner_only("alice".into());
         acl.grant("carol".into(), Role::Editor);
@@ -579,17 +633,35 @@ mod tests {
         expect_revoked(&mut bob.events).await;
         // L'éditrice, elle, continue de recevoir (départ de bob puis update).
         let mut carol_events = editor.events;
-        assert!(matches!(carol_events.recv().await, Ok(CollabEvent::Leave { .. })));
-        assert!(matches!(carol_events.recv().await, Ok(CollabEvent::Update { .. })));
+        assert!(matches!(
+            carol_events.recv().await,
+            Ok(CollabEvent::Leave { .. })
+        ));
+        assert!(matches!(
+            carol_events.recv().await,
+            Ok(CollabEvent::Update { .. })
+        ));
     }
 
     #[tokio::test]
     async fn leave_ends_event_stream() {
         let f = fixture();
-        let mut carol = f.room.join(Some(&token(&f.carol, "carol")), &f.dir).await.unwrap();
+        let mut carol = f
+            .room
+            .join(Some(&token(&f.carol, "carol")), &f.dir)
+            .await
+            .unwrap();
         // Deux connexions de carol : toutes deux annulées.
-        let mut carol2 = f.room.join(Some(&token(&f.carol, "carol")), &f.dir).await.unwrap();
-        let owner = f.room.join(Some(&token(&f.alice, "alice")), &f.dir).await.unwrap();
+        let mut carol2 = f
+            .room
+            .join(Some(&token(&f.carol, "carol")), &f.dir)
+            .await
+            .unwrap();
+        let owner = f
+            .room
+            .join(Some(&token(&f.alice, "alice")), &f.dir)
+            .await
+            .unwrap();
         f.room.leave("carol".into()).await;
         f.room
             .apply_and_broadcast(&owner.user_id, sample_update())
@@ -602,8 +674,16 @@ mod tests {
     #[tokio::test]
     async fn membership_rechecked_before_each_event() {
         let f = fixture();
-        let mut bob = f.room.join(Some(&token(&f.bob, "bob")), &f.dir).await.unwrap();
-        let owner = f.room.join(Some(&token(&f.alice, "alice")), &f.dir).await.unwrap();
+        let mut bob = f
+            .room
+            .join(Some(&token(&f.bob, "bob")), &f.dir)
+            .await
+            .unwrap();
+        let owner = f
+            .room
+            .join(Some(&token(&f.alice, "alice")), &f.dir)
+            .await
+            .unwrap();
         // Retrait sans déclencher l'annulation (simule un oubli) : la
         // revérification d'appartenance suffit à couper le flux.
         let detached = f.room.members.write().await.remove("bob");
@@ -631,7 +711,8 @@ mod tests {
     #[tokio::test]
     async fn token_for_other_server_refused_by_room() {
         let f = fixture();
-        let t = JoinToken::sign(&f.alice, "server-b", "alice", "doc-1", unix_now().unwrap()).unwrap();
+        let t =
+            JoinToken::sign(&f.alice, "server-b", "alice", "doc-1", unix_now().unwrap()).unwrap();
         assert!(matches!(
             f.room.join(Some(&t), &f.dir).await,
             Err(CollabError::WrongAudience)
@@ -639,7 +720,9 @@ mod tests {
         assert_eq!(f.room.stats().participants, 0);
         // Un serveur B configuré accepte ce jeton pour sa propre salle.
         let dir_b = KeyDirectory::new("server-b").unwrap();
-        dir_b.register("alice".into(), f.alice.verifying_key()).unwrap();
+        dir_b
+            .register("alice".into(), f.alice.verifying_key())
+            .unwrap();
         let room_b = CollabRoom::new("doc-1".into(), DocumentAcl::owner_only("alice".into()));
         assert!(room_b.join(Some(&t), &dir_b).await.is_ok());
     }
@@ -649,7 +732,12 @@ mod tests {
         let f = fixture();
         let mut grants = Vec::new();
         for _ in 0..MAX_CONNECTIONS_PER_USER {
-            grants.push(f.room.join(Some(&token(&f.alice, "alice")), &f.dir).await.unwrap());
+            grants.push(
+                f.room
+                    .join(Some(&token(&f.alice, "alice")), &f.dir)
+                    .await
+                    .unwrap(),
+            );
         }
         assert!(matches!(
             f.room.join(Some(&token(&f.alice, "alice")), &f.dir).await,

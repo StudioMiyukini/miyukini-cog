@@ -142,12 +142,21 @@ impl BorderGuardCoreGate {
     /// Verdict BorderGuard brut (sans décision) : niveau de confiance de la
     /// persona et état du franchissement (`autorise` / `refuse` / `sans_regle`).
     #[must_use]
-    pub fn verdict(&self, capability: &ServiceCapability, persona: &str) -> (TrustLevel, &'static str) {
+    pub fn verdict(
+        &self,
+        capability: &ServiceCapability,
+        persona: &str,
+    ) -> (TrustLevel, &'static str) {
         let trust = self.classifier.classify(persona);
         let boundary_id = Self::boundary_id_for(&capability.service_id);
         let etat = match self.registry.get_crossing_rules(&boundary_id) {
             None => "sans_regle",
-            Some(rules) if rules.rules.iter().any(|r| trust >= r.min_trust_level && r.allowed) => {
+            Some(rules)
+                if rules
+                    .rules
+                    .iter()
+                    .any(|r| trust >= r.min_trust_level && r.allowed) =>
+            {
                 "autorise"
             }
             Some(_) => "refuse",
@@ -160,7 +169,10 @@ impl EnrichisseurIntention for BorderGuardCoreGate {
     fn donnees(&self, capability: &ServiceCapability, persona: &str) -> Vec<(String, String)> {
         let (trust, etat) = self.verdict(capability, persona);
         vec![
-            ("borderguard_confiance".to_string(), format!("{trust:?}").to_lowercase()),
+            (
+                "borderguard_confiance".to_string(),
+                format!("{trust:?}").to_lowercase(),
+            ),
             ("borderguard_franchissement".to_string(), etat.to_string()),
         ]
     }
@@ -184,7 +196,10 @@ impl EnrichisseurIntention for BorderGuardCoreGate {
 /// ```
 pub mod test_helpers {
     use super::*;
-    use borderguard::{Boundary, BoundaryMetadata, BoundaryType, CrossingRule, CrossingRules, DefaultTrustLevelClassifier};
+    use borderguard::{
+        Boundary, BoundaryMetadata, BoundaryType, CrossingRule, CrossingRules,
+        DefaultTrustLevelClassifier,
+    };
 
     /// Construit un gate avec un set minimal de règles et de personas.
     ///
@@ -283,10 +298,7 @@ mod tests {
     #[tokio::test]
     async fn denied_when_no_rules_for_boundary() {
         // Registre vide → pas de règles pour service.jaykoa
-        let gate = test_helpers::simple_gate(
-            std::iter::empty(),
-            [("voice", TrustLevel::Trusted)],
-        );
+        let gate = test_helpers::simple_gate(std::iter::empty(), [("voice", TrustLevel::Trusted)]);
         let cap = capability("jaykoa", "list_events", false);
         let outcome = gate.validate(&cap, &Value::Null, "voice").await;
         match outcome {
@@ -301,10 +313,8 @@ mod tests {
     #[tokio::test]
     async fn unknown_persona_falls_back_to_unknown_trust() {
         // Aucune entrée pour "ghost" dans le classifier → Unknown
-        let gate = test_helpers::simple_gate(
-            [("jaykoa", TrustLevel::Verified, true)],
-            std::iter::empty(),
-        );
+        let gate =
+            test_helpers::simple_gate([("jaykoa", TrustLevel::Verified, true)], std::iter::empty());
         let cap = capability("jaykoa", "list_events", false);
         let outcome = gate.validate(&cap, &Value::Null, "ghost").await;
         // Unknown < Verified → refus
@@ -361,14 +371,20 @@ mod tests {
     fn enrichit_l_intention_sans_decider() {
         let gate = test_helpers::simple_gate(
             [("jaykoa", TrustLevel::Verified, true)],
-            [("voice", TrustLevel::Trusted), ("ghost", TrustLevel::Unknown)],
+            [
+                ("voice", TrustLevel::Trusted),
+                ("ghost", TrustLevel::Unknown),
+            ],
         );
         let cap = capability("jaykoa", "list_events", false);
         let d: std::collections::HashMap<_, _> = gate.donnees(&cap, "voice").into_iter().collect();
         assert_eq!(d["borderguard_franchissement"], "autorise");
         assert_eq!(d["borderguard_confiance"], "trusted");
         assert_eq!(gate.verdict(&cap, "ghost").1, "refuse");
-        assert_eq!(gate.verdict(&capability("jaykonta", "x", true), "voice").1, "sans_regle");
+        assert_eq!(
+            gate.verdict(&capability("jaykonta", "x", true), "voice").1,
+            "sans_regle"
+        );
     }
 
     #[test]

@@ -14,8 +14,8 @@ use super::state::{
     AddressBookEntry, AuthSession, CalendarEntry, CalendarEvent, ContactEntry,
     CreateShareLinkRequest, CreateSharePermissionRequest, FileEntry, FolderContents, FolderEntry,
     HealthStatus, OnboardingStatus, RegisterPeerRequest, ResolveConflictRequest, ShareLink,
-    SharePermission, StorageStats, SyncConflict, SyncPeer, SyncStatus,
-    TotpSetupData, UserQuota, WebAuthChallenge,
+    SharePermission, StorageStats, SyncConflict, SyncPeer, SyncStatus, TotpSetupData, UserQuota,
+    WebAuthChallenge,
 };
 
 /// Erreur du client MiyuCloud.

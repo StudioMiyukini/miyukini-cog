@@ -96,7 +96,9 @@ impl ContratVoies {
         }
         self.traite.valider()?;
         if self.taille_max_trame == 0 || self.taille_max_trame > TAILLE_MAX_TRAME {
-            return Err(ErreurPortail::ContratInvalide("taille de trame hors bornes"));
+            return Err(ErreurPortail::ContratInvalide(
+                "taille de trame hors bornes",
+            ));
         }
         if self.debit_max_par_minute == 0 {
             return Err(ErreurPortail::ContratInvalide("débit nul"));
@@ -104,8 +106,15 @@ impl ContratVoies {
         if self.quota_file == 0 || self.quota_file > QUOTA_FILE_MAX {
             return Err(ErreurPortail::ContratInvalide("quota de file hors bornes"));
         }
-        if self.traite.types.iter().any(|t| !self.classe.autorise(t.sens)) {
-            return Err(ErreurPortail::ContratInvalide("type déclaré dans un sens fermé à la classe"));
+        if self
+            .traite
+            .types
+            .iter()
+            .any(|t| !self.classe.autorise(t.sens))
+        {
+            return Err(ErreurPortail::ContratInvalide(
+                "type déclaré dans un sens fermé à la classe",
+            ));
         }
         Ok(())
     }
@@ -195,7 +204,10 @@ pub(crate) struct Fenetre {
 
 impl Fenetre {
     pub(crate) fn new() -> Self {
-        Self { debut: Instant::now(), compte: 0 }
+        Self {
+            debut: Instant::now(),
+            compte: 0,
+        }
     }
 
     /// Consomme `n` unités (tout ou rien).
@@ -288,7 +300,10 @@ impl<V: VoieGeree> Voies<V> {
 
     /// Voie d'un service ; le verrou global est relâché au retour.
     pub(crate) fn voie(&self, service: &IdService) -> Result<Arc<Mutex<V>>, ErreurPortail> {
-        self.table()?.get(service).cloned().ok_or(ErreurPortail::VoieNonDeclaree)
+        self.table()?
+            .get(service)
+            .cloned()
+            .ok_or(ErreurPortail::VoieNonDeclaree)
     }
 
     /// Services déclarés.
@@ -297,7 +312,10 @@ impl<V: VoieGeree> Voies<V> {
     }
 
     /// Déclare les voies d'un manifeste : tout ou rien.
-    pub(crate) fn declarer_manifeste(&self, contrats: &[ContratVoies]) -> Result<(), ErreurPortail> {
+    pub(crate) fn declarer_manifeste(
+        &self,
+        contrats: &[ContratVoies],
+    ) -> Result<(), ErreurPortail> {
         let mut v = self.table()?;
         for (i, c) in contrats.iter().enumerate() {
             c.valider()?;
@@ -306,13 +324,19 @@ impl<V: VoieGeree> Voies<V> {
             }
         }
         for c in contrats {
-            v.insert(c.service.clone(), Arc::new(Mutex::new(V::nouvelle(c.clone()))));
+            v.insert(
+                c.service.clone(),
+                Arc::new(Mutex::new(V::nouvelle(c.clone()))),
+            );
         }
         Ok(())
     }
 
     pub(crate) fn supprimer(&self, service: &IdService) -> Result<(), ErreurPortail> {
-        self.table()?.remove(service).map(|_| ()).ok_or(ErreurPortail::VoieNonDeclaree)
+        self.table()?
+            .remove(service)
+            .map(|_| ())
+            .ok_or(ErreurPortail::VoieNonDeclaree)
     }
 
     pub(crate) fn activer(&self, service: &IdService) -> Result<(), ErreurPortail> {
@@ -352,7 +376,11 @@ impl<V: VoieGeree> Voies<V> {
     }
 
     /// Coupe la voie (sans inscription : l'appelant inscrit une fois).
-    pub(crate) fn couper(&self, service: &IdService, motif: MotifCoupure) -> Result<(), ErreurPortail> {
+    pub(crate) fn couper(
+        &self,
+        service: &IdService,
+        motif: MotifCoupure,
+    ) -> Result<(), ErreurPortail> {
         let partagee = self.voie(service)?;
         let mut voie = verrouiller_voie(&partagee)?;
         voie.poser_etat(EtatVoie::Coupee(motif));
@@ -386,10 +414,14 @@ pub(crate) fn desarmer(
     mut d: Declaration,
     traite: &Traite,
 ) -> Result<Declaration, ErreurPortail> {
-    let ty = traite.type_pour(d.sens, d.type_code).ok_or(RefusDecodage::TypeDeclaration)?;
+    let ty = traite
+        .type_pour(d.sens, d.type_code)
+        .ok_or(RefusDecodage::TypeDeclaration)?;
     for champ in &mut d.champs {
         if let Valeur::Document(octets) = &champ.valeur {
-            let Some(NatureChamp::Document { max, nature, mime }) = ty.champ(champ.tag).map(|c| c.nature) else {
+            let Some(NatureChamp::Document { max, nature, mime }) =
+                ty.champ(champ.tag).map(|c| c.nature)
+            else {
                 return Err(ErreurPortail::Desarmement);
             };
             let objet = ObjetADesarmer {
@@ -402,7 +434,9 @@ pub(crate) fn desarmer(
                 taille_max: max as usize,
                 octets,
             };
-            let reconstruit = cdr.desarmer(&objet).map_err(|_| ErreurPortail::Desarmement)?;
+            let reconstruit = cdr
+                .desarmer(&objet)
+                .map_err(|_| ErreurPortail::Desarmement)?;
             if reconstruit.octets.len() > max as usize {
                 return Err(ErreurPortail::Desarmement);
             }
@@ -414,7 +448,9 @@ pub(crate) fn desarmer(
 
 /// Secondes Unix courantes (0 si l'horloge précède l'époque).
 pub(crate) fn maintenant() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 // ---------------------------------------------------------------- coupure (EX-49)
@@ -449,7 +485,11 @@ impl PoigneeCoupure {
         sortie: Option<Voies<VoieSortie>>,
         registre: Arc<dyn Inscription>,
     ) -> Self {
-        Self { entree, sortie, registre }
+        Self {
+            entree,
+            sortie,
+            registre,
+        }
     }
 }
 
@@ -466,7 +506,10 @@ impl CoupureVoie for PoigneeCoupure {
             r?;
         }
         self.registre
-            .inscrire(&Evenement::Coupure { service: service.clone(), motif })
+            .inscrire(&Evenement::Coupure {
+                service: service.clone(),
+                motif,
+            })
             .map_err(|_| ErreurPortail::Inscription)
     }
 }
@@ -501,7 +544,10 @@ impl CoupureVoie for PortailInterne {
 
 /// Applique `op` aux deux moitiés ; la première erreur l'emporte (les deux
 /// moitiés ont toujours la même table de voies et le même état).
-fn les_deux(e: Result<(), ErreurPortail>, s: Result<(), ErreurPortail>) -> Result<(), ErreurPortail> {
+fn les_deux(
+    e: Result<(), ErreurPortail>,
+    s: Result<(), ErreurPortail>,
+) -> Result<(), ErreurPortail> {
     e.and(s)
 }
 
@@ -510,10 +556,18 @@ impl PortailInterne {
     /// `cdr` : [`crate::cdr::RefusParDefaut`] tant que le CDR n'est pas branché.
     /// Le CDR sert aux deux sens : la sortie en reçoit une instance qui
     /// délègue à la même implémentation (sans état de voie).
-    pub fn new(sas: Box<dyn DecodeurIsole>, cdr: Box<dyn Desarmement>, registre: Arc<dyn Inscription>) -> Self {
+    pub fn new(
+        sas: Box<dyn DecodeurIsole>,
+        cdr: Box<dyn Desarmement>,
+        registre: Arc<dyn Inscription>,
+    ) -> Self {
         let cdr: Arc<dyn Desarmement> = Arc::from(cdr);
         Self {
-            entree: PortailEntree::new(sas, Box::new(CdrPartage(Arc::clone(&cdr))), Arc::clone(&registre)),
+            entree: PortailEntree::new(
+                sas,
+                Box::new(CdrPartage(Arc::clone(&cdr))),
+                Arc::clone(&registre),
+            ),
             sortie: PortailSortie::new(Box::new(CdrPartage(cdr)), Arc::clone(&registre)),
             registre,
         }
@@ -531,7 +585,11 @@ impl PortailInterne {
 
     /// Poignée de coupure pour WorrySentinel (deux sens).
     pub fn poignee_coupure(&self) -> PoigneeCoupure {
-        PoigneeCoupure::new(Some(self.entree.table()), Some(self.sortie.table()), Arc::clone(&self.registre))
+        PoigneeCoupure::new(
+            Some(self.entree.table()),
+            Some(self.sortie.table()),
+            Arc::clone(&self.registre),
+        )
     }
 
     /// Déclare les voies d'un manifeste : tout ou rien (les deux moitiés).
@@ -553,7 +611,10 @@ impl PortailInterne {
 
     /// Supprime la voie (désactivation du service : aucun résidu).
     pub fn supprimer(&self, service: &IdService) -> Result<(), ErreurPortail> {
-        les_deux(self.entree.supprimer(service), self.sortie.supprimer(service))
+        les_deux(
+            self.entree.supprimer(service),
+            self.sortie.supprimer(service),
+        )
     }
 
     /// Active l'exposition (action explicite de l'utilisateur, EX-48).
@@ -563,7 +624,10 @@ impl PortailInterne {
 
     /// Désactive l'exposition : session close, files purgées.
     pub fn desactiver(&self, service: &IdService) -> Result<(), ErreurPortail> {
-        les_deux(self.entree.desactiver(service), self.sortie.desactiver(service))
+        les_deux(
+            self.entree.desactiver(service),
+            self.sortie.desactiver(service),
+        )
     }
 
     /// Rétablit une voie coupée (décision explicite, hors WorrySentinel) :
@@ -590,17 +654,39 @@ impl PortailInterne {
         let id = nouvel_id_session();
         let jetons = CleJetons::generer();
         let ancre = jetons.ancre();
-        self.entree.ouvrir_session(service, SessionEntree { id, cle_facade, auteurs, cle_jetons: jetons })?;
-        self.sortie.ouvrir_session(service, SessionSortie { id, ancre_jetons: ancre })
+        self.entree.ouvrir_session(
+            service,
+            SessionEntree {
+                id,
+                cle_facade,
+                auteurs,
+                cle_jetons: jetons,
+            },
+        )?;
+        self.sortie.ouvrir_session(
+            service,
+            SessionSortie {
+                id,
+                ancre_jetons: ancre,
+            },
+        )
     }
 
     /// Épingle un auteur (appareil) de plus dans la session ouverte (A-007).
-    pub fn ajouter_auteur(&self, service: &IdService, auteur: [u8; 32]) -> Result<(), ErreurPortail> {
+    pub fn ajouter_auteur(
+        &self,
+        service: &IdService,
+        auteur: [u8; 32],
+    ) -> Result<(), ErreurPortail> {
         self.entree.ajouter_auteur(service, auteur)
     }
 
     /// Retire un auteur de la session ouverte (A-007).
-    pub fn retirer_auteur(&self, service: &IdService, auteur: &[u8; 32]) -> Result<(), ErreurPortail> {
+    pub fn retirer_auteur(
+        &self,
+        service: &IdService,
+        auteur: &[u8; 32],
+    ) -> Result<(), ErreurPortail> {
         self.entree.retirer_auteur(service, auteur)
     }
 
@@ -611,7 +697,10 @@ impl PortailInterne {
 
     /// Ferme la session : quarantaine purgée, jetons périmés.
     pub fn fermer_session(&self, service: &IdService) -> Result<(), ErreurPortail> {
-        les_deux(self.entree.fermer_session(service), self.sortie.fermer_session(service))
+        les_deux(
+            self.entree.fermer_session(service),
+            self.sortie.fermer_session(service),
+        )
     }
 
     /// **Côté Franche** : la façade dépose une trame en quarantaine.
@@ -633,7 +722,11 @@ impl PortailInterne {
     /// Mode processus unique (essais, intégration) : aucun jeton n'est exigé
     /// ici. Le processus `portail-sortie` n'expose pas ce chemin : il exige un
     /// jeton pour toute publication d'une voie H2 ([`PortailSortie::repondre`]).
-    pub fn publier(&self, service: &IdService, publication: Publication) -> Result<u64, ErreurPortail> {
+    pub fn publier(
+        &self,
+        service: &IdService,
+        publication: Publication,
+    ) -> Result<u64, ErreurPortail> {
         self.sortie.publier_sans_jeton(service, publication)
     }
 
@@ -661,7 +754,11 @@ impl PortailInterne {
     pub fn compteurs(&self, service: &IdService) -> Result<CompteursVoie, ErreurPortail> {
         let e = self.entree.compteurs(service)?;
         let s = self.sortie.compteurs(service)?;
-        Ok(CompteursVoie { publiees: s.publiees, lues: s.lues, ..e })
+        Ok(CompteursVoie {
+            publiees: s.publiees,
+            lues: s.lues,
+            ..e
+        })
     }
 }
 
@@ -669,7 +766,10 @@ impl PortailInterne {
 struct CdrPartage(Arc<dyn Desarmement>);
 
 impl Desarmement for CdrPartage {
-    fn desarmer(&self, objet: &ObjetADesarmer<'_>) -> Result<crate::cdr::ObjetDesarme, crate::cdr::RefusDesarmement> {
+    fn desarmer(
+        &self,
+        objet: &ObjetADesarmer<'_>,
+    ) -> Result<crate::cdr::ObjetDesarme, crate::cdr::RefusDesarmement> {
         self.0.desarmer(objet)
     }
 }

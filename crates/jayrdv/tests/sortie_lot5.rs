@@ -18,22 +18,25 @@ use std::sync::Arc;
 
 use jayrdv::{resource_create, slot_create, JayRdvStore, MoteurJayRdv, SlotStatus};
 use jayrdv_facade::{
-    ClientFedere, ConfigurationFacade, DefiRecu, FacadeJayRdv, ReponseHttp, ReponseJson, RequeteHttp, PORTEE_RESERVER,
+    ClientFedere, ConfigurationFacade, DefiRecu, FacadeJayRdv, ReponseHttp, ReponseJson,
+    RequeteHttp, PORTEE_RESERVER,
 };
 use jayrdv_traite::{Entrant, SERVICE};
 use miyauth::http::{
-    formater_autorisation_passeport, formater_pop, liaison_requete, signer_pop, verifier_requete_passeport,
-    MagasinDefis, MagasinDefisMemoire,
+    formater_autorisation_passeport, formater_pop, liaison_requete, signer_pop,
+    verifier_requete_passeport, MagasinDefis, MagasinDefisMemoire,
 };
 use miyauth::{
-    emettre_passeport, emettre_visa, AnnuaireEmetteurs, CogId, DemandePasseport, DemandeVisa, ListeRevocation,
-    PolitiqueIdentite, Portees, RevocationsFederees, SecretTitulaire,
+    emettre_passeport, emettre_visa, AnnuaireEmetteurs, CogId, DemandePasseport, DemandeVisa,
+    ListeRevocation, PolitiqueIdentite, Portees, RevocationsFederees, SecretTitulaire,
 };
-use miyuhybride::{sceller_manifeste, verifier_manifeste, EtatVoie, ManifesteService, ServiceHybride, Superviseur};
+use miyuhybride::{
+    sceller_manifeste, verifier_manifeste, EtatVoie, ManifesteService, ServiceHybride, Superviseur,
+};
 use miyuportail::sas::{decoder_reponse, traiter_requete, ResultatTrame};
 use miyuportail::{
-    CoupureVoie, DecodeurIsole, ErreurSas, Evenement, IdService, MotifCoupure, PoigneeCoupure, PortailInterne,
-    RefusParDefaut, RegistreMemoire, RequeteSas,
+    CoupureVoie, DecodeurIsole, ErreurSas, Evenement, IdService, MotifCoupure, PoigneeCoupure,
+    PortailInterne, RefusParDefaut, RegistreMemoire, RequeteSas,
 };
 use miyusceau::{AncresDeConfiance, CleSignature, NiveauConfiance};
 
@@ -44,8 +47,8 @@ struct SasEnProcessus;
 
 impl DecodeurIsole for SasEnProcessus {
     fn decoder_lot(&self, requete: &RequeteSas) -> Result<Vec<ResultatTrame>, ErreurSas> {
-        let r =
-            traiter_requete(&requete.encoder().map_err(|_| ErreurSas::Reponse)?).map_err(|_| ErreurSas::FinAnormale)?;
+        let r = traiter_requete(&requete.encoder().map_err(|_| ErreurSas::Reponse)?)
+            .map_err(|_| ErreurSas::FinAnormale)?;
         decoder_reponse(&r, requete.trames.len())
     }
 }
@@ -76,12 +79,31 @@ impl Identites {
         let (hote, reconnu) = (cog('h'), cog('r'));
         let (cle_hote, cle_reconnu) = (CleSignature::generer(), CleSignature::generer());
         let mut annuaire = AnnuaireEmetteurs::new();
-        annuaire.ajouter(hote.clone(), &cle_hote.cle_publique(), NiveauConfiance::Souverain).unwrap();
-        annuaire.ajouter(reconnu.clone(), &cle_reconnu.cle_publique(), NiveauConfiance::Reconnu).unwrap();
+        annuaire
+            .ajouter(
+                hote.clone(),
+                &cle_hote.cle_publique(),
+                NiveauConfiance::Souverain,
+            )
+            .unwrap();
+        annuaire
+            .ajouter(
+                reconnu.clone(),
+                &cle_reconnu.cle_publique(),
+                NiveauConfiance::Reconnu,
+            )
+            .unwrap();
         let mut revocations = RevocationsFederees::new();
         revocations.inserer(ListeRevocation::new(hote.clone(), T0, 3600));
         revocations.inserer(ListeRevocation::new(reconnu.clone(), T0, 3600));
-        Self { hote, reconnu, cle_hote, cle_reconnu, annuaire, revocations }
+        Self {
+            hote,
+            reconnu,
+            cle_hote,
+            cle_reconnu,
+            annuaire,
+            revocations,
+        }
     }
 
     fn configuration(&self) -> ConfigurationFacade {
@@ -112,7 +134,15 @@ impl Identites {
         // Frontière : demande de visa (passeport + PoP), audience = service.
         let defis = MagasinDefisMemoire::default();
         let d = defis.emettre(SERVICE, T0).unwrap();
-        let pop = formater_pop(&d.id, &signer_pop(&cle, &d.defi, SERVICE, &liaison_requete("POST", "/visa", b"")));
+        let pop = formater_pop(
+            &d.id,
+            &signer_pop(
+                &cle,
+                &d.defi,
+                SERVICE,
+                &liaison_requete("POST", "/visa", b""),
+            ),
+        );
         let auth = formater_autorisation_passeport(&passeport);
         let req = miyauth::http::RequeteHttp {
             methode: "POST",
@@ -174,7 +204,9 @@ fn monde() -> Monde {
     // Installation : manifeste signé par l'éditeur, vérifié, voie déclarée (désactivée).
     let editeur = CleSignature::generer();
     let mut editeurs = AncresDeConfiance::new();
-    editeurs.ajouter(&editeur.cle_publique(), NiveauConfiance::Souverain).unwrap();
+    editeurs
+        .ajouter(&editeur.cle_publique(), NiveauConfiance::Souverain)
+        .unwrap();
     let manifeste = ManifesteService {
         service: IdService::new(SERVICE).unwrap(),
         version: "0.1.0".into(),
@@ -182,9 +214,18 @@ fn monde() -> Monde {
         nom_binaire: Some("jayrdv".into()),
         contrat: jayrdv_traite::contrat_reference(jayrdv_facade::empreinte_image()),
     };
-    let verifie = verifier_manifeste(&sceller_manifeste(&manifeste, &editeur).unwrap(), &editeurs, T0).unwrap();
+    let verifie = verifier_manifeste(
+        &sceller_manifeste(&manifeste, &editeur).unwrap(),
+        &editeurs,
+        T0,
+    )
+    .unwrap();
     let registre = Arc::new(RegistreMemoire::new());
-    let portail = Arc::new(PortailInterne::new(Box::new(SasEnProcessus), Box::new(RefusParDefaut), registre.clone()));
+    let portail = Arc::new(PortailInterne::new(
+        Box::new(SasEnProcessus),
+        Box::new(RefusParDefaut),
+        registre.clone(),
+    ));
     let poignee = portail.poignee_coupure();
     let service = Arc::new(ServiceHybride::installer(portail, verifie).unwrap());
 
@@ -195,10 +236,12 @@ fn monde() -> Monde {
     let auteur = cle.cle_publique();
     let cle_appareil = CleSignature::depuis_graine(&cle.graine());
     let config = ids.configuration();
-    let superviseur =
-        Superviseur::new(Arc::clone(&service), jayrdv_facade::empreinte_image(), vec![auteur], move |l| {
-            FacadeJayRdv::new(l, config.clone())
-        });
+    let superviseur = Superviseur::new(
+        Arc::clone(&service),
+        jayrdv_facade::empreinte_image(),
+        vec![auteur],
+        move |l| FacadeJayRdv::new(l, config.clone()),
+    );
     Monde {
         store,
         registre,
@@ -237,8 +280,14 @@ impl Monde {
     fn reprouver_par(&mut self, cle: &CleSignature, req: &mut RequeteHttp) {
         let r = self.envoyer(&ClientFedere::requete_defi());
         let v: serde_json::Value = serde_json::from_slice(&r.corps).unwrap();
-        let id: [u8; 16] = miyauth::http::b64_decoder(v["id"].as_str().unwrap()).unwrap().try_into().unwrap();
-        let defi: [u8; 32] = miyauth::http::b64_decoder(v["defi"].as_str().unwrap()).unwrap().try_into().unwrap();
+        let id: [u8; 16] = miyauth::http::b64_decoder(v["id"].as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
+        let defi: [u8; 32] = miyauth::http::b64_decoder(v["defi"].as_str().unwrap())
+            .unwrap()
+            .try_into()
+            .unwrap();
         let liaison = liaison_requete(&req.methode, &req.chemin, &req.corps);
         let pop = formater_pop(&id, &signer_pop(cle, &defi, SERVICE, &liaison));
         req.entetes.retain(|(n, _)| n != "x-miyu-pop");
@@ -275,11 +324,21 @@ impl Monde {
 
     fn creneaux(&mut self) -> Vec<String> {
         let d = self.defi();
-        let req =
-            self.client.demander_creneaux(&d, "2026-11-02T00:00:00+00:00", "2026-11-03T00:00:00+00:00", T0).unwrap();
+        let req = self
+            .client
+            .demander_creneaux(
+                &d,
+                "2026-11-02T00:00:00+00:00",
+                "2026-11-03T00:00:00+00:00",
+                T0,
+            )
+            .unwrap();
         let demande = Self::demande(&self.envoyer(&req));
         let rapport = self.moteur().traiter_lot(64).unwrap();
-        assert!(matches!(rapport.recus.as_slice(), [Entrant::DemandeCreneaux(_)]));
+        assert!(matches!(
+            rapport.recus.as_slice(),
+            [Entrant::DemandeCreneaux(_)]
+        ));
         match self.lire(&demande) {
             ReponseJson::Creneaux { creneaux } => creneaux.into_iter().map(|c| c.creneau).collect(),
             autre => panic!("{autre:?}"),
@@ -288,11 +347,16 @@ impl Monde {
 
     fn reserver(&mut self, creneau: &str) -> ReponseJson {
         let d = self.defi();
-        let req = self.client.reserver(&d, creneau, "Ada Lovelace", Some("ada@exemple.org"), T0).unwrap();
+        let req = self
+            .client
+            .reserver(&d, creneau, "Ada Lovelace", Some("ada@exemple.org"), T0)
+            .unwrap();
         let demande = Self::demande(&self.envoyer(&req));
         let rapport = self.moteur().traiter_lot(64).unwrap();
         assert_eq!(rapport.refusees_portail + rapport.hors_traite, 0);
-        assert!(matches!(rapport.recus.as_slice(), [Entrant::Reservation(r)] if r.creneau == creneau));
+        assert!(
+            matches!(rapport.recus.as_slice(), [Entrant::Reservation(r)] if r.creneau == creneau)
+        );
         self.lire(&demande)
     }
 }
@@ -315,7 +379,13 @@ fn sortie_reservation_depuis_un_appareil_federe() {
     assert_eq!(creneaux.len(), 3);
 
     // 2. Réservation : décidée en zone COG, inscrite dans KindMother.
-    let ReponseJson::Confirmee { rendez_vous, creneau } = m.reserver(&creneaux[0]) else { panic!("refusée") };
+    let ReponseJson::Confirmee {
+        rendez_vous,
+        creneau,
+    } = m.reserver(&creneaux[0])
+    else {
+        panic!("refusée")
+    };
     assert_eq!(creneau.creneau, creneaux[0]);
     let slot = m.store.slot_by_id(&creneaux[0]).unwrap().unwrap();
     assert_eq!(slot.status, SlotStatus::Booked);
@@ -326,21 +396,38 @@ fn sortie_reservation_depuis_un_appareil_federe() {
     // 3. Le cache de la façade (DB secondaire) ne retient que le publié, sans le créneau pris.
     let d = m.defi();
     let req = m.client.lire_cache(&d);
-    let ReponseJson::Creneaux { creneaux: cache } = serde_json::from_slice(&m.envoyer(&req).corps).unwrap() else {
+    let ReponseJson::Creneaux { creneaux: cache } =
+        serde_json::from_slice(&m.envoyer(&req).corps).unwrap()
+    else {
         panic!("cache")
     };
     assert_eq!(cache.len(), 2);
     assert!(cache.iter().all(|c| c.creneau != creneaux[0]));
 
     // 4. Le cache n'est pas autoritaire : seconde réservation du même créneau refusée en zone COG.
-    assert_eq!(m.reserver(&creneaux[0]), ReponseJson::Refusee { motif: "indisponible".into() });
+    assert_eq!(
+        m.reserver(&creneaux[0]),
+        ReponseJson::Refusee {
+            motif: "indisponible".into()
+        }
+    );
 
     // 5. Tout est passé par le Portail : 3 entrées admises, inscrites au registre.
     let evenements = m.registre.evenements();
-    let entrees = evenements.iter().filter(|e| matches!(e, Evenement::Entree { .. })).count();
-    let publications = evenements.iter().filter(|e| matches!(e, Evenement::Publication { .. })).count();
+    let entrees = evenements
+        .iter()
+        .filter(|e| matches!(e, Evenement::Entree { .. }))
+        .count();
+    let publications = evenements
+        .iter()
+        .filter(|e| matches!(e, Evenement::Publication { .. }))
+        .count();
     assert_eq!(entrees, 3);
-    assert_eq!(publications, 4 + 1 + 1, "3 créneaux + fin, confirmation, refus");
+    assert_eq!(
+        publications,
+        4 + 1 + 1,
+        "3 créneaux + fin, confirmation, refus"
+    );
 }
 
 #[test]
@@ -352,17 +439,29 @@ fn appareil_non_reconnu_auteur_hors_session_ou_signature_falsifiee_refuses() {
     // Corps modifié en route : la preuve de possession (liée au corps) tombe.
     let d = m.defi();
     let mut req = m.client.reserver(&d, "x", "Ada", None, T0).unwrap();
-    req.corps = String::from_utf8(req.corps).unwrap().replace("\"nom\":\"Ada\"", "\"nom\":\"Eve\"").into_bytes();
+    req.corps = String::from_utf8(req.corps)
+        .unwrap()
+        .replace("\"nom\":\"Ada\"", "\"nom\":\"Eve\"")
+        .into_bytes();
     assert_eq!(m.envoyer(&req).statut, 401);
 
     // Client fautif qui reprouve sa possession sur un corps différent de ce
     // qu'il a signé comme auteur : signature d'auteur refusée, rien de déposé.
     let d = m.defi();
     let mut req = m.client.reserver(&d, "x", "Ada", None, T0).unwrap();
-    req.corps = String::from_utf8(req.corps).unwrap().replace("\"nom\":\"Ada\"", "\"nom\":\"Eve\"").into_bytes();
+    req.corps = String::from_utf8(req.corps)
+        .unwrap()
+        .replace("\"nom\":\"Ada\"", "\"nom\":\"Eve\"")
+        .into_bytes();
     m.reprouver(&mut req);
     let r = m.envoyer(&req);
-    assert_eq!((r.statut, String::from_utf8_lossy(&r.corps).contains("signature")), (403, true));
+    assert_eq!(
+        (
+            r.statut,
+            String::from_utf8_lossy(&r.corps).contains("signature")
+        ),
+        (403, true)
+    );
 
     // Champ hors API (aucun octet hors traité ne traverse) : refusé.
     let d = m.defi();
@@ -403,7 +502,10 @@ fn exposition_desactivee_la_facade_refuse_et_n_est_pas_relancee() {
     let req = ClientFedere::requete_defi();
     assert_eq!(m.envoyer(&req).statut, 503);
     assert!(m.facade().db().est_vide(), "DB secondaire purgée");
-    assert!(!m.superviseur.surveiller().unwrap(), "pas de relance tant que l'exposition est désactivée");
+    assert!(
+        !m.superviseur.surveiller().unwrap(),
+        "pas de relance tant que l'exposition est désactivée"
+    );
     assert!(m.superviseur.facade().is_none());
 }
 
@@ -417,9 +519,14 @@ fn coupure_de_voie_la_facade_refuse_puis_est_reconstruite() {
 
     // Une demande en vol, puis WorrySentinel coupe la voie (EX-49).
     let d = m.defi();
-    let req = m.client.reserver(&d, &creneaux[1], "Ada", None, T0).unwrap();
+    let req = m
+        .client
+        .reserver(&d, &creneaux[1], "Ada", None, T0)
+        .unwrap();
     let _en_vol = Monde::demande(&m.envoyer(&req));
-    m.poignee.couper(&IdService::new(SERVICE).unwrap(), MotifCoupure::Anomalie).unwrap();
+    m.poignee
+        .couper(&IdService::new(SERVICE).unwrap(), MotifCoupure::Anomalie)
+        .unwrap();
 
     // La façade refuse tout, purge sa DB, se déclare condamnée.
     assert_eq!(m.envoyer(&ClientFedere::requete_defi()).statut, 503);
@@ -439,8 +546,14 @@ fn coupure_de_voie_la_facade_refuse_puis_est_reconstruite() {
     assert!(m.facade().db().est_vide());
 
     // La demande en vol a été purgée ; l'appareil réserve de nouveau, de bout en bout.
-    assert_eq!(m.store.slot_by_id(&creneaux[1]).unwrap().unwrap().status, SlotStatus::Available);
-    assert!(matches!(m.reserver(&creneaux[1]), ReponseJson::Confirmee { .. }));
+    assert_eq!(
+        m.store.slot_by_id(&creneaux[1]).unwrap().unwrap().status,
+        SlotStatus::Available
+    );
+    assert!(matches!(
+        m.reserver(&creneaux[1]),
+        ReponseJson::Confirmee { .. }
+    ));
 }
 
 /// Deux appareils fédérés, une seule instance de façade (A-007) : séquences
@@ -459,7 +572,14 @@ fn deux_appareils_federes_une_meme_facade() {
     let copie_b = CleSignature::depuis_graine(&cle_b.graine());
     let mut b = ClientFedere::new(cle_b, visa_b, passeport_b);
     let d = m.defi();
-    let req = b.demander_creneaux(&d, "2026-11-02T00:00:00+00:00", "2026-11-03T00:00:00+00:00", T0).unwrap();
+    let req = b
+        .demander_creneaux(
+            &d,
+            "2026-11-02T00:00:00+00:00",
+            "2026-11-03T00:00:00+00:00",
+            T0,
+        )
+        .unwrap();
     assert_eq!(m.envoyer(&req).statut, 403);
 
     // Les Cores épinglent B dans la session ouverte : même façade, même clé.
@@ -472,25 +592,52 @@ fn deux_appareils_federes_une_meme_facade() {
     assert_eq!(creneaux.len(), 3);
     assert_eq!(m.creneaux(), creneaux);
     let d = m.defi();
-    let rejouable_ada = m.client.demander_creneaux(&d, "2026-11-02T00:00:00+00:00", "2026-11-03T00:00:00+00:00", T0).unwrap();
+    let rejouable_ada = m
+        .client
+        .demander_creneaux(
+            &d,
+            "2026-11-02T00:00:00+00:00",
+            "2026-11-03T00:00:00+00:00",
+            T0,
+        )
+        .unwrap();
     let creneaux_ada = Monde::demande(&m.envoyer(&rejouable_ada));
 
     // B dépose ses séquences 1 et 2, entrelacées avec A : toutes admises.
     let d = m.defi();
-    let rejouable_bob = b.demander_creneaux(&d, "2026-11-02T00:00:00+00:00", "2026-11-03T00:00:00+00:00", T0).unwrap();
+    let rejouable_bob = b
+        .demander_creneaux(
+            &d,
+            "2026-11-02T00:00:00+00:00",
+            "2026-11-03T00:00:00+00:00",
+            T0,
+        )
+        .unwrap();
     let creneaux_bob = Monde::demande(&m.envoyer(&rejouable_bob));
     let d = m.defi();
-    let req = m.client.reserver(&d, &creneaux[0], "Ada", None, T0).unwrap();
+    let req = m
+        .client
+        .reserver(&d, &creneaux[0], "Ada", None, T0)
+        .unwrap();
     let resa_ada = Monde::demande(&m.envoyer(&req));
     let d = m.defi();
     let req = b.reserver(&d, &creneaux[1], "Bob", None, T0).unwrap();
     let resa_bob = Monde::demande(&m.envoyer(&req));
     let rapport = m.moteur().traiter_lot(64).unwrap();
     assert_eq!((rapport.recus.len(), rapport.refusees_portail), (4, 0));
-    assert!(matches!(m.lire(&creneaux_ada), ReponseJson::Creneaux { .. }));
-    assert!(matches!(m.lire_par(&b, &creneaux_bob), ReponseJson::Creneaux { .. }));
+    assert!(matches!(
+        m.lire(&creneaux_ada),
+        ReponseJson::Creneaux { .. }
+    ));
+    assert!(matches!(
+        m.lire_par(&b, &creneaux_bob),
+        ReponseJson::Creneaux { .. }
+    ));
     assert!(matches!(m.lire(&resa_ada), ReponseJson::Confirmee { .. }));
-    assert!(matches!(m.lire_par(&b, &resa_bob), ReponseJson::Confirmee { .. }));
+    assert!(matches!(
+        m.lire_par(&b, &resa_bob),
+        ReponseJson::Confirmee { .. }
+    ));
     // Chacun ne lit que ses réponses.
     let d = m.defi();
     assert_eq!(m.envoyer(&b.lire_reponse(&d, &creneaux_ada)).statut, 404);
@@ -507,7 +654,10 @@ fn deux_appareils_federes_une_meme_facade() {
     // A dépose une réservation, puis les Cores le retirent avant le relevé :
     // sa trame en quarantaine est refusée par le Portail ; B continue.
     let d = m.defi();
-    let req = m.client.reserver(&d, &creneaux[2], "Ada", None, T0).unwrap();
+    let req = m
+        .client
+        .reserver(&d, &creneaux[2], "Ada", None, T0)
+        .unwrap();
     let _en_vol = Monde::demande(&m.envoyer(&req));
     let pk_a = m.cle_appareil.cle_publique();
     m.superviseur.retirer_auteur(&pk_a).unwrap();
@@ -515,15 +665,41 @@ fn deux_appareils_federes_une_meme_facade() {
     let req = b.reserver(&d, &creneaux[2], "Bob", None, T0).unwrap();
     let derniere_resa_bob = Monde::demande(&m.envoyer(&req));
     let rapport = m.moteur().traiter_lot(64).unwrap();
-    assert_eq!(rapport.refusees_portail, 1, "trame de A refusée après son retrait");
-    assert!(matches!(rapport.recus.as_slice(), [Entrant::Reservation(r)] if r.creneau == creneaux[2]));
-    assert!(matches!(m.lire_par(&b, &derniere_resa_bob), ReponseJson::Confirmee { .. }));
+    assert_eq!(
+        rapport.refusees_portail, 1,
+        "trame de A refusée après son retrait"
+    );
+    assert!(
+        matches!(rapport.recus.as_slice(), [Entrant::Reservation(r)] if r.creneau == creneaux[2])
+    );
+    assert!(matches!(
+        m.lire_par(&b, &derniere_resa_bob),
+        ReponseJson::Confirmee { .. }
+    ));
     // A retiré : toute nouvelle requête est refusée à la façade.
     let d = m.defi();
-    let req = m.client.demander_creneaux(&d, "2026-11-02T00:00:00+00:00", "2026-11-03T00:00:00+00:00", T0).unwrap();
+    let req = m
+        .client
+        .demander_creneaux(
+            &d,
+            "2026-11-02T00:00:00+00:00",
+            "2026-11-03T00:00:00+00:00",
+            T0,
+        )
+        .unwrap();
     let r = m.envoyer(&req);
-    assert_eq!((r.statut, String::from_utf8_lossy(&r.corps).contains("auteur_hors_session")), (403, true));
-    assert_eq!(m.superviseur.lancements(), 1, "aucune reconstruction pour épingler ou retirer");
+    assert_eq!(
+        (
+            r.statut,
+            String::from_utf8_lossy(&r.corps).contains("auteur_hors_session")
+        ),
+        (403, true)
+    );
+    assert_eq!(
+        m.superviseur.lancements(),
+        1,
+        "aucune reconstruction pour épingler ou retirer"
+    );
 
     // A réépinglé : il reprend au-delà de sa marque haute ; son ancien rejeu reste refusé.
     m.superviseur.ajouter_auteur(pk_a).unwrap();
@@ -531,15 +707,28 @@ fn deux_appareils_federes_une_meme_facade() {
     m.reprouver(&mut rejeu);
     assert_eq!(m.envoyer(&rejeu).statut, 409);
     let d = m.defi();
-    let req = m.client.demander_creneaux(&d, "2026-11-02T00:00:00+00:00", "2026-11-03T00:00:00+00:00", T0).unwrap();
+    let req = m
+        .client
+        .demander_creneaux(
+            &d,
+            "2026-11-02T00:00:00+00:00",
+            "2026-11-03T00:00:00+00:00",
+            T0,
+        )
+        .unwrap();
     let demande_a = Monde::demande(&m.envoyer(&req));
     m.moteur().traiter_lot(64).unwrap();
     assert!(matches!(m.lire(&demande_a), ReponseJson::Creneaux { .. }));
 
     // Coupure de la voie : la façade est condamnée, les deux appareils refusés.
     let (d_a, d_b) = (m.defi(), m.defi());
-    m.poignee.couper(&IdService::new(SERVICE).unwrap(), MotifCoupure::Anomalie).unwrap();
-    let req = m.client.reserver(&d_a, &creneaux[0], "Ada", None, T0).unwrap();
+    m.poignee
+        .couper(&IdService::new(SERVICE).unwrap(), MotifCoupure::Anomalie)
+        .unwrap();
+    let req = m
+        .client
+        .reserver(&d_a, &creneaux[0], "Ada", None, T0)
+        .unwrap();
     assert_eq!(m.envoyer(&req).statut, 503);
     let req = b.reserver(&d_b, &creneaux[0], "Bob", None, T0).unwrap();
     assert_eq!(m.envoyer(&req).statut, 503);

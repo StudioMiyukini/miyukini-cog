@@ -133,14 +133,18 @@ impl std::fmt::Debug for GraineAppareil {
 }
 
 /// Clé d'appareil à présenter au COG `destination` (dérivation déterministe).
-pub fn cle_appareil_pour(graine: &GraineAppareil, destination: &CogId) -> Result<CleSignature, RefusIdentite> {
+pub fn cle_appareil_pour(
+    graine: &GraineAppareil,
+    destination: &CogId,
+) -> Result<CleSignature, RefusIdentite> {
     let hk = Hkdf::<Sha256>::new(Some(SEL_CLE_APPAREIL), &graine.0);
     let mut info = Vec::with_capacity(4 + destination.as_str().len());
     info.extend_from_slice(b"cog:");
     info.extend_from_slice(destination.as_str().as_bytes());
     let mut sortie = [0u8; 32];
     // 32 o ≤ 255 × 32 o : ne peut pas échouer ; refus par principe sinon (C-10, fail-closed).
-    hk.expand(&info, &mut sortie).map_err(|_| RefusIdentite::ParametreInvalide("hkdf"))?;
+    hk.expand(&info, &mut sortie)
+        .map_err(|_| RefusIdentite::ParametreInvalide("hkdf"))?;
     let cle = CleSignature::depuis_graine(&sortie);
     sortie.zeroize();
     Ok(cle)
@@ -150,7 +154,12 @@ pub fn cle_appareil_pour(graine: &GraineAppareil, destination: &CogId) -> Result
 /// `DOMAINE_LIAISON || 0x00 || origine (26) || destination (26) || cle_destination (32) || pas_apres (8, BE)`.
 ///
 /// `cog_id` de longueur fixe (26) : encodage non ambigu.
-pub fn message_liaison(origine: &CogId, destination: &CogId, cle_destination: &[u8; 32], pas_apres: u64) -> Vec<u8> {
+pub fn message_liaison(
+    origine: &CogId,
+    destination: &CogId,
+    cle_destination: &[u8; 32],
+    pas_apres: u64,
+) -> Vec<u8> {
     let mut m = Vec::with_capacity(DOMAINE_LIAISON.len() + 1 + 2 * 26 + 32 + 8);
     m.extend_from_slice(DOMAINE_LIAISON);
     m.push(0x00);
@@ -178,7 +187,9 @@ pub struct DemandeLiaison {
 }
 
 fn signer(cle: &CleSignature, message: &[u8]) -> [u8; 64] {
-    SigningKey::from_bytes(&cle.graine()).sign(message).to_bytes()
+    SigningKey::from_bytes(&cle.graine())
+        .sign(message)
+        .to_bytes()
 }
 
 /// Côté appareil : dérive la clé pour `destination` et produit la demande de
@@ -276,22 +287,36 @@ pub fn verifier_liaison(
     revocations: &dyn SourceRevocation,
     maintenant: u64,
 ) -> Result<LiaisonVerifiee, RefusIdentite> {
-    let limite = maintenant.saturating_add(DUREE_MAX_LIAISON_SECS).saturating_add(TOLERANCE_HORLOGE_SECS);
+    let limite = maintenant
+        .saturating_add(DUREE_MAX_LIAISON_SECS)
+        .saturating_add(TOLERANCE_HORLOGE_SECS);
     if demande.pas_apres < maintenant || demande.pas_apres > limite {
         return Err(RefusIdentite::ParametreInvalide("pas_apres"));
     }
     let principale = cle_valide(cle_principale).ok_or(RefusIdentite::PossessionInvalide)?;
-    let destination = cle_valide(&demande.cle_destination).ok_or(RefusIdentite::ParametreInvalide("cle_destination"))?;
+    let destination = cle_valide(&demande.cle_destination)
+        .ok_or(RefusIdentite::ParametreInvalide("cle_destination"))?;
     if &demande.cle_destination == cle_principale {
         // Même clé partout : corrélation avec le COG d'origine et les autres COG visités.
         return Err(RefusIdentite::ParametreInvalide("cle_destination"));
     }
-    let message = message_liaison(origine, &demande.destination, &demande.cle_destination, demande.pas_apres);
+    let message = message_liaison(
+        origine,
+        &demande.destination,
+        &demande.cle_destination,
+        demande.pas_apres,
+    );
     principale
-        .verify_strict(&message, &Signature::from_bytes(&demande.signature_principale))
+        .verify_strict(
+            &message,
+            &Signature::from_bytes(&demande.signature_principale),
+        )
         .map_err(|_| RefusIdentite::PossessionInvalide)?;
     destination
-        .verify_strict(&message, &Signature::from_bytes(&demande.signature_destination))
+        .verify_strict(
+            &message,
+            &Signature::from_bytes(&demande.signature_destination),
+        )
         .map_err(|_| RefusIdentite::PossessionInvalide)?;
     exiger_non_revoquee(revocations, origine, cle_principale, maintenant)?;
     Ok(LiaisonVerifiee {
@@ -352,9 +377,16 @@ pub trait RegistreLiaisons {
     /// Révocation de l'appareil **en un geste** : cibles de la clé principale
     /// et de chaque clé de destination liée, à inscrire au registre du COG.
     /// Erreur (persistance illisible) : aucune liste partielle n'est rendue.
-    fn revoquer_appareil(&self, principale: &[u8; 32]) -> Result<Vec<CibleRevocation>, ErreurRevocation> {
+    fn revoquer_appareil(
+        &self,
+        principale: &[u8; 32],
+    ) -> Result<Vec<CibleRevocation>, ErreurRevocation> {
         let mut cibles = vec![CibleRevocation::appareil(principale)];
-        cibles.extend(self.cles_liees(principale)?.iter().map(CibleRevocation::appareil));
+        cibles.extend(
+            self.cles_liees(principale)?
+                .iter()
+                .map(CibleRevocation::appareil),
+        );
         Ok(cibles)
     }
 }
@@ -375,18 +407,28 @@ impl RegistreLiaisonsMemoire {
 
 impl RegistreLiaisons for RegistreLiaisonsMemoire {
     fn retenir(&self, liaison: &LiaisonVerifiee) -> Result<(), ErreurRevocation> {
-        let mut l = self.liaisons.write().map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
+        let mut l = self
+            .liaisons
+            .write()
+            .map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
         let cles = l.entry(liaison.cle_principale).or_default();
         if !cles.contains(&liaison.cle_destination) && cles.len() >= MAX_LIAISONS_PAR_APPAREIL {
-            return Err(ErreurRevocation::Indisponible("trop de liaisons pour cet appareil".into()));
+            return Err(ErreurRevocation::Indisponible(
+                "trop de liaisons pour cet appareil".into(),
+            ));
         }
         cles.insert(liaison.cle_destination);
         Ok(())
     }
 
     fn cles_liees(&self, principale: &[u8; 32]) -> Result<Vec<[u8; 32]>, ErreurRevocation> {
-        let l = self.liaisons.read().map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
-        Ok(l.get(principale).map(|c| c.iter().copied().collect()).unwrap_or_default())
+        let l = self
+            .liaisons
+            .read()
+            .map_err(|_| ErreurRevocation::Indisponible("verrou".into()))?;
+        Ok(l.get(principale)
+            .map(|c| c.iter().copied().collect())
+            .unwrap_or_default())
     }
 }
 
@@ -401,7 +443,9 @@ pub fn accepter_liaison(
     maintenant: u64,
 ) -> Result<LiaisonVerifiee, RefusIdentite> {
     let liaison = verifier_liaison(origine, cle_principale, demande, revocations, maintenant)?;
-    registre.retenir(&liaison).map_err(RefusIdentite::Revocation)?;
+    registre
+        .retenir(&liaison)
+        .map_err(RefusIdentite::Revocation)?;
     Ok(liaison)
 }
 
@@ -424,7 +468,9 @@ mod tests {
         let b = cle_appareil_pour(&g, &cog('b')).unwrap().cle_publique();
         assert_eq!(a1, a2);
         assert_ne!(a1, b);
-        let autre = cle_appareil_pour(&GraineAppareil::depuis_octets([8; 32]), &cog('a')).unwrap().cle_publique();
+        let autre = cle_appareil_pour(&GraineAppareil::depuis_octets([8; 32]), &cog('a'))
+            .unwrap()
+            .cle_publique();
         assert_ne!(a1, autre);
         assert_eq!(format!("{g:?}"), "GraineAppareil(<masqué>)");
     }
@@ -457,8 +503,14 @@ mod tests {
             Some(RefusIdentite::ParametreInvalide("pas_apres"))
         );
         // Échéance trop lointaine (> 5 min + tolérance) : refus.
-        let loin = lier_cle_appareil(&principale, &graine, &h, &a, T0 + DUREE_MAX_LIAISON_SECS + TOLERANCE_HORLOGE_SECS + 1)
-            .unwrap();
+        let loin = lier_cle_appareil(
+            &principale,
+            &graine,
+            &h,
+            &a,
+            T0 + DUREE_MAX_LIAISON_SECS + TOLERANCE_HORLOGE_SECS + 1,
+        )
+        .unwrap();
         assert_eq!(
             verifier_liaison(&h, &principale.cle_publique(), &loin, &revocations, T0).err(),
             Some(RefusIdentite::ParametreInvalide("pas_apres"))
@@ -479,7 +531,8 @@ mod tests {
         let graine = GraineAppareil::generer();
         let demande = lier_cle_appareil(&principale, &graine, &h, &a, T0 + 60).unwrap();
         let mut revocations = liste(&h);
-        let liaison = verifier_liaison(&h, &principale.cle_publique(), &demande, &revocations, T0).unwrap();
+        let liaison =
+            verifier_liaison(&h, &principale.cle_publique(), &demande, &revocations, T0).unwrap();
         // Statut indisponible (liste d'un autre COG) ou périmé : refus.
         let autre = liste(&cog('z'));
         assert!(matches!(
@@ -487,16 +540,35 @@ mod tests {
             Err(RefusIdentite::Revocation(ErreurRevocation::ListeAbsente))
         ));
         assert!(matches!(
-            verifier_liaison(&h, &principale.cle_publique(), &demande, &revocations, T0 + 1_000),
+            verifier_liaison(
+                &h,
+                &principale.cle_publique(),
+                &demande,
+                &revocations,
+                T0 + 1_000
+            ),
             Err(RefusIdentite::ParametreInvalide("pas_apres"))
         ));
         let secret = SecretTitulaire::generer();
         let cle_h = CleSignature::generer();
         let emettre = |r: &dyn SourceRevocation, t: u64| {
-            emettre_passeport_lie(&h, &cle_h, &secret, &liaison, Portees::new(["x:y"]).unwrap(), t, t + 60, r, t)
+            emettre_passeport_lie(
+                &h,
+                &cle_h,
+                &secret,
+                &liaison,
+                Portees::new(["x:y"]).unwrap(),
+                t,
+                t + 60,
+                r,
+                t,
+            )
         };
         assert!(emettre(&revocations, T0).is_ok());
-        assert!(matches!(emettre(&revocations, T0 + 1_000), Err(RefusIdentite::Revocation(ErreurRevocation::Perimee { .. }))));
+        assert!(matches!(
+            emettre(&revocations, T0 + 1_000),
+            Err(RefusIdentite::Revocation(ErreurRevocation::Perimee { .. }))
+        ));
         // Clé principale révoquée : liaison et émission refusées.
         let cible = CibleRevocation::appareil(&principale.cle_publique());
         revocations.revoquer(cible);
@@ -504,11 +576,17 @@ mod tests {
             verifier_liaison(&h, &principale.cle_publique(), &demande, &revocations, T0).err(),
             Some(RefusIdentite::Revoque(cible))
         );
-        assert_eq!(emettre(&revocations, T0).err(), Some(RefusIdentite::Revoque(cible)));
+        assert_eq!(
+            emettre(&revocations, T0).err(),
+            Some(RefusIdentite::Revoque(cible))
+        );
         // Clé de destination révoquée seule : émission refusée.
         let mut r2 = liste(&h);
         r2.revoquer(liaison.cible_revocation());
-        assert_eq!(emettre(&r2, T0).err(), Some(RefusIdentite::Revoque(liaison.cible_revocation())));
+        assert_eq!(
+            emettre(&r2, T0).err(),
+            Some(RefusIdentite::Revoque(liaison.cible_revocation()))
+        );
     }
 
     #[test]
@@ -521,24 +599,48 @@ mod tests {
         let mut attendues = vec![CibleRevocation::appareil(&principale.cle_publique())];
         for d in ['a', 'b', 'c'] {
             let demande = lier_cle_appareil(&principale, &graine, &h, &cog(d), T0 + 60).unwrap();
-            let l = accepter_liaison(&registre, &h, &principale.cle_publique(), &demande, &revocations, T0).unwrap();
+            let l = accepter_liaison(
+                &registre,
+                &h,
+                &principale.cle_publique(),
+                &demande,
+                &revocations,
+                T0,
+            )
+            .unwrap();
             // Rejeu de la même demande dans sa fenêtre : idempotent.
-            accepter_liaison(&registre, &h, &principale.cle_publique(), &demande, &revocations, T0).unwrap();
+            accepter_liaison(
+                &registre,
+                &h,
+                &principale.cle_publique(),
+                &demande,
+                &revocations,
+                T0,
+            )
+            .unwrap();
             attendues.push(l.cible_revocation());
         }
-        let mut cibles = registre.revoquer_appareil(&principale.cle_publique()).unwrap();
+        let mut cibles = registre
+            .revoquer_appareil(&principale.cle_publique())
+            .unwrap();
         let tri = |v: &mut Vec<CibleRevocation>| v.sort_by_key(|c| format!("{c:?}"));
         tri(&mut cibles);
         tri(&mut attendues);
         assert_eq!(cibles, attendues);
         // Appareil inconnu : seule sa clé principale.
-        assert_eq!(registre.revoquer_appareil(&[5; 32]).unwrap(), vec![CibleRevocation::appareil(&[5; 32])]);
+        assert_eq!(
+            registre.revoquer_appareil(&[5; 32]).unwrap(),
+            vec![CibleRevocation::appareil(&[5; 32])]
+        );
         // Une liaison refusée (révoquée) n'est pas retenue.
         let autre = CleSignature::generer();
         let mut r = liste(&h);
         r.revoquer(CibleRevocation::appareil(&autre.cle_publique()));
         let d = lier_cle_appareil(&autre, &graine, &h, &cog('a'), T0 + 60).unwrap();
         assert!(accepter_liaison(&registre, &h, &autre.cle_publique(), &d, &r, T0).is_err());
-        assert_eq!(registre.cles_liees(&autre.cle_publique()).unwrap(), Vec::<[u8; 32]>::new());
+        assert_eq!(
+            registre.cles_liees(&autre.cle_publique()).unwrap(),
+            Vec::<[u8; 32]>::new()
+        );
     }
 }

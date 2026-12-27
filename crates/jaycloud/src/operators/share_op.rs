@@ -23,7 +23,9 @@ use std::collections::HashMap;
 // critiques ne laissent pas d'état partiel (insertions/suppressions atomiques).
 use std::sync::{PoisonError, RwLock};
 
-use argon2::password_hash::{rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString};
+use argon2::password_hash::{
+    rand_core::OsRng, PasswordHash, PasswordHasher, PasswordVerifier, SaltString,
+};
 use argon2::Argon2;
 use base32::Alphabet;
 use rand::RngCore;
@@ -130,7 +132,10 @@ impl ShareOp {
             expires_at,
             download_count: 0,
         };
-        self.links.write().unwrap_or_else(PoisonError::into_inner).insert(token, link.clone());
+        self.links
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .insert(token, link.clone());
         Ok(link)
     }
 
@@ -273,9 +278,7 @@ mod tests {
     #[test]
     fn expired_link_fails() {
         let op = ShareOp::new();
-        let link = op
-            .create("u", "s", None, Some(2000), None, 1000)
-            .unwrap();
+        let link = op.create("u", "s", None, Some(2000), None, 1000).unwrap();
         // Avant expiration : OK.
         op.resolve(&link.token, None, 1999).unwrap();
         // Après expiration : refus.

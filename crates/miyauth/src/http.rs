@@ -84,8 +84,8 @@ use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
 
 use crate::passeport::{
-    message_possession, prouver_possession, verifier_passeport, verifier_visa, AccesProuve, PolitiqueIdentite,
-    PossessionProuvee, RefusIdentite,
+    message_possession, prouver_possession, verifier_passeport, verifier_visa, AccesProuve,
+    PolitiqueIdentite, PossessionProuvee, RefusIdentite,
 };
 use crate::titres::audience_valide;
 
@@ -315,7 +315,12 @@ pub trait MagasinDefis: Send + Sync {
     /// Émet un défi lié à `audience`.
     fn emettre(&self, audience: &str, maintenant: u64) -> Result<DefiEmis, RefusHttp>;
     /// Consomme le défi `id` (usage unique) et rend ses 32 octets.
-    fn consommer(&self, id: &IdDefi, audience: &str, maintenant: u64) -> Result<[u8; 32], RefusHttp>;
+    fn consommer(
+        &self,
+        id: &IdDefi,
+        audience: &str,
+        maintenant: u64,
+    ) -> Result<[u8; 32], RefusHttp>;
 }
 
 #[derive(Debug)]
@@ -342,12 +347,19 @@ impl Default for MagasinDefisMemoire {
 impl MagasinDefisMemoire {
     /// Magasin de `capacite` défis au plus, chacun valable `duree` secondes (≥ 1).
     pub fn new(capacite: usize, duree: u64) -> Self {
-        Self { entrees: Mutex::new(HashMap::new()), capacite, duree: duree.max(1) }
+        Self {
+            entrees: Mutex::new(HashMap::new()),
+            capacite,
+            duree: duree.max(1),
+        }
     }
 
     /// Nombre de défis en attente (non purgés).
     pub fn len(&self) -> usize {
-        self.entrees.lock().unwrap_or_else(std::sync::PoisonError::into_inner).len()
+        self.entrees
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner)
+            .len()
     }
 
     /// Vrai si aucun défi en attente.
@@ -361,7 +373,10 @@ impl MagasinDefis for MagasinDefisMemoire {
         if !audience_valide(audience) {
             return Err(RefusHttp::AudienceInvalide);
         }
-        let mut entrees = self.entrees.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut entrees = self
+            .entrees
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         entrees.retain(|_, e| e.expire_a > maintenant);
         if entrees.len() >= self.capacite {
             return Err(RefusHttp::MagasinPlein);
@@ -371,12 +386,32 @@ impl MagasinDefis for MagasinDefisMemoire {
         OsRng.fill_bytes(&mut id);
         OsRng.fill_bytes(&mut defi);
         let expire_a = maintenant.saturating_add(self.duree);
-        entrees.insert(id, EntreeDefi { defi, audience: audience.to_string(), expire_a });
-        Ok(DefiEmis { id, defi, audience: audience.to_string(), expire_a })
+        entrees.insert(
+            id,
+            EntreeDefi {
+                defi,
+                audience: audience.to_string(),
+                expire_a,
+            },
+        );
+        Ok(DefiEmis {
+            id,
+            defi,
+            audience: audience.to_string(),
+            expire_a,
+        })
     }
 
-    fn consommer(&self, id: &IdDefi, audience: &str, maintenant: u64) -> Result<[u8; 32], RefusHttp> {
-        let mut entrees = self.entrees.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    fn consommer(
+        &self,
+        id: &IdDefi,
+        audience: &str,
+        maintenant: u64,
+    ) -> Result<[u8; 32], RefusHttp> {
+        let mut entrees = self
+            .entrees
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         let entree = entrees.remove(id).ok_or(RefusHttp::DefiInvalide)?;
         if entree.expire_a <= maintenant || entree.audience != audience {
             return Err(RefusHttp::DefiInvalide);
@@ -400,7 +435,10 @@ pub struct PreuvePop {
 
 /// Analyse `X-Miyu-PoP: <b64(id)>.<b64(signature)>`.
 pub fn analyser_pop(valeur: &str) -> Result<PreuvePop, RefusHttp> {
-    let (id, sig) = valeur.trim().split_once('.').ok_or(RefusHttp::EnteteMalFormee(ENTETE_POP))?;
+    let (id, sig) = valeur
+        .trim()
+        .split_once('.')
+        .ok_or(RefusHttp::EnteteMalFormee(ENTETE_POP))?;
     Ok(PreuvePop {
         id_defi: b64_taille_fixe(id, ENTETE_POP)?,
         signature: b64_taille_fixe(sig, ENTETE_POP)?,
@@ -420,7 +458,10 @@ fn titre_entete(texte: &str) -> Result<Vec<u8>, RefusHttp> {
 }
 
 fn sans_schema<'a>(valeur: &'a str, schema: &str) -> Result<&'a str, RefusHttp> {
-    let (s, reste) = valeur.trim().split_once(' ').ok_or(RefusHttp::EnteteMalFormee("authorization"))?;
+    let (s, reste) = valeur
+        .trim()
+        .split_once(' ')
+        .ok_or(RefusHttp::EnteteMalFormee("authorization"))?;
     if s != schema {
         return Err(RefusHttp::EnteteMalFormee("authorization"));
     }
@@ -429,14 +470,19 @@ fn sans_schema<'a>(valeur: &'a str, schema: &str) -> Result<&'a str, RefusHttp> 
 
 /// Analyse `Authorization: MiyuVisa <b64(visa)>.<b64(passeport)>` → `(visa, passeport)`.
 pub fn analyser_autorisation_visa(valeur: &str) -> Result<(Vec<u8>, Vec<u8>), RefusHttp> {
-    let (visa, passeport) =
-        sans_schema(valeur, SCHEMA_VISA)?.split_once('.').ok_or(RefusHttp::EnteteMalFormee("authorization"))?;
+    let (visa, passeport) = sans_schema(valeur, SCHEMA_VISA)?
+        .split_once('.')
+        .ok_or(RefusHttp::EnteteMalFormee("authorization"))?;
     Ok((titre_entete(visa)?, titre_entete(passeport)?))
 }
 
 /// Formate `Authorization: MiyuVisa …` (côté client).
 pub fn formater_autorisation_visa(visa: &[u8], passeport: &[u8]) -> String {
-    format!("{SCHEMA_VISA} {}.{}", b64_encoder(visa), b64_encoder(passeport))
+    format!(
+        "{SCHEMA_VISA} {}.{}",
+        b64_encoder(visa),
+        b64_encoder(passeport)
+    )
 }
 
 /// Analyse `Authorization: MiyuPasseport <b64(passeport)>`.
@@ -476,7 +522,12 @@ pub const DOMAINE_LIAISON_TLS: &[u8] = b"miyukini/tls-liaison/v1";
 /// navigateur : non disponible). Utilisable seulement par un service qui
 /// termine TLS lui-même ; à passer dans [`RequeteHttp::liaison`]. Une preuve
 /// relayée vers une autre connexion TLS ne vérifie pas (anti-relais).
-pub fn liaison_canal_tls(exporteur: &[u8; 32], methode: &str, chemin: &str, corps: &[u8]) -> [u8; 32] {
+pub fn liaison_canal_tls(
+    exporteur: &[u8; 32],
+    methode: &str,
+    chemin: &str,
+    corps: &[u8],
+) -> [u8; 32] {
     let mut h = Sha256::new();
     h.update(DOMAINE_LIAISON_TLS);
     h.update([0u8]);
@@ -486,8 +537,15 @@ pub fn liaison_canal_tls(exporteur: &[u8; 32], methode: &str, chemin: &str, corp
 }
 
 /// Signe une preuve de possession (côté client, clé d'appareil).
-pub fn signer_pop(cle_appareil: &CleSignature, defi: &[u8; 32], audience: &str, liaison: &[u8; 32]) -> [u8; 64] {
-    SigningKey::from_bytes(&cle_appareil.graine()).sign(&message_possession(defi, audience, liaison)).to_bytes()
+pub fn signer_pop(
+    cle_appareil: &CleSignature,
+    defi: &[u8; 32],
+    audience: &str,
+    liaison: &[u8; 32],
+) -> [u8; 64] {
+    SigningKey::from_bytes(&cle_appareil.graine())
+        .sign(&message_possession(defi, audience, liaison))
+        .to_bytes()
 }
 
 /// Requête HTTP à authentifier (vue indépendante du framework).
@@ -510,10 +568,16 @@ pub struct RequeteHttp<'a> {
 
 impl RequeteHttp<'_> {
     fn liaison_effective(&self) -> [u8; 32] {
-        self.liaison.unwrap_or_else(|| liaison_requete(self.methode, self.chemin, self.corps))
+        self.liaison
+            .unwrap_or_else(|| liaison_requete(self.methode, self.chemin, self.corps))
     }
 
-    fn preuve(&self, audience: &str, magasin: &dyn MagasinDefis, maintenant: u64) -> Result<([u8; 32], [u8; 64]), RefusHttp> {
+    fn preuve(
+        &self,
+        audience: &str,
+        magasin: &dyn MagasinDefis,
+        maintenant: u64,
+    ) -> Result<([u8; 32], [u8; 64]), RefusHttp> {
         let pop = analyser_pop(self.pop.ok_or(RefusHttp::EnteteAbsente(ENTETE_POP))?)?;
         let defi = magasin.consommer(&pop.id_defi, audience, maintenant)?;
         Ok((defi, pop.signature))
@@ -543,7 +607,11 @@ pub fn analyser_delegations(valeur: &str) -> Result<Vec<Vec<u8>>, RefusHttp> {
 
 /// Formate `X-Miyu-Delegations` (côté émetteur ou client).
 pub fn formater_delegations(delegations: &[&[u8]]) -> String {
-    delegations.iter().map(|d| b64_encoder(d)).collect::<Vec<_>>().join(".")
+    delegations
+        .iter()
+        .map(|d| b64_encoder(d))
+        .collect::<Vec<_>>()
+        .join(".")
 }
 
 fn annuaire_presente(
@@ -568,12 +636,22 @@ pub fn verifier_requete_visa_avec_delegations(
     magasin: &dyn MagasinDefis,
     maintenant: u64,
 ) -> Result<AccesProuve, RefusHttp> {
-    let (visa, passeport) =
-        analyser_autorisation_visa(requete.autorisation.ok_or(RefusHttp::EnteteAbsente("authorization"))?)?;
-    let presentees = delegations.map(analyser_delegations).transpose()?.unwrap_or_default();
+    let (visa, passeport) = analyser_autorisation_visa(
+        requete
+            .autorisation
+            .ok_or(RefusHttp::EnteteAbsente("authorization"))?,
+    )?;
+    let presentees = delegations
+        .map(analyser_delegations)
+        .transpose()?
+        .unwrap_or_default();
     let (defi, signature) = requete.preuve(audience, magasin, maintenant)?;
     let annuaire = annuaire_presente(politique, &presentees, maintenant)?;
-    let augmentee = PolitiqueIdentite { cog_local: politique.cog_local.clone(), annuaire: &annuaire, revocations: politique.revocations };
+    let augmentee = PolitiqueIdentite {
+        cog_local: politique.cog_local.clone(),
+        annuaire: &annuaire,
+        revocations: politique.revocations,
+    };
     let acces = verifier_visa(&visa, &passeport, audience, &augmentee, maintenant)?;
     Ok(acces.verifier_possession(&defi, &requete.liaison_effective(), &signature)?)
 }
@@ -588,14 +666,30 @@ pub fn verifier_requete_passeport_avec_delegations(
     magasin: &dyn MagasinDefis,
     maintenant: u64,
 ) -> Result<PossessionProuvee, RefusHttp> {
-    let passeport =
-        analyser_autorisation_passeport(requete.autorisation.ok_or(RefusHttp::EnteteAbsente("authorization"))?)?;
-    let presentees = delegations.map(analyser_delegations).transpose()?.unwrap_or_default();
+    let passeport = analyser_autorisation_passeport(
+        requete
+            .autorisation
+            .ok_or(RefusHttp::EnteteAbsente("authorization"))?,
+    )?;
+    let presentees = delegations
+        .map(analyser_delegations)
+        .transpose()?
+        .unwrap_or_default();
     let (defi, signature) = requete.preuve(audience, magasin, maintenant)?;
     let annuaire = annuaire_presente(politique, &presentees, maintenant)?;
-    let augmentee = PolitiqueIdentite { cog_local: politique.cog_local.clone(), annuaire: &annuaire, revocations: politique.revocations };
+    let augmentee = PolitiqueIdentite {
+        cog_local: politique.cog_local.clone(),
+        annuaire: &annuaire,
+        revocations: politique.revocations,
+    };
     let pv = verifier_passeport(&passeport, &augmentee, maintenant)?;
-    Ok(prouver_possession(pv, &defi, audience, &requete.liaison_effective(), &signature)?)
+    Ok(prouver_possession(
+        pv,
+        &defi,
+        audience,
+        &requete.liaison_effective(),
+        &signature,
+    )?)
 }
 
 /// Vérifie une requête `MiyuVisa` + `X-Miyu-PoP` pour `audience` et rend un
@@ -608,8 +702,11 @@ pub fn verifier_requete_visa(
     magasin: &dyn MagasinDefis,
     maintenant: u64,
 ) -> Result<AccesProuve, RefusHttp> {
-    let (visa, passeport) =
-        analyser_autorisation_visa(requete.autorisation.ok_or(RefusHttp::EnteteAbsente("authorization"))?)?;
+    let (visa, passeport) = analyser_autorisation_visa(
+        requete
+            .autorisation
+            .ok_or(RefusHttp::EnteteAbsente("authorization"))?,
+    )?;
     let (defi, signature) = requete.preuve(audience, magasin, maintenant)?;
     let acces = verifier_visa(&visa, &passeport, audience, politique, maintenant)?;
     Ok(acces.verifier_possession(&defi, &requete.liaison_effective(), &signature)?)
@@ -624,11 +721,20 @@ pub fn verifier_requete_passeport(
     magasin: &dyn MagasinDefis,
     maintenant: u64,
 ) -> Result<PossessionProuvee, RefusHttp> {
-    let passeport =
-        analyser_autorisation_passeport(requete.autorisation.ok_or(RefusHttp::EnteteAbsente("authorization"))?)?;
+    let passeport = analyser_autorisation_passeport(
+        requete
+            .autorisation
+            .ok_or(RefusHttp::EnteteAbsente("authorization"))?,
+    )?;
     let (defi, signature) = requete.preuve(audience, magasin, maintenant)?;
     let pv = verifier_passeport(&passeport, politique, maintenant)?;
-    Ok(prouver_possession(pv, &defi, audience, &requete.liaison_effective(), &signature)?)
+    Ok(prouver_possession(
+        pv,
+        &defi,
+        audience,
+        &requete.liaison_effective(),
+        &signature,
+    )?)
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -652,7 +758,9 @@ pub fn message_requete_signee(
     nonce: &[u8],
     empreinte_corps: &[u8; 32],
 ) -> Vec<u8> {
-    let mut m = Vec::with_capacity(DOMAINE_REQUETE_SIGNEE.len() + 64 + usage.len() + chemin.len() + nonce.len());
+    let mut m = Vec::with_capacity(
+        DOMAINE_REQUETE_SIGNEE.len() + 64 + usage.len() + chemin.len() + nonce.len(),
+    );
     m.extend_from_slice(DOMAINE_REQUETE_SIGNEE);
     m.push(0);
     lp(&mut m, usage.as_bytes());
@@ -685,12 +793,24 @@ impl EntetesSignees {
         nonce: Option<&str>,
         signature: Option<&str>,
     ) -> Result<Self, RefusHttp> {
-        let signataire = b64_taille_fixe(signataire.ok_or(RefusHttp::EnteteAbsente(ENTETE_SIGNATAIRE))?.trim(), ENTETE_SIGNATAIRE)?;
-        let horodatage = horodatage.ok_or(RefusHttp::EnteteAbsente(ENTETE_HORODATAGE))?.trim();
-        if horodatage.is_empty() || horodatage.len() > 20 || !horodatage.bytes().all(|b| b.is_ascii_digit()) {
+        let signataire = b64_taille_fixe(
+            signataire
+                .ok_or(RefusHttp::EnteteAbsente(ENTETE_SIGNATAIRE))?
+                .trim(),
+            ENTETE_SIGNATAIRE,
+        )?;
+        let horodatage = horodatage
+            .ok_or(RefusHttp::EnteteAbsente(ENTETE_HORODATAGE))?
+            .trim();
+        if horodatage.is_empty()
+            || horodatage.len() > 20
+            || !horodatage.bytes().all(|b| b.is_ascii_digit())
+        {
             return Err(RefusHttp::EnteteMalFormee(ENTETE_HORODATAGE));
         }
-        let horodatage = horodatage.parse().map_err(|_| RefusHttp::EnteteMalFormee(ENTETE_HORODATAGE))?;
+        let horodatage = horodatage
+            .parse()
+            .map_err(|_| RefusHttp::EnteteMalFormee(ENTETE_HORODATAGE))?;
         let nonce = nonce.ok_or(RefusHttp::EnteteAbsente(ENTETE_NONCE))?.trim();
         if nonce.len() > TAILLE_MAX_NONCE.div_ceil(3) * 4 {
             return Err(RefusHttp::EnteteMalFormee(ENTETE_NONCE));
@@ -698,8 +818,18 @@ impl EntetesSignees {
         let nonce = b64_decoder(nonce)
             .filter(|n| (TAILLE_MIN_NONCE..=TAILLE_MAX_NONCE).contains(&n.len()))
             .ok_or(RefusHttp::EnteteMalFormee(ENTETE_NONCE))?;
-        let signature = b64_taille_fixe(signature.ok_or(RefusHttp::EnteteAbsente(ENTETE_SIGNATURE))?.trim(), ENTETE_SIGNATURE)?;
-        Ok(Self { signataire, horodatage, nonce, signature })
+        let signature = b64_taille_fixe(
+            signature
+                .ok_or(RefusHttp::EnteteAbsente(ENTETE_SIGNATURE))?
+                .trim(),
+            ENTETE_SIGNATURE,
+        )?;
+        Ok(Self {
+            signataire,
+            horodatage,
+            nonce,
+            signature,
+        })
     }
 
     /// Paires `(nom, valeur)` à poser sur la requête (côté client).
@@ -739,8 +869,15 @@ pub fn signer_requete(
     OsRng.fill_bytes(&mut nonce);
     let empreinte: [u8; 32] = Sha256::digest(corps).into();
     let message = message_requete_signee(usage, methode, chemin, horodatage, &nonce, &empreinte);
-    let signature = SigningKey::from_bytes(&cle.graine()).sign(&message).to_bytes();
-    EntetesSignees { signataire: cle.cle_publique(), horodatage, nonce, signature }
+    let signature = SigningKey::from_bytes(&cle.graine())
+        .sign(&message)
+        .to_bytes();
+    EntetesSignees {
+        signataire: cle.cle_publique(),
+        horodatage,
+        nonce,
+        signature,
+    }
 }
 
 /// Stockage des nonces vus : mémoire (un processus) ou fichiers (persistant,
@@ -776,15 +913,27 @@ impl Default for RegistreNonces {
 impl RegistreNonces {
     /// Registre en mémoire de `capacite` nonces, fenêtre d'horodatage `fenetre` secondes.
     pub fn new(capacite: usize, fenetre: u64) -> Self {
-        Self { stockage: StockageNonces::Memoire(Mutex::new(HashMap::new())), capacite, fenetre }
+        Self {
+            stockage: StockageNonces::Memoire(Mutex::new(HashMap::new())),
+            capacite,
+            fenetre,
+        }
     }
 
     /// Registre **persistant et partagé** dans `dossier` (créé `0700` s'il est
     /// absent ; refusé s'il est un lien, n'est pas un répertoire ou est ouvert
     /// aux « autres »). Plusieurs instances d'un service peuvent le partager.
     #[cfg(unix)]
-    pub fn persistant(dossier: &std::path::Path, capacite: usize, fenetre: u64) -> std::io::Result<Self> {
-        Ok(Self { stockage: StockageNonces::Fichier(persistant::NoncesFichier::ouvrir(dossier)?), capacite, fenetre })
+    pub fn persistant(
+        dossier: &std::path::Path,
+        capacite: usize,
+        fenetre: u64,
+    ) -> std::io::Result<Self> {
+        Ok(Self {
+            stockage: StockageNonces::Fichier(persistant::NoncesFichier::ouvrir(dossier)?),
+            capacite,
+            fenetre,
+        })
     }
 
     /// Fenêtre d'horodatage acceptée.
@@ -814,7 +963,9 @@ impl RegistreNonces {
         let expire = maintenant.saturating_add(2 * self.fenetre + 1);
         match &self.stockage {
             StockageNonces::Memoire(vus) => {
-                let mut vus = vus.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+                let mut vus = vus
+                    .lock()
+                    .unwrap_or_else(std::sync::PoisonError::into_inner);
                 vus.retain(|_, e| *e > maintenant);
                 let cle = (kid, nonce.to_vec());
                 if vus.contains_key(&cle) {
@@ -827,7 +978,9 @@ impl RegistreNonces {
                 Ok(())
             }
             #[cfg(unix)]
-            StockageNonces::Fichier(f) => f.consommer(&kid, nonce, expire, self.capacite, maintenant),
+            StockageNonces::Fichier(f) => {
+                f.consommer(&kid, nonce, expire, self.capacite, maintenant)
+            }
         }
     }
 
@@ -855,7 +1008,14 @@ pub fn verifier_requete_signee(
         .filter(|k| !k.is_weak())
         .ok_or(RefusHttp::SignatureInvalide)?;
     let empreinte: [u8; 32] = Sha256::digest(corps).into();
-    let message = message_requete_signee(usage, methode, chemin, entetes.horodatage, &entetes.nonce, &empreinte);
+    let message = message_requete_signee(
+        usage,
+        methode,
+        chemin,
+        entetes.horodatage,
+        &entetes.nonce,
+        &empreinte,
+    );
     cle.verify_strict(&message, &Signature::from_bytes(&entetes.signature))
         .map_err(|_| RefusHttp::SignatureInvalide)?;
     nonces.enregistrer(entetes.kid(), &entetes.nonce, maintenant)
@@ -886,13 +1046,25 @@ mod tests {
         let m = MagasinDefisMemoire::new(2, 60);
         let d = m.emettre("forum", 100).unwrap();
         assert_eq!(m.consommer(&d.id, "forum", 120).unwrap(), d.defi);
-        assert_eq!(m.consommer(&d.id, "forum", 120), Err(RefusHttp::DefiInvalide));
+        assert_eq!(
+            m.consommer(&d.id, "forum", 120),
+            Err(RefusHttp::DefiInvalide)
+        );
         let d = m.emettre("forum", 100).unwrap();
-        assert_eq!(m.consommer(&d.id, "autre", 101), Err(RefusHttp::DefiInvalide));
+        assert_eq!(
+            m.consommer(&d.id, "autre", 101),
+            Err(RefusHttp::DefiInvalide)
+        );
         // Consommé même en cas d'échec.
-        assert_eq!(m.consommer(&d.id, "forum", 101), Err(RefusHttp::DefiInvalide));
+        assert_eq!(
+            m.consommer(&d.id, "forum", 101),
+            Err(RefusHttp::DefiInvalide)
+        );
         let d = m.emettre("forum", 100).unwrap();
-        assert_eq!(m.consommer(&d.id, "forum", 160), Err(RefusHttp::DefiInvalide));
+        assert_eq!(
+            m.consommer(&d.id, "forum", 160),
+            Err(RefusHttp::DefiInvalide)
+        );
         m.emettre("forum", 200).unwrap();
         m.emettre("forum", 200).unwrap();
         assert_eq!(m.emettre("forum", 200), Err(RefusHttp::MagasinPlein));
@@ -907,39 +1079,89 @@ mod tests {
         let nonces = RegistreNonces::new(10, 300);
         let e = signer_requete(&cle, "test/usage", "POST", "/x", b"corps", 1000);
         let brut = e.en_entetes();
-        let e2 = EntetesSignees::analyser(Some(&brut[0].1), Some(&brut[1].1), Some(&brut[2].1), Some(&brut[3].1)).unwrap();
+        let e2 = EntetesSignees::analyser(
+            Some(&brut[0].1),
+            Some(&brut[1].1),
+            Some(&brut[2].1),
+            Some(&brut[3].1),
+        )
+        .unwrap();
         assert_eq!(e, e2);
-        assert!(verifier_requete_signee(&e2, "test/usage", "POST", "/x", b"corps", &nonces, 1010).is_ok());
+        assert!(
+            verifier_requete_signee(&e2, "test/usage", "POST", "/x", b"corps", &nonces, 1010)
+                .is_ok()
+        );
         assert!(nonces.deja_vu(&e2.kid(), &e2.nonce));
-        assert_eq!(verifier_requete_signee(&e2, "test/usage", "POST", "/x", b"corps", &nonces, 1010), Err(RefusHttp::Rejeu));
+        assert_eq!(
+            verifier_requete_signee(&e2, "test/usage", "POST", "/x", b"corps", &nonces, 1010),
+            Err(RefusHttp::Rejeu)
+        );
         let e = signer_requete(&cle, "test/usage", "POST", "/x", b"corps", 1000);
-        for (u, m, c, b) in [("autre", "POST", "/x", &b"corps"[..]), ("test/usage", "GET", "/x", b"corps"), ("test/usage", "POST", "/y", b"corps"), ("test/usage", "POST", "/x", b"corpz")] {
-            assert_eq!(verifier_requete_signee(&e, u, m, c, b, &nonces, 1000), Err(RefusHttp::SignatureInvalide));
+        for (u, m, c, b) in [
+            ("autre", "POST", "/x", &b"corps"[..]),
+            ("test/usage", "GET", "/x", b"corps"),
+            ("test/usage", "POST", "/y", b"corps"),
+            ("test/usage", "POST", "/x", b"corpz"),
+        ] {
+            assert_eq!(
+                verifier_requete_signee(&e, u, m, c, b, &nonces, 1000),
+                Err(RefusHttp::SignatureInvalide)
+            );
         }
-        assert_eq!(verifier_requete_signee(&e, "test/usage", "POST", "/x", b"corps", &nonces, 1301), Err(RefusHttp::HorodatageHorsFenetre));
+        assert_eq!(
+            verifier_requete_signee(&e, "test/usage", "POST", "/x", b"corps", &nonces, 1301),
+            Err(RefusHttp::HorodatageHorsFenetre)
+        );
         // Un refus n'a pas consommé le nonce : la requête intacte passe encore.
-        assert!(verifier_requete_signee(&e, "test/usage", "POST", "/x", b"corps", &nonces, 1000).is_ok());
+        assert!(
+            verifier_requete_signee(&e, "test/usage", "POST", "/x", b"corps", &nonces, 1000)
+                .is_ok()
+        );
     }
 
     #[test]
     fn entetes_signees_mal_formees() {
         let cle = CleSignature::generer();
         let e = signer_requete(&cle, "u", "POST", "/x", b"", 5).en_entetes();
-        assert_eq!(EntetesSignees::analyser(None, Some("5"), Some(&e[2].1), Some(&e[3].1)), Err(RefusHttp::EnteteAbsente(ENTETE_SIGNATAIRE)));
-        assert!(EntetesSignees::analyser(Some(&e[0].1), Some("-5"), Some(&e[2].1), Some(&e[3].1)).is_err());
-        assert!(EntetesSignees::analyser(Some(&e[0].1), Some("5"), Some("AAAA"), Some(&e[3].1)).is_err());
-        assert!(EntetesSignees::analyser(Some(&e[0].1), Some("5"), Some(&e[2].1), Some("AAAA")).is_err());
+        assert_eq!(
+            EntetesSignees::analyser(None, Some("5"), Some(&e[2].1), Some(&e[3].1)),
+            Err(RefusHttp::EnteteAbsente(ENTETE_SIGNATAIRE))
+        );
+        assert!(
+            EntetesSignees::analyser(Some(&e[0].1), Some("-5"), Some(&e[2].1), Some(&e[3].1))
+                .is_err()
+        );
+        assert!(
+            EntetesSignees::analyser(Some(&e[0].1), Some("5"), Some("AAAA"), Some(&e[3].1))
+                .is_err()
+        );
+        assert!(
+            EntetesSignees::analyser(Some(&e[0].1), Some("5"), Some(&e[2].1), Some("AAAA"))
+                .is_err()
+        );
     }
 
     #[test]
     fn entetes_autorisation() {
         let h = formater_autorisation_visa(b"visa", b"passeport");
-        assert_eq!(analyser_autorisation_visa(&h).unwrap(), (b"visa".to_vec(), b"passeport".to_vec()));
+        assert_eq!(
+            analyser_autorisation_visa(&h).unwrap(),
+            (b"visa".to_vec(), b"passeport".to_vec())
+        );
         assert!(analyser_autorisation_visa("Bearer abc").is_err());
         assert!(analyser_autorisation_visa(&formater_autorisation_passeport(b"p")).is_err());
-        assert_eq!(analyser_autorisation_passeport(&formater_autorisation_passeport(b"p")).unwrap(), b"p".to_vec());
+        assert_eq!(
+            analyser_autorisation_passeport(&formater_autorisation_passeport(b"p")).unwrap(),
+            b"p".to_vec()
+        );
         let p = formater_pop(&[1; 16], &[2; 64]);
-        assert_eq!(analyser_pop(&p).unwrap(), PreuvePop { id_defi: [1; 16], signature: [2; 64] });
+        assert_eq!(
+            analyser_pop(&p).unwrap(),
+            PreuvePop {
+                id_defi: [1; 16],
+                signature: [2; 64]
+            }
+        );
         assert!(analyser_pop("abc").is_err());
         let grand = "A".repeat(TAILLE_MAX_TITRE_ENTETE * 2);
         assert!(analyser_autorisation_passeport(&format!("MiyuPasseport {grand}")).is_err());

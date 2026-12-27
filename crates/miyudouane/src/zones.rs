@@ -51,7 +51,10 @@ fn tous_les_netns(plan: &PlanReseau) -> Vec<&str> {
 pub fn script_mise_en_place(plan: &PlanReseau) -> String {
     let mut s = String::new();
     let _ = writeln!(s, "#!/bin/sh");
-    let _ = writeln!(s, "# Généré par miyudouane — mise en place des zones COG (prototype niveau 1).");
+    let _ = writeln!(
+        s,
+        "# Généré par miyudouane — mise en place des zones COG (prototype niveau 1)."
+    );
     let _ = writeln!(s, "# Ne touche pas au réseau de l'hôte, sauf la carte physique si MCOG_IF_PHYSIQUE est défini.");
     let _ = writeln!(s, "set -eu");
     let _ = writeln!(s, "modprobe nf_conntrack_bridge");
@@ -60,7 +63,10 @@ pub fn script_mise_en_place(plan: &PlanReseau) -> String {
     for ns in tous_les_netns(plan) {
         let _ = writeln!(s, "ip netns add {ns}");
         let _ = writeln!(s, "ip -n {ns} link set lo up");
-        let _ = writeln!(s, "ip netns exec {ns} sysctl -qw net.ipv6.conf.all.disable_ipv6=1");
+        let _ = writeln!(
+            s,
+            "ip netns exec {ns} sysctl -qw net.ipv6.conf.all.disable_ipv6=1"
+        );
         let _ = writeln!(s, "ip netns exec {ns} sysctl -qw net.ipv4.ip_forward=0");
     }
     let _ = writeln!(s);
@@ -79,49 +85,103 @@ pub fn script_mise_en_place(plan: &PlanReseau) -> String {
                 "ip link add {} netns {} type veth peer name {} netns {}",
                 l.interface, f.netns, l.interface_zone, z.netns
             );
-            let _ = writeln!(s, "ip -n {} link set {} master br0 up", z.netns, l.interface_zone);
-            let _ = writeln!(s, "ip -n {} addr add {}/{} dev {}", f.netns, l.adresse, z.reseau.prefixe(), l.interface);
+            let _ = writeln!(
+                s,
+                "ip -n {} link set {} master br0 up",
+                z.netns, l.interface_zone
+            );
+            let _ = writeln!(
+                s,
+                "ip -n {} addr add {}/{} dev {}",
+                f.netns,
+                l.adresse,
+                z.reseau.prefixe(),
+                l.interface
+            );
             let _ = writeln!(s, "ip -n {} link set {} up", f.netns, l.interface);
         }
         if f.mode == ModeFrontiere::Routage {
-            let _ = writeln!(s, "ip netns exec {} sysctl -qw net.ipv4.ip_forward=1", f.netns);
+            let _ = writeln!(
+                s,
+                "ip netns exec {} sysctl -qw net.ipv4.ip_forward=1",
+                f.netns
+            );
         }
     }
     let _ = writeln!(s);
     let _ = writeln!(s, "# 4. Sandboxes de service");
     for sb in &plan.sandboxes {
-        let Some(z) = plan.zone(sb.zone) else { continue };
+        let Some(z) = plan.zone(sb.zone) else {
+            continue;
+        };
         let _ = writeln!(
             s,
             "ip link add eth0 netns {} type veth peer name {} netns {}",
             sb.netns, sb.interface_zone, z.netns
         );
-        let _ = writeln!(s, "ip -n {} link set {} master br0 up", z.netns, sb.interface_zone);
-        let _ = writeln!(s, "ip -n {} addr add {}/{} dev eth0", sb.netns, sb.adresse, z.reseau.prefixe());
+        let _ = writeln!(
+            s,
+            "ip -n {} link set {} master br0 up",
+            z.netns, sb.interface_zone
+        );
+        let _ = writeln!(
+            s,
+            "ip -n {} addr add {}/{} dev eth0",
+            sb.netns,
+            sb.adresse,
+            z.reseau.prefixe()
+        );
         let _ = writeln!(s, "ip -n {} link set eth0 up", sb.netns);
         match z.passerelle {
             Some(gw) => {
                 let _ = writeln!(s, "ip -n {} route add default via {gw}", sb.netns);
             }
             None => {
-                let _ = writeln!(s, "# {} : aucune route par défaut (zone {})", sb.netns, sb.zone);
+                let _ = writeln!(
+                    s,
+                    "# {} : aucune route par défaut (zone {})",
+                    sb.netns, sb.zone
+                );
             }
         }
     }
     let _ = writeln!(s);
-    let _ = writeln!(s, "# 5. Carte physique, portée par la frontière externe (facultatif)");
-    if let Some(ext) = plan.frontieres.iter().find(|f| f.mode == ModeFrontiere::Routage) {
-        if let Some(i) = ext.exterieures.iter().find(|e| e.zones.contains(&Zone::International)) {
+    let _ = writeln!(
+        s,
+        "# 5. Carte physique, portée par la frontière externe (facultatif)"
+    );
+    if let Some(ext) = plan
+        .frontieres
+        .iter()
+        .find(|f| f.mode == ModeFrontiere::Routage)
+    {
+        if let Some(i) = ext
+            .exterieures
+            .iter()
+            .find(|e| e.zones.contains(&Zone::International))
+        {
             let _ = writeln!(s, "if [ -n \"${{MCOG_IF_PHYSIQUE:-}}\" ]; then");
             let _ = writeln!(s, "\tip link set \"$MCOG_IF_PHYSIQUE\" netns {}", ext.netns);
-            let _ = writeln!(s, "\tip -n {} link set \"$MCOG_IF_PHYSIQUE\" name {}", ext.netns, i.interface);
+            let _ = writeln!(
+                s,
+                "\tip -n {} link set \"$MCOG_IF_PHYSIQUE\" name {}",
+                ext.netns, i.interface
+            );
             let _ = writeln!(s, "\tip -n {} link set {} up", ext.netns, i.interface);
             let _ = writeln!(s, "fi");
         }
     }
     let _ = writeln!(s);
-    let _ = writeln!(s, "# 6. Règles nftables (générées par miyudouane, auditées)");
-    for ns in plan.zones.iter().map(|z| &z.netns).chain(plan.frontieres.iter().map(|f| &f.netns)) {
+    let _ = writeln!(
+        s,
+        "# 6. Règles nftables (générées par miyudouane, auditées)"
+    );
+    for ns in plan
+        .zones
+        .iter()
+        .map(|z| &z.netns)
+        .chain(plan.frontieres.iter().map(|f| &f.netns))
+    {
         let _ = writeln!(s, "ip netns exec {ns} nft -f {}", chemin_regles(ns));
     }
     s
@@ -129,7 +189,8 @@ pub fn script_mise_en_place(plan: &PlanReseau) -> String {
 
 /// Script de retrait (supprime tous les espaces de noms du plan).
 pub fn script_retrait(plan: &PlanReseau) -> String {
-    let mut s = String::from("#!/bin/sh\n# Généré par miyudouane — retrait des zones COG.\nset -u\n");
+    let mut s =
+        String::from("#!/bin/sh\n# Généré par miyudouane — retrait des zones COG.\nset -u\n");
     for ns in tous_les_netns(plan).into_iter().rev() {
         let _ = writeln!(s, "ip netns del {ns} 2>/dev/null || true");
     }
@@ -138,7 +199,11 @@ pub fn script_retrait(plan: &PlanReseau) -> String {
 
 fn unite_sandbox(sb: &Sandbox) -> String {
     let mut s = String::new();
-    let _ = writeln!(s, "# Généré par miyudouane — sandbox {}/{} (EX-21, EX-29).", sb.zone, sb.service);
+    let _ = writeln!(
+        s,
+        "# Généré par miyudouane — sandbox {}/{} (EX-21, EX-29).",
+        sb.zone, sb.service
+    );
     let _ = writeln!(s, "[Service]");
     let _ = writeln!(s, "User={}", sb.utilisateur);
     let _ = writeln!(s, "Group={}", sb.utilisateur);
@@ -177,7 +242,11 @@ fn unite_sandbox(sb: &Sandbox) -> String {
             let _ = writeln!(s, "InaccessiblePaths={RACINE_DONNEES_COG}");
         }
         None => {
-            let _ = writeln!(s, "# Zone {} : aucune écriture locale, données via KindMother (INV-Z8).", sb.zone);
+            let _ = writeln!(
+                s,
+                "# Zone {} : aucune écriture locale, données via KindMother (INV-Z8).",
+                sb.zone
+            );
         }
     }
     s

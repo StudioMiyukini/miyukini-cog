@@ -65,5 +65,6 @@ pub use prompt::{borne_jetons, build_persona_context, ContextOptions};
 pub use store::MemoryStore;
 pub use types::{
     Episode, EpisodeOutcome, Fact, FactTombstone, FactVersion, LearnedSkill, LearnedSkillStatus,
-    PendingConfirmation, PendingExpiryReport, PendingStatus, Persona, Preference, PENDING_REASON_EXPIRED,
+    PendingConfirmation, PendingExpiryReport, PendingStatus, Persona, Preference,
+    PENDING_REASON_EXPIRED,
 };

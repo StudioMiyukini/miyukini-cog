@@ -21,7 +21,9 @@
 use std::fmt::Write as _;
 
 use crate::base::{BaseEtrangere, Qualite, VueFederale};
-use crate::corroboration::{corroborer, Affirmation, Etablissement, PolitiqueCorroboration, Source};
+use crate::corroboration::{
+    corroborer, Affirmation, Etablissement, PolitiqueCorroboration, Source,
+};
 use crate::lecteur::{extraire, ModeleLecteur};
 use crate::marquage::{Etranger, Provenance};
 use crate::requete::RequeteTypee;

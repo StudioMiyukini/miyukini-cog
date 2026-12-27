@@ -61,7 +61,10 @@ pub struct AuthConfig {
 impl AuthConfig {
     /// Configuration à partir des clés publiques déjà analysées.
     pub fn new(noeuds: Vec<[u8; 32]>, clients: Vec<[u8; 32]>) -> Self {
-        Self { noeuds: Arc::new(GardeSignee::new(noeuds)), clients: Arc::new(GardeSignee::new(clients)) }
+        Self {
+            noeuds: Arc::new(GardeSignee::new(noeuds)),
+            clients: Arc::new(GardeSignee::new(clients)),
+        }
     }
 
     fn famille(&self, methode: &Method, chemin: &str) -> (&GardeSignee, &'static str) {
@@ -78,7 +81,11 @@ impl AuthConfig {
 
 fn refus(statut: u16) -> Response {
     let statut = StatusCode::from_u16(statut).unwrap_or(StatusCode::UNAUTHORIZED);
-    let motif = if statut == StatusCode::SERVICE_UNAVAILABLE { "unavailable" } else { "unauthorized" };
+    let motif = if statut == StatusCode::SERVICE_UNAVAILABLE {
+        "unavailable"
+    } else {
+        "unauthorized"
+    };
     (statut, Json(json!({"error": motif}))).into_response()
 }
 
@@ -103,12 +110,27 @@ pub async fn auth_middleware(State(auth): State<AuthConfig>, req: Request, next:
     };
     let (mut parts, corps) = req.into_parts();
     let Ok(corps) = axum::body::to_bytes(corps, MAX_CORPS_SIGNE).await else {
-        return (StatusCode::PAYLOAD_TOO_LARGE, Json(json!({"error": "payload too large"}))).into_response();
+        return (
+            StatusCode::PAYLOAD_TOO_LARGE,
+            Json(json!({"error": "payload too large"})),
+        )
+            .into_response();
     };
-    let chemin = parts.uri.path_and_query().map_or_else(|| parts.uri.path(), |pq| pq.as_str());
-    if let Err(r) = garde.verifier(&entetes, usage, parts.method.as_str(), chemin, &corps, maintenant) {
+    let chemin = parts
+        .uri
+        .path_and_query()
+        .map_or_else(|| parts.uri.path(), |pq| pq.as_str());
+    if let Err(r) = garde.verifier(
+        &entetes,
+        usage,
+        parts.method.as_str(),
+        chemin,
+        &corps,
+        maintenant,
+    ) {
         return refus(r.statut());
     }
     parts.extensions.insert(Signataire(entetes.signataire));
-    next.run(Request::from_parts(parts, Body::from(corps))).await
+    next.run(Request::from_parts(parts, Body::from(corps)))
+        .await
 }

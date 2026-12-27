@@ -37,10 +37,12 @@ use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::{Arc, RwLock};
 
 use ed25519_dalek::{Signer, SigningKey};
-use miyuportail::msce::{conforme_au_traite, decoder_trame, encoder_charge, octets_signes, sceller_cosigne, Contexte};
+use miyuportail::msce::{
+    conforme_au_traite, decoder_trame, encoder_charge, octets_signes, sceller_cosigne, Contexte,
+};
 use miyuportail::{
-    Ancres, Champ, CompteursVoie, Declaration, Declencheur, ErreurPortail, EtatVoie, IdService, PortailInterne,
-    Publication, Sens, Sensibilite, Traite,
+    Ancres, Champ, CompteursVoie, Declaration, Declencheur, ErreurPortail, EtatVoie, IdService,
+    PortailInterne, Publication, Sens, Sensibilite, Traite,
 };
 use miyusceau::CleSignature;
 use sha2::{Digest, Sha256};
@@ -82,10 +84,16 @@ pub fn declaration_entrante<M: MessageTraite>(
 
 /// Signature de l'**auteur** sur une déclaration (sur son appareil) : octets
 /// signés de la trame MSCE (domaine Sceau v1.1, type `0x08`).
-pub fn signer_auteur(cle: &CleSignature, d: &Declaration) -> Result<SignatureAuteur, ErreurHybride> {
+pub fn signer_auteur(
+    cle: &CleSignature,
+    d: &Declaration,
+) -> Result<SignatureAuteur, ErreurHybride> {
     let charge = encoder_charge(d)?;
     let sk = SigningKey::from_bytes(&cle.graine());
-    Ok((sk.verifying_key().to_bytes(), sk.sign(&octets_signes(&charge)).to_bytes()))
+    Ok((
+        sk.verifying_key().to_bytes(),
+        sk.sign(&octets_signes(&charge)).to_bytes(),
+    ))
 }
 
 // ---------------------------------------------------------------- Franche
@@ -107,7 +115,9 @@ pub struct GuichetFranche {
 
 impl std::fmt::Debug for GuichetFranche {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("GuichetFranche").field("service", &self.service).finish_non_exhaustive()
+        f.debug_struct("GuichetFranche")
+            .field("service", &self.service)
+            .finish_non_exhaustive()
     }
 }
 
@@ -120,7 +130,14 @@ impl GuichetFranche {
         auteurs: AuteursSession,
     ) -> Result<Self, ErreurHybride> {
         let cle_publication = portail.cle_publication(&service)?;
-        Ok(Self { portail, service, traite, cle_session, cle_publication, auteurs })
+        Ok(Self {
+            portail,
+            service,
+            traite,
+            cle_session,
+            cle_publication,
+            auteurs,
+        })
     }
 
     /// Service de la voie.
@@ -148,7 +165,11 @@ impl GuichetFranche {
     /// traité (filtre côté Franche, la validation qui compte est en zone
     /// COG), cosignature par la clé de session, trame MSCE neuve. Rend
     /// l'empreinte de la trame déposée (corrélation de la réponse).
-    pub fn deposer(&self, d: &Declaration, auteur: &SignatureAuteur) -> Result<EmpreinteDemande, ErreurHybride> {
+    pub fn deposer(
+        &self,
+        d: &Declaration,
+        auteur: &SignatureAuteur,
+    ) -> Result<EmpreinteDemande, ErreurHybride> {
         if d.sens != Sens::Entrante || d.service != self.service {
             return Err(ErreurTraite::Sens.into());
         }
@@ -168,8 +189,16 @@ impl GuichetFranche {
         let Some(trame) = self.portail.lire_publication(&self.service)? else {
             return Ok(None);
         };
-        let ancres = Ancres { emetteur: self.cle_publication, auteurs: Vec::new() };
-        let ctx = Contexte { service: &self.service, sens: Sens::Sortante, traite: &self.traite, ancres: &ancres };
+        let ancres = Ancres {
+            emetteur: self.cle_publication,
+            auteurs: Vec::new(),
+        };
+        let ctx = Contexte {
+            service: &self.service,
+            sens: Sens::Sortante,
+            traite: &self.traite,
+            ancres: &ancres,
+        };
         Ok(Some(decoder_trame(&trame, &ctx)?))
     }
 
@@ -238,8 +267,14 @@ impl MessageSortant {
         Self {
             type_code: 102,
             champs: vec![
-                Champ { tag: 1, valeur: miyuportail::Valeur::Octets(demande.to_vec()) },
-                Champ { tag: 2, valeur: miyuportail::Valeur::Entier(12) },
+                Champ {
+                    tag: 1,
+                    valeur: miyuportail::Valeur::Octets(demande.to_vec()),
+                },
+                Champ {
+                    tag: 2,
+                    valeur: miyuportail::Valeur::Entier(12),
+                },
             ],
         }
     }
@@ -249,7 +284,10 @@ impl MessageSortant {
         if M::SENS != Sens::Sortante {
             return Err(ErreurTraite::Sens);
         }
-        Ok(Self { type_code: M::CODE, champs: m.en_champs() })
+        Ok(Self {
+            type_code: M::CODE,
+            champs: m.en_champs(),
+        })
     }
 }
 
@@ -263,13 +301,23 @@ pub struct GuichetMoteur {
 
 impl std::fmt::Debug for GuichetMoteur {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("GuichetMoteur").field("service", &self.service).finish_non_exhaustive()
+        f.debug_struct("GuichetMoteur")
+            .field("service", &self.service)
+            .finish_non_exhaustive()
     }
 }
 
 impl GuichetMoteur {
-    pub(crate) fn new(portail: Arc<PortailInterne>, service: IdService, epoque: Arc<AtomicU64>) -> Self {
-        Self { portail, service, epoque }
+    pub(crate) fn new(
+        portail: Arc<PortailInterne>,
+        service: IdService,
+        epoque: Arc<AtomicU64>,
+    ) -> Self {
+        Self {
+            portail,
+            service,
+            epoque,
+        }
     }
 
     /// Service.
@@ -279,7 +327,10 @@ impl GuichetMoteur {
 
     /// Relève jusqu'à `max` déclarations (sas, deuxième validation, CDR,
     /// anti-rejeu, registre : tout est fait par le Portail).
-    pub fn relever(&self, max: usize) -> Result<Vec<Result<DemandeAdmise, ErreurPortail>>, ErreurHybride> {
+    pub fn relever(
+        &self,
+        max: usize,
+    ) -> Result<Vec<Result<DemandeAdmise, ErreurPortail>>, ErreurHybride> {
         let epoque = self.epoque.load(Ordering::SeqCst);
         let lot = self.portail.relever(&self.service, max)?;
         Ok(lot
@@ -287,7 +338,10 @@ impl GuichetMoteur {
             .map(|r| {
                 r.map(|admise| DemandeAdmise {
                     declaration: admise.declaration,
-                    jeton: JetonReponse { epoque, jeton: admise.jeton },
+                    jeton: JetonReponse {
+                        epoque,
+                        jeton: admise.jeton,
+                    },
                 })
             })
             .collect())
@@ -296,7 +350,11 @@ impl GuichetMoteur {
     /// Répond à une demande : 1 à [`MAX_MESSAGES_REPONSE`] messages sortants,
     /// étiquette `session`, déclenchés par l'action de l'auteur de la demande.
     /// Rend les numéros de publication.
-    pub fn repondre(&self, jeton: JetonReponse, messages: &[MessageSortant]) -> Result<Vec<u64>, ErreurHybride> {
+    pub fn repondre(
+        &self,
+        jeton: JetonReponse,
+        messages: &[MessageSortant],
+    ) -> Result<Vec<u64>, ErreurHybride> {
         if messages.is_empty() || messages.len() > MAX_MESSAGES_REPONSE {
             return Err(ErreurHybride::ReponseTropLongue);
         }
@@ -313,6 +371,8 @@ impl GuichetMoteur {
             })
             .collect();
         // Jeton vérifié (session, service, signature) et consommé par la sortie ; tous les messages ou aucun.
-        Ok(self.portail.repondre(&self.service, &jeton.jeton, publications)?)
+        Ok(self
+            .portail
+            .repondre(&self.service, &jeton.jeton, publications)?)
     }
 }

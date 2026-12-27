@@ -6,7 +6,9 @@
 
 //! Serveur Web Origin — Implémentation HTTP.
 
-use super::{api, content::ContentManager, forum_auth, market, media, pages, presentation, revocations};
+use super::{
+    api, content::ContentManager, forum_auth, market, media, pages, presentation, revocations,
+};
 use crate::config::OriginConfig;
 use crate::garde_reseau::{analyser_adresse, connecter_cible_publique, AdresseAnalysee};
 use crate::relay::rate_limiter::{RateLimitResult, RateLimiter, RateLimiterConfig};
@@ -79,13 +81,10 @@ allow-popups allow-popups-to-escape-sandbox; frame-ancestors 'none'";
 /// Un `Set-Cookie` est-il hôte seul (aucun attribut `Domain`) ? Seul ce cas est conservé :
 /// le cookie reste alors confiné au sous-domaine exact du COG.
 fn cookie_hote_seul(valeur: &str) -> bool {
-    valeur
-        .split(';')
-        .skip(1)
-        .all(|attribut| {
-            let nom = attribut.split('=').next().unwrap_or("").trim();
-            !nom.eq_ignore_ascii_case("domain")
-        })
+    valeur.split(';').skip(1).all(|attribut| {
+        let nom = attribut.split('=').next().unwrap_or("").trim();
+        !nom.eq_ignore_ascii_case("domain")
+    })
 }
 
 /// Assainit la réponse brute d'un sous-domaine COG (Phase 2, tunnel) avant de la servir.
@@ -160,7 +159,13 @@ fn assainir_reponse_sous_domaine(reponse: &[u8]) -> Option<Vec<u8>> {
     sortie.extend_from_slice(b"\r\n");
     sortie.extend_from_slice(CSP_SOUS_DOMAINE.as_bytes());
     sortie.extend_from_slice(b"\r\nX-Content-Type-Options: nosniff");
-    sortie.extend_from_slice(format!("\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", corps.len()).as_bytes());
+    sortie.extend_from_slice(
+        format!(
+            "\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+            corps.len()
+        )
+        .as_bytes(),
+    );
     sortie.extend_from_slice(corps);
     Some(sortie)
 }
@@ -372,7 +377,11 @@ fn market_json(code: u16, body: String) -> RouteResponse {
         503 => "503 Service Unavailable",
         _ => "500 Internal Server Error",
     };
-    RouteResponse::Normal { status: status.to_string(), content_type: "application/json".to_string(), body }
+    RouteResponse::Normal {
+        status: status.to_string(),
+        content_type: "application/json".to_string(),
+        body,
+    }
 }
 
 /// Refus d'une écriture Market (avant lecture du corps).
@@ -426,7 +435,12 @@ async fn route_revocations(
     let maintenant = epoch_secs();
     let ip = effective_client_ip(peer_ip, headers).unwrap_or(peer_ip);
     if !synchro.limiteur.check_connection(ip).await.is_allowed() {
-        return Ok(revocations::refus(&synchro.suivi, 429, "rate_limited", maintenant));
+        return Ok(revocations::refus(
+            &synchro.suivi,
+            429,
+            "rate_limited",
+            maintenant,
+        ));
     }
     let len = match content_length_checked(headers, revocations::TAILLE_MAX_CORPS_REVOCATIONS) {
         Ok(n) => n,
@@ -442,19 +456,48 @@ async fn route_revocations(
     };
     drop(body);
     let suivi = Arc::clone(&synchro.suivi);
-    let envoi =
-        match tokio::task::spawn_blocking(move || revocations::authentifier_requete(&suivi, &requete, maintenant)).await {
-            Ok(Ok(envoi)) => envoi,
-            Ok(Err(refus)) => return Ok(refus),
-            Err(_) => return Ok(revocations::refus(&synchro.suivi, 503, "unavailable", maintenant)),
-        };
-    if !synchro.limiteur.check_message(&revocations::cle_debit(envoi.cog())).await.is_allowed() {
-        return Ok(revocations::refus(&synchro.suivi, 429, "rate_limited_cog", maintenant));
+    let envoi = match tokio::task::spawn_blocking(move || {
+        revocations::authentifier_requete(&suivi, &requete, maintenant)
+    })
+    .await
+    {
+        Ok(Ok(envoi)) => envoi,
+        Ok(Err(refus)) => return Ok(refus),
+        Err(_) => {
+            return Ok(revocations::refus(
+                &synchro.suivi,
+                503,
+                "unavailable",
+                maintenant,
+            ))
+        }
+    };
+    if !synchro
+        .limiteur
+        .check_message(&revocations::cle_debit(envoi.cog()))
+        .await
+        .is_allowed()
+    {
+        return Ok(revocations::refus(
+            &synchro.suivi,
+            429,
+            "rate_limited_cog",
+            maintenant,
+        ));
     }
     let suivi = Arc::clone(&synchro.suivi);
-    match tokio::task::spawn_blocking(move || revocations::appliquer_envoi(&suivi, &envoi, maintenant)).await {
+    match tokio::task::spawn_blocking(move || {
+        revocations::appliquer_envoi(&suivi, &envoi, maintenant)
+    })
+    .await
+    {
         Ok(resp) => Ok(resp),
-        Err(_) => Ok(revocations::refus(&synchro.suivi, 503, "unavailable", maintenant)),
+        Err(_) => Ok(revocations::refus(
+            &synchro.suivi,
+            503,
+            "unavailable",
+            maintenant,
+        )),
     }
 }
 
@@ -471,7 +514,11 @@ fn effective_client_ip(peer: std::net::IpAddr, headers: &[String]) -> Option<std
     for line in headers {
         if let Some((k, v)) = line.split_once(':') {
             if k.trim().eq_ignore_ascii_case("x-real-ip") {
-                return v.trim().parse::<std::net::IpAddr>().ok().map(|ip| ip.to_canonical());
+                return v
+                    .trim()
+                    .parse::<std::net::IpAddr>()
+                    .ok()
+                    .map(|ip| ip.to_canonical());
             }
         }
     }
@@ -547,8 +594,15 @@ async fn handle_connection(
     }
 
     // Révocations des COG reconnus : indépendante du store du forum (l'admin en dépend aussi).
-    if method == "POST" && path.split_once('?').map_or(path, |(p, _)| p).trim_end_matches('/') == revocations::ROUTE_REVOCATIONS {
-        let resp = route_revocations(&mut buf_reader, &headers, peer_ip, &synchro_revocations).await?;
+    if method == "POST"
+        && path
+            .split_once('?')
+            .map_or(path, |(p, _)| p)
+            .trim_end_matches('/')
+            == revocations::ROUTE_REVOCATIONS
+    {
+        let resp =
+            route_revocations(&mut buf_reader, &headers, peer_ip, &synchro_revocations).await?;
         write_response(&mut writer, resp).await?;
         return Ok(());
     }
@@ -660,8 +714,13 @@ async fn handle_connection(
                             Err(e) => body_error_response(&e),
                             Ok(len) => {
                                 let body_bytes = read_body(&mut buf_reader, len).await?;
-                                let (code, body) =
-                                    market::api_market_publish(store, &entetes, &body_bytes, maintenant).await;
+                                let (code, body) = market::api_market_publish(
+                                    store,
+                                    &entetes,
+                                    &body_bytes,
+                                    maintenant,
+                                )
+                                .await;
                                 market_json(code, body)
                             }
                         },
@@ -993,7 +1052,10 @@ async fn handle_cog_subdomain_request(
     match entry {
         Some(entry) => {
             let Ok(adresse) = analyser_adresse(&entry.address) else {
-                warn!("COG {} has an invalid stored address, proxy refused", cog_id);
+                warn!(
+                    "COG {} has an invalid stored address, proxy refused",
+                    cog_id
+                );
                 return cog_offline_page(slug, &cog_id, config);
             };
             info!(
@@ -1047,7 +1109,10 @@ fn decouper_reponse_http(brute: &[u8]) -> Option<ReponseCog> {
     let mut lignes = entetes.split("\r\n");
     let status = lignes
         .next()
-        .and_then(|l| l.strip_prefix("HTTP/1.1 ").or_else(|| l.strip_prefix("HTTP/1.0 ")))
+        .and_then(|l| {
+            l.strip_prefix("HTTP/1.1 ")
+                .or_else(|| l.strip_prefix("HTTP/1.0 "))
+        })
         .map(|s| entete_sur(s, "502 Bad Gateway"))?;
     let mut content_type = "text/html".to_string();
     let mut location = None;
@@ -1081,8 +1146,7 @@ async fn proxy_http_request(
     if !path.starts_with('/') || path.chars().any(|c| c.is_control() || c.is_whitespace()) {
         return Err("invalid path".into());
     }
-    let mut stream =
-        connecter_cible_publique(adresse, std::time::Duration::from_secs(5)).await?;
+    let mut stream = connecter_cible_publique(adresse, std::time::Duration::from_secs(5)).await?;
 
     let request = format!(
         "GET {} HTTP/1.1\r\nHost: {}\r\nConnection: close\r\nUser-Agent: MiyukiniOriginProxy/1.0\r\n\r\n",
@@ -1354,8 +1418,16 @@ async fn route_request(
                     location: format!("https://{visit_host}/visit?{query}"),
                 };
             }
-            visit_route(query, visit_tracker, config, pool_mgr, slug_registry, relay_ref, false)
-                .await
+            visit_route(
+                query,
+                visit_tracker,
+                config,
+                pool_mgr,
+                slug_registry,
+                relay_ref,
+                false,
+            )
+            .await
         }
 
         "/services" => {
@@ -1638,9 +1710,9 @@ async fn visit_route(
 ) -> RouteResponse {
     match parse_cog_id_from_query(query) {
         Some(id) if miyuwebway_participant::identite::cog_id_bien_forme(&id) => {
-            let Some(target_path) = parse_visit_path_from_query(query).or_else(|| {
-                (!query.contains("path=")).then(|| "/".to_string())
-            }) else {
+            let Some(target_path) = parse_visit_path_from_query(query)
+                .or_else(|| (!query.contains("path=")).then(|| "/".to_string()))
+            else {
                 return not_found_page();
             };
             // O-15 : n'enregistrer de visite que pour un COG connu.
@@ -2267,7 +2339,9 @@ mod tests {
     /// ne compte que les envois authentifiés.
     #[tokio::test]
     async fn spam_du_cog_id_n_epuise_pas_le_quota_du_cog() {
-        use super::{epoch_secs, revocations, route_revocations, RouteResponse, SynchroRevocations};
+        use super::{
+            epoch_secs, revocations, route_revocations, RouteResponse, SynchroRevocations,
+        };
         use miyauth::CogId;
         use std::sync::Arc;
 
@@ -2282,7 +2356,9 @@ mod tests {
             let synchro = synchro.clone();
             async move {
                 let entetes = vec![format!("Content-Length: {}", corps.len())];
-                route_revocations(&mut corps.as_bytes(), &entetes, ip, &synchro).await.unwrap()
+                route_revocations(&mut corps.as_bytes(), &entetes, ip, &synchro)
+                    .await
+                    .unwrap()
             }
         };
         // 400 envois forgés (> 300, quota par COG), répartis sur 4 IP (≤ 120 chacune).
@@ -2355,10 +2431,19 @@ mod tests {
     #[test]
     fn content_length_plafonne_avant_allocation() {
         let h = vec!["Content-Length: 2000000\r\n".to_string()];
-        assert_eq!(super::content_length_checked(&h, 1024 * 1024), Err(super::BodyError::TooLarge));
-        assert_eq!(super::content_length_checked(&h, 64 * 1024 * 1024), Ok(2_000_000));
+        assert_eq!(
+            super::content_length_checked(&h, 1024 * 1024),
+            Err(super::BodyError::TooLarge)
+        );
+        assert_eq!(
+            super::content_length_checked(&h, 64 * 1024 * 1024),
+            Ok(2_000_000)
+        );
         let bad = vec!["Content-Length: abc\r\n".to_string()];
-        assert_eq!(super::content_length_checked(&bad, 10), Err(super::BodyError::Malformed));
+        assert_eq!(
+            super::content_length_checked(&bad, 10),
+            Err(super::BodyError::Malformed)
+        );
         assert_eq!(super::content_length_checked(&[], 10), Ok(0));
     }
 
@@ -2406,14 +2491,18 @@ mod tests {
 
     #[test]
     fn entetes_cog_sans_injection_crlf() {
-        let e = super::entetes_non_fiables("200 OK\r\nSet-Cookie: x=1", "text/html\r\nX: y", 0, false);
+        let e =
+            super::entetes_non_fiables("200 OK\r\nSet-Cookie: x=1", "text/html\r\nX: y", 0, false);
         assert!(!e.contains("\r\nSet-Cookie"));
         assert!(!e.contains("\r\nX: y"));
     }
 
     #[test]
     fn redirection_absolue_du_cog_page_intermediaire() {
-        match super::redirection_visite("https://evil.example/<script>", "aaaaaaaaaaaaaaaaaaaaaaaaaa") {
+        match super::redirection_visite(
+            "https://evil.example/<script>",
+            "aaaaaaaaaaaaaaaaaaaaaaaaaa",
+        ) {
             super::RouteResponse::Normal { body, .. } => {
                 assert!(!body.contains("<script>"));
                 assert!(body.contains("&lt;script&gt;"));
@@ -2455,7 +2544,9 @@ mod tests {
     fn sous_domaine_reponse_mal_formee_refusee() {
         assert!(super::assainir_reponse_sous_domaine(b"pas du http").is_none());
         assert!(super::assainir_reponse_sous_domaine(b"FOO 200\r\n\r\n").is_none());
-        assert!(super::assainir_reponse_sous_domaine(b"HTTP/1.1 200 OK\r\nX: \xff\r\n\r\n").is_none());
+        assert!(
+            super::assainir_reponse_sous_domaine(b"HTTP/1.1 200 OK\r\nX: \xff\r\n\r\n").is_none()
+        );
     }
 
     #[test]

@@ -155,19 +155,19 @@ impl VadProcessor {
                 }
                 (true, false) => {
                     // Vérifier si le silence qui suit est long (fin de segment)
-                    let remaining_silence = voice_mask[fi..]
-                        .iter()
-                        .take_while(|&&v| !v)
-                        .count();
-                    if remaining_silence >= silence_frames || fi + remaining_silence >= voice_mask.len() {
+                    let remaining_silence = voice_mask[fi..].iter().take_while(|&&v| !v).count();
+                    if remaining_silence >= silence_frames
+                        || fi + remaining_silence >= voice_mask.len()
+                    {
                         // Fin du segment voix
                         let raw_start = seg_start_frame * frame_size;
                         let raw_end = (fi * frame_size).min(audio.len());
                         // Ajouter padding
                         let pad_start = raw_start.saturating_sub(padding_samples);
                         let pad_end = (raw_end + padding_samples).min(audio.len());
-                        let duration_ms =
-                            ((pad_end - pad_start) * 1000 / self.config.sample_rate as usize) as u32;
+                        let duration_ms = ((pad_end - pad_start) * 1000
+                            / self.config.sample_rate as usize)
+                            as u32;
 
                         segments.push(VadSegment {
                             samples: audio[pad_start..pad_end].to_vec(),

@@ -83,7 +83,11 @@ fn controler_installe(
     let restes = std::fs::read_dir(dossier)
         .expect("dossier lisible")
         .filter_map(Result::ok)
-        .filter(|e| e.file_name().to_string_lossy().contains(".canal-") && e.file_name() != ".canal-modeles.json")
+        // Noms cachés seulement (`.<nom>.canal-…`) : un modèle peut s'appeler `q.canal-i.gguf`.
+        .filter(|e| {
+            let nom = e.file_name().to_string_lossy().into_owned();
+            nom.starts_with('.') && nom.contains(".canal-") && nom != ".canal-modeles.json"
+        })
         .count();
     assert_eq!(restes, 0, "temporaire ou sauvegarde laissé");
     (nom, modele)

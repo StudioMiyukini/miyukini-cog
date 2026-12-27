@@ -40,10 +40,14 @@ pub fn extract_vcard_uid(vcard_data: &str) -> Result<String, DavError> {
 
 pub fn validate_vcard(data: &str) -> Result<(), DavError> {
     if !data.contains("BEGIN:VCARD") {
-        return Err(DavError::BadRequest("Not a valid vCard (missing BEGIN:VCARD)".into()));
+        return Err(DavError::BadRequest(
+            "Not a valid vCard (missing BEGIN:VCARD)".into(),
+        ));
     }
     if !data.contains("END:VCARD") {
-        return Err(DavError::BadRequest("Not a valid vCard (missing END:VCARD)".into()));
+        return Err(DavError::BadRequest(
+            "Not a valid vCard (missing END:VCARD)".into(),
+        ));
     }
     Ok(())
 }
@@ -61,7 +65,10 @@ mod tests {
 
     #[test]
     fn test_extract_uid() {
-        assert_eq!(extract_vcard_uid(SAMPLE_VCARD).unwrap(), "contact-123@miyucloud");
+        assert_eq!(
+            extract_vcard_uid(SAMPLE_VCARD).unwrap(),
+            "contact-123@miyucloud"
+        );
     }
 
     #[test]

@@ -18,8 +18,8 @@ use miyualicia_dispatcher::{
 use miyualicia_memory::{detect_repetitions, propose_from_pattern, DetectorOptions};
 use miyualicia_memory::{EpisodeOutcome, MemoryStore, Persona};
 use miyualicia_skills::{
-    discover_in_dir, AliciaPolicy, ConfirmationPolicy, ManifestWatcher, ServiceCapability,
-    Skill, SkillRegistry, TickOutcome,
+    discover_in_dir, AliciaPolicy, ConfirmationPolicy, ManifestWatcher, ServiceCapability, Skill,
+    SkillRegistry, TickOutcome,
 };
 
 /// Charge le `service.manifest.json` réel de JayKoa via la pipeline de
@@ -41,7 +41,10 @@ fn load_jaykoa_registry() -> SkillRegistry {
     let mut reg = SkillRegistry::new();
     let (count, errors) = discover_in_dir(tmp.path(), &mut reg).unwrap();
     assert!(errors.is_empty(), "discovery errors: {errors:?}");
-    assert!(count >= 2, "le manifeste doit déclarer au moins 2 capabilities");
+    assert!(
+        count >= 2,
+        "le manifeste doit déclarer au moins 2 capabilities"
+    );
     reg
 }
 
@@ -105,7 +108,9 @@ async fn end_to_end_list_events_executes_and_audits() {
 
     let result = match decision {
         Decision::Executed(r) => r,
-        Decision::PendingConfirmation { .. } => panic!("read-only ne doit pas demander confirmation"),
+        Decision::PendingConfirmation { .. } => {
+            panic!("read-only ne doit pas demander confirmation")
+        }
     };
 
     assert!(result.service_result.success);
@@ -189,7 +194,11 @@ async fn end_to_end_backend_failure_records_failed_episode() {
     let recent = mem.recent_episodes(10).unwrap();
     assert_eq!(recent.len(), 1);
     assert_eq!(recent[0].outcome, EpisodeOutcome::Failed);
-    assert!(recent[0].error.as_deref().unwrap().contains("KindMother offline"));
+    assert!(recent[0]
+        .error
+        .as_deref()
+        .unwrap()
+        .contains("KindMother offline"));
     let _ = err;
 }
 
@@ -304,8 +313,13 @@ fn registry_with_user_pref_capability() -> SkillRegistry {
 async fn user_preference_pending_then_skip_after_remember_choice() {
     let reg = registry_with_user_pref_capability();
     let mem = MemoryStore::open_in_memory().unwrap();
-    mem.upsert_persona(&Persona::new("voice".into(), "Voix".into(), String::new(), true))
-        .unwrap();
+    mem.upsert_persona(&Persona::new(
+        "voice".into(),
+        "Voix".into(),
+        String::new(),
+        true,
+    ))
+    .unwrap();
 
     // delete_event est une capability synthétique purement pour tester la
     // logique de préférence — JayKoaClient n'expose pas d'écriture, on utilise
@@ -370,9 +384,7 @@ async fn user_preference_pending_then_skip_after_remember_choice() {
     // Deux épisodes Ok recensés (le pending n'a pas créé d'épisode au 1er tour)
     let episodes = mem.recent_episodes(10).unwrap();
     assert_eq!(episodes.len(), 2);
-    assert!(episodes
-        .iter()
-        .all(|e| e.outcome == EpisodeOutcome::Ok));
+    assert!(episodes.iter().all(|e| e.outcome == EpisodeOutcome::Ok));
 }
 
 // ----------------------------------------------------------------------
@@ -525,7 +537,11 @@ async fn hot_swap_add_then_remove_jaykoa_manifest() {
     // Drop du manifeste → tick déclenche le reload, capabilities ajoutées
     let sub = tmp.path().join("jaykoa");
     std::fs::create_dir_all(&sub).unwrap();
-    std::fs::write(sub.join("service.manifest.json"), real_jaykoa_manifest_bytes()).unwrap();
+    std::fs::write(
+        sub.join("service.manifest.json"),
+        real_jaykoa_manifest_bytes(),
+    )
+    .unwrap();
 
     match watcher.tick(tmp.path(), &mut reg).unwrap() {
         TickOutcome::Reloaded(r) => {
@@ -595,7 +611,11 @@ async fn hot_swap_idempotent_when_no_change() {
     let tmp = tempfile::tempdir().unwrap();
     let sub = tmp.path().join("jaykoa");
     std::fs::create_dir_all(&sub).unwrap();
-    std::fs::write(sub.join("service.manifest.json"), real_jaykoa_manifest_bytes()).unwrap();
+    std::fs::write(
+        sub.join("service.manifest.json"),
+        real_jaykoa_manifest_bytes(),
+    )
+    .unwrap();
 
     let mut reg = SkillRegistry::new();
     let mut watcher = ManifestWatcher::new();

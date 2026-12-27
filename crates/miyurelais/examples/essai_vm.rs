@@ -19,8 +19,8 @@ use std::time::{Duration, Instant};
 use caringnanny::{CapteurAttendu, ObservatoireVigies};
 use miyurelais::{ConfigRelais, ParametresInstance, Relais, SocketNflog};
 use miyuvigie::{
-    CapteurId, ConfigVigie, ControleSortie, ErreurSource, JeuRegles, PlanAdressage, ReleveJournal, SourceJournal, Vigie,
-    VoieId, Zone,
+    CapteurId, ConfigVigie, ControleSortie, ErreurSource, JeuRegles, PlanAdressage, ReleveJournal,
+    SourceJournal, Vigie, VoieId, Zone,
 };
 use worrysentinel::{Action, SentinelleVoies};
 
@@ -44,7 +44,12 @@ impl SourceJournal for Affichee<'_> {
 
 fn main() {
     let args: Vec<String> = std::env::args().skip(1).collect();
-    let val = |cle: &str| args.iter().position(|a| a == cle).and_then(|i| args.get(i + 1)).cloned();
+    let val = |cle: &str| {
+        args.iter()
+            .position(|a| a == cle)
+            .and_then(|i| args.get(i + 1))
+            .cloned()
+    };
     let groupe: u16 = val("--groupe").expect("--groupe").parse().unwrap();
     let voie = VoieId::new(val("--voie").expect("--voie")).unwrap();
     let interface = val("--interface").expect("--interface");
@@ -53,7 +58,13 @@ fn main() {
     let active = args.iter().any(|a| a == "--voie-active");
 
     let capteur = CapteurId::new("vigie-relais").unwrap();
-    let socket = match SocketNflog::ouvrir(&[groupe], ParametresInstance { seuil_lot: 1, ..Default::default() }) {
+    let socket = match SocketNflog::ouvrir(
+        &[groupe],
+        ParametresInstance {
+            seuil_lot: 1,
+            ..Default::default()
+        },
+    ) {
         Ok(s) => s,
         Err(e) => {
             println!("OUVERTURE-ECHEC {e}");
@@ -83,17 +94,27 @@ fn main() {
     });
     vigie.declarer_interface_voie(interface, voie.clone());
     let mut nanny = ObservatoireVigies::default();
-    nanny.enregistrer_capteur(CapteurAttendu { capteur, voies: vec![voie], delai_pouls_max_ms: 5_000 });
+    nanny.enregistrer_capteur(CapteurAttendu {
+        capteur,
+        voies: vec![voie],
+        delai_pouls_max_ms: 5_000,
+    });
     let mut sentinelle = SentinelleVoies::default();
 
     let debut = Instant::now();
     while debut.elapsed() < Duration::from_secs(duree_s) {
         std::thread::sleep(Duration::from_millis(500));
-        let t = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis() as u64;
+        let t = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis() as u64;
         let lot = vigie.relever_journal(&mut Affichee(&mut relais), t);
         println!(
             "LOT etat={:?} acceptees={} mal_formees={} incoherentes={}",
-            lot.etat, lot.compteurs.acceptees, lot.compteurs.mal_formees, lot.compteurs.incoherentes
+            lot.etat,
+            lot.compteurs.acceptees,
+            lot.compteurs.mal_formees,
+            lot.compteurs.incoherentes
         );
         for s in &lot.signaux {
             println!(
@@ -105,7 +126,14 @@ fn main() {
             );
         }
         for m in relais.prendre_meta_flux() {
-            println!("META src={} dst={} dport={} nouvelle={} entree={:?}", m.source, m.destination, m.port_destination, m.nouvelle_connexion, m.interface_entree);
+            println!(
+                "META src={} dst={} dport={} nouvelle={} entree={:?}",
+                m.source,
+                m.destination,
+                m.port_destination,
+                m.nouvelle_connexion,
+                m.interface_entree
+            );
         }
         nanny.ingerer(lot);
         for d in sentinelle.evaluer(&nanny.transmettre(t)) {

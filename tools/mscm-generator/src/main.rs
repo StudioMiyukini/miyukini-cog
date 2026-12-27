@@ -13,7 +13,7 @@
 
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::{HashMap, HashSet};
+use std::collections::{BTreeMap, HashSet};
 use std::fs;
 use std::path::{Path, PathBuf};
 
@@ -40,27 +40,40 @@ struct Registry {
     integrity: String,
 }
 
-/// Découvre tous les répertoires `src` des crates sous `crates/` et `tools/`.
+/// Découvre les répertoires `src` de toutes les crates sous `apps/`, `crates/` et `tools/`,
+/// y compris celles regroupées dans une suite (`crates/jaybureau-suite/…`).
 fn discover_crate_src_dirs() -> Result<Vec<PathBuf>, Box<dyn std::error::Error>> {
     let mut dirs = Vec::new();
-    for parent in &["crates", "tools"] {
+    for parent in ["apps", "crates", "tools"] {
         let parent_path = PathBuf::from(parent);
-        if !parent_path.exists() {
-            continue;
-        }
-        for entry in fs::read_dir(&parent_path)? {
-            let entry = entry?;
-            let path = entry.path();
-            if path.is_dir() {
-                let cargo_toml = path.join("Cargo.toml");
-                let src = path.join("src");
-                if cargo_toml.is_file() && src.is_dir() {
-                    dirs.push(src);
-                }
-            }
+        if parent_path.is_dir() {
+            collect_crate_src_dirs(&parent_path, &mut dirs)?;
         }
     }
+    dirs.sort();
     Ok(dirs)
+}
+
+/// Ajoute le `src` de chaque crate trouvée ; ne descend pas dans une crate.
+fn collect_crate_src_dirs(
+    dir: &Path,
+    dirs: &mut Vec<PathBuf>,
+) -> Result<(), Box<dyn std::error::Error>> {
+    for entry in fs::read_dir(dir)? {
+        let path = entry?.path();
+        if !path.is_dir() {
+            continue;
+        }
+        if path.join("Cargo.toml").is_file() {
+            let src = path.join("src");
+            if src.is_dir() {
+                dirs.push(src);
+            }
+        } else {
+            collect_crate_src_dirs(&path, dirs)?;
+        }
+    }
+    Ok(())
 }
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
@@ -106,10 +119,12 @@ fn scan_directory(
     blocks: &mut Vec<Block>,
     files_processed: &mut HashSet<PathBuf>,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    for entry in fs::read_dir(dir)? {
-        let entry = entry?;
-        let path = entry.path();
-
+    // Ordre stable : deux générations du même code donnent le même index.
+    let mut paths = fs::read_dir(dir)?
+        .map(|entry| entry.map(|e| e.path()))
+        .collect::<Result<Vec<_>, _>>()?;
+    paths.sort();
+    for path in paths {
         if path.is_dir() {
             scan_directory(&path, blocks, files_processed)?;
         } else if path.extension().and_then(|s| s.to_str()) == Some("rs") {
@@ -349,7 +364,7 @@ fn generate_hierarchy(
     blocks: &[Block],
     output_dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let mut hierarchy: HashMap<String, Vec<String>> = HashMap::new();
+    let mut hierarchy: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     // Construire la hiérarchie basée sur les dépendances
     // Un bloc parent est celui qui est référencé dans @depends
@@ -371,7 +386,7 @@ fn generate_hierarchy(
 }
 
 fn generate_graph(blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let mut graph: HashMap<String, Vec<String>> = HashMap::new();
+    let mut graph: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     for block in blocks {
         if !block.depends.is_empty() {
@@ -387,7 +402,7 @@ fn generate_graph(blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn std
 
 fn generate_flows(_blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
     // Pour Phase 1, on génère un flow vide car les flows métier ne sont pas encore définis
-    let flows: HashMap<String, Vec<String>> = HashMap::new();
+    let flows: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     let json = serde_json::to_string_pretty(&flows)?;
     fs::write(output_dir.join("flows.json"), json)?;
@@ -396,7 +411,7 @@ fn generate_flows(_blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn st
 }
 
 fn generate_domains(blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let mut domains: HashMap<String, Vec<String>> = HashMap::new();
+    let mut domains: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     // Grouper par domaine basé sur le préfixe de l'ID (ex: kernel_*, config_*, etc.)
     for block in blocks {
@@ -412,7 +427,7 @@ fn generate_domains(blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn s
 }
 
 fn generate_layers(blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let mut layers: HashMap<String, Vec<String>> = HashMap::new();
+    let mut layers: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     for block in blocks {
         let layer = block.layer.as_deref().unwrap_or("unknown").to_string();
@@ -429,7 +444,7 @@ fn generate_dependencies(
     blocks: &[Block],
     output_dir: &Path,
 ) -> Result<(), Box<dyn std::error::Error>> {
-    let mut dependencies: HashMap<String, Vec<String>> = HashMap::new();
+    let mut dependencies: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     for block in blocks {
         if !block.depends.is_empty() {
@@ -444,7 +459,7 @@ fn generate_dependencies(
 }
 
 fn generate_files(blocks: &[Block], output_dir: &Path) -> Result<(), Box<dyn std::error::Error>> {
-    let mut files: HashMap<String, Vec<String>> = HashMap::new();
+    let mut files: BTreeMap<String, Vec<String>> = BTreeMap::new();
 
     for block in blocks {
         files
@@ -479,7 +494,7 @@ fn generate_stats(
 
     // Calculer la profondeur maximale (simplifié pour Phase 1)
     // On compte le nombre de niveaux de dépendances
-    let mut depth_map: HashMap<String, usize> = HashMap::new();
+    let mut depth_map: BTreeMap<String, usize> = BTreeMap::new();
     for block in blocks {
         let depth = calculate_depth(block, blocks, &mut depth_map);
         max_depth = max_depth.max(depth);
@@ -503,7 +518,7 @@ fn generate_stats(
 fn calculate_depth(
     block: &Block,
     all_blocks: &[Block],
-    depth_map: &mut HashMap<String, usize>,
+    depth_map: &mut BTreeMap<String, usize>,
 ) -> usize {
     if let Some(&depth) = depth_map.get(&block.id) {
         return depth;

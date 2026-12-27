@@ -63,7 +63,8 @@ pub const TAILLE_ENTREE_SIGNATURE: usize = 32 + 1 + 2 + 64;
 /// Nombre maximal d'entrées de signature (structure Sceau).
 pub const MAX_SIGNATURES: usize = 8;
 /// Taille maximale d'une trame.
-pub const TAILLE_MAX_TRAME: usize = TAILLE_ENTETE + TAILLE_MAX_CHARGE + 1 + MAX_SIGNATURES * TAILLE_ENTREE_SIGNATURE;
+pub const TAILLE_MAX_TRAME: usize =
+    TAILLE_ENTETE + TAILLE_MAX_CHARGE + 1 + MAX_SIGNATURES * TAILLE_ENTREE_SIGNATURE;
 
 /// Magic du format interne réencodé.
 pub const MAGIC_INTERNE: &[u8; 4] = b"MPI1";
@@ -233,21 +234,31 @@ pub fn sceller_cosigne(
     }
     let charge = encoder_charge(d)?;
     let message = octets_signes(&charge);
-    let mut entrees: Vec<(Kid, [u8; 64])> =
-        cles.iter().map(|c| (kid(&c.verifying_key().to_bytes()), c.sign(&message).to_bytes())).collect();
+    let mut entrees: Vec<(Kid, [u8; 64])> = cles
+        .iter()
+        .map(|c| {
+            (
+                kid(&c.verifying_key().to_bytes()),
+                c.sign(&message).to_bytes(),
+            )
+        })
+        .collect();
     for (cle, sig) in cosignatures {
         let vk = VerifyingKey::from_bytes(cle).map_err(|_| RefusDecodage::Signataires)?;
         if vk.is_weak() {
             return Err(RefusDecodage::Signataires);
         }
-        vk.verify_strict(&message, &Signature::from_bytes(sig)).map_err(|_| RefusDecodage::Signature)?;
+        vk.verify_strict(&message, &Signature::from_bytes(sig))
+            .map_err(|_| RefusDecodage::Signature)?;
         entrees.push((kid(cle), *sig));
     }
     entrees.sort_by_key(|e| e.0);
     if entrees.windows(2).any(|p| p[0].0 == p[1].0) {
         return Err(RefusDecodage::Signataires);
     }
-    let mut s = Vec::with_capacity(TAILLE_ENTETE + charge.len() + 1 + entrees.len() * TAILLE_ENTREE_SIGNATURE);
+    let mut s = Vec::with_capacity(
+        TAILLE_ENTETE + charge.len() + 1 + entrees.len() * TAILLE_ENTREE_SIGNATURE,
+    );
     s.extend_from_slice(MAGIC);
     s.push(VERSION);
     s.push(ALG_ED25519);
@@ -273,7 +284,10 @@ struct Lecteur<'a> {
 impl<'a> Lecteur<'a> {
     fn lire(&mut self, n: usize) -> Result<&'a [u8], RefusDecodage> {
         let fin = self.pos.checked_add(n).ok_or(RefusDecodage::Taille)?;
-        let t = self.octets.get(self.pos..fin).ok_or(RefusDecodage::Taille)?;
+        let t = self
+            .octets
+            .get(self.pos..fin)
+            .ok_or(RefusDecodage::Taille)?;
         self.pos = fin;
         Ok(t)
     }
@@ -354,7 +368,8 @@ fn verifier_signatures(
         };
         let vk = VerifyingKey::from_bytes(&cle).map_err(|_| RefusDecodage::Signataires)?;
         let s = Signature::from_slice(sig).map_err(|_| RefusDecodage::Signature)?;
-        vk.verify_strict(message, &s).map_err(|_| RefusDecodage::Signature)?;
+        vk.verify_strict(message, &s)
+            .map_err(|_| RefusDecodage::Signature)?;
     }
     if !emetteur_vu || (attendu == 2 && !auteur_vu) {
         return Err(RefusDecodage::Signataires);
@@ -363,7 +378,10 @@ fn verifier_signatures(
 }
 
 /// Décode les champs imbriqués selon le schéma du type.
-fn decoder_champs(octets: &[u8], ty: &crate::traite::TypeDeclaration) -> Result<Vec<Champ>, RefusDecodage> {
+fn decoder_champs(
+    octets: &[u8],
+    ty: &crate::traite::TypeDeclaration,
+) -> Result<Vec<Champ>, RefusDecodage> {
     let mut champs = Vec::new();
     for (tag, v) in lire_tlv(octets)? {
         let schema = ty.champ(tag).ok_or(RefusDecodage::Champ)?;
@@ -464,8 +482,9 @@ pub fn decoder_trame(octets: &[u8], ctx: &Contexte<'_>) -> Result<Declaration, R
     if !IdService::valide(service_octets) {
         return Err(RefusDecodage::Valeur);
     }
-    let service = IdService::new(std::str::from_utf8(service_octets).map_err(|_| RefusDecodage::Valeur)?)
-        .map_err(|_| RefusDecodage::Valeur)?;
+    let service =
+        IdService::new(std::str::from_utf8(service_octets).map_err(|_| RefusDecodage::Valeur)?)
+            .map_err(|_| RefusDecodage::Valeur)?;
     if &service != ctx.service {
         return Err(RefusDecodage::Service);
     }
@@ -481,11 +500,23 @@ pub fn decoder_trame(octets: &[u8], ctx: &Contexte<'_>) -> Result<Declaration, R
         return Err(RefusDecodage::VersionTraite);
     }
     let type_code = u64_exact(tlv[3].1)?;
-    let ty = ctx.traite.type_pour(sens, type_code).ok_or(RefusDecodage::TypeDeclaration)?;
+    let ty = ctx
+        .traite
+        .type_pour(sens, type_code)
+        .ok_or(RefusDecodage::TypeDeclaration)?;
     let sequence = u64_exact(tlv[4].1)?;
     let emise_le = u64_exact(tlv[5].1)?;
     let champs = decoder_champs(tlv[6].1, ty)?;
-    Ok(Declaration { service, sens, version_traite, type_code, sequence, emise_le, champs, signataires })
+    Ok(Declaration {
+        service,
+        sens,
+        version_traite,
+        type_code,
+        sequence,
+        emise_le,
+        champs,
+        signataires,
+    })
 }
 
 /// Valide une déclaration construite en zone COG contre le traité (voie sortante).
@@ -493,7 +524,9 @@ pub fn conforme_au_traite(d: &Declaration, traite: &Traite) -> Result<(), RefusD
     if d.version_traite != traite.version {
         return Err(RefusDecodage::VersionTraite);
     }
-    let ty = traite.type_pour(d.sens, d.type_code).ok_or(RefusDecodage::TypeDeclaration)?;
+    let ty = traite
+        .type_pour(d.sens, d.type_code)
+        .ok_or(RefusDecodage::TypeDeclaration)?;
     // Aller-retour par le décodeur des champs : même règle qu'à l'entrée.
     let charge = encoder_charge(d)?;
     let tlv = lire_tlv(&charge)?;
@@ -588,5 +621,14 @@ pub fn decoder_interne(octets: &[u8]) -> Result<Declaration, RefusDecodage> {
     if !l.termine() {
         return Err(RefusDecodage::Taille);
     }
-    Ok(Declaration { service, sens, version_traite, type_code, sequence, emise_le, champs, signataires })
+    Ok(Declaration {
+        service,
+        sens,
+        version_traite,
+        type_code,
+        sequence,
+        emise_le,
+        champs,
+        signataires,
+    })
 }

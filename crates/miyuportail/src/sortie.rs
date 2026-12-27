@@ -42,15 +42,16 @@ use std::collections::{BTreeSet, VecDeque};
 use std::sync::Arc;
 
 use ed25519_dalek::SigningKey;
-use rand_core::OsRng;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 
 use crate::cdr::Desarmement;
 use crate::erreurs::ErreurPortail;
 use crate::jeton::{IdSession, JetonReponse};
 use crate::msce::{conforme_au_traite, sceller, Declaration};
 use crate::portail::{
-    cle_valide, desarmer, empreinte, maintenant, verrouiller_voie, CompteursVoie, ContratVoies, Declencheur, EtatVoie,
-    Fenetre, Identite, PoigneeCoupure, Publication, Sensibilite, VoieGeree, Voies,
+    cle_valide, desarmer, empreinte, maintenant, verrouiller_voie, CompteursVoie, ContratVoies,
+    Declencheur, EtatVoie, Fenetre, Identite, PoigneeCoupure, Publication, Sensibilite, VoieGeree,
+    Voies,
 };
 use crate::registre::{Empreinte, Evenement, Inscription, MotifCoupure};
 use crate::traite::{ClasseExposition, IdService, Sens, Traite};
@@ -100,7 +101,7 @@ impl VoieGeree for VoieSortie {
             generation: 0,
             session: None,
             publication: VecDeque::new(),
-            cle_publication: SigningKey::generate(&mut OsRng),
+            cle_publication: SigningKey::generate(&mut UnwrapErr(SysRng)),
             sequence_publication: 0,
             debit: Fenetre::new(),
             compteurs: CompteursVoie::default(),
@@ -129,14 +130,17 @@ impl VoieGeree for VoieSortie {
     }
 
     fn au_retablissement(&mut self) {
-        self.cle_publication = SigningKey::generate(&mut OsRng);
+        self.cle_publication = SigningKey::generate(&mut UnwrapErr(SysRng));
         self.sequence_publication = 0;
     }
 }
 
 impl VoieSortie {
     fn identite(&self) -> Identite {
-        Identite { instance: self.instance, generation: self.generation }
+        Identite {
+            instance: self.instance,
+            generation: self.generation,
+        }
     }
 }
 
@@ -165,7 +169,11 @@ impl crate::portail::CoupureVoie for PortailSortie {
 impl PortailSortie {
     /// Sortie sans voie.
     pub fn new(cdr: Box<dyn Desarmement>, registre: Arc<dyn Inscription>) -> Self {
-        Self { voies: Voies::new(), cdr, registre }
+        Self {
+            voies: Voies::new(),
+            cdr,
+            registre,
+        }
     }
 
     pub(crate) fn table(&self) -> Voies<VoieSortie> {
@@ -225,13 +233,21 @@ impl PortailSortie {
     }
 
     /// Ouvre une session : les jetons d'une autre session sont refusés.
-    pub fn ouvrir_session(&self, service: &IdService, session: SessionSortie) -> Result<(), ErreurPortail> {
+    pub fn ouvrir_session(
+        &self,
+        service: &IdService,
+        session: SessionSortie,
+    ) -> Result<(), ErreurPortail> {
         cle_valide(&session.ancre_jetons)?;
         let partagee = self.voies.voie(service)?;
         let mut voie = verrouiller_voie(&partagee)?;
         voie.exiger(Sens::Sortante)?;
         voie.nouvelle_generation();
-        voie.session = Some(Session { id: session.id, ancre: session.ancre_jetons, consommes: BTreeSet::new() });
+        voie.session = Some(Session {
+            id: session.id,
+            ancre: session.ancre_jetons,
+            consommes: BTreeSet::new(),
+        });
         Ok(())
     }
 
@@ -253,10 +269,16 @@ impl PortailSortie {
 
     /// Jetons consommés de la session ouverte (persistés par le processus
     /// `portail-sortie` dans son propre état).
-    pub fn jetons_consommes(&self, service: &IdService) -> Result<Option<(IdSession, Vec<Empreinte>)>, ErreurPortail> {
+    pub fn jetons_consommes(
+        &self,
+        service: &IdService,
+    ) -> Result<Option<(IdSession, Vec<Empreinte>)>, ErreurPortail> {
         let partagee = self.voies.voie(service)?;
         let voie = verrouiller_voie(&partagee)?;
-        Ok(voie.session.as_ref().map(|s| (s.id, s.consommes.iter().copied().collect())))
+        Ok(voie
+            .session
+            .as_ref()
+            .map(|s| (s.id, s.consommes.iter().copied().collect())))
     }
 
     /// Restaure les jetons consommés de la **même** session (redémarrage) :
@@ -288,7 +310,11 @@ impl PortailSortie {
     }
 
     /// Installe une clé de publication persistée (redémarrage de `portail-sortie`).
-    pub fn installer_cle(&self, service: &IdService, (graine, sequence): EtatCle) -> Result<(), ErreurPortail> {
+    pub fn installer_cle(
+        &self,
+        service: &IdService,
+        (graine, sequence): EtatCle,
+    ) -> Result<(), ErreurPortail> {
         let cle = SigningKey::from_bytes(&graine);
         cle_valide(&cle.verifying_key().to_bytes())?;
         let partagee = self.voies.voie(service)?;
@@ -321,7 +347,11 @@ impl PortailSortie {
 
     /// Publication d'une voie **H1** (diffusion, aucun jeton possible). Une
     /// voie H2/H3 ne publie qu'en réponse ([`Self::repondre`]).
-    pub fn publier_h1(&self, service: &IdService, publication: Publication) -> Result<u64, ErreurPortail> {
+    pub fn publier_h1(
+        &self,
+        service: &IdService,
+        publication: Publication,
+    ) -> Result<u64, ErreurPortail> {
         if self.contrat(service)?.classe != ClasseExposition::H1 {
             return Err(ErreurPortail::JetonRequis);
         }
@@ -396,7 +426,8 @@ impl PortailSortie {
             }
             trames.push((d.sequence, trame));
         }
-        voie.debit.consommer_n(voie.contrat.debit_max_par_minute, trames.len() as u32)?;
+        voie.debit
+            .consommer_n(voie.contrat.debit_max_par_minute, trames.len() as u32)?;
         if let Some(j) = jeton {
             let session = voie.session.as_mut().ok_or(ErreurPortail::JetonInvalide)?;
             if session.consommes.len() >= MAX_JETONS_CONSOMMES {
@@ -408,7 +439,10 @@ impl PortailSortie {
         let mut numeros = Vec::with_capacity(trames.len());
         for (numero, trame) in trames {
             self.registre
-                .inscrire(&Evenement::Publication { service: service.clone(), empreinte: empreinte(&trame) })
+                .inscrire(&Evenement::Publication {
+                    service: service.clone(),
+                    empreinte: empreinte(&trame),
+                })
                 .map_err(|_| ErreurPortail::Inscription)?;
             voie.sequence_publication = numero;
             voie.publication.push_back(trame);
@@ -430,7 +464,12 @@ impl PortailSortie {
         Ok(())
     }
 
-    fn preparer(&self, service: &IdService, traite: &Traite, p: Publication) -> Result<Declaration, ErreurPortail> {
+    fn preparer(
+        &self,
+        service: &IdService,
+        traite: &Traite,
+        p: Publication,
+    ) -> Result<Declaration, ErreurPortail> {
         let brouillon = Declaration {
             service: service.clone(),
             sens: Sens::Sortante,
@@ -461,7 +500,10 @@ impl PortailSortie {
     /// Clé publique de publication de la voie (vérification par la façade).
     pub fn cle_publication(&self, service: &IdService) -> Result<[u8; 32], ErreurPortail> {
         let partagee = self.voies.voie(service)?;
-        let cle = verrouiller_voie(&partagee)?.cle_publication.verifying_key().to_bytes();
+        let cle = verrouiller_voie(&partagee)?
+            .cle_publication
+            .verifying_key()
+            .to_bytes();
         Ok(cle)
     }
 

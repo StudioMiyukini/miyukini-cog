@@ -89,7 +89,9 @@ fn err_client(e: &ClientError) -> ErreurMemoire {
 /// Erreur d'écriture : contrainte violée = conflit, sinon erreur d'entrepôt.
 fn err_ecriture(e: ClientError) -> ErreurMemoire {
     match e {
-        ClientError::Service(m) if m.contains("UNIQUE") || m.contains("constraint") => ErreurMemoire::Conflit(m),
+        ClientError::Service(m) if m.contains("UNIQUE") || m.contains("constraint") => {
+            ErreurMemoire::Conflit(m)
+        }
         autre => err_client(&autre),
     }
 }
@@ -98,7 +100,10 @@ fn err_ecriture(e: ClientError) -> ErreurMemoire {
 /// de flux) ; une nouvelle poignée de main peut la rétablir. Jamais une erreur
 /// d'authentification ni un refus du service.
 fn est_transport(e: &ClientError) -> bool {
-    matches!(e, ClientError::Transport(_) | ClientError::NotConnected | ClientError::Timeout(_))
+    matches!(
+        e,
+        ClientError::Transport(_) | ClientError::NotConnected | ClientError::Timeout(_)
+    )
 }
 
 /// Refus d'un rejeu par KindMother : l'identifiant d'intention figure déjà au journal,
@@ -109,8 +114,11 @@ fn est_deja_journalisee(e: &ClientError) -> bool {
 
 /// Attentes avant chaque tentative de reconnexion d'un même appel (backoff borné :
 /// 3 poignées de main au plus, ~0,65 s d'attente cumulée, puis erreur explicite).
-const ATTENTES_RECONNEXION: [Duration; 3] =
-    [Duration::ZERO, Duration::from_millis(150), Duration::from_millis(500)];
+const ATTENTES_RECONNEXION: [Duration; 3] = [
+    Duration::ZERO,
+    Duration::from_millis(150),
+    Duration::from_millis(500),
+];
 
 /// État de la connexion partagée.
 struct Connexion {
@@ -187,7 +195,10 @@ impl EntrepotKindMother {
             adresse: adresse.to_string(),
             justificatif,
             base,
-            connexion: Mutex::new(Connexion { client: Some(Arc::new(client)), auth_refusee: None }),
+            connexion: Mutex::new(Connexion {
+                client: Some(Arc::new(client)),
+                auth_refusee: None,
+            }),
         })
     }
 
@@ -305,7 +316,11 @@ impl EntrepotKindMother {
             ))
         };
         let c = self.client().await.map_err(|e| inconnue(e.to_string()))?;
-        match self.issue(&c, &verification).await.map_err(|e| inconnue(e.to_string()))? {
+        match self
+            .issue(&c, &verification)
+            .await
+            .map_err(|e| inconnue(e.to_string()))?
+        {
             IssueLot::Appliquee => {
                 info!(base = %self.base, "écriture interrompue déjà appliquée : non rejouée");
                 Ok(())
@@ -318,9 +333,15 @@ impl EntrepotKindMother {
                 }
                 // La première soumission avait atteint le journal : l'état fait foi.
                 Err(e) if est_deja_journalisee(&e) => {
-                    match self.issue(&c, &verification).await.map_err(|e| inconnue(e.to_string()))? {
+                    match self
+                        .issue(&c, &verification)
+                        .await
+                        .map_err(|e| inconnue(e.to_string()))?
+                    {
                         IssueLot::Appliquee => Ok(()),
-                        _ => Err(inconnue("première soumission journalisée mais non appliquée".to_string())),
+                        _ => Err(inconnue(
+                            "première soumission journalisée mais non appliquée".to_string(),
+                        )),
                     }
                 }
                 Err(e) if est_transport(&e) => {
@@ -346,22 +367,25 @@ impl EntrepotKindMother {
             Verification::Etiquette => {
                 let lignes = lire("meta", "cle", "etiquette".to_string()).await?;
                 presences.push(
-                    lignes
-                        .iter()
-                        .any(|l| l.get("valeur").and_then(Value::as_str) == Some(ETIQUETTE.as_str())),
+                    lignes.iter().any(|l| {
+                        l.get("valeur").and_then(Value::as_str) == Some(ETIQUETTE.as_str())
+                    }),
                 );
             }
             Verification::Lot(lot) => {
                 for e in *lot {
                     presences.push(match e {
-                        Ecriture::AjouterVersion(n) => lire("versions", "id", n.id.as_str().to_string())
-                            .await?
-                            .iter()
-                            .any(|l| {
-                                l.get("version").and_then(Value::as_i64) == Some(i64::from(n.version))
-                                    && l.get("enregistre_le").and_then(Value::as_str)
-                                        == Some(n.enregistre_le.to_rfc3339().as_str())
-                            }),
+                        Ecriture::AjouterVersion(n) => {
+                            lire("versions", "id", n.id.as_str().to_string())
+                                .await?
+                                .iter()
+                                .any(|l| {
+                                    l.get("version").and_then(Value::as_i64)
+                                        == Some(i64::from(n.version))
+                                        && l.get("enregistre_le").and_then(Value::as_str)
+                                            == Some(n.enregistre_le.to_rfc3339().as_str())
+                                })
+                        }
                         Ecriture::AjouterCandidat(k) => {
                             !lire("candidats", "id", k.id.to_string()).await?.is_empty()
                         }
@@ -415,8 +439,12 @@ fn date(l: &HashMap<String, Value>, c: &str) -> Result<DateTime<Utc>, ErreurMemo
         .map_err(|_| ErreurMemoire::Entrepot(format!("colonne {c} : date illisible")))
 }
 
-fn json<T: serde::de::DeserializeOwned>(l: &HashMap<String, Value>, c: &str) -> Result<T, ErreurMemoire> {
-    serde_json::from_str(&texte(l, c)?).map_err(|_| ErreurMemoire::Entrepot(format!("colonne {c} illisible")))
+fn json<T: serde::de::DeserializeOwned>(
+    l: &HashMap<String, Value>,
+    c: &str,
+) -> Result<T, ErreurMemoire> {
+    serde_json::from_str(&texte(l, c)?)
+        .map_err(|_| ErreurMemoire::Entrepot(format!("colonne {c} illisible")))
 }
 
 fn provenance(l: &HashMap<String, Value>) -> Result<Provenance, ErreurMemoire> {
@@ -429,9 +457,12 @@ fn liste<T: serde::Serialize>(v: &[T]) -> String {
 }
 
 fn type_unite(s: &str) -> Option<TypeUnite> {
-    TypeUnite::TOUS
-        .into_iter()
-        .find(|t| serde_json::to_value(t).ok().and_then(|v| v.as_str().map(|x| x == s)) == Some(true))
+    TypeUnite::TOUS.into_iter().find(|t| {
+        serde_json::to_value(t)
+            .ok()
+            .and_then(|v| v.as_str().map(|x| x == s))
+            == Some(true)
+    })
 }
 
 fn nom_type(t: TypeUnite) -> String {
@@ -466,7 +497,8 @@ fn note_de(l: &HashMap<String, Value>) -> Result<Note, ErreurMemoire> {
 
 fn candidat_de(l: &HashMap<String, Value>) -> Result<Candidat, ErreurMemoire> {
     Ok(Candidat {
-        id: Uuid::parse_str(&texte(l, "id")?).map_err(|_| ErreurMemoire::Entrepot("candidat illisible".to_string()))?,
+        id: Uuid::parse_str(&texte(l, "id")?)
+            .map_err(|_| ErreurMemoire::Entrepot("candidat illisible".to_string()))?,
         cible: match l.get("cible") {
             None | Some(Value::Null) => None,
             Some(_) => Some(IdMemoire::parse(&texte(l, "cible")?)?),
@@ -567,7 +599,11 @@ impl Entrepot for EntrepotKindMother {
             }
             Some(l) => match l.get("valeur").and_then(Value::as_str) {
                 Some(v) if v == ETIQUETTE.as_str() => {}
-                autre => return Err(ErreurMemoire::EtiquetteInvalide(autre.unwrap_or_default().to_string())),
+                autre => {
+                    return Err(ErreurMemoire::EtiquetteInvalide(
+                        autre.unwrap_or_default().to_string(),
+                    ))
+                }
             },
         }
         let info = self
@@ -581,9 +617,24 @@ impl Entrepot for EntrepotKindMother {
 
     async fn lire(&self) -> Result<Contenu, ErreurMemoire> {
         Ok(Contenu {
-            versions: self.lignes("versions").await?.iter().map(note_de).collect::<Result<_, _>>()?,
-            candidats: self.lignes("candidats").await?.iter().map(candidat_de).collect::<Result<_, _>>()?,
-            tombes: self.lignes("tombes").await?.iter().map(tombe_de).collect::<Result<_, _>>()?,
+            versions: self
+                .lignes("versions")
+                .await?
+                .iter()
+                .map(note_de)
+                .collect::<Result<_, _>>()?,
+            candidats: self
+                .lignes("candidats")
+                .await?
+                .iter()
+                .map(candidat_de)
+                .collect::<Result<_, _>>()?,
+            tombes: self
+                .lignes("tombes")
+                .await?
+                .iter()
+                .map(tombe_de)
+                .collect::<Result<_, _>>()?,
         })
     }
 
@@ -593,7 +644,10 @@ impl Entrepot for EntrepotKindMother {
             return Ok(());
         }
         if intentions.len() > MAX_LOT {
-            return Err(ErreurMemoire::Conflit(format!("lot trop grand ({} intentions)", intentions.len())));
+            return Err(ErreurMemoire::Conflit(format!(
+                "lot trop grand ({} intentions)",
+                intentions.len()
+            )));
         }
         // Lot atomique côté KindMother. L'existence des candidats retirés est vérifiée par
         // la façade sur un état relu sous verrou d'écriture.

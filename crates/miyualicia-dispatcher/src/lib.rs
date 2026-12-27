@@ -29,7 +29,6 @@
 //! - L'audit est posé même quand toutes les gates sont bypassées
 
 #![doc(html_root_url = "https://docs.miyukini.com/miyualicia-dispatcher")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -57,8 +56,8 @@ pub mod service_client;
 #[cfg(any(test, feature = "dev-bypass"))]
 pub use core_gate::BypassCoreGate;
 pub use core_gate::{
-    chemin_politiques_alicia, intention_alicia, CoreGate, CoreGateOutcome,
-    EnrichisseurIntention, StrongFatherCoreGate,
+    chemin_politiques_alicia, intention_alicia, CoreGate, CoreGateOutcome, EnrichisseurIntention,
+    StrongFatherCoreGate,
 };
 pub use dispatcher::{Decision, Dispatcher, ExecutionResult, ResolvedLearnedCall};
 pub use errors::DispatchError;

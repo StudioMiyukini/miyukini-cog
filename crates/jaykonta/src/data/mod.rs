@@ -24,7 +24,10 @@ pub mod migrations;
 #[cfg(all(feature = "kindmother-only", not(feature = "legacy-sqlite")))]
 mod kindmother_client_db;
 
-#[cfg(any(all(feature = "kindmother-only", not(feature = "legacy-sqlite")), feature = "import-heritage"))]
+#[cfg(any(
+    all(feature = "kindmother-only", not(feature = "legacy-sqlite")),
+    feature = "import-heritage"
+))]
 mod schema_kindmother;
 
 #[cfg(feature = "import-heritage")]
@@ -40,5 +43,8 @@ pub use kindmother_db::{AccountStats, DbError, JayKontaDb, PurseStats};
 #[cfg(all(feature = "kindmother-only", not(feature = "legacy-sqlite")))]
 pub use kindmother_client_db::{AccountStats, DbError, JayKontaDb, PurseStats};
 
-#[cfg(any(all(feature = "kindmother-only", not(feature = "legacy-sqlite")), feature = "import-heritage"))]
+#[cfg(any(
+    all(feature = "kindmother-only", not(feature = "legacy-sqlite")),
+    feature = "import-heritage"
+))]
 pub use schema_kindmother::schema_migrations;

@@ -66,9 +66,10 @@ impl CarnetPairs {
         if !self.pairs.contains_key(cog) && self.pairs.len() >= MAX_PAIRS_CARNET {
             return false;
         }
-        self.pairs
-            .entry(cog.clone())
-            .or_insert_with(|| Pair { reseau: reseau.to_string(), premier_contact: maintenant });
+        self.pairs.entry(cog.clone()).or_insert_with(|| Pair {
+            reseau: reseau.to_string(),
+            premier_contact: maintenant,
+        });
         true
     }
 
@@ -89,7 +90,9 @@ impl CarnetPairs {
 
     /// Pairs dans l'ordre des `cog_id` : `(cog, réseau, premier contact)`.
     pub(crate) fn pairs(&self) -> impl Iterator<Item = (&CogId, &str, u64)> {
-        self.pairs.iter().map(|(c, p)| (c, p.reseau.as_str(), p.premier_contact))
+        self.pairs
+            .iter()
+            .map(|(c, p)| (c, p.reseau.as_str(), p.premier_contact))
     }
 
     pub(crate) fn contient(&self, cog: &CogId) -> bool {
@@ -102,7 +105,13 @@ impl CarnetPairs {
 
     /// Restauration d'un état persisté (contrôles faits par l'appelant).
     pub(crate) fn restaurer(&mut self, cog: CogId, reseau: String, premier_contact: u64) {
-        self.pairs.insert(cog, Pair { reseau, premier_contact });
+        self.pairs.insert(
+            cog,
+            Pair {
+                reseau,
+                premier_contact,
+            },
+        );
     }
 
     /// Réseau d'un pair.
@@ -115,7 +124,10 @@ impl CarnetPairs {
         let mut par_reseau: BTreeMap<&str, Vec<(u64, &CogId)>> = BTreeMap::new();
         for (cog, p) in &self.pairs {
             if federation.pair_eligible(cog, maintenant) {
-                par_reseau.entry(p.reseau.as_str()).or_default().push((p.premier_contact, cog));
+                par_reseau
+                    .entry(p.reseau.as_str())
+                    .or_default()
+                    .push((p.premier_contact, cog));
             }
         }
         let mut files: Vec<Vec<(u64, &CogId)>> = par_reseau.into_values().collect();

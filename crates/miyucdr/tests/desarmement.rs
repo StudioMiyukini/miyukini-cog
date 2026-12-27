@@ -551,7 +551,11 @@ fn nettoyage_ne_reconstitue_aucune_signature() {
         ("text/plain", &b"\x0c%P\x03DF-M"[..]),
     ] {
         if let Ok(r) = miyucdr::desarmer(mime, entree, &lim) {
-            assert_eq!(miyucdr::detecter(&r.octets), miyucdr::TypeDetecte::Texte, "{entree:?}");
+            assert_eq!(
+                miyucdr::detecter(&r.octets),
+                miyucdr::TypeDetecte::Texte,
+                "{entree:?}"
+            );
         }
     }
 }
@@ -559,7 +563,11 @@ fn nettoyage_ne_reconstitue_aucune_signature() {
 #[test]
 fn json_idempotent() {
     let lim = miyucdr::Limites::default();
-    let une = miyucdr::desarmer("application/json", b"1976619766666696.86", &lim).unwrap().octets;
-    let deux = miyucdr::desarmer("application/json", &une, &lim).unwrap().octets;
+    let une = miyucdr::desarmer("application/json", b"1976619766666696.86", &lim)
+        .unwrap()
+        .octets;
+    let deux = miyucdr::desarmer("application/json", &une, &lim)
+        .unwrap()
+        .octets;
     assert_eq!(une, deux);
 }

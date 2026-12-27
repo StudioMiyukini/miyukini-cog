@@ -64,14 +64,14 @@
 //! - Liste blanche persistée (`crate::paired_store`), fail-closed (R-024).
 
 use crate::paired_store::{load_paired_devices, save_paired_devices, PairedStoreError};
-use miyauth::{CibleRevocation, CogId, ErreurRevocation, ListeRevocation, SourceRevocation};
-use miyusceau::{empreinte_cle, Kid};
 use central_remote_protocol::pairing::PairingStatus;
+use miyauth::{CibleRevocation, CogId, ErreurRevocation, ListeRevocation, SourceRevocation};
 use miyukini_cog_bridge::{
     identity_fingerprint_hex, pairing_sas_code, parse_identity_key_hex, sas_codes_equal,
     verify_pairing_commit_signature, verify_pairing_commitment, verify_pairing_reveal_signature,
     PairingNonce, PAIRING_SIGNATURE_SIZE,
 };
+use miyusceau::{empreinte_cle, Kid};
 use serde::{Deserialize, Serialize};
 use std::collections::HashMap;
 
@@ -407,7 +407,10 @@ impl PairingManager {
         book.purge(self.config.pending_ttl);
 
         {
-            let whitelist = self.whitelist.lock().map_err(|_| PairingError::Unavailable)?;
+            let whitelist = self
+                .whitelist
+                .lock()
+                .map_err(|_| PairingError::Unavailable)?;
             for d in whitelist.values() {
                 if d.e2e_identity_key == e2e_identity_key_hex {
                     return Err(if d.device_id == device_id {
@@ -448,7 +451,10 @@ impl PairingManager {
             return Err(PairingError::KeyInUse);
         }
         // R-028 : plafonds global et par source ; plein = refus, sans éviction.
-        let others = book.entries.iter().filter(|(id, _)| id.as_str() != device_id);
+        let others = book
+            .entries
+            .iter()
+            .filter(|(id, _)| id.as_str() != device_id);
         let (total, from_source) = others.fold((0usize, 0usize), |(t, s), (_, e)| {
             (t + 1, s + usize::from(e.source == source))
         });
@@ -498,7 +504,10 @@ impl PairingManager {
         let source = source.to_canonical();
         let mut book = self.pending.lock().map_err(|_| PairingError::Unavailable)?;
         book.purge(self.config.pending_ttl);
-        let entry = book.entries.get_mut(device_id).ok_or(PairingError::NoPending)?;
+        let entry = book
+            .entries
+            .get_mut(device_id)
+            .ok_or(PairingError::NoPending)?;
         verify_pairing_reveal_signature(
             &entry.device_key,
             device_id,
@@ -535,7 +544,11 @@ impl PairingManager {
     ///
     /// La liste blanche est persistée avant de confirmer ; en cas d'échec
     /// d'écriture, rien n'est approuvé (fail-closed).
-    pub fn approve_device(&self, device_id: &str, displayed_code: &str) -> Result<(), PairingError> {
+    pub fn approve_device(
+        &self,
+        device_id: &str,
+        displayed_code: &str,
+    ) -> Result<(), PairingError> {
         self.approve_device_for(device_id, displayed_code, None)
     }
 
@@ -559,7 +572,10 @@ impl PairingManager {
         if self.is_key_revoked(&entry.key_hex) {
             return Err(PairingError::KeyRevoked);
         }
-        let mut whitelist = self.whitelist.lock().map_err(|_| PairingError::Unavailable)?;
+        let mut whitelist = self
+            .whitelist
+            .lock()
+            .map_err(|_| PairingError::Unavailable)?;
         let now = now_secs();
         let paired = PairedDevice {
             device_id: device_id.to_string(),
@@ -632,13 +648,10 @@ impl PairingManager {
     /// (révocation ou changement de clé = sessions E2E existantes invalides).
     pub fn is_paired_with_key(&self, device_id: &str, e2e_identity_key_hex: &str) -> bool {
         !e2e_identity_key_hex.is_empty()
-            && self
-                .whitelist
-                .lock()
-                .is_ok_and(|w| {
-                    w.get(device_id)
-                        .is_some_and(|d| d.e2e_identity_key == e2e_identity_key_hex)
-                })
+            && self.whitelist.lock().is_ok_and(|w| {
+                w.get(device_id)
+                    .is_some_and(|d| d.e2e_identity_key == e2e_identity_key_hex)
+            })
     }
 
     /// Retrouve le device appairé dont la clé d'identité E2E épinglée vaut
@@ -667,7 +680,9 @@ impl PairingManager {
             .map(|(id, e)| {
                 let (status, confirmation_code) = match &e.state {
                     PendingState::Committed => (PairingStatus::Committed, None),
-                    PendingState::Revealed { code } => (PairingStatus::Revealed, Some(code.clone())),
+                    PendingState::Revealed { code } => {
+                        (PairingStatus::Revealed, Some(code.clone()))
+                    }
                 };
                 PendingDevice {
                     device_id: id.clone(),
@@ -701,12 +716,18 @@ impl PairingManager {
     /// toute autre étape : ses passeports et visas sont refusés immédiatement,
     /// même si l'écriture de la liste blanche échoue (EX-14).
     pub fn revoke_device(&self, device_id: &str) -> Result<bool, PairingError> {
-        let mut whitelist = self.whitelist.lock().map_err(|_| PairingError::Unavailable)?;
+        let mut whitelist = self
+            .whitelist
+            .lock()
+            .map_err(|_| PairingError::Unavailable)?;
         let Some(device) = whitelist.remove(device_id) else {
             return Ok(false);
         };
         if let Ok(key) = parse_identity_key_hex(&device.e2e_identity_key) {
-            let mut revocations = self.revocations.lock().map_err(|_| PairingError::Unavailable)?;
+            let mut revocations = self
+                .revocations
+                .lock()
+                .map_err(|_| PairingError::Unavailable)?;
             if let Some(liste) = revocations.as_mut() {
                 liste.revoquer(CibleRevocation::appareil(&key));
             }
@@ -728,7 +749,11 @@ impl PairingManager {
     /// ([`PairingError::KeyRevoked`]). La liste blanche est persistée **avant**
     /// tout changement en mémoire : en cas d'échec d'écriture rien ne change
     /// (l'ancienne clé reste valide, l'appareil peut réessayer).
-    pub fn rotate_device_key(&self, ancienne_hex: &str, nouvelle: &[u8; 32]) -> Result<PairedDevice, PairingError> {
+    pub fn rotate_device_key(
+        &self,
+        ancienne_hex: &str,
+        nouvelle: &[u8; 32],
+    ) -> Result<PairedDevice, PairingError> {
         let nouvelle_hex = hex::encode(nouvelle);
         parse_identity_key_hex(&nouvelle_hex).map_err(|_| PairingError::InvalidIdentityKey)?;
         // Ordre des verrous : `pending`, `whitelist`, puis `revocations`.
@@ -737,11 +762,17 @@ impl PairingManager {
         if book.entries.values().any(|e| e.key_hex == nouvelle_hex) {
             return Err(PairingError::PendingConflict);
         }
-        let mut whitelist = self.whitelist.lock().map_err(|_| PairingError::Unavailable)?;
+        let mut whitelist = self
+            .whitelist
+            .lock()
+            .map_err(|_| PairingError::Unavailable)?;
         if self.is_key_revoked(&nouvelle_hex) {
             return Err(PairingError::KeyRevoked);
         }
-        if whitelist.values().any(|d| d.e2e_identity_key == nouvelle_hex) {
+        if whitelist
+            .values()
+            .any(|d| d.e2e_identity_key == nouvelle_hex)
+        {
             return Err(PairingError::KeyInUse);
         }
         let device_id = whitelist
@@ -775,7 +806,10 @@ impl PairingManager {
     /// Active la liste de révocation du COG `cog` (appelé au démarrage du
     /// serveur, une fois l'identité d'émission chargée). Sans effet si déjà active.
     pub fn activer_revocations(&self, cog: CogId) -> Result<(), PairingError> {
-        let mut revocations = self.revocations.lock().map_err(|_| PairingError::Unavailable)?;
+        let mut revocations = self
+            .revocations
+            .lock()
+            .map_err(|_| PairingError::Unavailable)?;
         if revocations.is_none() {
             *revocations = Some(ListeRevocation::new(
                 cog,
@@ -850,7 +884,11 @@ impl Default for PairingManager {
 /// Bornes minimales des paramètres (jamais de file sans plafond ni durée).
 fn sanitize_config(c: PairingConfig) -> PairingConfig {
     PairingConfig {
-        pending_ttl: if c.pending_ttl.is_zero() { DEFAULT_PENDING_TTL } else { c.pending_ttl },
+        pending_ttl: if c.pending_ttl.is_zero() {
+            DEFAULT_PENDING_TTL
+        } else {
+            c.pending_ttl
+        },
         max_pending: c.max_pending.clamp(1, MAX_PENDING_DEVICES),
         max_pending_per_source: c.max_pending_per_source.max(1),
         require_same_source: c.require_same_source,
@@ -906,8 +944,8 @@ fn hostname() -> String {
 mod tests {
     use super::*;
     use crate::paired_store::DEFAULT_PAIRED_DEVICES_FILE;
-    use uuid::Uuid;
     use miyukini_cog_bridge::{parse_commitment_hex, DevicePairing, E2eIdentity};
+    use uuid::Uuid;
 
     const IP_A: &str = "192.168.1.10";
     const IP_B: &str = "192.168.1.11";
@@ -948,7 +986,12 @@ mod tests {
         miyukini_cog_bridge::parse_pairing_signature_hex(hex_sig).unwrap()
     }
 
-    fn commit(mgr: &PairingManager, id: &str, d: &TestDevice, src: &str) -> Result<PairingNonce, PairingError> {
+    fn commit(
+        mgr: &PairingManager,
+        id: &str,
+        d: &TestDevice,
+        src: &str,
+    ) -> Result<PairingNonce, PairingError> {
         let c = parse_commitment_hex(&d.pairing.commitment_hex()).unwrap();
         let s = sig(&d.pairing.commit_signature_hex(&d.identity, id).unwrap());
         mgr.request_pairing(id, "Pixel", &d.key_hex, c, &s, ip(src))
@@ -962,15 +1005,25 @@ mod tests {
         nc: PairingNonce,
         src: &str,
     ) -> (Result<String, PairingError>, String) {
-        let pairing = std::mem::replace(&mut d.pairing, DevicePairing::start(d.identity.public_key_bytes()));
+        let pairing = std::mem::replace(
+            &mut d.pairing,
+            DevicePairing::start(d.identity.public_key_bytes()),
+        );
         let revealed = pairing.receive_cog_nonce(cog_key(), nc).unwrap();
         let nd = PairingNonce::from_hex(&revealed.device_nonce_hex()).unwrap();
         let s = sig(&revealed.reveal_signature_hex(&d.identity, id).unwrap());
-        (mgr.reveal_pairing(id, &nd, &s, ip(src), &cog_key()), revealed.code().to_string())
+        (
+            mgr.reveal_pairing(id, &nd, &s, ip(src), &cog_key()),
+            revealed.code().to_string(),
+        )
     }
 
     /// Appairage honnête complet jusqu'à `Revealed` ; retourne (code appareil, code COG).
-    fn commit_and_reveal(mgr: &PairingManager, id: &str, src: &str) -> (TestDevice, String, String) {
+    fn commit_and_reveal(
+        mgr: &PairingManager,
+        id: &str,
+        src: &str,
+    ) -> (TestDevice, String, String) {
         let mut d = new_device();
         let nc = commit(mgr, id, &d, src).unwrap();
         let (cog_code, device_code) = reveal(mgr, id, &mut d, nc, src);
@@ -1002,18 +1055,30 @@ mod tests {
         let (d, device_code, cog_code) = commit_and_reveal(&mgr, "dev-1", IP_A);
         assert_eq!(device_code, cog_code);
         assert_eq!(cog_code.len(), 8);
-        assert_eq!(mgr.pairing_status("dev-1", &d.key_hex), PairingStatus::Revealed);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &d.key_hex),
+            PairingStatus::Revealed
+        );
         let pending = mgr.pending_devices();
-        assert_eq!(pending[0].confirmation_code.as_deref(), Some(cog_code.as_str()));
+        assert_eq!(
+            pending[0].confirmation_code.as_deref(),
+            Some(cog_code.as_str())
+        );
         assert_eq!(pending[0].key_fingerprint.split(' ').count(), 8);
         // Approbation avec le code affiché (format lisible accepté).
         let shown = miyukini_cog_bridge::format_sas_code(&cog_code);
         mgr.approve_device("dev-1", &shown).unwrap();
         assert!(mgr.is_paired_with_key("dev-1", &d.key_hex));
-        assert_eq!(mgr.pairing_status("dev-1", &d.key_hex), PairingStatus::Approved);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &d.key_hex),
+            PairingStatus::Approved
+        );
         assert_eq!(mgr.pending_devices().len(), 0);
         // Ré-appairage avec la même clé : refusé (révoquer d'abord).
-        assert_eq!(commit(&mgr, "dev-1", &d, IP_A).unwrap_err(), PairingError::AlreadyPaired);
+        assert_eq!(
+            commit(&mgr, "dev-1", &d, IP_A).unwrap_err(),
+            PairingError::AlreadyPaired
+        );
     }
 
     #[test]
@@ -1028,9 +1093,15 @@ mod tests {
             PairingError::CommitmentMismatch
         );
         assert_eq!(mgr.pending_devices().len(), 0);
-        assert_eq!(mgr.pairing_status("dev-1", &d.key_hex), PairingStatus::Rejected);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &d.key_hex),
+            PairingStatus::Rejected
+        );
         // La bonne révélation arrive trop tard : plus d'entrée.
-        assert_eq!(reveal(&mgr, "dev-1", &mut d, nc, IP_A).0.unwrap_err(), PairingError::NoPending);
+        assert_eq!(
+            reveal(&mgr, "dev-1", &mut d, nc, IP_A).0.unwrap_err(),
+            PairingError::NoPending
+        );
     }
 
     #[test]
@@ -1041,14 +1112,18 @@ mod tests {
         let attacker = new_device();
         let wrong_nd = PairingNonce::generate();
         // 1. Signature d'une autre clé (l'attaquant connaît device_id).
-        let s = miyukini_cog_bridge::sign_pairing_reveal(&attacker.identity, "dev-1", &wrong_nd, &nc).unwrap();
+        let s =
+            miyukini_cog_bridge::sign_pairing_reveal(&attacker.identity, "dev-1", &wrong_nd, &nc)
+                .unwrap();
         assert_eq!(
-            mgr.reveal_pairing("dev-1", &wrong_nd, &s, ip(IP_A), &cog_key()).unwrap_err(),
+            mgr.reveal_pairing("dev-1", &wrong_nd, &s, ip(IP_A), &cog_key())
+                .unwrap_err(),
             PairingError::InvalidSignature
         );
         // 2. Signature nulle / altérée.
         assert_eq!(
-            mgr.reveal_pairing("dev-1", &wrong_nd, &[0u8; 64], ip(IP_A), &cog_key()).unwrap_err(),
+            mgr.reveal_pairing("dev-1", &wrong_nd, &[0u8; 64], ip(IP_A), &cog_key())
+                .unwrap_err(),
             PairingError::InvalidSignature
         );
         // 3. Signature valide de Kd sur un autre Nc (rejeu d'une ancienne révélation).
@@ -1058,7 +1133,10 @@ mod tests {
             PairingError::InvalidSignature
         );
         // La demande est intacte : la révélation honnête aboutit.
-        assert_eq!(mgr.pairing_status("dev-1", &d.key_hex), PairingStatus::Committed);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &d.key_hex),
+            PairingStatus::Committed
+        );
         let (code, device_code) = reveal(&mgr, "dev-1", &mut d, nc, IP_A);
         assert_eq!(code.unwrap(), device_code);
     }
@@ -1074,17 +1152,19 @@ mod tests {
             signed_reveal_of(&mgr, "dev-1", &d, &PairingNonce::generate(), &nc, IP_B).unwrap_err(),
             PairingError::SourceMismatch
         );
-        assert_eq!(mgr.pairing_status("dev-1", &d.key_hex), PairingStatus::Committed);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &d.key_hex),
+            PairingStatus::Committed
+        );
         assert!(reveal(&mgr, "dev-1", &mut d, nc, IP_A).0.is_ok());
     }
 
     #[test]
     fn source_binding_can_be_disabled() {
         let mgr = PairingManager::with_config(PairingConfig {
-                require_same_source: false,
-                ..PairingConfig::default()
-            },
-        );
+            require_same_source: false,
+            ..PairingConfig::default()
+        });
         let mut d = new_device();
         let nc = commit(&mgr, "dev-1", &d, IP_A).unwrap();
         assert!(reveal(&mgr, "dev-1", &mut d, nc, IP_B).0.is_ok());
@@ -1097,20 +1177,26 @@ mod tests {
         let c = parse_commitment_hex(&d.pairing.commitment_hex()).unwrap();
         // Signature nulle.
         assert_eq!(
-            mgr.request_pairing("dev-1", "Pixel", &d.key_hex, c, &[0u8; 64], ip(IP_A)).unwrap_err(),
+            mgr.request_pairing("dev-1", "Pixel", &d.key_hex, c, &[0u8; 64], ip(IP_A))
+                .unwrap_err(),
             PairingError::InvalidSignature
         );
         // Signature par une autre clé que celle présentée.
         let other = new_device();
         let s = miyukini_cog_bridge::sign_pairing_commit(&other.identity, "dev-1", &c).unwrap();
         assert_eq!(
-            mgr.request_pairing("dev-1", "Pixel", &d.key_hex, c, &s, ip(IP_A)).unwrap_err(),
+            mgr.request_pairing("dev-1", "Pixel", &d.key_hex, c, &s, ip(IP_A))
+                .unwrap_err(),
             PairingError::InvalidSignature
         );
         // Signature valide pour un autre device_id.
-        let s = sig(&d.pairing.commit_signature_hex(&d.identity, "dev-2").unwrap());
+        let s = sig(&d
+            .pairing
+            .commit_signature_hex(&d.identity, "dev-2")
+            .unwrap());
         assert_eq!(
-            mgr.request_pairing("dev-1", "Pixel", &d.key_hex, c, &s, ip(IP_A)).unwrap_err(),
+            mgr.request_pairing("dev-1", "Pixel", &d.key_hex, c, &s, ip(IP_A))
+                .unwrap_err(),
             PairingError::InvalidSignature
         );
         assert_eq!(mgr.pending_devices().len(), 0);
@@ -1122,10 +1208,14 @@ mod tests {
         let (legit, _, code) = commit_and_reveal(&mgr, "dev-1", IP_A);
         let c = [0x77; 32];
         assert_eq!(
-            mgr.request_pairing("dev-1", "Pixel", &legit.key_hex, c, &[0u8; 64], ip(IP_A)).unwrap_err(),
+            mgr.request_pairing("dev-1", "Pixel", &legit.key_hex, c, &[0u8; 64], ip(IP_A))
+                .unwrap_err(),
             PairingError::InvalidSignature
         );
-        assert_eq!(mgr.pending_devices()[0].confirmation_code.as_deref(), Some(code.as_str()));
+        assert_eq!(
+            mgr.pending_devices()[0].confirmation_code.as_deref(),
+            Some(code.as_str())
+        );
     }
 
     #[test]
@@ -1138,7 +1228,10 @@ mod tests {
             signed_reveal_of(&mgr, "dev-1", &d, &nd, &PairingNonce::generate(), IP_A).unwrap_err(),
             PairingError::NoPending
         );
-        assert_eq!(mgr.pairing_status("dev-1", &"aa".repeat(32)), PairingStatus::Unknown);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &"aa".repeat(32)),
+            PairingStatus::Unknown
+        );
     }
 
     #[test]
@@ -1149,9 +1242,12 @@ mod tests {
         let revealed = d.pairing.receive_cog_nonce(cog_key(), nc).unwrap();
         let nd = PairingNonce::from_hex(&revealed.device_nonce_hex()).unwrap();
         let s = sig(&revealed.reveal_signature_hex(&d.identity, "dev-1").unwrap());
-        let code = mgr.reveal_pairing("dev-1", &nd, &s, ip(IP_A), &cog_key()).unwrap();
+        let code = mgr
+            .reveal_pairing("dev-1", &nd, &s, ip(IP_A), &cog_key())
+            .unwrap();
         assert_eq!(
-            mgr.reveal_pairing("dev-1", &nd, &s, ip(IP_A), &cog_key()).unwrap_err(),
+            mgr.reveal_pairing("dev-1", &nd, &s, ip(IP_A), &cog_key())
+                .unwrap_err(),
             PairingError::AlreadyRevealed
         );
         // L'entrée révélée reste approuvable avec son code.
@@ -1163,13 +1259,29 @@ mod tests {
         let mgr = PairingManager::new();
         let d = new_device();
         commit(&mgr, "dev-1", &d, IP_A).unwrap();
-        assert_eq!(mgr.approve_device("dev-1", "00000000").unwrap_err(), PairingError::NotRevealed);
+        assert_eq!(
+            mgr.approve_device("dev-1", "00000000").unwrap_err(),
+            PairingError::NotRevealed
+        );
         let (_d2, _, code) = commit_and_reveal(&mgr, "dev-2", IP_B);
-        let wrong = if code == "00000000" { "11111111" } else { "00000000" };
-        assert_eq!(mgr.approve_device("dev-2", wrong).unwrap_err(), PairingError::CodeMismatch);
-        assert_eq!(mgr.approve_device("dev-2", "abc").unwrap_err(), PairingError::CodeMismatch);
+        let wrong = if code == "00000000" {
+            "11111111"
+        } else {
+            "00000000"
+        };
+        assert_eq!(
+            mgr.approve_device("dev-2", wrong).unwrap_err(),
+            PairingError::CodeMismatch
+        );
+        assert_eq!(
+            mgr.approve_device("dev-2", "abc").unwrap_err(),
+            PairingError::CodeMismatch
+        );
         assert!(!mgr.is_whitelisted("dev-2"));
-        assert_eq!(mgr.approve_device("absent", &code).unwrap_err(), PairingError::NoPending);
+        assert_eq!(
+            mgr.approve_device("absent", &code).unwrap_err(),
+            PairingError::NoPending
+        );
         mgr.approve_device("dev-2", &code).unwrap();
     }
 
@@ -1187,10 +1299,16 @@ mod tests {
         assert_eq!(p[0].e2e_identity_key, legit.key_hex);
         assert_eq!(p[0].confirmation_code.as_deref(), Some(code.as_str()));
         // Même clé sous un autre device_id : refusé aussi.
-        assert_eq!(commit(&mgr, "dev-9", &legit, IP_B).unwrap_err(), PairingError::KeyInUse);
+        assert_eq!(
+            commit(&mgr, "dev-9", &legit, IP_B).unwrap_err(),
+            PairingError::KeyInUse
+        );
         // Après refus explicite, une nouvelle demande est possible.
         assert!(mgr.reject_device("dev-1"));
-        assert_eq!(mgr.pairing_status("dev-1", &legit.key_hex), PairingStatus::Rejected);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &legit.key_hex),
+            PairingStatus::Rejected
+        );
         commit(&mgr, "dev-1", &attacker, IP_B).unwrap();
     }
 
@@ -1200,7 +1318,10 @@ mod tests {
         let mut d = new_device();
         let old_nc = commit(&mgr, "dev-1", &d, IP_A).unwrap();
         // Rejeu de la même requête signée (même engagement) : refusé.
-        assert_eq!(commit(&mgr, "dev-1", &d, IP_A).unwrap_err(), PairingError::PendingConflict);
+        assert_eq!(
+            commit(&mgr, "dev-1", &d, IP_A).unwrap_err(),
+            PairingError::PendingConflict
+        );
         // Relance honnête (nouvel Nd), signée, même source, avant révélation.
         d.restart();
         let nc = commit(&mgr, "dev-1", &d, IP_A).unwrap();
@@ -1216,9 +1337,15 @@ mod tests {
         let mgr = PairingManager::new();
         let (mut d, _, code) = commit_and_reveal(&mgr, "dev-1", IP_A);
         d.restart();
-        assert_eq!(commit(&mgr, "dev-1", &d, IP_A).unwrap_err(), PairingError::PendingConflict);
+        assert_eq!(
+            commit(&mgr, "dev-1", &d, IP_A).unwrap_err(),
+            PairingError::PendingConflict
+        );
         // Le code affiché sur Central reste celui de la demande révélée.
-        assert_eq!(mgr.pending_devices()[0].confirmation_code.as_deref(), Some(code.as_str()));
+        assert_eq!(
+            mgr.pending_devices()[0].confirmation_code.as_deref(),
+            Some(code.as_str())
+        );
         mgr.approve_device("dev-1", &code).unwrap();
     }
 
@@ -1233,7 +1360,10 @@ mod tests {
             key_hex: d.key_hex.clone(),
             pairing: DevicePairing::start(d.identity.public_key_bytes()),
         };
-        assert_eq!(commit(&mgr, "dev-1", &retry, IP_B).unwrap_err(), PairingError::SourceMismatch);
+        assert_eq!(
+            commit(&mgr, "dev-1", &retry, IP_B).unwrap_err(),
+            PairingError::SourceMismatch
+        );
         // L'entrée d'origine (et son Nc) est intacte : la révélation initiale aboutit.
         assert!(reveal(&mgr, "dev-1", &mut d, nc, IP_A).0.is_ok());
     }
@@ -1241,10 +1371,9 @@ mod tests {
     #[test]
     fn pending_expires_after_ttl() {
         let mgr = PairingManager::with_config(PairingConfig {
-                pending_ttl: Duration::from_secs(600),
-                ..PairingConfig::default()
-            },
-        );
+            pending_ttl: Duration::from_secs(600),
+            ..PairingConfig::default()
+        });
         let (d, _, code) = commit_and_reveal(&mgr, "dev-1", IP_A);
         assert!(mgr.pending_devices()[0].expires_in_secs > 590);
         // Simule l'écoulement du délai.
@@ -1253,20 +1382,25 @@ mod tests {
             let e = book.entries.get_mut("dev-1").unwrap();
             e.expires_at = Instant::now().checked_sub(Duration::from_secs(1)).unwrap();
         }
-        assert_eq!(mgr.approve_device("dev-1", &code).unwrap_err(), PairingError::NoPending);
+        assert_eq!(
+            mgr.approve_device("dev-1", &code).unwrap_err(),
+            PairingError::NoPending
+        );
         assert_eq!(mgr.pending_devices().len(), 0);
-        assert_eq!(mgr.pairing_status("dev-1", &d.key_hex), PairingStatus::Expired);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &d.key_hex),
+            PairingStatus::Expired
+        );
         assert!(!mgr.is_whitelisted("dev-1"));
     }
 
     #[test]
     fn per_source_and_global_caps_refuse_without_eviction() {
         let mgr = PairingManager::with_config(PairingConfig {
-                max_pending: 5,
-                max_pending_per_source: 3,
-                ..PairingConfig::default()
-            },
-        );
+            max_pending: 5,
+            max_pending_per_source: 3,
+            ..PairingConfig::default()
+        });
         for i in 0..3 {
             commit(&mgr, &format!("dev-a{i}"), &new_device(), IP_A).unwrap();
         }
@@ -1294,15 +1428,25 @@ mod tests {
     fn pairing_inputs_bounded() {
         let mgr = PairingManager::new();
         let d = new_device();
-        assert_eq!(commit(&mgr, "", &d, IP_A).unwrap_err(), PairingError::InvalidDeviceId);
+        assert_eq!(
+            commit(&mgr, "", &d, IP_A).unwrap_err(),
+            PairingError::InvalidDeviceId
+        );
         assert_eq!(
             commit(&mgr, &"d".repeat(MAX_DEVICE_ID_LEN + 1), &d, IP_A).unwrap_err(),
             PairingError::InvalidDeviceId
         );
         let c = parse_commitment_hex(&d.pairing.commitment_hex()).unwrap();
-        let s = sig(&d.pairing.commit_signature_hex(&d.identity, "dev-0").unwrap());
-        mgr.request_pairing("dev-0", &"n".repeat(500), &d.key_hex, c, &s, ip(IP_A)).unwrap();
-        assert_eq!(mgr.pending_devices()[0].name.chars().count(), MAX_DEVICE_NAME_CHARS);
+        let s = sig(&d
+            .pairing
+            .commit_signature_hex(&d.identity, "dev-0")
+            .unwrap());
+        mgr.request_pairing("dev-0", &"n".repeat(500), &d.key_hex, c, &s, ip(IP_A))
+            .unwrap();
+        assert_eq!(
+            mgr.pending_devices()[0].name.chars().count(),
+            MAX_DEVICE_NAME_CHARS
+        );
         assert!(mgr.device_for_identity_key("").is_none());
         // Configuration nulle : bornes minimales appliquées.
         let c = sanitize_config(PairingConfig {
@@ -1363,36 +1507,62 @@ mod tests {
         let (ancienne_hex, autre_hex);
         {
             let mgr = PairingManager::open(PairingConfig::default(), path.clone()).unwrap();
-            mgr.activer_revocations(CogId::new(&miyusceau::cog_id_depuis_cle(&[5; 32])).unwrap()).unwrap();
+            mgr.activer_revocations(CogId::new(&miyusceau::cog_id_depuis_cle(&[5; 32])).unwrap())
+                .unwrap();
             let (d, _, code) = commit_and_reveal(&mgr, "dev-1", IP_A);
             ancienne_hex = d.key_hex;
-            mgr.approve_device_for("dev-1", &code, Some("profil-1")).unwrap();
+            mgr.approve_device_for("dev-1", &code, Some("profil-1"))
+                .unwrap();
             let (d2, _, code2) = commit_and_reveal(&mgr, "dev-2", IP_B);
             autre_hex = d2.key_hex;
             mgr.approve_device("dev-2", &code2).unwrap();
 
             // Refus : ancienne clé inconnue, nouvelle clé d'un autre appareil, clé faible.
             let inconnue = hex::encode(E2eIdentity::generate().public_key_bytes());
-            assert_eq!(mgr.rotate_device_key(&inconnue, &nouvelle).unwrap_err(), PairingError::InvalidIdentityKey);
-            assert_eq!(mgr.rotate_device_key("", &nouvelle).unwrap_err(), PairingError::InvalidIdentityKey);
+            assert_eq!(
+                mgr.rotate_device_key(&inconnue, &nouvelle).unwrap_err(),
+                PairingError::InvalidIdentityKey
+            );
+            assert_eq!(
+                mgr.rotate_device_key("", &nouvelle).unwrap_err(),
+                PairingError::InvalidIdentityKey
+            );
             let autre = parse_identity_key_hex(&autre_hex).unwrap();
-            assert_eq!(mgr.rotate_device_key(&ancienne_hex, &autre).unwrap_err(), PairingError::KeyInUse);
-            assert_eq!(mgr.rotate_device_key(&ancienne_hex, &[0; 32]).unwrap_err(), PairingError::InvalidIdentityKey);
+            assert_eq!(
+                mgr.rotate_device_key(&ancienne_hex, &autre).unwrap_err(),
+                PairingError::KeyInUse
+            );
+            assert_eq!(
+                mgr.rotate_device_key(&ancienne_hex, &[0; 32]).unwrap_err(),
+                PairingError::InvalidIdentityKey
+            );
             assert!(mgr.is_paired_with_key("dev-1", &ancienne_hex));
 
             let d = mgr.rotate_device_key(&ancienne_hex, &nouvelle).unwrap();
-            assert_eq!((d.device_id.as_str(), d.profile_id.as_deref()), ("dev-1", Some("profil-1")));
+            assert_eq!(
+                (d.device_id.as_str(), d.profile_id.as_deref()),
+                ("dev-1", Some("profil-1"))
+            );
             assert!(mgr.is_paired_with_key("dev-1", &nouvelle_hex));
             assert!(!mgr.is_paired_with_key("dev-1", &ancienne_hex));
             assert!(mgr.is_key_revoked(&ancienne_hex));
             assert!(!mgr.is_key_revoked(&nouvelle_hex));
             // Une clé remplacée ne revient pas : ni par rotation, ni comme cible.
             let ancienne = parse_identity_key_hex(&ancienne_hex).unwrap();
-            assert_eq!(mgr.rotate_device_key(&autre_hex, &ancienne).unwrap_err(), PairingError::KeyRevoked);
-            assert_eq!(mgr.rotate_device_key(&ancienne_hex, &ancienne).unwrap_err(), PairingError::KeyRevoked);
+            assert_eq!(
+                mgr.rotate_device_key(&autre_hex, &ancienne).unwrap_err(),
+                PairingError::KeyRevoked
+            );
+            assert_eq!(
+                mgr.rotate_device_key(&ancienne_hex, &ancienne).unwrap_err(),
+                PairingError::KeyRevoked
+            );
         }
         let mgr = PairingManager::open(PairingConfig::default(), path).unwrap();
-        assert!(mgr.is_paired_with_key("dev-1", &nouvelle_hex), "rotation persistée");
+        assert!(
+            mgr.is_paired_with_key("dev-1", &nouvelle_hex),
+            "rotation persistée"
+        );
         assert!(mgr.device_for_identity_key(&ancienne_hex).is_none());
         assert!(mgr.is_paired_with_key("dev-2", &autre_hex));
     }
@@ -1404,15 +1574,24 @@ mod tests {
         mgr.approve_device("dev-a", &code).unwrap();
         // Une demande d'appairage ne peut pas présenter une clé déjà en attente
         // ou épinglée sous un autre identifiant.
-        assert_eq!(commit(&mgr, "dev-b", &d, IP_A).unwrap_err(), PairingError::KeyInUse);
+        assert_eq!(
+            commit(&mgr, "dev-b", &d, IP_A).unwrap_err(),
+            PairingError::KeyInUse
+        );
 
         // Rotation vers une clé présentée par une demande en attente : refusée,
         // sinon l'approbation de cette demande épinglerait la clé deux fois.
         let (attente, _, code) = commit_and_reveal(&mgr, "dev-c", IP_B);
         let cle_attente = parse_identity_key_hex(&attente.key_hex).unwrap();
-        assert_eq!(mgr.rotate_device_key(&d.key_hex, &cle_attente).unwrap_err(), PairingError::PendingConflict);
+        assert_eq!(
+            mgr.rotate_device_key(&d.key_hex, &cle_attente).unwrap_err(),
+            PairingError::PendingConflict
+        );
         mgr.approve_device("dev-c", &code).unwrap();
-        assert_eq!(mgr.rotate_device_key(&d.key_hex, &cle_attente).unwrap_err(), PairingError::KeyInUse);
+        assert_eq!(
+            mgr.rotate_device_key(&d.key_hex, &cle_attente).unwrap_err(),
+            PairingError::KeyInUse
+        );
 
         // Demande refusée : sa clé redevient libre pour une rotation, et une
         // nouvelle demande d'appairage avec cette clé est alors refusée.
@@ -1421,7 +1600,10 @@ mod tests {
         let libre = parse_identity_key_hex(&autre.key_hex).unwrap();
         mgr.rotate_device_key(&d.key_hex, &libre).unwrap();
         assert!(mgr.is_paired_with_key("dev-a", &autre.key_hex));
-        assert_eq!(commit(&mgr, "dev-d", &autre, IP_B).unwrap_err(), PairingError::KeyInUse);
+        assert_eq!(
+            commit(&mgr, "dev-d", &autre, IP_B).unwrap_err(),
+            PairingError::KeyInUse
+        );
     }
 
     #[test]
@@ -1429,7 +1611,8 @@ mod tests {
         let path = tmp_store();
         let dossier = path.parent().unwrap().to_path_buf();
         let mgr = PairingManager::open(PairingConfig::default(), path.clone()).unwrap();
-        mgr.activer_revocations(CogId::new(&miyusceau::cog_id_depuis_cle(&[5; 32])).unwrap()).unwrap();
+        mgr.activer_revocations(CogId::new(&miyusceau::cog_id_depuis_cle(&[5; 32])).unwrap())
+            .unwrap();
         let (d, _, code) = commit_and_reveal(&mgr, "dev-1", IP_A);
         mgr.approve_device("dev-1", &code).unwrap();
         let nouvelle = E2eIdentity::generate().public_key_bytes();
@@ -1439,10 +1622,18 @@ mod tests {
         std::fs::remove_dir_all(&dossier).unwrap();
         std::fs::write(&dossier, b"").unwrap();
         let resultat = mgr.rotate_device_key(&d.key_hex, &nouvelle);
-        assert!(matches!(resultat, Err(PairingError::Persistence(_))), "{resultat:?}");
-        assert!(mgr.is_paired_with_key("dev-1", &d.key_hex), "ancienne clé toujours épinglée");
+        assert!(
+            matches!(resultat, Err(PairingError::Persistence(_))),
+            "{resultat:?}"
+        );
+        assert!(
+            mgr.is_paired_with_key("dev-1", &d.key_hex),
+            "ancienne clé toujours épinglée"
+        );
         assert!(!mgr.is_key_revoked(&d.key_hex), "ancienne clé non révoquée");
-        assert!(mgr.device_for_identity_key(&hex::encode(nouvelle)).is_none());
+        assert!(mgr
+            .device_for_identity_key(&hex::encode(nouvelle))
+            .is_none());
 
         // Une fois l'écriture possible, la même rotation réussit et persiste.
         std::fs::remove_file(&dossier).unwrap();
@@ -1480,10 +1671,16 @@ mod tests {
             ..mgr
         };
         let (d, _, code) = commit_and_reveal(&mgr, "dev-1", IP_A);
-        assert!(matches!(mgr.approve_device("dev-1", &code), Err(PairingError::Persistence(_))));
+        assert!(matches!(
+            mgr.approve_device("dev-1", &code),
+            Err(PairingError::Persistence(_))
+        ));
         assert!(!mgr.is_paired_with_key("dev-1", &d.key_hex));
         // La demande reste en attente (approbation retentable).
-        assert_eq!(mgr.pairing_status("dev-1", &d.key_hex), PairingStatus::Revealed);
+        assert_eq!(
+            mgr.pairing_status("dev-1", &d.key_hex),
+            PairingStatus::Revealed
+        );
     }
 
     fn cog() -> CogId {
@@ -1495,11 +1692,15 @@ mod tests {
         let mgr = PairingManager::new();
         mgr.activer_revocations(cog()).unwrap();
         let (d, _, code) = commit_and_reveal(&mgr, "dev-1", IP_A);
-        mgr.approve_device_for("dev-1", &code, Some("prof-1")).unwrap();
+        mgr.approve_device_for("dev-1", &code, Some("prof-1"))
+            .unwrap();
         let key = parse_identity_key_hex(&d.key_hex).unwrap();
         let cible = CibleRevocation::appareil(&key);
         assert_eq!(mgr.est_revoque(&cog(), &cible, now_secs()), Ok(false));
-        assert_eq!(mgr.paired_devices()[0].profile_id.as_deref(), Some("prof-1"));
+        assert_eq!(
+            mgr.paired_devices()[0].profile_id.as_deref(),
+            Some("prof-1")
+        );
         assert!(mgr.device_for_key_id(&empreinte_cle(&key)).is_some());
 
         assert!(mgr.revoke_device("dev-1").unwrap());
@@ -1507,7 +1708,10 @@ mod tests {
         assert!(mgr.is_key_revoked(&d.key_hex));
         assert!(mgr.device_for_key_id(&empreinte_cle(&key)).is_none());
         // Même clé : ré-appairage refusé.
-        assert_eq!(commit(&mgr, "dev-1", &d, IP_A).unwrap_err(), PairingError::KeyRevoked);
+        assert_eq!(
+            commit(&mgr, "dev-1", &d, IP_A).unwrap_err(),
+            PairingError::KeyRevoked
+        );
     }
 
     #[test]
@@ -1515,13 +1719,22 @@ mod tests {
         let mgr = PairingManager::new();
         let cible = CibleRevocation::appareil(&cog_key());
         // Liste non activée : refus.
-        assert_eq!(mgr.est_revoque(&cog(), &cible, now_secs()), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            mgr.est_revoque(&cog(), &cible, now_secs()),
+            Err(ErreurRevocation::ListeAbsente)
+        );
         mgr.activer_revocations(cog()).unwrap();
         // Autre COG : refus.
         let autre = CogId::new("zyxwvutsrqponmlkjihgfedcba").unwrap();
-        assert_eq!(mgr.est_revoque(&autre, &cible, now_secs()), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            mgr.est_revoque(&autre, &cible, now_secs()),
+            Err(ErreurRevocation::ListeAbsente)
+        );
         // Horloge en recul : refus.
-        assert!(matches!(mgr.est_revoque(&cog(), &cible, 1), Err(ErreurRevocation::HorlogeIncoherente)));
+        assert!(matches!(
+            mgr.est_revoque(&cog(), &cible, 1),
+            Err(ErreurRevocation::HorlogeIncoherente)
+        ));
     }
 
     #[test]

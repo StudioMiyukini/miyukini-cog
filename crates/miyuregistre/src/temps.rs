@@ -85,7 +85,12 @@ impl TempsMedian {
         if n > FENETRE_MTP || reste.len() != n * 8 {
             return Err(ErreurTemps::EtatInvalide);
         }
-        let fenetre = reste.as_chunks::<8>().0.iter().map(|c| u64::from_be_bytes(*c)).collect();
+        let fenetre = reste
+            .as_chunks::<8>()
+            .0
+            .iter()
+            .map(|c| u64::from_be_bytes(*c))
+            .collect();
         Ok(Self { fenetre })
     }
 
@@ -150,7 +155,11 @@ impl HorlogeConfiance {
         if octets.len() < 13 || &octets[0..4] != MAGIC || octets[4] != VERSION {
             return Err(ErreurTemps::EtatInvalide);
         }
-        let dernier = u64::from_be_bytes(octets[5..13].try_into().map_err(|_| ErreurTemps::EtatInvalide)?);
+        let dernier = u64::from_be_bytes(
+            octets[5..13]
+                .try_into()
+                .map_err(|_| ErreurTemps::EtatInvalide)?,
+        );
         let median = TempsMedian::decoder_depuis(&octets[13..])?;
         Ok(Self { median, dernier })
     }
@@ -170,7 +179,13 @@ mod tests {
         }
         assert_eq!(t.mtp(), Some(60));
         assert!(t.controler(60).is_ok());
-        assert_eq!(t.controler(59), Err(ErreurTemps::AnterieurMedian { horodatage: 59, mtp: 60 }));
+        assert_eq!(
+            t.controler(59),
+            Err(ErreurTemps::AnterieurMedian {
+                horodatage: 59,
+                mtp: 60
+            })
+        );
         // La plus ancienne sort de la fenêtre.
         t.observer(120);
         assert_eq!(t.fenetre().count(), FENETRE_MTP);
@@ -207,7 +222,10 @@ mod tests {
             h.observer_tete(e);
         }
         assert_eq!(h.mtp(), Some(2_010));
-        assert!(matches!(h.maintenant(1_500), Err(ErreurTemps::AnterieurMedian { .. })));
+        assert!(matches!(
+            h.maintenant(1_500),
+            Err(ErreurTemps::AnterieurMedian { .. })
+        ));
         assert_eq!(h.maintenant(2_015).unwrap(), 2_015);
     }
 
@@ -221,7 +239,10 @@ mod tests {
         assert_eq!(HorlogeConfiance::decoder(&o).unwrap(), h);
         let mut tronque = o.clone();
         tronque.pop();
-        assert_eq!(HorlogeConfiance::decoder(&tronque), Err(ErreurTemps::EtatInvalide));
+        assert_eq!(
+            HorlogeConfiance::decoder(&tronque),
+            Err(ErreurTemps::EtatInvalide)
+        );
         let mut t = TempsMedian::new();
         t.observer(3);
         assert_eq!(TempsMedian::decoder(&t.encoder()).unwrap(), t);

@@ -18,8 +18,8 @@
 //! empreinte = SHA-256 de l'encodage.
 
 use miyusceau::{
-    decoder_titre, verifier_seuil, AncresDeConfiance, NiveauConfiance, PreuveEquivoque, Sceau, TeteRegistre,
-    TAILLE_MAX_SCEAU, TOLERANCE_HORLOGE_SECS,
+    decoder_titre, verifier_seuil, AncresDeConfiance, NiveauConfiance, PreuveEquivoque, Sceau,
+    TeteRegistre, TAILLE_MAX_SCEAU, TOLERANCE_HORLOGE_SECS,
 };
 use sha2::{Digest, Sha256};
 
@@ -85,7 +85,11 @@ impl Preuve {
     /// Décodage strict (taille exacte, ordre canonique, sceaux bien formés).
     pub fn decoder(octets: &[u8]) -> Result<Self, ErreurFederation> {
         let invalide = || ErreurFederation::PreuveInvalide;
-        if octets.len() < 14 || &octets[0..4] != MAGIC || octets[4] != VERSION || u64::from(octets[5]) != PREUVE_EQUIVOQUE {
+        if octets.len() < 14
+            || &octets[0..4] != MAGIC
+            || octets[4] != VERSION
+            || u64::from(octets[5]) != PREUVE_EQUIVOQUE
+        {
             return Err(invalide());
         }
         let mut pos = 6usize;
@@ -119,13 +123,22 @@ impl Preuve {
     }
 
     /// Vérifie la preuve contre la clé de journal et le registre du mis en cause.
-    pub fn verifier(&self, journal: &[u8; 32], registre: &[u8; 32], maintenant: u64) -> Result<(), ErreurFederation> {
+    pub fn verifier(
+        &self,
+        journal: &[u8; 32],
+        registre: &[u8; 32],
+        maintenant: u64,
+    ) -> Result<(), ErreurFederation> {
         let Self::Equivoque { premiere, seconde } = self;
         let mut ancres = AncresDeConfiance::new();
         ancres.ajouter(journal, NiveauConfiance::Reconnu)?;
         let a = tete_signee(premiere, &ancres, registre, maintenant)?;
         let b = tete_signee(seconde, &ancres, registre, maintenant)?;
-        let (x, y) = if a.sequence <= b.sequence { (&a, &b) } else { (&b, &a) };
+        let (x, y) = if a.sequence <= b.sequence {
+            (&a, &b)
+        } else {
+            (&b, &a)
+        };
         let contradictoire = (x.sequence == y.sequence && x != y)
             || y.taille < x.taille
             || (y.taille == x.taille && y.racine != x.racine);

@@ -158,10 +158,8 @@ impl DavStore {
             .file_list(parent_id, owner_id)
             .map_err(|e| DavError::Storage(e.to_string()))?;
 
-        let mut children: Vec<DavResource> = folders
-            .into_iter()
-            .map(DavResource::Collection)
-            .collect();
+        let mut children: Vec<DavResource> =
+            folders.into_iter().map(DavResource::Collection).collect();
 
         children.extend(files.into_iter().map(DavResource::File));
 

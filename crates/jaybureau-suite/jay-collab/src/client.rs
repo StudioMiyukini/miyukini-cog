@@ -252,7 +252,10 @@ fn handle_event(doc: &Doc, presence: &PresenceManager, evt: CollabEvent) {
             }
         }
         CollabEvent::Update { .. } => {}
-        CollabEvent::Presence { user_id, presence: p } => {
+        CollabEvent::Presence {
+            user_id,
+            presence: p,
+        } => {
             presence.update_remote(user_id, p);
         }
         CollabEvent::Leave { user_id } => {

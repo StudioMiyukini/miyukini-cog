@@ -305,10 +305,16 @@ pub fn lire_parametres(chemin: &std::path::Path) -> Result<ParametresArgon2, Err
 /// pour le groupe ni les autres (`0600` ou plus strict), propriétaire = uid
 /// effectif, au plus `taille_max` octets (lecture bornée, tampon effacé à la
 /// libération). Refus : [`ErreurRacine::FichierSecretRefuse`].
-pub fn lire_fichier_secret(chemin: &std::path::Path, taille_max: u64) -> Result<Zeroizing<Vec<u8>>, ErreurRacine> {
-    systeme::lire_borne(chemin, taille_max, ErreurRacine::FichierSecretRefuse, || {
-        ErreurRacine::FichierSecretRefuse("fichier trop grand")
-    })
+pub fn lire_fichier_secret(
+    chemin: &std::path::Path,
+    taille_max: u64,
+) -> Result<Zeroizing<Vec<u8>>, ErreurRacine> {
+    systeme::lire_borne(
+        chemin,
+        taille_max,
+        ErreurRacine::FichierSecretRefuse,
+        || ErreurRacine::FichierSecretRefuse("fichier trop grand"),
+    )
 }
 
 /// Lit et déchiffre un fichier de clé racine (contrôles de la section « Lecture »).
@@ -408,9 +414,12 @@ mod systeme {
     }
 
     pub(super) fn lire(chemin: &Path) -> Result<Zeroizing<Vec<u8>>, ErreurRacine> {
-        let octets = lire_borne(chemin, TAILLE_FICHIER as u64, ErreurRacine::FichierCleRefuse, || {
-            ErreurRacine::FichierCleInvalide
-        })?;
+        let octets = lire_borne(
+            chemin,
+            TAILLE_FICHIER as u64,
+            ErreurRacine::FichierCleRefuse,
+            || ErreurRacine::FichierCleInvalide,
+        )?;
         if octets.len() != TAILLE_FICHIER {
             return Err(ErreurRacine::FichierCleInvalide);
         }
@@ -447,7 +456,10 @@ mod systeme {
         let resultat = (|| {
             rustix::fs::fchmod(&fd, Mode::from_raw_mode(0o600)).map_err(es)?;
             let mut fichier = File::from(fd);
-            controler(&fichier.metadata().map_err(es)?, ErreurRacine::FichierCleRefuse)?;
+            controler(
+                &fichier.metadata().map_err(es)?,
+                ErreurRacine::FichierCleRefuse,
+            )?;
             fichier.write_all(octets).map_err(es)?;
             fichier.sync_all().map_err(es)?;
             drop(fichier);
@@ -731,14 +743,20 @@ mod tests {
         let ok = d.join("part.txt");
         std::fs::write(&ok, b"mots de la part\n").unwrap();
         std::fs::set_permissions(&ok, std::fs::Permissions::from_mode(0o600)).unwrap();
-        assert_eq!(lire_fichier_secret(&ok, 4096).unwrap().as_slice(), b"mots de la part\n");
+        assert_eq!(
+            lire_fichier_secret(&ok, 4096).unwrap().as_slice(),
+            b"mots de la part\n"
+        );
         std::fs::set_permissions(&ok, std::fs::Permissions::from_mode(0o400)).unwrap();
         assert!(lire_fichier_secret(&ok, 4096).is_ok());
         // Droits ouverts au groupe ou aux autres : refus.
         for mode in [0o640, 0o604, 0o644, 0o660] {
             std::fs::set_permissions(&ok, std::fs::Permissions::from_mode(mode)).unwrap();
             assert!(
-                matches!(lire_fichier_secret(&ok, 4096), Err(ErreurRacine::FichierSecretRefuse(_))),
+                matches!(
+                    lire_fichier_secret(&ok, 4096),
+                    Err(ErreurRacine::FichierSecretRefuse(_))
+                ),
                 "mode {mode:o}"
             );
         }

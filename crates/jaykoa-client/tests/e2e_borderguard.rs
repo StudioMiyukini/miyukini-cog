@@ -87,10 +87,8 @@ async fn unknown_persona_denied_by_borderguard() {
     let client = JayKoaClient::new(Arc::new(FakeJayKoaBackend::new()));
 
     // BorderGuard exige Verified+, mais "ghost" n'est pas classé → Unknown
-    let gate = test_helpers::simple_gate(
-        [("jaykoa", TrustLevel::Verified, true)],
-        std::iter::empty(),
-    );
+    let gate =
+        test_helpers::simple_gate([("jaykoa", TrustLevel::Verified, true)], std::iter::empty());
 
     let dispatcher = Dispatcher::new();
     let err = dispatcher
@@ -154,10 +152,7 @@ async fn unregistered_service_boundary_denied_conservatively() {
     let client = JayKoaClient::new(Arc::new(FakeJayKoaBackend::new()));
 
     // Aucune frontière enregistrée → toute exécution refusée
-    let gate = test_helpers::simple_gate(
-        std::iter::empty(),
-        [("voice", TrustLevel::Trusted)],
-    );
+    let gate = test_helpers::simple_gate(std::iter::empty(), [("voice", TrustLevel::Trusted)]);
 
     let dispatcher = Dispatcher::new();
     let err = dispatcher

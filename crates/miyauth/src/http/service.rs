@@ -30,7 +30,8 @@ use miyusceau::CleSignature;
 use zeroize::Zeroize;
 
 use super::{
-    b64_decoder, b64_encoder, signer_requete, verifier_requete_signee, EntetesSignees, RefusHttp, RegistreNonces,
+    b64_decoder, b64_encoder, signer_requete, verifier_requete_signee, EntetesSignees, RefusHttp,
+    RegistreNonces,
 };
 
 /// Taille d'une graine Ed25519 (octets).
@@ -70,7 +71,10 @@ pub fn charger_cle(chemin: &Path) -> io::Result<CleSignature> {
     if !avant.file_type().is_file() {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("{} : fichier de clé non régulier (lien symbolique refusé)", chemin.display()),
+            format!(
+                "{} : fichier de clé non régulier (lien symbolique refusé)",
+                chemin.display()
+            ),
         ));
     }
     let mut fichier = std::fs::File::open(chemin)?;
@@ -80,7 +84,10 @@ pub fn charger_cle(chemin: &Path) -> io::Result<CleSignature> {
         let ouvert = fichier.metadata()?;
         // Le fichier ouvert doit être celui contrôlé (pas de substitution entre-temps).
         if ouvert.dev() != avant.dev() || ouvert.ino() != avant.ino() {
-            return Err(io::Error::new(io::ErrorKind::InvalidData, "fichier de clé substitué pendant l'ouverture"));
+            return Err(io::Error::new(
+                io::ErrorKind::InvalidData,
+                "fichier de clé substitué pendant l'ouverture",
+            ));
         }
         if ouvert.permissions().mode() & 0o077 != 0 {
             return Err(io::Error::new(
@@ -90,7 +97,9 @@ pub fn charger_cle(chemin: &Path) -> io::Result<CleSignature> {
         }
     }
     let mut tampon = Vec::with_capacity(TAILLE_GRAINE + 1);
-    let lu = (&mut fichier).take(TAILLE_GRAINE as u64 + 1).read_to_end(&mut tampon);
+    let lu = (&mut fichier)
+        .take(TAILLE_GRAINE as u64 + 1)
+        .read_to_end(&mut tampon);
     let resultat = match lu {
         Ok(TAILLE_GRAINE) => {
             let mut graine = [0u8; TAILLE_GRAINE];
@@ -101,7 +110,10 @@ pub fn charger_cle(chemin: &Path) -> io::Result<CleSignature> {
         }
         Ok(_) => Err(io::Error::new(
             io::ErrorKind::InvalidData,
-            format!("{} : graine de {TAILLE_GRAINE} octets attendue", chemin.display()),
+            format!(
+                "{} : graine de {TAILLE_GRAINE} octets attendue",
+                chemin.display()
+            ),
         )),
         Err(e) => Err(e),
     };
@@ -167,7 +179,10 @@ pub fn analyser_cles_publiques<S: AsRef<str>>(textes: &[S]) -> Result<Vec<[u8; 3
     textes
         .iter()
         .enumerate()
-        .map(|(i, t)| analyser_cle_publique(t.as_ref()).ok_or_else(|| format!("clé publique n°{} mal formée", i + 1)))
+        .map(|(i, t)| {
+            analyser_cle_publique(t.as_ref())
+                .ok_or_else(|| format!("clé publique n°{} mal formée", i + 1))
+        })
         .collect()
 }
 
@@ -222,8 +237,14 @@ impl GardeSignee {
     }
 
     /// Garde avec un registre de nonces donné (tests, capacité propre).
-    pub fn avec_registre(epingles: impl IntoIterator<Item = [u8; 32]>, nonces: RegistreNonces) -> Self {
-        Self { epingles: epingles.into_iter().collect(), nonces }
+    pub fn avec_registre(
+        epingles: impl IntoIterator<Item = [u8; 32]>,
+        nonces: RegistreNonces,
+    ) -> Self {
+        Self {
+            epingles: epingles.into_iter().collect(),
+            nonces,
+        }
     }
 
     /// Vrai si au moins une clé est épinglée.
@@ -274,7 +295,15 @@ impl GardeSignee {
         if !self.autorise(&entetes.signataire) {
             return Err(RefusHttp::SignataireNonAutorise);
         }
-        verifier_requete_signee(entetes, usage, methode, chemin, corps, &self.nonces, maintenant)
+        verifier_requete_signee(
+            entetes,
+            usage,
+            methode,
+            chemin,
+            corps,
+            &self.nonces,
+            maintenant,
+        )
     }
 }
 
@@ -299,8 +328,18 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(&chemin).unwrap().permissions().mode() & 0o777, 0o600);
-            assert_eq!(std::fs::metadata(chemin.parent().unwrap()).unwrap().permissions().mode() & 0o777, 0o700);
+            assert_eq!(
+                std::fs::metadata(&chemin).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
+            assert_eq!(
+                std::fs::metadata(chemin.parent().unwrap())
+                    .unwrap()
+                    .permissions()
+                    .mode()
+                    & 0o777,
+                0o700
+            );
         }
         let _ = std::fs::remove_dir_all(&d);
     }
@@ -323,7 +362,10 @@ mod tests {
             let ouverte = d.join("ouverte.seed");
             std::fs::write(&ouverte, [1u8; 32]).unwrap();
             std::fs::set_permissions(&ouverte, std::fs::Permissions::from_mode(0o644)).unwrap();
-            assert_eq!(charger_cle(&ouverte).unwrap_err().kind(), io::ErrorKind::PermissionDenied);
+            assert_eq!(
+                charger_cle(&ouverte).unwrap_err().kind(),
+                io::ErrorKind::PermissionDenied
+            );
             let lien = d.join("lien.seed");
             std::os::unix::fs::symlink(&ouverte, &lien).unwrap();
             assert!(charger_ou_creer_cle(&lien).is_err());
@@ -334,7 +376,10 @@ mod tests {
     #[test]
     fn cles_publiques_b64_et_hex() {
         let cle = CleSignature::generer().cle_publique();
-        assert_eq!(analyser_cle_publique(&encoder_cle_publique(&cle)), Some(cle));
+        assert_eq!(
+            analyser_cle_publique(&encoder_cle_publique(&cle)),
+            Some(cle)
+        );
         let hex = cle.iter().fold(String::new(), |mut s, b| {
             use std::fmt::Write;
             let _ = write!(s, "{b:02x}");
@@ -351,8 +396,18 @@ mod tests {
         GardeSignee::new([cle.cle_publique()])
     }
 
-    fn controler(g: &GardeSignee, e: &[(&'static str, String); 4], t: u64) -> Result<EntetesSignees, RefusHttp> {
-        g.controler_entetes(Some(&e[0].1), Some(&e[1].1), Some(&e[2].1), Some(&e[3].1), t)
+    fn controler(
+        g: &GardeSignee,
+        e: &[(&'static str, String); 4],
+        t: u64,
+    ) -> Result<EntetesSignees, RefusHttp> {
+        g.controler_entetes(
+            Some(&e[0].1),
+            Some(&e[1].1),
+            Some(&e[2].1),
+            Some(&e[3].1),
+            t,
+        )
     }
 
     #[test]
@@ -361,9 +416,15 @@ mod tests {
         let g = garde_pour(&cle);
         let e = signer_requete(&cle, "svc/x", "POST", "/a?b=1", b"{}", 1000).en_entetes();
         let ent = controler(&g, &e, 1010).unwrap();
-        assert!(g.verifier(&ent, "svc/x", "POST", "/a?b=1", b"{}", 1010).is_ok());
+        assert!(g
+            .verifier(&ent, "svc/x", "POST", "/a?b=1", b"{}", 1010)
+            .is_ok());
         assert_eq!(controler(&g, &e, 1010).unwrap_err(), RefusHttp::Rejeu);
-        assert_eq!(g.verifier(&ent, "svc/x", "POST", "/a?b=1", b"{}", 1010).unwrap_err(), RefusHttp::Rejeu);
+        assert_eq!(
+            g.verifier(&ent, "svc/x", "POST", "/a?b=1", b"{}", 1010)
+                .unwrap_err(),
+            RefusHttp::Rejeu
+        );
     }
 
     #[test]
@@ -375,20 +436,45 @@ mod tests {
         // Clé inconnue.
         let autre = CleSignature::generer();
         let e = signer_requete(&autre, "svc/x", "GET", "/a", b"", 1000).en_entetes();
-        assert_eq!(controler(&g, &e, 1000).unwrap_err(), RefusHttp::SignataireNonAutorise);
+        assert_eq!(
+            controler(&g, &e, 1000).unwrap_err(),
+            RefusHttp::SignataireNonAutorise
+        );
         // Horodatage périmé.
         let e = signer_requete(&cle, "svc/x", "GET", "/a", b"", 1000).en_entetes();
-        assert_eq!(controler(&g, &e, 1000 + 301).unwrap_err(), RefusHttp::HorodatageHorsFenetre);
+        assert_eq!(
+            controler(&g, &e, 1000 + 301).unwrap_err(),
+            RefusHttp::HorodatageHorsFenetre
+        );
         // Corps altéré, usage ou chemin différent.
         let ent = controler(&g, &e, 1000).unwrap();
-        assert_eq!(g.verifier(&ent, "svc/x", "GET", "/a", b"x", 1000).unwrap_err(), RefusHttp::SignatureInvalide);
-        assert_eq!(g.verifier(&ent, "svc/y", "GET", "/a", b"", 1000).unwrap_err(), RefusHttp::SignatureInvalide);
-        assert_eq!(g.verifier(&ent, "svc/x", "GET", "/b", b"", 1000).unwrap_err(), RefusHttp::SignatureInvalide);
+        assert_eq!(
+            g.verifier(&ent, "svc/x", "GET", "/a", b"x", 1000)
+                .unwrap_err(),
+            RefusHttp::SignatureInvalide
+        );
+        assert_eq!(
+            g.verifier(&ent, "svc/y", "GET", "/a", b"", 1000)
+                .unwrap_err(),
+            RefusHttp::SignatureInvalide
+        );
+        assert_eq!(
+            g.verifier(&ent, "svc/x", "GET", "/b", b"", 1000)
+                .unwrap_err(),
+            RefusHttp::SignatureInvalide
+        );
         // Aucune clé épinglée : tout est refusé.
         let vide = GardeSignee::new([]);
         assert!(!vide.est_configuree());
-        assert_eq!(controler(&vide, &e, 1000).unwrap_err(), RefusHttp::SignataireNonAutorise);
-        assert_eq!(vide.verifier(&ent, "svc/x", "GET", "/a", b"", 1000).unwrap_err(), RefusHttp::SignataireNonAutorise);
+        assert_eq!(
+            controler(&vide, &e, 1000).unwrap_err(),
+            RefusHttp::SignataireNonAutorise
+        );
+        assert_eq!(
+            vide.verifier(&ent, "svc/x", "GET", "/a", b"", 1000)
+                .unwrap_err(),
+            RefusHttp::SignataireNonAutorise
+        );
     }
 
     #[test]
@@ -397,6 +483,8 @@ mod tests {
         let g = garde_pour(&cle);
         let e = entetes_signees(&cle, "svc/x", "DELETE", "/n/1", b"");
         let ent = controler(&g, &e, maintenant_unix()).unwrap();
-        assert!(g.verifier(&ent, "svc/x", "DELETE", "/n/1", b"", maintenant_unix()).is_ok());
+        assert!(g
+            .verifier(&ent, "svc/x", "DELETE", "/n/1", b"", maintenant_unix())
+            .is_ok());
     }
 }

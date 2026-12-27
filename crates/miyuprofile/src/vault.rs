@@ -128,10 +128,7 @@ pub fn metadata(
 }
 
 /// tool.profile.vault.list — Liste tous les documents du Vault.
-pub fn list(
-    ctx: &GovernedContext,
-    user_id: &str,
-) -> Result<Vec<VaultEntry>, MiyuprofileError> {
+pub fn list(ctx: &GovernedContext, user_id: &str) -> Result<Vec<VaultEntry>, MiyuprofileError> {
     if !ctx.has_mandate() {
         return Err(MiyuprofileError::NoMandate);
     }
@@ -173,5 +170,8 @@ pub fn list_by_tag(
     tag: &str,
 ) -> Result<Vec<VaultEntry>, MiyuprofileError> {
     let all = list(ctx, user_id)?;
-    Ok(all.into_iter().filter(|e| e.tags.contains(&tag.to_string())).collect())
+    Ok(all
+        .into_iter()
+        .filter(|e| e.tags.contains(&tag.to_string()))
+        .collect())
 }

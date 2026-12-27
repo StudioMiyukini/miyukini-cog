@@ -13,7 +13,6 @@
 //! P-RDV livre un `FakeJayRdvBackend` programmable pour les tests.
 
 #![doc(html_root_url = "https://docs.miyukini.com/jayrdv-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -185,9 +184,7 @@ impl JayRdvClient {
             Some(Value::String(s)) => DateTime::parse_from_rfc3339(s)
                 .map(|dt| Some(dt.with_timezone(&Utc)))
                 .map_err(|e| {
-                    JayRdvError::InvalidParam(format!(
-                        "{key} doit être ISO 8601 RFC3339 ({e})"
-                    ))
+                    JayRdvError::InvalidParam(format!("{key} doit être ISO 8601 RFC3339 ({e})"))
                 }),
             Some(other) => Err(JayRdvError::InvalidParam(format!(
                 "{key} doit être une chaîne datetime, reçu {other}"
@@ -198,11 +195,13 @@ impl JayRdvClient {
     fn parse_date(value: &Value, key: &str) -> Result<Option<NaiveDate>, JayRdvError> {
         match value.get(key) {
             None | Some(Value::Null) => Ok(None),
-            Some(Value::String(s)) => NaiveDate::parse_from_str(s, "%Y-%m-%d")
-                .map(Some)
-                .map_err(|e| {
-                    JayRdvError::InvalidParam(format!("{key} doit être YYYY-MM-DD ({e})"))
-                }),
+            Some(Value::String(s)) => {
+                NaiveDate::parse_from_str(s, "%Y-%m-%d")
+                    .map(Some)
+                    .map_err(|e| {
+                        JayRdvError::InvalidParam(format!("{key} doit être YYYY-MM-DD ({e})"))
+                    })
+            }
             Some(other) => Err(JayRdvError::InvalidParam(format!(
                 "{key} doit être une chaîne, reçu {other}"
             ))),
@@ -260,7 +259,11 @@ impl JayRdvClient {
             Ok(s) => s.map(ToString::to_string),
             Err(e) => return ServiceCallResult::fail(e.to_string()),
         };
-        match self.backend.cancel_appointment(&appointment_id, reason).await {
+        match self
+            .backend
+            .cancel_appointment(&appointment_id, reason)
+            .await
+        {
             Ok(appt) => ServiceCallResult {
                 success: true,
                 data: json!({ "appointment": appt }),
@@ -282,9 +285,7 @@ impl JayRdvClient {
             Err(e) => return ServiceCallResult::fail(e.to_string()),
         };
         if to < from {
-            return ServiceCallResult::fail(format!(
-                "to ({to}) antérieur à from ({from})"
-            ));
+            return ServiceCallResult::fail(format!("to ({to}) antérieur à from ({from})"));
         }
         match self.backend.list_my_appointments(from, to).await {
             Ok(list) => {
@@ -297,9 +298,7 @@ impl JayRdvClient {
                         "to":           to.to_string(),
                         "count":        count,
                     }),
-                    message: Some(format!(
-                        "{count} rendez-vous entre {from} et {to}"
-                    )),
+                    message: Some(format!("{count} rendez-vous entre {from} et {to}")),
                 }
             }
             Err(e) => ServiceCallResult::fail(e.to_string()),
@@ -376,9 +375,7 @@ impl ServiceClient for JayRdvClient {
             "cancel_appointment" => self.handle_cancel(params).await,
             "list_my_appointments" => self.handle_list_my(params).await,
             "list_available_slots" => self.handle_list_slots(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent JayRDV non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent JayRDV non supporté : '{other}'")),
         }
     }
 }
@@ -410,17 +407,28 @@ impl FakeJayRdvBackend {
 
     /// Force toutes les méthodes à renvoyer une erreur backend.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Programme un créneau disponible (pour `list_available_slots`).
     pub fn add_available_slot(&self, slot: SlotSummary) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).available_slots.push(slot);
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .available_slots
+            .push(slot);
     }
 
     /// Snapshot des rendez-vous actuellement en mémoire.
     pub fn snapshot_appointments(&self) -> Vec<AppointmentSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).appointments.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .appointments
+            .clone()
     }
 }
 
@@ -514,15 +522,12 @@ impl JayRdvBackend for FakeJayRdvBackend {
         Ok(state
             .available_slots
             .iter()
+            .filter(|s| s.professional_id == professional_id && s.service_id == service_id)
             .filter(|s| {
-                s.professional_id == professional_id && s.service_id == service_id
-            })
-            .filter(|s| {
-                DateTime::parse_from_rfc3339(&s.start)
-                    .is_ok_and(|d| {
-                        let d = d.with_timezone(&Utc);
-                        d >= from && d <= to
-                    })
+                DateTime::parse_from_rfc3339(&s.start).is_ok_and(|d| {
+                    let d = d.with_timezone(&Utc);
+                    d >= from && d <= to
+                })
             })
             .cloned()
             .collect())
@@ -585,10 +590,7 @@ mod tests {
     async fn book_appointment_rejects_missing_required() {
         let client = JayRdvClient::new(Arc::new(FakeJayRdvBackend::new()));
         let r = client
-            .call(
-                "jayrdv.book_appointment",
-                &json!({"professional_id": "x"}),
-            )
+            .call("jayrdv.book_appointment", &json!({"professional_id": "x"}))
             .await;
         assert!(!r.success);
     }

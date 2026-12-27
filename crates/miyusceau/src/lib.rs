@@ -53,17 +53,21 @@ pub mod tlv;
 pub use ancres::{AncresDeConfiance, NiveauConfiance};
 pub use cles::{empreinte_cle, CleSignature, Kid};
 pub use delegation::{
-    cog_id_depuis_cle, verifier_delegation, DelegationCle, DUREE_MAX_DELEGATION_SECS, NATURE_DELEGATION,
+    cog_id_depuis_cle, verifier_delegation, DelegationCle, DUREE_MAX_DELEGATION_SECS,
+    NATURE_DELEGATION,
 };
 pub use erreurs::{ErreurRegistre, ErreurSceau, PreuveEquivoque};
 pub use format::{
-    cosigner, decoder_titre, sceller, sceller_multi, verifier, verifier_seuil, Algorithme, Sceau, SignatureSceau, TypeSceau,
-    MAX_SIGNATURES, TAILLE_MAX_CHARGE, TAILLE_MAX_SCEAU, TOLERANCE_HORLOGE_SECS,
+    cosigner, decoder_titre, sceller, sceller_multi, verifier, verifier_seuil, Algorithme, Sceau,
+    SignatureSceau, TypeSceau, MAX_SIGNATURES, TAILLE_MAX_CHARGE, TAILLE_MAX_SCEAU,
+    TOLERANCE_HORLOGE_SECS,
 };
-pub use merkle::{hacher_feuille, hacher_noeud, racine, racine_vide, Empreinte, PreuveCoherence, PreuveInclusion};
+pub use merkle::{
+    hacher_feuille, hacher_noeud, racine, racine_vide, Empreinte, PreuveCoherence, PreuveInclusion,
+};
 pub use registre::{
-    controler_fraicheur, verifier_tete, Acceptation, EtatRegistre, PolitiqueTete, TeteRegistre, TeteVerifiee,
-    AGE_MAX_TETE_DEFAUT_SECS, AGE_MAX_TETE_PLAFOND_SECS,
+    controler_fraicheur, verifier_tete, Acceptation, EtatRegistre, PolitiqueTete, TeteRegistre,
+    TeteVerifiee, AGE_MAX_TETE_DEFAUT_SECS, AGE_MAX_TETE_PLAFOND_SECS,
 };
 pub use titre::{Titre, Verifie};
 pub use tlv::{EcrivainTlv, LecteurTlv};

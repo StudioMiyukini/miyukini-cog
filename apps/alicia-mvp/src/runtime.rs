@@ -142,7 +142,11 @@ impl AliciaRuntime {
                 }
             }
         } else if intent.is_actionable() {
-            match self.service.dispatch_intent(intent, CommandSource::Voice).await {
+            match self
+                .service
+                .dispatch_intent(intent, CommandSource::Voice)
+                .await
+            {
                 Ok(Some(latency)) => println!("  [Dispatch] OK en {latency}ms"),
                 Ok(None) => println!("  [Dispatch] Traite (pas de device)"),
                 Err(e) => println!("  [Dispatch] Erreur : {e} (normal sans vrais devices)"),

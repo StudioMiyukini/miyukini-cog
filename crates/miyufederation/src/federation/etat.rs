@@ -90,13 +90,13 @@
 use std::collections::BTreeMap;
 
 use miyusceau::{
-    decoder_titre, empreinte_cle, verifier, verifier_seuil, AncresDeConfiance, EtatRegistre, Kid, NiveauConfiance,
-    PolitiqueTete, Sceau, TAILLE_MAX_SCEAU,
+    decoder_titre, empreinte_cle, verifier, verifier_seuil, AncresDeConfiance, EtatRegistre, Kid,
+    NiveauConfiance, PolitiqueTete, Sceau, TAILLE_MAX_SCEAU,
 };
 
 use super::{
-    ancre, cog_de, sha2_256, Dossier, EnSuspension, Federation, Levee, Parametres, Pieces, PiecesRevocation, Quota,
-    RevocationFederale, SuspensionFederale, TitreRecu,
+    ancre, cog_de, sha2_256, Dossier, EnSuspension, Federation, Levee, Parametres, Pieces,
+    PiecesRevocation, Quota, RevocationFederale, SuspensionFederale, TitreRecu,
 };
 use miyauth::CogId;
 
@@ -183,7 +183,10 @@ const fn illisible(motif: &'static str) -> ErreurEtat {
 impl<'a> Lecteur<'a> {
     fn prendre(&mut self, n: usize) -> Result<&'a [u8], ErreurEtat> {
         let fin = self.pos.checked_add(n).ok_or(illisible("longueur"))?;
-        let s = self.octets.get(self.pos..fin).ok_or(illisible("corps tronqué"))?;
+        let s = self
+            .octets
+            .get(self.pos..fin)
+            .ok_or(illisible("corps tronqué"))?;
         self.pos = fin;
         Ok(s)
     }
@@ -301,7 +304,11 @@ struct Corps<'a> {
 }
 
 fn lire_sanction<'a>(l: &mut Lecteur<'a>, depuis: u64) -> Result<SanctionBrute<'a>, ErreurEtat> {
-    Ok(SanctionBrute { depuis, accusation: l.bloc_non_vide(TAILLE_MAX_SCEAU)?, preuve: l.bloc_non_vide(TAILLE_MAX_PREUVE)? })
+    Ok(SanctionBrute {
+        depuis,
+        accusation: l.bloc_non_vide(TAILLE_MAX_SCEAU)?,
+        preuve: l.bloc_non_vide(TAILLE_MAX_PREUVE)?,
+    })
 }
 
 fn lire_corps(octets: &[u8], version: u8) -> Result<Corps<'_>, ErreurEtat> {
@@ -323,7 +330,16 @@ fn lire_corps(octets: &[u8], version: u8) -> Result<Corps<'_>, ErreurEtat> {
         for _ in 0..nc {
             titres.push((l.u64()?, l.bloc_non_vide(TAILLE_MAX_SCEAU)?));
         }
-        dossiers.push(DossierBrut { inscrit_a, fondateur, statut, membre, candidature, vue, temoignage, titres });
+        dossiers.push(DossierBrut {
+            inscrit_a,
+            fondateur,
+            statut,
+            membre,
+            candidature,
+            vue,
+            temoignage,
+            titres,
+        });
     }
     let ns = l.compte(MAX_ELEMENTS)?;
     let mut suspensions = Vec::with_capacity(ns.min(1024));
@@ -358,7 +374,10 @@ fn lire_corps(octets: &[u8], version: u8) -> Result<Corps<'_>, ErreurEtat> {
     for _ in 0..nn {
         fiches.push((l.b32()?, l.u32()?, l.u64()?));
     }
-    let ancre = AncreRegistre { taille: l.u64()?, racine: l.b32()? };
+    let ancre = AncreRegistre {
+        taille: l.u64()?,
+        racine: l.b32()?,
+    };
     let np = l.compte(MAX_ELEMENTS)?;
     let mut a_publier = Vec::with_capacity(np.min(1024));
     for _ in 0..np {
@@ -374,7 +393,11 @@ fn lire_corps(octets: &[u8], version: u8) -> Result<Corps<'_>, ErreurEtat> {
         let nc = l.compte(MAX_PAIRS_CARNET)?;
         carnet.reserve(nc.min(1024));
         for _ in 0..nc {
-            carnet.push((l.bloc_non_vide(TAILLE_MAX_COG_ID)?, l.bloc_non_vide(TAILLE_MAX_RESEAU)?, l.u64()?));
+            carnet.push((
+                l.bloc_non_vide(TAILLE_MAX_COG_ID)?,
+                l.bloc_non_vide(TAILLE_MAX_RESEAU)?,
+                l.u64()?,
+            ));
         }
     }
     let generation = if version == VERSION { l.u64()? } else { 0 };
@@ -417,7 +440,11 @@ impl Federation {
     /// ancrée sur la tête `ancre` du registre local, génération 0 (hors vue
     /// persistante). À écrire atomiquement après chaque opération qui la
     /// modifie ([`crate::persistance::StockageFederal::enregistrer`]).
-    pub fn sceller_etat(&self, cle: &CleEtatFederal, ancre: &AncreRegistre) -> Result<Vec<u8>, ErreurEtat> {
+    pub fn sceller_etat(
+        &self,
+        cle: &CleEtatFederal,
+        ancre: &AncreRegistre,
+    ) -> Result<Vec<u8>, ErreurEtat> {
         self.sceller_etat_generation(cle, ancre, 0)
     }
 
@@ -447,8 +474,20 @@ impl Federation {
             e.u8(code_statut(d.statut));
             e.u8(u8::from(d.membre));
             e.bloc(&d.candidature, TAILLE_MAX_SCEAU)?;
-            e.bloc(&d.vue.as_ref().map(EtatRegistre::encoder).unwrap_or_default(), TAILLE_MAX_MSRG)?;
-            e.bloc(&d.temoignage.as_ref().map(EtatRegistre::encoder).unwrap_or_default(), TAILLE_MAX_MSRG)?;
+            e.bloc(
+                &d.vue
+                    .as_ref()
+                    .map(EtatRegistre::encoder)
+                    .unwrap_or_default(),
+                TAILLE_MAX_MSRG,
+            )?;
+            e.bloc(
+                &d.temoignage
+                    .as_ref()
+                    .map(EtatRegistre::encoder)
+                    .unwrap_or_default(),
+                TAILLE_MAX_MSRG,
+            )?;
             let titres: Vec<&TitreRecu> = d.titres.values().flatten().collect();
             e.compte(titres.len(), MAX_ELEMENTS)?;
             for t in titres {
@@ -465,7 +504,10 @@ impl Federation {
         }
         e.compte(self.revocations.len(), MAX_ELEMENTS)?;
         for (kid, r) in &self.revocations {
-            let p = self.pieces_revocations.get(kid).ok_or(ErreurEtat::Incoherent("pièces de révocation"))?;
+            let p = self
+                .pieces_revocations
+                .get(kid)
+                .ok_or(ErreurEtat::Incoherent("pièces de révocation"))?;
             e.u64(p.depuis);
             e.u64(r.revoque_a);
             ecrire_pieces(&mut e, &p.pieces)?;
@@ -477,7 +519,11 @@ impl Federation {
             ecrire_pieces(&mut e, &l.pieces)?;
             e.bloc(&l.recours, TAILLE_MAX_SCEAU)?;
         }
-        let quotas: Vec<(&Kid, &Quota)> = self.quotas.iter().flat_map(|(m, v)| v.iter().map(move |q| (m, q))).collect();
+        let quotas: Vec<(&Kid, &Quota)> = self
+            .quotas
+            .iter()
+            .flat_map(|(m, v)| v.iter().map(move |q| (m, q)))
+            .collect();
         e.compte(quotas.len(), MAX_QUOTAS)?;
         for (m, q) in quotas {
             e.b32(m);
@@ -543,7 +589,8 @@ impl Federation {
         origin: Option<[u8; 32]>,
         maintenant: u64,
     ) -> Result<(Self, Vec<RevocationFederale>, AncreRegistre), ErreurEtat> {
-        Self::reprendre_generation(octets, cle, parametres, origin, maintenant).map(|(f, d, a, _)| (f, d, a))
+        Self::reprendre_generation(octets, cle, parametres, origin, maintenant)
+            .map(|(f, d, a, _)| (f, d, a))
     }
 
     /// Comme [`Self::reprendre`], rend aussi la **génération** scellée
@@ -559,7 +606,10 @@ impl Federation {
             return Err(illisible("magie"));
         }
         let version = octets[4];
-        if version != VERSION && version != VERSION_SANS_GENERATION && version != VERSION_SANS_CARNET {
+        if version != VERSION
+            && version != VERSION_SANS_GENERATION
+            && version != VERSION_SANS_CARNET
+        {
             return Err(ErreurEtat::VersionInconnue(version));
         }
         let n = u32::from_be_bytes([octets[5], octets[6], octets[7], octets[8]]) as usize;
@@ -592,10 +642,16 @@ impl Federation {
             if b.inscrit_a > c.heure {
                 return Err(ErreurEtat::Incoherent("inscription future"));
             }
-            let brute = decoder_titre::<Candidature>(&Sceau::decoder(b.candidature).map_err(titre)?.charge).map_err(titre)?;
-            let cand = verifier::<Candidature>(b.candidature, &ancre(&brute.racine).map_err(ErreurEtat::Titre)?, b.inscrit_a)
-                .map_err(titre)?
-                .into_titre();
+            let brute =
+                decoder_titre::<Candidature>(&Sceau::decoder(b.candidature).map_err(titre)?.charge)
+                    .map_err(titre)?;
+            let cand = verifier::<Candidature>(
+                b.candidature,
+                &ancre(&brute.racine).map_err(ErreurEtat::Titre)?,
+                b.inscrit_a,
+            )
+            .map_err(titre)?
+            .into_titre();
             if cand.difficulte < DIFFICULTE_PLANCHER || !cand.preuve_valide() {
                 return Err(ErreurEtat::Titre(ErreurFederation::CalculInsuffisant));
             }
@@ -609,7 +665,9 @@ impl Federation {
                     return Ok(None);
                 }
                 let a = ancre(&cand.journal).map_err(ErreurEtat::Titre)?;
-                EtatRegistre::decoder(o, &a, &politique, &cand.registre).map(Some).map_err(titre)
+                EtatRegistre::decoder(o, &a, &politique, &cand.registre)
+                    .map(Some)
+                    .map_err(titre)
             };
             let cog = cog_de(&cand.racine).map_err(ErreurEtat::Titre)?;
             self.par_cog.insert(cog.clone(), kid);
@@ -645,7 +703,10 @@ impl Federation {
             if (anterieur == Statut::Membre) != *membre {
                 return Err(ErreurEtat::Incoherent("statut antérieur"));
             }
-            let d = self.dossiers.get(&kid).ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
+            let d = self
+                .dossiers
+                .get(&kid)
+                .ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
             let publique = SuspensionFederale {
                 racine: d.racine,
                 kid,
@@ -655,7 +716,15 @@ impl Federation {
                 empreinte_preuve: acc.empreinte_preuve,
                 depuis: s.depuis,
             };
-            self.suspensions.insert(kid, EnSuspension { publique, statut: anterieur, membre: *membre, pieces });
+            self.suspensions.insert(
+                kid,
+                EnSuspension {
+                    publique,
+                    statut: anterieur,
+                    membre: *membre,
+                    pieces,
+                },
+            );
         }
         let mut precedent: Option<Kid> = None;
         for (s, revoque_a) in &c.revocations {
@@ -664,13 +733,17 @@ impl Federation {
                 return Err(ErreurEtat::Incoherent("ordre des révocations"));
             }
             precedent = Some(kid);
-            if *revoque_a < s.depuis.saturating_add(DELAI_CONTESTATION_SECS) || *revoque_a > c.heure {
+            if *revoque_a < s.depuis.saturating_add(DELAI_CONTESTATION_SECS) || *revoque_a > c.heure
+            {
                 return Err(ErreurEtat::Incoherent("date de révocation"));
             }
             if self.suspensions.contains_key(&kid) {
                 return Err(ErreurEtat::Incoherent("révoqué et suspendu"));
             }
-            let d = self.dossiers.get(&kid).ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
+            let d = self
+                .dossiers
+                .get(&kid)
+                .ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
             self.revocations.insert(
                 kid,
                 RevocationFederale {
@@ -682,7 +755,13 @@ impl Federation {
                     sanction: Sanction::RevocationIdentite,
                 },
             );
-            self.pieces_revocations.insert(kid, PiecesRevocation { pieces, depuis: s.depuis });
+            self.pieces_revocations.insert(
+                kid,
+                PiecesRevocation {
+                    pieces,
+                    depuis: s.depuis,
+                },
+            );
         }
         let mut precedent: Option<[u8; 32]> = None;
         for (s, levee_a, recours) in &c.levees {
@@ -691,11 +770,18 @@ impl Federation {
                 return Err(ErreurEtat::Incoherent("ordre des levées"));
             }
             precedent = Some(id);
-            if *levee_a < s.depuis || *levee_a >= s.depuis.saturating_add(DELAI_CONTESTATION_SECS) || *levee_a > c.heure {
+            if *levee_a < s.depuis
+                || *levee_a >= s.depuis.saturating_add(DELAI_CONTESTATION_SECS)
+                || *levee_a > c.heure
+            {
                 return Err(ErreurEtat::Incoherent("date de levée"));
             }
-            let d = self.dossiers.get(&kid).ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
-            let r = decoder_titre::<Recours>(&Sceau::decoder(recours).map_err(titre)?.charge).map_err(titre)?;
+            let d = self
+                .dossiers
+                .get(&kid)
+                .ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
+            let r = decoder_titre::<Recours>(&Sceau::decoder(recours).map_err(titre)?.charge)
+                .map_err(titre)?;
             if r.accuse != d.racine
                 || r.accusation != id
                 || r.empreinte_preuve != pieces.preuve.empreinte()
@@ -703,15 +789,28 @@ impl Federation {
             {
                 return Err(ErreurEtat::Titre(ErreurFederation::PreuveNonConcordante));
             }
-            verifier_seuil::<Recours>(recours, &self.ancres_hors(&kid)?, QUORUM_RECOURS, *levee_a).map_err(titre)?;
-            let en_cours = self.suspensions.get(&kid).is_some_and(|x| x.publique.accusation == id)
-                || self.revocations.get(&kid).is_some_and(|x| x.accusation == id);
+            verifier_seuil::<Recours>(recours, &self.ancres_hors(&kid)?, QUORUM_RECOURS, *levee_a)
+                .map_err(titre)?;
+            let en_cours = self
+                .suspensions
+                .get(&kid)
+                .is_some_and(|x| x.publique.accusation == id)
+                || self
+                    .revocations
+                    .get(&kid)
+                    .is_some_and(|x| x.accusation == id);
             if en_cours {
                 return Err(ErreurEtat::Incoherent("accusation levée et en vigueur"));
             }
             self.levees.insert(
                 id,
-                Levee { accuse: kid, pieces, recours: recours.to_vec(), depuis: s.depuis, instant: *levee_a },
+                Levee {
+                    accuse: kid,
+                    pieces,
+                    recours: recours.to_vec(),
+                    depuis: s.depuis,
+                    instant: *levee_a,
+                },
             );
         }
 
@@ -749,10 +848,14 @@ impl Federation {
             let statut = if self.est_revoque(kid) {
                 (b.statut == 4 && !b.membre).then_some(Statut::Revoque)
             } else if let Some(s) = self.suspensions.get(kid) {
-                (b.statut == 3 && !b.membre)
-                    .then_some(Statut::Suspendu { depuis: s.publique.depuis, accusation: s.publique.accusation })
+                (b.statut == 3 && !b.membre).then_some(Statut::Suspendu {
+                    depuis: s.publique.depuis,
+                    accusation: s.publique.accusation,
+                })
             } else {
-                statut_de_base(b.statut).ok().filter(|s| (*s == Statut::Membre) == b.membre)
+                statut_de_base(b.statut)
+                    .ok()
+                    .filter(|s| (*s == Statut::Membre) == b.membre)
             };
             let statut = statut.ok_or(ErreurEtat::Incoherent("statut"))?;
             if d.fondateur && matches!(statut, Statut::Candidat | Statut::Invite) {
@@ -773,21 +876,30 @@ impl Federation {
                 Titre(Kid, Confirmation, Vec<u8>),
                 Levee,
             }
-            let racine = self.dossiers.get(kid).map(|d| d.racine).ok_or(ErreurEtat::Incoherent("dossier"))?;
+            let racine = self
+                .dossiers
+                .get(kid)
+                .map(|d| d.racine)
+                .ok_or(ErreurEtat::Incoherent("dossier"))?;
             let mut evenements: Vec<(u64, Evenement)> = Vec::with_capacity(b.titres.len());
             for (recue_a, octets) in &b.titres {
                 if *recue_a > c.heure {
                     return Err(ErreurEtat::Incoherent("confirmation future"));
                 }
                 let brute =
-                    decoder_titre::<Confirmation>(&Sceau::decoder(octets).map_err(titre)?.charge).map_err(titre)?;
+                    decoder_titre::<Confirmation>(&Sceau::decoder(octets).map_err(titre)?.charge)
+                        .map_err(titre)?;
                 let kid_m = empreinte_cle(&brute.confirmatrice);
                 if !self.dossiers.contains_key(&kid_m) || brute.reconnue != racine {
                     return Err(ErreurEtat::Incoherent("confirmation"));
                 }
-                let conf = verifier::<Confirmation>(octets, &ancre(&brute.confirmatrice).map_err(ErreurEtat::Titre)?, *recue_a)
-                    .map_err(titre)?
-                    .into_titre();
+                let conf = verifier::<Confirmation>(
+                    octets,
+                    &ancre(&brute.confirmatrice).map_err(ErreurEtat::Titre)?,
+                    *recue_a,
+                )
+                .map_err(titre)?
+                .into_titre();
                 evenements.push((*recue_a, Evenement::Titre(kid_m, conf, octets.to_vec())));
             }
             for l in self.levees.values().filter(|l| l.accuse == *kid) {
@@ -799,7 +911,9 @@ impl Federation {
             if let Some(d) = self.dossiers.get_mut(kid) {
                 for (t, e) in evenements {
                     match e {
-                        Evenement::Titre(kid_m, conf, octets) => d.ajouter_confirmation(kid_m, &conf, &octets, t),
+                        Evenement::Titre(kid_m, conf, octets) => {
+                            d.ajouter_confirmation(kid_m, &conf, &octets, t)
+                        }
                         Evenement::Levee => d.relancer_compteur(t),
                     }
                 }
@@ -820,7 +934,11 @@ impl Federation {
             {
                 return Err(ErreurEtat::Incoherent("quota"));
             }
-            self.quotas.entry(*m).or_default().push(Quota { confirme: *confirme, premiere: *premiere, derniere: *derniere });
+            self.quotas.entry(*m).or_default().push(Quota {
+                confirme: *confirme,
+                premiere: *premiere,
+                derniere: *derniere,
+            });
         }
 
         // Note locale (HMAC).
@@ -836,7 +954,10 @@ impl Federation {
         // Carnet de pairs (HMAC) : identifiants et réseaux valides, contacts passés.
         let mut precedent: Option<CogId> = None;
         for (cog, reseau, premier) in &c.carnet {
-            let cog = std::str::from_utf8(cog).ok().and_then(CogId::new).ok_or(ErreurEtat::Incoherent("carnet : cog_id"))?;
+            let cog = std::str::from_utf8(cog)
+                .ok()
+                .and_then(CogId::new)
+                .ok_or(ErreurEtat::Incoherent("carnet : cog_id"))?;
             let reseau = std::str::from_utf8(reseau)
                 .ok()
                 .filter(|r| reseau_valide(r))
@@ -853,7 +974,12 @@ impl Federation {
 
         // Fraîcheur de la vue : jamais plus récente que la plus récente tête persistée.
         if let Some(v) = c.vue_a_jour_au {
-            let plus_recente = self.dossiers.values().filter_map(|d| d.vue.as_ref()).map(|e| e.tete().emise_a).max();
+            let plus_recente = self
+                .dossiers
+                .values()
+                .filter_map(|d| d.vue.as_ref())
+                .map(|e| e.tete().emise_a)
+                .max();
             if plus_recente.is_none_or(|p| v > p) {
                 return Err(ErreurEtat::Incoherent("fraîcheur de la vue"));
             }
@@ -867,7 +993,9 @@ impl Federation {
         let mut ancres = AncresDeConfiance::new();
         for (k, d) in &self.dossiers {
             if k != exclu {
-                ancres.ajouter(&d.racine, NiveauConfiance::Reconnu).map_err(titre)?;
+                ancres
+                    .ajouter(&d.racine, NiveauConfiance::Reconnu)
+                    .map_err(titre)?;
             }
         }
         Ok(ancres)
@@ -887,16 +1015,34 @@ impl Federation {
         let brute = decoder_titre::<Accusation>(&sceau.charge).map_err(titre)?;
         let id = sha2_256(&sceau.octets_signes());
         let kid = empreinte_cle(&brute.accuse);
-        let d = self.dossiers.get(&kid).ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
-        let a = verifier_seuil::<Accusation>(s.accusation, &self.ancres_hors(&kid)?, QUORUM_BLACKLIST, s.depuis)
-            .map_err(titre)?
-            .into_titre();
+        let d = self
+            .dossiers
+            .get(&kid)
+            .ok_or(ErreurEtat::Incoherent("accusé inconnu"))?;
+        let a = verifier_seuil::<Accusation>(
+            s.accusation,
+            &self.ancres_hors(&kid)?,
+            QUORUM_BLACKLIST,
+            s.depuis,
+        )
+        .map_err(titre)?
+        .into_titre();
         let preuve = Preuve::decoder(s.preuve).map_err(ErreurEtat::Titre)?;
         if a.empreinte_preuve != preuve.empreinte() || a.type_preuve != preuve.type_preuve() {
             return Err(ErreurEtat::Titre(ErreurFederation::PreuveNonConcordante));
         }
-        preuve.verifier(&d.journal, &d.registre, s.depuis).map_err(ErreurEtat::Titre)?;
-        Ok((a, id, kid, Pieces { accusation: s.accusation.to_vec(), preuve }))
+        preuve
+            .verifier(&d.journal, &d.registre, s.depuis)
+            .map_err(ErreurEtat::Titre)?;
+        Ok((
+            a,
+            id,
+            kid,
+            Pieces {
+                accusation: s.accusation.to_vec(),
+                preuve,
+            },
+        ))
     }
 
     // ── Rattrapage de l'arrêt ──────────────────────────────────────────────
@@ -910,12 +1056,21 @@ impl Federation {
         }
         let depart = self.heure;
         let dans = |t: u64| (depart..=maintenant).contains(&t);
-        let mut instants: Vec<u64> =
-            self.suspensions.values().map(|s| s.publique.echeance().max(depart)).filter(|t| dans(*t)).collect();
+        let mut instants: Vec<u64> = self
+            .suspensions
+            .values()
+            .map(|s| s.publique.echeance().max(depart))
+            .filter(|t| dans(*t))
+            .collect();
         for d in self.dossiers.values() {
             for &(s, e) in d.confirmations.values().flatten() {
                 let fin = e.saturating_add(1);
-                for t in [s, fin, s.saturating_add(DUREE_MEMBRE_SECS), fin.saturating_add(DUREE_MEMBRE_SECS)] {
+                for t in [
+                    s,
+                    fin,
+                    s.saturating_add(DUREE_MEMBRE_SECS),
+                    fin.saturating_add(DUREE_MEMBRE_SECS),
+                ] {
                     if dans(t) {
                         instants.push(t);
                     }
@@ -930,7 +1085,10 @@ impl Federation {
             definitives.extend(self.echeances(t));
             self.recalculer(t);
         }
-        definitives.extend(self.actualiser(maintenant).map_err(|_| ErreurEtat::RetourHorloge)?);
+        definitives.extend(
+            self.actualiser(maintenant)
+                .map_err(|_| ErreurEtat::RetourHorloge)?,
+        );
         Ok(definitives)
     }
 }
@@ -944,7 +1102,10 @@ mod tests {
         CleEtatFederal::deriver(&[3; 32])
     }
 
-    const ANCRE: AncreRegistre = AncreRegistre { taille: 3, racine: [7; 32] };
+    const ANCRE: AncreRegistre = AncreRegistre {
+        taille: 3,
+        racine: [7; 32],
+    };
 
     fn fed() -> Federation {
         Federation::new(Parametres::default().avec_difficulte(8).unwrap(), None)
@@ -954,14 +1115,22 @@ mod tests {
 
     /// Deux fondateurs, un candidat confirmé par les deux.
     fn exemple() -> (Federation, Vec<CleSignature>) {
-        let ids: Vec<CleSignature> = (1..=3u8).map(|g| CleSignature::depuis_graine(&[g; 32])).collect();
+        let ids: Vec<CleSignature> = (1..=3u8)
+            .map(|g| CleSignature::depuis_graine(&[g; 32]))
+            .collect();
         let mut f = fed();
         for (i, id) in ids.iter().enumerate() {
             let journal = CleSignature::depuis_graine(&[100 + i as u8; 32]);
-            let c = Candidature::preparer(id.cle_publique(), journal.cle_publique(), [i as u8; 32], T, 8)
-                .unwrap()
-                .sceller(id)
-                .unwrap();
+            let c = Candidature::preparer(
+                id.cle_publique(),
+                journal.cle_publique(),
+                [i as u8; 32],
+                T,
+                8,
+            )
+            .unwrap()
+            .sceller(id)
+            .unwrap();
             if i < 2 {
                 f.ajouter_fondateur(&c, T).unwrap();
             } else {
@@ -969,7 +1138,9 @@ mod tests {
             }
         }
         for m in &ids[..2] {
-            let c = Confirmation::nouvelle(ids[2].cle_publique(), m.cle_publique(), T + 10).sceller(m).unwrap();
+            let c = Confirmation::nouvelle(ids[2].cle_publique(), m.cle_publique(), T + 10)
+                .sceller(m)
+                .unwrap();
             f.recevoir_confirmation(&c, T + 10).unwrap();
         }
         f.actualiser(T + 10).unwrap();
@@ -980,7 +1151,8 @@ mod tests {
     fn reseller_a_l_identique() {
         let (f, _) = exemple();
         let o = f.sceller_etat(&cle(), &ANCRE).unwrap();
-        let (g, rev, ancre) = Federation::reprendre(&o, &cle(), *f.parametres(), None, T + 10).unwrap();
+        let (g, rev, ancre) =
+            Federation::reprendre(&o, &cle(), *f.parametres(), None, T + 10).unwrap();
         assert_eq!(rev, Vec::new());
         assert_eq!(ancre, ANCRE);
         assert_eq!(g.sceller_etat(&cle(), &ANCRE).unwrap(), o);
@@ -991,7 +1163,11 @@ mod tests {
         let (mut f, _) = exemple();
         // Signature d'une confirmation altérée, puis état scellé avec la bonne clé :
         // le HMAC est valide, la revérification refuse.
-        let d = f.dossiers.values_mut().find(|d| !d.titres.is_empty()).unwrap();
+        let d = f
+            .dossiers
+            .values_mut()
+            .find(|d| !d.titres.is_empty())
+            .unwrap();
         let t = d.titres.values_mut().next().unwrap().first_mut().unwrap();
         let dernier = t.octets.len() - 1;
         t.octets[dernier] ^= 1;
@@ -1070,7 +1246,11 @@ mod tests {
         let o3 = f2.sceller_etat(&cle(), &ANCRE).unwrap();
         let fin = o3.len() - TAILLE_MAC - 8;
         assert_eq!(&o3[fin..fin + 8], &[0; 8], "génération 0 en fin de corps");
-        assert_eq!(&o3[fin - 4..fin], &[0; 4], "carnet vide avant la génération");
+        assert_eq!(
+            &o3[fin - 4..fin],
+            &[0; 4],
+            "carnet vide avant la génération"
+        );
         let corps = &o3[TAILLE_ENTETE..fin - 4];
         let mut v2 = MAGIC.to_vec();
         v2.push(VERSION_SANS_CARNET);
@@ -1089,7 +1269,10 @@ mod tests {
         v2_plus.extend_from_slice(&[0; 4]);
         let m = mac(&cle(), &v2_plus);
         v2_plus.extend_from_slice(&m);
-        assert!(matches!(reprendre(&v2_plus, &f2, T + 10), Err(ErreurEtat::Illisible(_))));
+        assert!(matches!(
+            reprendre(&v2_plus, &f2, T + 10),
+            Err(ErreurEtat::Illisible(_))
+        ));
     }
 
     #[test]
@@ -1097,7 +1280,8 @@ mod tests {
     fn generation_sous_le_hmac_et_version_3_lue() {
         let (f, _) = exemple();
         let o = f.sceller_etat_generation(&cle(), &ANCRE, 42).unwrap();
-        let (_, _, _, g) = Federation::reprendre_generation(&o, &cle(), *f.parametres(), None, T + 10).unwrap();
+        let (_, _, _, g) =
+            Federation::reprendre_generation(&o, &cle(), *f.parametres(), None, T + 10).unwrap();
         assert_eq!(g, 42);
         // Génération changée sans le secret local : HMAC faux.
         let mut x = o.clone();
@@ -1117,7 +1301,8 @@ mod tests {
         v3.extend_from_slice(corps);
         let m = mac(&cle(), &v3);
         v3.extend_from_slice(&m);
-        let (g3, _, _, n) = Federation::reprendre_generation(&v3, &cle(), *f.parametres(), None, T + 10).unwrap();
+        let (g3, _, _, n) =
+            Federation::reprendre_generation(&v3, &cle(), *f.parametres(), None, T + 10).unwrap();
         assert_eq!(n, 0);
         assert_eq!(g3.sceller_etat(&cle(), &ANCRE).unwrap(), o0);
     }
@@ -1131,14 +1316,22 @@ mod tests {
             g.carnet.restaurer(cog.clone(), reseau.to_string(), premier);
             let o = g.sceller_etat(&cle(), &ANCRE).unwrap();
             let e = reprendre(&o, &g, T + 11).expect_err("carnet incohérent accepté");
-            assert!(matches!(e, ErreurEtat::Incoherent(_) | ErreurEtat::Illisible(_)), "{reseau:?} {premier} : {e:?}");
+            assert!(
+                matches!(e, ErreurEtat::Incoherent(_) | ErreurEtat::Illisible(_)),
+                "{reseau:?} {premier} : {e:?}"
+            );
         }
     }
 
     #[test]
     fn carnet_plein_n_evince_qu_un_ineligible() {
         let (mut f, ids) = exemple();
-        let membres: Vec<CogId> = f.dossiers.values().filter(|d| d.fondateur).map(|d| d.cog.clone()).collect();
+        let membres: Vec<CogId> = f
+            .dossiers
+            .values()
+            .filter(|d| d.fondateur)
+            .map(|d| d.cog.clone())
+            .collect();
         for m in &membres {
             assert!(f.noter_contact(m, "anciens", T + 10).unwrap());
         }
@@ -1149,7 +1342,9 @@ mod tests {
             let mut cle_pub = [0u8; 32];
             cle_pub[..4].copy_from_slice(&i.to_be_bytes());
             let cog = cog_de(&cle_pub).unwrap();
-            assert!(f.noter_contact(&cog, "sybilles", T + 20 + u64::from(i / 1000)).unwrap());
+            assert!(f
+                .noter_contact(&cog, "sybilles", T + 20 + u64::from(i / 1000))
+                .unwrap());
             inconnus.push(cog);
             i += 1;
         }
@@ -1157,10 +1352,18 @@ mod tests {
         let nouveau = cog_de(&[0xab; 32]).unwrap();
         assert!(f.noter_contact(&nouveau, "autre", T + 30).unwrap());
         assert_eq!(f.carnet().len(), MAX_PAIRS_CARNET);
-        assert!(membres.iter().all(|m| f.carnet().reseau(m) == Some("anciens")));
+        assert!(membres
+            .iter()
+            .all(|m| f.carnet().reseau(m) == Some("anciens")));
         // Persisté puis relu à l'identique.
         let o = f.sceller_etat(&cle(), &ANCRE).unwrap();
-        assert_eq!(reprendre(&o, &f, T + 30).unwrap().sceller_etat(&cle(), &ANCRE).unwrap(), o);
+        assert_eq!(
+            reprendre(&o, &f, T + 30)
+                .unwrap()
+                .sceller_etat(&cle(), &ANCRE)
+                .unwrap(),
+            o
+        );
         // Carnet autonome plein : nouveau pair ignoré, pair connu toujours accepté.
         let mut carnet = f.carnet().clone();
         assert!(!carnet.noter_contact(&cog_de(&[0xcd; 32]).unwrap(), "x", T + 40));

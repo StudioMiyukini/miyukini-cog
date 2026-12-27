@@ -283,7 +283,12 @@ pub(crate) fn schema_snapshot(
     let mut out = BTreeMap::new();
     for table in tables {
         let columns = table_schema(conn, &table)?
-            .map(|s| s.columns.into_iter().map(|c| c.to_ascii_lowercase()).collect())
+            .map(|s| {
+                s.columns
+                    .into_iter()
+                    .map(|c| c.to_ascii_lowercase())
+                    .collect()
+            })
             .unwrap_or_default();
         out.insert(table.to_ascii_lowercase(), columns);
     }
@@ -323,25 +328,59 @@ mod tests {
 
     fn apply(c: &Connection, i: &TypedWriteIntent) -> usize {
         let (sql, params) = build_write(c, i).expect("build");
-        c.execute(&sql, rusqlite::params_from_iter(params)).expect("exec")
+        c.execute(&sql, rusqlite::params_from_iter(params))
+            .expect("exec")
     }
 
     #[test]
     fn insert_update_upsert_delete() {
         let c = conn();
-        assert_eq!(apply(&c, &TypedWriteIntent::insert("t").value("id", "a").value("n", 1_i64)), 1);
         assert_eq!(
-            apply(&c, &TypedWriteIntent::update("t").key("id", "a").increment("n", 2_i64).value("v", "x")),
+            apply(
+                &c,
+                &TypedWriteIntent::insert("t")
+                    .value("id", "a")
+                    .value("n", 1_i64)
+            ),
             1
         );
-        let n: i64 = c.query_row("SELECT n FROM t WHERE id='a'", [], |r| r.get(0)).expect("n");
+        assert_eq!(
+            apply(
+                &c,
+                &TypedWriteIntent::update("t")
+                    .key("id", "a")
+                    .increment("n", 2_i64)
+                    .value("v", "x")
+            ),
+            1
+        );
+        let n: i64 = c
+            .query_row("SELECT n FROM t WHERE id='a'", [], |r| r.get(0))
+            .expect("n");
         assert_eq!(n, 3);
-        assert_eq!(apply(&c, &TypedWriteIntent::upsert("t").key("id", "a").value("v", "y")), 1);
-        assert_eq!(apply(&c, &TypedWriteIntent::upsert("t").key("id", "b").value("v", "z")), 1);
-        let count: i64 = c.query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0)).expect("c");
+        assert_eq!(
+            apply(
+                &c,
+                &TypedWriteIntent::upsert("t").key("id", "a").value("v", "y")
+            ),
+            1
+        );
+        assert_eq!(
+            apply(
+                &c,
+                &TypedWriteIntent::upsert("t").key("id", "b").value("v", "z")
+            ),
+            1
+        );
+        let count: i64 = c
+            .query_row("SELECT COUNT(*) FROM t", [], |r| r.get(0))
+            .expect("c");
         assert_eq!(count, 2);
         assert_eq!(apply(&c, &TypedWriteIntent::delete("t").key("id", "b")), 1);
-        assert_eq!(apply(&c, &TypedWriteIntent::delete("t").key("v", SqlValue::Null)), 0);
+        assert_eq!(
+            apply(&c, &TypedWriteIntent::delete("t").key("v", SqlValue::Null)),
+            0
+        );
     }
 
     #[test]
@@ -350,21 +389,43 @@ mod tests {
         assert!(build_write(&c, &TypedWriteIntent::insert("absente").value("id", "a")).is_err());
         assert!(build_write(&c, &TypedWriteIntent::insert("t").value("inconnue", "a")).is_err());
         assert!(build_write(&c, &TypedWriteIntent::insert("vt").value("id", "a")).is_err());
-        assert!(build_write(&c, &TypedWriteIntent::insert("_kindmother_meta").value("key", "a")).is_err());
+        assert!(build_write(
+            &c,
+            &TypedWriteIntent::insert("_kindmother_meta").value("key", "a")
+        )
+        .is_err());
         assert!(build_write(&c, &TypedWriteIntent::delete("t").key("id; DROP", "a")).is_err());
         // Les valeurs ne sont jamais interprétées.
         let hostile = "x'); DELETE FROM t; --";
-        assert_eq!(apply(&c, &TypedWriteIntent::insert("t").value("id", hostile)), 1);
-        let v: String = c.query_row("SELECT id FROM t", [], |r| r.get(0)).expect("id");
+        assert_eq!(
+            apply(&c, &TypedWriteIntent::insert("t").value("id", hostile)),
+            1
+        );
+        let v: String = c
+            .query_row("SELECT id FROM t", [], |r| r.get(0))
+            .expect("id");
         assert_eq!(v, hostile);
     }
 
     #[test]
     fn lecture_typee() {
         let c = conn();
-        apply(&c, &TypedWriteIntent::insert("t").value("id", "a").value("n", 1_i64));
-        apply(&c, &TypedWriteIntent::insert("t").value("id", "b").value("n", 2_i64));
-        let q = TypedSelect::from("t").columns(["id"]).order_by("n", true).limit(1);
+        apply(
+            &c,
+            &TypedWriteIntent::insert("t")
+                .value("id", "a")
+                .value("n", 1_i64),
+        );
+        apply(
+            &c,
+            &TypedWriteIntent::insert("t")
+                .value("id", "b")
+                .value("n", 2_i64),
+        );
+        let q = TypedSelect::from("t")
+            .columns(["id"])
+            .order_by("n", true)
+            .limit(1);
         let (sql, params) = build_select(&c, &q).expect("select");
         let id: String = c
             .query_row(&sql, rusqlite::params_from_iter(params), |r| r.get(0))
@@ -379,10 +440,12 @@ mod tests {
         let c = conn();
         let before = schema_snapshot(&c).expect("before");
         assert!(before.contains_key("t") && !before.contains_key("_kindmother_meta"));
-        c.execute_batch("ALTER TABLE t ADD COLUMN w TEXT").expect("add");
+        c.execute_batch("ALTER TABLE t ADD COLUMN w TEXT")
+            .expect("add");
         let after = schema_snapshot(&c).expect("after");
         assert!(check_non_destructive(&before, &after).is_ok());
-        c.execute_batch("ALTER TABLE t DROP COLUMN v").expect("drop col");
+        c.execute_batch("ALTER TABLE t DROP COLUMN v")
+            .expect("drop col");
         let after = schema_snapshot(&c).expect("after");
         assert!(check_non_destructive(&before, &after).is_err());
     }

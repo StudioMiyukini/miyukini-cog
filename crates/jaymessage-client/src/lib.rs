@@ -3,7 +3,6 @@
 //! Adaptateur entre Alicia et **Jay Message** (messagerie instantanée du COG).
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaymessage-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -211,7 +210,11 @@ impl JayMessageClient {
         match self.backend.list_recent_threads(limit, unread_only).await {
             Ok(threads) => {
                 let count = threads.len();
-                let label = if unread_only { "non lu(s)" } else { "récent(s)" };
+                let label = if unread_only {
+                    "non lu(s)"
+                } else {
+                    "récent(s)"
+                };
                 ServiceCallResult {
                     success: true,
                     data: json!({
@@ -279,9 +282,7 @@ impl ServiceClient for JayMessageClient {
             "send_message" => self.handle_send(params).await,
             "list_recent_threads" => self.handle_list_threads(params).await,
             "search_threads" => self.handle_search(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent JayMessage non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent JayMessage non supporté : '{other}'")),
         }
     }
 }
@@ -314,22 +315,37 @@ impl FakeJayMessageBackend {
 
     /// Ajoute un thread fictif.
     pub fn push_thread(&self, thread: ThreadSummary) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).threads.push(thread);
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .threads
+            .push(thread);
     }
 
     /// Ajoute un message indexable par `search_threads`.
     pub fn push_message(&self, msg: MessageSummary) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).messages.push(msg);
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .messages
+            .push(msg);
     }
 
     /// Force toutes les méthodes à renvoyer une erreur backend.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Snapshot des messages envoyés via send_message (utile en test).
     pub fn snapshot_sent(&self) -> Vec<MessageSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).sent.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .sent
+            .clone()
     }
 }
 
@@ -394,9 +410,7 @@ impl JayMessageBackend for FakeJayMessageBackend {
         let mut hits: Vec<MessageSummary> = state
             .messages
             .iter()
-            .filter(|m| {
-                m.body.to_lowercase().contains(&q) || m.from.to_lowercase().contains(&q)
-            })
+            .filter(|m| m.body.to_lowercase().contains(&q) || m.from.to_lowercase().contains(&q))
             .cloned()
             .collect();
         hits.truncate(limit);

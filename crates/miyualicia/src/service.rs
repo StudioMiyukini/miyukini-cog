@@ -27,8 +27,8 @@ use crate::errors::AliciaError;
 use crate::intent::Intent;
 use crate::nlu_bridge::{NluBridge, NluBridgeConfig};
 use crate::nlu_local::{capacite_domotique, NluLocal, PieceConnue, PropositionIa, VocabulaireNlu};
-use miyualicia_dispatcher::{CoreGate, CoreGateOutcome};
 use crate::snapshot::AliciaSnapshot;
+use miyualicia_dispatcher::{CoreGate, CoreGateOutcome};
 
 /// Vrai si `url` désigne la boucle locale (127.0.0.1, ::1, localhost).
 fn url_boucle_locale(url: &str) -> bool {
@@ -115,10 +115,7 @@ impl AliciaService {
     /// À appeler après `new()` quand on dispose d'un `CapabilitiesRuntime`
     /// initialisé. Le sous-système est complètement opt-in : tant qu'il
     /// n'est pas activé, `AliciaService` se comporte comme avant.
-    pub async fn enable_capabilities_runtime(
-        &self,
-        runtime: std::sync::Arc<CapabilitiesRuntime>,
-    ) {
+    pub async fn enable_capabilities_runtime(&self, runtime: std::sync::Arc<CapabilitiesRuntime>) {
         *self.capabilities.write().await = Some(runtime);
     }
 
@@ -287,7 +284,10 @@ impl AliciaService {
             config
                 .rooms
                 .iter()
-                .map(|r| PieceConnue { id: r.id.clone(), nom: r.name.clone() })
+                .map(|r| PieceConnue {
+                    id: r.id.clone(),
+                    nom: r.name.clone(),
+                })
                 .collect(),
             vec!["bonne nuit".to_string(), "je pars".to_string()],
         );

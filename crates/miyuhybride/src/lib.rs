@@ -49,12 +49,13 @@ pub mod visas;
 pub use db_secondaire::DbSecondaire;
 pub use erreurs::{ErreurHybride, ErreurManifeste, ErreurTraite};
 pub use guichets::{
-    declaration_entrante, signer_auteur, DemandeAdmise, EmpreinteDemande, GuichetFranche, GuichetMoteur, JetonReponse,
-    MessageSortant, SignatureAuteur, MAX_MESSAGES_REPONSE,
+    declaration_entrante, signer_auteur, DemandeAdmise, EmpreinteDemande, GuichetFranche,
+    GuichetMoteur, JetonReponse, MessageSortant, SignatureAuteur, MAX_MESSAGES_REPONSE,
 };
 pub use manifeste::{
-    sceller_manifeste, verifier_manifeste, ContratFacade, ContratService, ContratVoie, ManifesteService,
-    ManifesteVerifie, OrigineExterne, PointEntree, Ressources, Transport, GENRE_CONTRAT,
+    sceller_manifeste, verifier_manifeste, ContratFacade, ContratService, ContratVoie,
+    ManifesteService, ManifesteVerifie, OrigineExterne, PointEntree, Ressources, Transport,
+    GENRE_CONTRAT,
 };
 pub use message::{traite, ChampScalaire, ChampType, MessageTraite};
 pub use quotas::{
@@ -63,18 +64,20 @@ pub use quotas::{
 };
 #[cfg(feature = "revocations")]
 pub use revocations::{
-    controler_fraicheur_revocations, RefusRemise, RevocationsFacade, FRAICHEUR_REVOCATIONS_FACADE_SECS,
+    controler_fraicheur_revocations, RefusRemise, RevocationsFacade,
+    FRAICHEUR_REVOCATIONS_FACADE_SECS,
 };
 pub use service::{FacadeJetable, LancementFacade, ServiceHybride, Superviseur};
 pub use visas::{
-    contrat_voies_visas, liaison_demande_visa, portees_texte, traite_visas, DemandeVisaGuichet, GuichetVisasFranche,
-    MotifRefusVisa, ReponseVisas, VisaEmis, VisaRefuse, VoieVisas, SERVICE_VISAS,
+    contrat_voies_visas, liaison_demande_visa, portees_texte, traite_visas, DemandeVisaGuichet,
+    GuichetVisasFranche, MotifRefusVisa, ReponseVisas, VisaEmis, VisaRefuse, VoieVisas,
+    SERVICE_VISAS,
 };
 #[cfg(feature = "visas")]
 pub use visas::{BilanGuichet, ConfigGuichetVisas, GuichetVisas};
 
 // Réexportations nécessaires à la macro et aux services.
 pub use miyuportail::{
-    Champ, ClasseExposition, Declaration, ErreurPortail, EtatVoie, IdService, RefusDecodage, Sens, Traite,
-    TypeDeclaration, Valeur,
+    Champ, ClasseExposition, Declaration, ErreurPortail, EtatVoie, IdService, RefusDecodage, Sens,
+    Traite, TypeDeclaration, Valeur,
 };

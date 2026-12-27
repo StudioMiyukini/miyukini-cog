@@ -187,7 +187,8 @@ pub fn analyser_adresse(brute: &str) -> Result<AdresseAnalysee, RefusAdresse> {
         if !port.bytes().all(|b| b.is_ascii_digit()) || port.len() > 5 {
             return Err(RefusAdresse::PortInvalide);
         }
-        port.parse::<u16>().map_err(|_| RefusAdresse::PortInvalide)?
+        port.parse::<u16>()
+            .map_err(|_| RefusAdresse::PortInvalide)?
     };
     if port == 0 {
         return Err(RefusAdresse::PortInvalide);
@@ -379,7 +380,13 @@ mod tests {
 
     #[test]
     fn adresses_locales_remplacees_par_ip_du_pair() {
-        for a in ["127.0.0.1:8090", "0.0.0.0:8090", "localhost:8090", "[::1]:8090", "http://127.0.0.1:8090/"] {
+        for a in [
+            "127.0.0.1:8090",
+            "0.0.0.0:8090",
+            "localhost:8090",
+            "[::1]:8090",
+            "http://127.0.0.1:8090/",
+        ] {
             let r = adresse_annoncee_effective(a, pair_public()).expect(a);
             assert_eq!(r.canonique(), "8.8.8.8:8090", "{a}");
         }
@@ -408,22 +415,32 @@ mod tests {
             "intranet:80",
             "127.1:80",
         ] {
-            assert!(analyser_adresse(a).is_err() || adresse_annoncee_effective(a, pair_public()).is_err(), "{a}");
+            assert!(
+                analyser_adresse(a).is_err()
+                    || adresse_annoncee_effective(a, pair_public()).is_err(),
+                "{a}"
+            );
         }
     }
 
     #[test]
     fn adresses_publiques_acceptees() {
         assert_eq!(
-            adresse_annoncee_effective("8.8.4.4:8443", pair_public()).expect("v4").canonique(),
+            adresse_annoncee_effective("8.8.4.4:8443", pair_public())
+                .expect("v4")
+                .canonique(),
             "8.8.4.4:8443"
         );
         assert_eq!(
-            adresse_annoncee_effective("[2606:4700::1111]:80", pair_public()).expect("v6").canonique(),
+            adresse_annoncee_effective("[2606:4700::1111]:80", pair_public())
+                .expect("v6")
+                .canonique(),
             "[2606:4700::1111]:80"
         );
         assert_eq!(
-            adresse_annoncee_effective("https://Cog.Example.org/", pair_public()).expect("nom").canonique(),
+            adresse_annoncee_effective("https://Cog.Example.org/", pair_public())
+                .expect("nom")
+                .canonique(),
             "cog.example.org:443"
         );
     }
@@ -457,8 +474,10 @@ mod tests {
             hote: Hote::Ip("127.0.0.2".parse().expect("ip")),
             port: 9,
         };
-        assert!(connecter_cible_publique(&a, std::time::Duration::from_millis(200))
-            .await
-            .is_err());
+        assert!(
+            connecter_cible_publique(&a, std::time::Duration::from_millis(200))
+                .await
+                .is_err()
+        );
     }
 }

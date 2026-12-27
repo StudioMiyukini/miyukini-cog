@@ -126,7 +126,12 @@ pub struct Ressources {
 impl Ressources {
     /// Plafonds de référence, à remplacer par ceux du contrat de service (LogisticsSteward).
     pub const fn reference() -> Self {
-        Self { cpu_pourcent: 50, memoire_mio: 512, taches_max: 128, poids_io: 100 }
+        Self {
+            cpu_pourcent: 50,
+            memoire_mio: 512,
+            taches_max: 128,
+            poids_io: 100,
+        }
     }
 }
 
@@ -188,7 +193,8 @@ fn v4(a: u8, b: u8, c: u8, d: u8) -> IpAddr {
 }
 
 fn reseau(s: &str) -> Result<Reseau, ErreurPlan> {
-    s.parse().map_err(|()| ErreurPlan(format!("réseau constant invalide : {s}")))
+    s.parse()
+        .map_err(|()| ErreurPlan(format!("réseau constant invalide : {s}")))
 }
 
 impl PlanReseau {
@@ -228,10 +234,21 @@ impl PlanReseau {
                 frontiere: Frontiere::Externe,
                 netns: "mcog-f-externe".into(),
                 mode: ModeFrontiere::Routage,
-                liens: vec![lien(Zone::Franche, "ext-franche", "z-ext", v4(10, 77, 1, 254))],
+                liens: vec![lien(
+                    Zone::Franche,
+                    "ext-franche",
+                    "z-ext",
+                    v4(10, 77, 1, 254),
+                )],
                 exterieures: vec![
-                    InterfaceExterieure { zones: vec![Zone::International, Zone::Origin], interface: "ext0".into() },
-                    InterfaceExterieure { zones: vec![Zone::Federation], interface: "wg-fed".into() },
+                    InterfaceExterieure {
+                        zones: vec![Zone::International, Zone::Origin],
+                        interface: "ext0".into(),
+                    },
+                    InterfaceExterieure {
+                        zones: vec![Zone::Federation],
+                        interface: "wg-fed".into(),
+                    },
                 ],
                 groupe_nflog: 101,
             },
@@ -272,21 +289,34 @@ impl PlanReseau {
     }
 
     /// Ajoute une sandbox (adresse suivante de la zone à partir de `.10`).
-    pub fn ajouter_sandbox(&mut self, zone: Zone, service: &str, ressources: Ressources) -> Result<(), ErreurPlan> {
+    pub fn ajouter_sandbox(
+        &mut self,
+        zone: Zone,
+        service: &str,
+        ressources: Ressources,
+    ) -> Result<(), ErreurPlan> {
         if !identifiant_valide(service) {
-            return Err(ErreurPlan(format!("service « {service} » : identifiant invalide")));
+            return Err(ErreurPlan(format!(
+                "service « {service} » : identifiant invalide"
+            )));
         }
-        let def = self.zone(zone).ok_or_else(|| ErreurPlan(format!("zone {zone} absente du plan")))?;
+        let def = self
+            .zone(zone)
+            .ok_or_else(|| ErreurPlan(format!("zone {zone} absente du plan")))?;
         if self.sandbox(zone, service).is_some() {
             return Err(ErreurPlan(format!("sandbox {zone}/{service} en double")));
         }
         let IpAddr::V4(base) = def.reseau.adresse() else {
-            return Err(ErreurPlan(format!("zone {zone} : seul IPv4 est pris en charge")));
+            return Err(ErreurPlan(format!(
+                "zone {zone} : seul IPv4 est pris en charge"
+            )));
         };
         let rang = self.sandboxes.iter().filter(|s| s.zone == zone).count();
         let hote = 10 + rang;
         if hote > 250 {
-            return Err(ErreurPlan(format!("zone {zone} : plus d'adresse de sandbox")));
+            return Err(ErreurPlan(format!(
+                "zone {zone} : plus d'adresse de sandbox"
+            )));
         }
         let o = base.octets();
         let adresse = v4(o[0], o[1], o[2], hote as u8);
@@ -318,12 +348,17 @@ impl PlanReseau {
 
     /// Sandbox d'un service dans une zone.
     pub fn sandbox(&self, zone: Zone, service: &str) -> Option<&Sandbox> {
-        self.sandboxes.iter().find(|s| s.zone == zone && s.service == service)
+        self.sandboxes
+            .iter()
+            .find(|s| s.zone == zone && s.service == service)
     }
 
     /// Réseau connu d'une origine extérieure (sinon : toute adresse, liste blanche obligatoire).
     pub fn reseau_exterieur(&self, zone: Zone) -> Option<Reseau> {
-        self.reseaux_exterieurs.iter().find(|(z, _)| *z == zone).map(|(_, r)| *r)
+        self.reseaux_exterieurs
+            .iter()
+            .find(|(z, _)| *z == zone)
+            .map(|(_, r)| *r)
     }
 
     /// Zone d'une adresse : réseau de zone intérieure, réseau extérieur connu,
@@ -333,7 +368,12 @@ impl PlanReseau {
             .iter()
             .find(|z| z.reseau.contient(ip))
             .map(|z| z.zone)
-            .or_else(|| self.reseaux_exterieurs.iter().find(|(_, r)| r.contient(ip)).map(|(z, _)| *z))
+            .or_else(|| {
+                self.reseaux_exterieurs
+                    .iter()
+                    .find(|(_, r)| r.contient(ip))
+                    .map(|(z, _)| *z)
+            })
             .unwrap_or(Zone::International)
     }
 
@@ -341,7 +381,9 @@ impl PlanReseau {
     /// zone COG sans passerelle — INV-Z4).
     pub fn valider(&self) -> Result<(), ErreurPlan> {
         let nom_sur = |n: &str| {
-            !n.is_empty() && n.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+            !n.is_empty()
+                && n.bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
         };
         let interface_sure = |n: &str| nom_sur(n) && n.len() <= LONGUEUR_MAX_INTERFACE;
         for z in &self.zones {
@@ -360,30 +402,52 @@ impl PlanReseau {
                 return Err(ErreurPlan(format!("espace de noms « {} »", f.netns)));
             }
             for l in &f.liens {
-                let zone = self.zone(l.zone).ok_or_else(|| ErreurPlan(format!("lien vers {} sans zone", l.zone)))?;
+                let zone = self
+                    .zone(l.zone)
+                    .ok_or_else(|| ErreurPlan(format!("lien vers {} sans zone", l.zone)))?;
                 if !interface_sure(&l.interface) || !interface_sure(&l.interface_zone) {
-                    return Err(ErreurPlan(format!("interface du lien {}/{}", f.frontiere, l.zone)));
+                    return Err(ErreurPlan(format!(
+                        "interface du lien {}/{}",
+                        f.frontiere, l.zone
+                    )));
                 }
                 if !zone.reseau.contient(l.adresse) {
-                    return Err(ErreurPlan(format!("adresse {} hors de la zone {}", l.adresse, l.zone)));
+                    return Err(ErreurPlan(format!(
+                        "adresse {} hors de la zone {}",
+                        l.adresse, l.zone
+                    )));
                 }
             }
             for e in &f.exterieures {
                 if !interface_sure(&e.interface) || e.zones.iter().any(|z| z.est_interieure()) {
-                    return Err(ErreurPlan(format!("interface extérieure « {} »", e.interface)));
+                    return Err(ErreurPlan(format!(
+                        "interface extérieure « {} »",
+                        e.interface
+                    )));
                 }
             }
         }
         for s in &self.sandboxes {
-            let zone = self.zone(s.zone).ok_or_else(|| ErreurPlan(format!("sandbox {} sans zone", s.service)))?;
-            if !nom_sur(&s.netns) || !interface_sure(&s.interface_zone) || !zone.reseau.contient(s.adresse) {
+            let zone = self
+                .zone(s.zone)
+                .ok_or_else(|| ErreurPlan(format!("sandbox {} sans zone", s.service)))?;
+            if !nom_sur(&s.netns)
+                || !interface_sure(&s.interface_zone)
+                || !zone.reseau.contient(s.adresse)
+            {
                 return Err(ErreurPlan(format!("sandbox {}/{}", s.zone, s.service)));
             }
             if !nom_sur(&s.utilisateur) || s.utilisateur.len() > LONGUEUR_MAX_UTILISATEUR {
-                return Err(ErreurPlan(format!("utilisateur « {} » (≤ 32 caractères)", s.utilisateur)));
+                return Err(ErreurPlan(format!(
+                    "utilisateur « {} » (≤ 32 caractères)",
+                    s.utilisateur
+                )));
             }
             if (s.zone == Zone::Franche) != s.db_secondaire.is_some() {
-                return Err(ErreurPlan(format!("DB secondaire de {}/{} : Franche seulement", s.zone, s.service)));
+                return Err(ErreurPlan(format!(
+                    "DB secondaire de {}/{} : Franche seulement",
+                    s.zone, s.service
+                )));
             }
         }
         Ok(())

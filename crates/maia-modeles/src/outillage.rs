@@ -76,7 +76,9 @@ pub fn emballer_modele(
     let mut source = std::fs::File::open(modele).map_err(|e| e.to_string())?;
     let mut opts = std::fs::OpenOptions::new();
     opts.write(true).create_new(true);
-    let f = opts.open(sortie).map_err(|e| format!("{} : {e}", sortie.display()))?;
+    let f = opts
+        .open(sortie)
+        .map_err(|e| format!("{} : {e}", sortie.display()))?;
     let mut w = std::io::BufWriter::new(f);
     let resultat = (|| -> std::io::Result<u64> {
         w.write_all(MAGIC_ARTEFACT)?;
@@ -202,7 +204,10 @@ pub fn executer_outil(args: &[String]) -> Option<Result<String, String>> {
             let octets = std::fs::read(&artefact).map_err(|e| e.to_string())?;
             let installe = crate::canal::InstallateurModeles::new(dossier, ancres)
                 .installer_artefact(&composant, version, &octets)?;
-            Ok(format!("Modèle installé et vérifié : {}", installe.display()))
+            Ok(format!(
+                "Modèle installé et vérifié : {}",
+                installe.display()
+            ))
         })()),
         _ => None,
     }
@@ -261,7 +266,10 @@ mod tests {
         let octets = std::fs::read(&sortie).unwrap();
         let (manifeste, corps) = crate::decoder_artefact(&octets).unwrap();
         assert_eq!(corps, std::fs::read(&p).unwrap().as_slice());
-        assert_eq!(manifeste, std::fs::read(chemin_manifeste(&p)).unwrap().as_slice());
+        assert_eq!(
+            manifeste,
+            std::fs::read(chemin_manifeste(&p)).unwrap().as_slice()
+        );
         // Jamais d'écrasement ; ancre étrangère ou modèle altéré ⇒ refus, rien d'écrit.
         assert!(emballer_modele(&p, &ancres_essai, &sortie).is_err());
         let autre = crate::essai::ancres(&CleSignature::depuis_graine(&[3u8; 32]));
@@ -288,8 +296,17 @@ mod tests {
         let ancre = hex::encode(cle_essai.cle_publique());
         let args = |artefact: &Path, version: &str| -> Vec<String> {
             [
-                "maia-llm", "installer-modele", "--dossier", cible.to_str().unwrap(), "--ancre",
-                &ancre, "--composant", "qwen-mini", "--version", version, "--artefact",
+                "maia-llm",
+                "installer-modele",
+                "--dossier",
+                cible.to_str().unwrap(),
+                "--ancre",
+                &ancre,
+                "--composant",
+                "qwen-mini",
+                "--version",
+                version,
+                "--artefact",
                 artefact.to_str().unwrap(),
             ]
             .iter()
@@ -303,7 +320,10 @@ mod tests {
         let art_altere = d.join("altere.mmia");
         std::fs::write(&art_altere, &altere).unwrap();
         let refus = executer_outil(&args(&art_altere, "1")).unwrap();
-        assert!(matches!(&refus, Err(e) if e.contains("empreinte")), "{refus:?}");
+        assert!(
+            matches!(&refus, Err(e) if e.contains("empreinte")),
+            "{refus:?}"
+        );
         assert!(!cible.join("qwen-mini.gguf").exists());
         // Artefact intact : installé puis chargeable.
         assert!(executer_outil(&args(&art, "1")).unwrap().is_ok());

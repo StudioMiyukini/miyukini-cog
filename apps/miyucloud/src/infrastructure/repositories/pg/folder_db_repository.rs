@@ -760,13 +760,13 @@ impl FolderRepository for FolderDbRepository {
             );
 
             let rows: Vec<FolderRowOptUser> = if let Some(ref pattern) = name_pattern {
-                sqlx::query_as(&sql)
+                sqlx::query_as(sqlx::AssertSqlSafe(sql))
                     .bind(user_id)
                     .bind(pattern)
                     .fetch_all(self.pool()?)
                     .await
             } else {
-                sqlx::query_as(&sql)
+                sqlx::query_as(sqlx::AssertSqlSafe(sql))
                     .bind(user_id)
                     .fetch_all(self.pool()?)
                     .await
@@ -817,27 +817,27 @@ impl FolderRepository for FolderDbRepository {
 
         let rows: Vec<FolderRowOptUser> = if let Some(pid) = parent_id {
             if let Some(ref pattern) = name_pattern {
-                sqlx::query_as(&sql)
+                sqlx::query_as(sqlx::AssertSqlSafe(sql))
                     .bind(pid)
                     .bind(user_id)
                     .bind(pattern)
                     .fetch_all(self.pool()?)
                     .await
             } else {
-                sqlx::query_as(&sql)
+                sqlx::query_as(sqlx::AssertSqlSafe(sql))
                     .bind(pid)
                     .bind(user_id)
                     .fetch_all(self.pool()?)
                     .await
             }
         } else if let Some(ref pattern) = name_pattern {
-            sqlx::query_as(&sql)
+            sqlx::query_as(sqlx::AssertSqlSafe(sql))
                 .bind(user_id)
                 .bind(pattern)
                 .fetch_all(self.pool()?)
                 .await
         } else {
-            sqlx::query_as(&sql)
+            sqlx::query_as(sqlx::AssertSqlSafe(sql))
                 .bind(user_id)
                 .fetch_all(self.pool()?)
                 .await
@@ -884,14 +884,14 @@ impl FolderRepository for FolderDbRepository {
         );
 
         let rows: Vec<FolderRowOptUser> = if let Some(ref pattern) = name_pattern {
-            sqlx::query_as(&sql)
+            sqlx::query_as(sqlx::AssertSqlSafe(sql))
                 .bind(user_id)
                 .bind(folder_id)
                 .bind(pattern)
                 .fetch_all(self.pool()?)
                 .await
         } else {
-            sqlx::query_as(&sql)
+            sqlx::query_as(sqlx::AssertSqlSafe(sql))
                 .bind(user_id)
                 .bind(folder_id)
                 .fetch_all(self.pool()?)

@@ -37,10 +37,10 @@ use tracing::{debug, error, info, warn};
 use miyauth::http::{b64_encoder, RequeteHttp, ENTETE_POP};
 
 use super::acces::{AccesAdmin, RefusAdmin};
-use crate::web::revocations::RevocationsReconnues;
 use crate::config::OriginConfig;
 use crate::relay::session::SessionManager;
 use crate::tracker::pool::PoolManager;
+use crate::web::revocations::RevocationsReconnues;
 
 /// Nombre maximal de tentatives de login avant blocage temporaire.
 const MAX_LOGIN_ATTEMPTS: u32 = 5;
@@ -344,7 +344,10 @@ impl AdminServer {
     /// `Origin` (ou à défaut `Referer`) égal à l'origine admin exacte ? Absent = refus.
     fn origine_valide(req: &RequeteAdmin, attendue: &str) -> bool {
         if let Some(origin) = req.origin.as_deref() {
-            return origin.trim().trim_end_matches('/').eq_ignore_ascii_case(attendue);
+            return origin
+                .trim()
+                .trim_end_matches('/')
+                .eq_ignore_ascii_case(attendue);
         }
         req.referer
             .as_deref()
@@ -527,7 +530,10 @@ impl AdminServer {
         if modifiante {
             let attendue = Self::origine_attendue(config, req.host.as_deref());
             if !attendue.is_some_and(|a| Self::origine_valide(&req, &a)) {
-                warn!("Admin {} {} refused: missing or foreign Origin/Referer", method, path_norm);
+                warn!(
+                    "Admin {} {} refused: missing or foreign Origin/Referer",
+                    method, path_norm
+                );
                 return Self::refus_csrf();
             }
         }
@@ -538,7 +544,11 @@ impl AdminServer {
         }
         if method == "POST" && path_norm == "/login/passeport" {
             if !Self::check_login_rate_limit(auth_state, client_ip).await {
-                return Self::http_response(429, "Too Many Requests", "Too many login attempts. Try again later.");
+                return Self::http_response(
+                    429,
+                    "Too Many Requests",
+                    "Too many login attempts. Try again later.",
+                );
             }
             return Self::login_passeport(&req, auth_state, client_ip).await;
         }
@@ -579,7 +589,10 @@ impl AdminServer {
 
         // Jeton CSRF lié à la session pour toute requête modifiante.
         if modifiante && !Self::egal_temps_constant(&Self::csrf_presente(&req), &csrf_session) {
-            warn!("Admin {} {} refused: CSRF token mismatch", method, path_norm);
+            warn!(
+                "Admin {} {} refused: CSRF token mismatch",
+                method, path_norm
+            );
             return Self::refus_csrf();
         }
 
@@ -601,7 +614,9 @@ impl AdminServer {
 
     /// Secondes Unix courantes.
     fn epoch_secs() -> u64 {
-        std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_secs())
     }
 
     /// Chemin sans chaîne de requête (lié dans la preuve de possession).
@@ -612,7 +627,11 @@ impl AdminServer {
     /// `POST /admin/defi` : défi de possession (audience `origin-admin`).
     fn route_defi(auth_state: &AdminAuthState) -> String {
         let Some(acces) = auth_state.acces.as_ref() else {
-            return Self::http_response_json(503, "Service Unavailable", &serde_json::json!({"ok": false, "error": "passport_login_disabled"}));
+            return Self::http_response_json(
+                503,
+                "Service Unavailable",
+                &serde_json::json!({"ok": false, "error": "passport_login_disabled"}),
+            );
         };
         match acces.emettre_defi(Self::epoch_secs()) {
             Ok(d) => Self::sans_cache(Self::http_response_json(
@@ -629,16 +648,28 @@ impl AdminServer {
             )),
             Err(e) => {
                 warn!("Admin : émission de défi refusée : {}", e);
-                Self::http_response_json(503, "Service Unavailable", &serde_json::json!({"ok": false, "error": "unavailable"}))
+                Self::http_response_json(
+                    503,
+                    "Service Unavailable",
+                    &serde_json::json!({"ok": false, "error": "unavailable"}),
+                )
             }
         }
     }
 
     /// `POST /admin/login/passeport` : passeport + preuve de possession → visa `origin-admin`
     /// et session serveur liée au visa (expire avec lui).
-    async fn login_passeport(req: &RequeteAdmin, auth_state: &AdminAuthState, client_ip: std::net::IpAddr) -> String {
+    async fn login_passeport(
+        req: &RequeteAdmin,
+        auth_state: &AdminAuthState,
+        client_ip: std::net::IpAddr,
+    ) -> String {
         let Some(acces) = auth_state.acces.as_ref() else {
-            return Self::http_response_json(503, "Service Unavailable", &serde_json::json!({"ok": false, "error": "passport_login_disabled"}));
+            return Self::http_response_json(
+                503,
+                "Service Unavailable",
+                &serde_json::json!({"ok": false, "error": "passport_login_disabled"}),
+            );
         };
         let maintenant = Self::epoch_secs();
         let requete = RequeteHttp {
@@ -653,13 +684,24 @@ impl AdminServer {
             Ok(c) => c,
             Err(e) => {
                 Self::record_failed_login(auth_state, client_ip).await;
-                warn!("Admin : connexion par passeport refusée ({}) : {}", client_ip, e);
+                warn!(
+                    "Admin : connexion par passeport refusée ({}) : {}",
+                    client_ip, e
+                );
                 let code = match e {
                     RefusAdmin::NonAdministrateur(_) | RefusAdmin::PorteeAbsente => "forbidden",
                     _ => "unauthorized",
                 };
-                let (statut, texte) = if code == "forbidden" { (403, "Forbidden") } else { (401, "Unauthorized") };
-                return Self::http_response_json(statut, texte, &serde_json::json!({"ok": false, "error": code}));
+                let (statut, texte) = if code == "forbidden" {
+                    (403, "Forbidden")
+                } else {
+                    (401, "Unauthorized")
+                };
+                return Self::http_response_json(
+                    statut,
+                    texte,
+                    &serde_json::json!({"ok": false, "error": code}),
+                );
             }
         };
         Self::reset_login_attempts(auth_state, client_ip).await;
@@ -668,9 +710,15 @@ impl AdminServer {
         let csrf = Self::jeton_aleatoire();
         auth_state.sessions.lock().await.insert(
             token.clone(),
-            SessionAdmin { expiration: Instant::now() + Duration::from_secs(restant), csrf: csrf.clone() },
+            SessionAdmin {
+                expiration: Instant::now() + Duration::from_secs(restant),
+                csrf: csrf.clone(),
+            },
         );
-        info!("Admin : connexion par passeport de {} (session {} s)", connexion.identite, restant);
+        info!(
+            "Admin : connexion par passeport de {} (session {} s)",
+            connexion.identite, restant
+        );
         let corps = serde_json::to_string(&serde_json::json!({
             "ok": true,
             "visa": b64_encoder(&connexion.visa),
@@ -702,7 +750,11 @@ impl AdminServer {
     /// (double soumission, vérifiée au POST).
     async fn login_form_html(auth_state: &AdminAuthState) -> String {
         if !auth_state.password_login {
-            return Self::sans_cache(Self::http_response_html(200, "OK", PAGE_CONNEXION_PASSEPORT));
+            return Self::sans_cache(Self::http_response_html(
+                200,
+                "OK",
+                PAGE_CONNEXION_PASSEPORT,
+            ));
         }
         let csrf = Self::jeton_aleatoire();
         let email_placeholder = auth_state
@@ -1255,9 +1307,15 @@ mod tests {
     #[test]
     fn cookie_parse_utilise_le_bon_nom() {
         let req = "GET / HTTP/1.1\r\nCookie: a=1; __Host-admin_session=abc123; b=2\r\n\r\n";
-        assert_eq!(AdminServer::parse_request(req).cookie_session.as_deref(), Some("abc123"));
+        assert_eq!(
+            AdminServer::parse_request(req).cookie_session.as_deref(),
+            Some("abc123")
+        );
         let req = "GET / HTTP/1.1\r\nCookie: __Host-admin_session=x\r\n\r\n";
-        assert_eq!(AdminServer::parse_request(req).cookie_session.as_deref(), Some("x"));
+        assert_eq!(
+            AdminServer::parse_request(req).cookie_session.as_deref(),
+            Some("x")
+        );
         // Ancien nom sans préfixe (posable par un sous-domaine via Domain=) : ignoré.
         let req = "GET / HTTP/1.1\r\nCookie: admin_session=zz\r\n\r\n";
         assert_eq!(AdminServer::parse_request(req).cookie_session, None);
@@ -1368,7 +1426,10 @@ mod tests {
 
     #[tokio::test]
     async fn login_post_exige_origin_et_double_soumission() {
-        let st = Arc::new(AdminAuthState { password_login: true, ..state() });
+        let st = Arc::new(AdminAuthState {
+            password_login: true,
+            ..state()
+        });
         // Le formulaire pose le cookie CSRF et le même jeton en champ caché.
         let page = requete(&st, "GET /admin/login HTTP/1.1\r\n\r\n").await;
         let ligne = page
@@ -1389,10 +1450,18 @@ mod tests {
         let origin = "Origin: https://admin.miyukini.com";
         let cookie = format!("Cookie: __Host-admin_csrf={jeton}");
         // Sans Origin : refusé.
-        let r = requete(&st, &format!("POST /admin/login HTTP/1.1\r\n{cookie}\r\n\r\n{corps}")).await;
+        let r = requete(
+            &st,
+            &format!("POST /admin/login HTTP/1.1\r\n{cookie}\r\n\r\n{corps}"),
+        )
+        .await;
         assert!(r.ends_with(CORPS_REFUS_CSRF));
         // Sans cookie CSRF : refusé.
-        let r = requete(&st, &format!("POST /admin/login HTTP/1.1\r\n{origin}\r\n\r\n{corps}")).await;
+        let r = requete(
+            &st,
+            &format!("POST /admin/login HTTP/1.1\r\n{origin}\r\n\r\n{corps}"),
+        )
+        .await;
         assert!(r.ends_with(CORPS_REFUS_CSRF));
         // Sans champ CSRF : refusé.
         let r = requete(
@@ -1402,7 +1471,11 @@ mod tests {
         .await;
         assert!(r.ends_with(CORPS_REFUS_CSRF));
         // Les deux : le contrôle CSRF passe (puis refus métier : auth non configurée).
-        let r = requete(&st, &format!("POST /admin/login HTTP/1.1\r\n{origin}\r\n{cookie}\r\n\r\n{corps}")).await;
+        let r = requete(
+            &st,
+            &format!("POST /admin/login HTTP/1.1\r\n{origin}\r\n{cookie}\r\n\r\n{corps}"),
+        )
+        .await;
         assert!(!r.ends_with(CORPS_REFUS_CSRF), "{r}");
         assert!(r.contains("Admin auth not configured"));
     }
@@ -1438,7 +1511,10 @@ mod tests {
             AdminServer::origine_de_referer("https://admin.miyukini.com/admin/?x=1"),
             Some("https://admin.miyukini.com".to_string())
         );
-        assert_eq!(AdminServer::origine_de_referer("https://u@evil.example/"), None);
+        assert_eq!(
+            AdminServer::origine_de_referer("https://u@evil.example/"),
+            None
+        );
         assert_eq!(AdminServer::origine_de_referer("pas-une-url"), None);
     }
 
@@ -1453,7 +1529,10 @@ mod tests {
         let req = "POST /login HTTP/1.1\r\nX-Real-IP: 203.0.113.5\r\n\r\n";
         let lo: std::net::IpAddr = "127.0.0.1".parse().unwrap();
         let ext: std::net::IpAddr = "198.51.100.1".parse().unwrap();
-        assert_eq!(AdminServer::client_ip(req, lo), "203.0.113.5".parse::<std::net::IpAddr>().unwrap());
+        assert_eq!(
+            AdminServer::client_ip(req, lo),
+            "203.0.113.5".parse::<std::net::IpAddr>().unwrap()
+        );
         assert_eq!(AdminServer::client_ip(req, ext), ext);
         assert_eq!(AdminServer::client_ip("GET / HTTP/1.1\r\n\r\n", lo), lo);
     }
@@ -1485,7 +1564,9 @@ mod tests {
 
     use super::super::acces::{AUDIENCE_ADMIN, PORTEE_ADMIN};
     use crate::web::forum_auth::{identite_opaque, HoteForum};
-    use miyauth::http::{b64_decoder, formater_autorisation_passeport, formater_pop, liaison_requete, signer_pop};
+    use miyauth::http::{
+        b64_decoder, formater_autorisation_passeport, formater_pop, liaison_requete, signer_pop,
+    };
     use miyauth::{emettre_passeport, CogId, DemandePasseport, Portees, SecretTitulaire};
     use miyusceau::CleSignature;
     use miyuwebway_participant::identite::cog_id_depuis_cle;
@@ -1509,9 +1590,18 @@ mod tests {
         let cog_h = CogId::new(&cog_id_depuis_cle(&cle_h.cle_publique())).unwrap();
         // Registre de `h` déclaré et poussé : révocations fraîches (≤ 15 min).
         let mut registre = crate::web::revocations::banc::RegistreCog::new(cog_h.clone());
-        let revocations = Arc::new(crate::web::revocations::RevocationsReconnues::new(&[registre.declaration()]).unwrap());
-        registre.pousser(&revocations, miyauth::http::service::maintenant_unix()).unwrap();
-        let hote = HoteForum::new(CleSignature::generer(), &[(cog_h.clone(), cle_h.cle_publique())], revocations).unwrap();
+        let revocations = Arc::new(
+            crate::web::revocations::RevocationsReconnues::new(&[registre.declaration()]).unwrap(),
+        );
+        registre
+            .pousser(&revocations, miyauth::http::service::maintenant_unix())
+            .unwrap();
+        let hote = HoteForum::new(
+            CleSignature::generer(),
+            &[(cog_h.clone(), cle_h.cle_publique())],
+            revocations,
+        )
+        .unwrap();
         let cog_origin = hote.cog.clone();
         let secret = SecretTitulaire::generer();
         let mut admins = std::collections::HashSet::new();
@@ -1520,8 +1610,18 @@ mod tests {
         } else {
             admins.insert((cog_h.clone(), [9; 32]));
         }
-        let st = Arc::new(AdminAuthState { acces: Some(AccesAdmin::new(hote, admins)), ..state() });
-        MondeAdmin { st, cog_origin, cog_h, cle_h, appareil: CleSignature::generer(), secret }
+        let st = Arc::new(AdminAuthState {
+            acces: Some(AccesAdmin::new(hote, admins)),
+            ..state()
+        });
+        MondeAdmin {
+            st,
+            cog_origin,
+            cog_h,
+            cle_h,
+            appareil: CleSignature::generer(),
+            secret,
+        }
     }
 
     impl MondeAdmin {
@@ -1539,14 +1639,33 @@ mod tests {
         }
 
         async fn pop(&self, chemin: &str) -> String {
-            let r = requete(&self.st, "POST /admin/defi HTTP/1.1\r\nOrigin: https://admin.miyukini.com\r\n\r\n").await;
+            let r = requete(
+                &self.st,
+                "POST /admin/defi HTTP/1.1\r\nOrigin: https://admin.miyukini.com\r\n\r\n",
+            )
+            .await;
             assert!(r.starts_with("HTTP/1.1 200"), "{r}");
-            let j: serde_json::Value = serde_json::from_str(r.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+            let j: serde_json::Value =
+                serde_json::from_str(r.split("\r\n\r\n").nth(1).unwrap()).unwrap();
             assert_eq!(j["audience"], AUDIENCE_ADMIN);
             assert_eq!(j["cog_id"], self.cog_origin.as_str());
-            let id: [u8; 16] = b64_decoder(j["defi_id"].as_str().unwrap()).unwrap().try_into().unwrap();
-            let defi: [u8; 32] = b64_decoder(j["defi"].as_str().unwrap()).unwrap().try_into().unwrap();
-            formater_pop(&id, &signer_pop(&self.appareil, &defi, AUDIENCE_ADMIN, &liaison_requete("POST", chemin, b"")))
+            let id: [u8; 16] = b64_decoder(j["defi_id"].as_str().unwrap())
+                .unwrap()
+                .try_into()
+                .unwrap();
+            let defi: [u8; 32] = b64_decoder(j["defi"].as_str().unwrap())
+                .unwrap()
+                .try_into()
+                .unwrap();
+            formater_pop(
+                &id,
+                &signer_pop(
+                    &self.appareil,
+                    &defi,
+                    AUDIENCE_ADMIN,
+                    &liaison_requete("POST", chemin, b""),
+                ),
+            )
         }
 
         async fn login(&self, passeport: &[u8], pop: &str) -> String {
@@ -1577,19 +1696,33 @@ mod tests {
         let pop = m.pop("/admin/login/passeport").await;
         let r = m.login(&p, &pop).await;
         assert!(r.starts_with("HTTP/1.1 200"), "{r}");
-        let j: serde_json::Value = serde_json::from_str(r.split("\r\n\r\n").nth(1).unwrap()).unwrap();
+        let j: serde_json::Value =
+            serde_json::from_str(r.split("\r\n\r\n").nth(1).unwrap()).unwrap();
         let attendu = identite_opaque(&m.cog_h, &sujet_pour(&m.secret, &m.cog_origin));
         assert_eq!(j["identite"], attendu.as_str());
         assert!(b64_decoder(j["visa"].as_str().unwrap()).is_some_and(|v| v.len() > 32));
         // Session bornée par le visa (≤ 15 min) et par le passeport (590 s restantes).
         let jeton = cookie_session_de(&r);
         assert_eq!(jeton.len(), 64);
-        let ligne = r.lines().find(|l| l.starts_with("Set-Cookie: __Host-admin_session=")).unwrap();
-        let max_age: u64 = ligne.rsplit("Max-Age=").next().unwrap().trim().parse().unwrap();
+        let ligne = r
+            .lines()
+            .find(|l| l.starts_with("Set-Cookie: __Host-admin_session="))
+            .unwrap();
+        let max_age: u64 = ligne
+            .rsplit("Max-Age=")
+            .next()
+            .unwrap()
+            .trim()
+            .parse()
+            .unwrap();
         assert!(max_age <= 600 && max_age > 500, "{max_age}");
         assert!(r.contains("Cache-Control: no-store"));
         // La session donne accès au tableau de bord.
-        let d = requete(&m.st, &format!("GET /admin/ HTTP/1.1\r\nCookie: __Host-admin_session={jeton}\r\n\r\n")).await;
+        let d = requete(
+            &m.st,
+            &format!("GET /admin/ HTTP/1.1\r\nCookie: __Host-admin_session={jeton}\r\n\r\n"),
+        )
+        .await;
         assert!(d.starts_with("HTTP/1.1 200"), "{d}");
         // Rejeu de la même preuve de possession (défi consommé) : refus.
         let r = m.login(&p, &pop).await;
@@ -1608,21 +1741,46 @@ mod tests {
 
         let m = monde_admin(true);
         // Portée origin-admin absente (passeport « forum ») : refus.
-        let r = m.login(&m.passeport(600, &["forum:ecrire"]), &m.pop("/admin/login/passeport").await).await;
+        let r = m
+            .login(
+                &m.passeport(600, &["forum:ecrire"]),
+                &m.pop("/admin/login/passeport").await,
+            )
+            .await;
         assert!(r.starts_with("HTTP/1.1 403"), "{r}");
         // Passeport de plus de 15 min : refus.
-        let r = m.login(&m.passeport(3600, &[PORTEE_ADMIN]), &m.pop("/admin/login/passeport").await).await;
+        let r = m
+            .login(
+                &m.passeport(3600, &[PORTEE_ADMIN]),
+                &m.pop("/admin/login/passeport").await,
+            )
+            .await;
         assert!(r.starts_with("HTTP/1.1 401"), "{r}");
         // Preuve liée à un autre chemin : refus.
-        let r = m.login(&m.passeport(600, &[PORTEE_ADMIN]), &m.pop("/admin/autre").await).await;
+        let r = m
+            .login(
+                &m.passeport(600, &[PORTEE_ADMIN]),
+                &m.pop("/admin/autre").await,
+            )
+            .await;
         assert!(r.starts_with("HTTP/1.1 401"), "{r}");
         // Défi inventé : refus.
-        let r = m.login(&m.passeport(600, &[PORTEE_ADMIN]), &formater_pop(&[7; 16], &[0; 64])).await;
+        let r = m
+            .login(
+                &m.passeport(600, &[PORTEE_ADMIN]),
+                &formater_pop(&[7; 16], &[0; 64]),
+            )
+            .await;
         assert!(r.starts_with("HTTP/1.1 401"), "{r}");
         // Passeport émis par un COG non reconnu : refus.
         let mut autre = monde_admin(true);
         autre.cle_h = CleSignature::generer();
-        let r = autre.login(&autre.passeport(600, &[PORTEE_ADMIN]), &autre.pop("/admin/login/passeport").await).await;
+        let r = autre
+            .login(
+                &autre.passeport(600, &[PORTEE_ADMIN]),
+                &autre.pop("/admin/login/passeport").await,
+            )
+            .await;
         assert!(r.starts_with("HTTP/1.1 401"), "{r}");
         assert_eq!(m.st.sessions.lock().await.len(), 0);
     }
@@ -1646,9 +1804,17 @@ mod tests {
     #[tokio::test]
     async fn passeport_desactive_sans_acces_configure() {
         let st = Arc::new(state());
-        let r = requete(&st, "POST /admin/defi HTTP/1.1\r\nOrigin: https://admin.miyukini.com\r\n\r\n").await;
+        let r = requete(
+            &st,
+            "POST /admin/defi HTTP/1.1\r\nOrigin: https://admin.miyukini.com\r\n\r\n",
+        )
+        .await;
         assert!(r.starts_with("HTTP/1.1 503"), "{r}");
-        let r = requete(&st, "POST /admin/login/passeport HTTP/1.1\r\nOrigin: https://admin.miyukini.com\r\n\r\n").await;
+        let r = requete(
+            &st,
+            "POST /admin/login/passeport HTTP/1.1\r\nOrigin: https://admin.miyukini.com\r\n\r\n",
+        )
+        .await;
         assert!(r.starts_with("HTTP/1.1 503"), "{r}");
     }
 
@@ -1668,6 +1834,9 @@ mod tests {
             &format!("POST /admin/login HTTP/1.1\r\nOrigin: https://admin.miyukini.com\r\nCookie: __Host-admin_csrf={jeton}\r\n\r\ncsrf={jeton}&email=a%40b.c&password=x"),
         )
         .await;
-        assert!(r.starts_with("HTTP/1.1 403") && r.ends_with(CORPS_MOT_DE_PASSE_DESACTIVE), "{r}");
+        assert!(
+            r.starts_with("HTTP/1.1 403") && r.ends_with(CORPS_MOT_DE_PASSE_DESACTIVE),
+            "{r}"
+        );
     }
 }

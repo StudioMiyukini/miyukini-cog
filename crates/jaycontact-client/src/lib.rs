@@ -13,7 +13,6 @@
 //! - `remove_contact` (write, confirmation par défaut `always_for_writes`)
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaycontact-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -117,10 +116,7 @@ pub trait JayContactBackend: Send + Sync {
     ) -> Result<Vec<ContactSummary>, JayContactError>;
 
     /// Recherche un contact par son `id` ou par début de `display_name`.
-    async fn find_contact(
-        &self,
-        query: &str,
-    ) -> Result<Option<ContactSummary>, JayContactError>;
+    async fn find_contact(&self, query: &str) -> Result<Option<ContactSummary>, JayContactError>;
 
     /// Supprime un contact par son `id`.
     async fn remove_contact(&self, id: &str) -> Result<(), JayContactError>;
@@ -141,9 +137,9 @@ impl JayContactClient {
     fn parse_string<'a>(params: &'a Value, key: &str) -> Result<&'a str, JayContactError> {
         match params.get(key) {
             Some(Value::String(s)) if !s.trim().is_empty() => Ok(s.as_str()),
-            Some(Value::String(_) | Value::Null) | None => Err(
-                JayContactError::InvalidParam(format!("{key} manquant ou vide")),
-            ),
+            Some(Value::String(_) | Value::Null) | None => Err(JayContactError::InvalidParam(
+                format!("{key} manquant ou vide"),
+            )),
             Some(other) => Err(JayContactError::InvalidParam(format!(
                 "{key} doit être une chaîne, reçu {other}"
             ))),
@@ -210,11 +206,7 @@ impl JayContactClient {
             Ok(k) => k,
             Err(e) => return ServiceCallResult::fail(e.to_string()),
         };
-        match self
-            .backend
-            .add_contact(&id, &display_name, kind)
-            .await
-        {
+        match self.backend.add_contact(&id, &display_name, kind).await {
             Ok(contact) => {
                 let label = kind.label_fr();
                 ServiceCallResult {
@@ -322,9 +314,7 @@ impl ServiceClient for JayContactClient {
             "list_contacts" => self.handle_list(params).await,
             "find_contact" => self.handle_find(params).await,
             "remove_contact" => self.handle_remove(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent JayContact non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent JayContact non supporté : '{other}'")),
         }
     }
 }
@@ -354,17 +344,27 @@ impl FakeJayContactBackend {
 
     /// Pose la liste initiale (utile en démo / dev).
     pub fn seed(&self, contacts: Vec<ContactSummary>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).contacts = contacts;
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contacts = contacts;
     }
 
     /// Force toutes les méthodes à renvoyer une erreur backend.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Snapshot des contacts actuellement en mémoire (utile en test).
     pub fn snapshot(&self) -> Vec<ContactSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).contacts.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .contacts
+            .clone()
     }
 }
 
@@ -409,10 +409,7 @@ impl JayContactBackend for FakeJayContactBackend {
             .collect())
     }
 
-    async fn find_contact(
-        &self,
-        query: &str,
-    ) -> Result<Option<ContactSummary>, JayContactError> {
+    async fn find_contact(&self, query: &str) -> Result<Option<ContactSummary>, JayContactError> {
         let state = self.inner.read().unwrap_or_else(PoisonError::into_inner);
         if let Some(msg) = &state.fail_with {
             return Err(JayContactError::Backend(msg.clone()));
@@ -421,9 +418,7 @@ impl JayContactBackend for FakeJayContactBackend {
         Ok(state
             .contacts
             .iter()
-            .find(|c| {
-                c.id.to_lowercase() == q || c.display_name.to_lowercase().starts_with(&q)
-            })
+            .find(|c| c.id.to_lowercase() == q || c.display_name.to_lowercase().starts_with(&q))
             .cloned())
     }
 
@@ -474,9 +469,7 @@ mod tests {
     async fn add_missing_id_fails() {
         let backend = Arc::new(FakeJayContactBackend::new());
         let client = JayContactClient::new(backend);
-        let r = client
-            .call("jaycontact.add_contact", &json!({}))
-            .await;
+        let r = client.call("jaycontact.add_contact", &json!({})).await;
         assert!(!r.success);
     }
 

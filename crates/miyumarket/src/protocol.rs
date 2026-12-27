@@ -110,12 +110,16 @@ const TAILLE_ENTETE_CORPS: usize = 4 + 1 + 4;
 /// La requête entière est signée par la clé d'éditeur (en-têtes `X-Miyu-*`,
 /// usage [`USAGE_PUBLICATION`]) et le paquet porte son propre sceau d'éditeur :
 /// Origin exige que les deux signataires soient la même clé officielle épinglée.
-pub fn encoder_corps_publication(manifest: &ServiceManifest, paquet_signe: &[u8]) -> Result<Vec<u8>, String> {
+pub fn encoder_corps_publication(
+    manifest: &ServiceManifest,
+    paquet_signe: &[u8],
+) -> Result<Vec<u8>, String> {
     let json = serde_json::to_vec(manifest).map_err(|e| format!("manifeste : {e}"))?;
     if json.len() > TAILLE_MAX_MANIFESTE_PUBLICATION {
         return Err("manifeste trop volumineux".to_string());
     }
-    let longueur = u32::try_from(json.len()).map_err(|_| "manifeste trop volumineux".to_string())?;
+    let longueur =
+        u32::try_from(json.len()).map_err(|_| "manifeste trop volumineux".to_string())?;
     let mut corps = Vec::with_capacity(TAILLE_ENTETE_CORPS + json.len() + paquet_signe.len());
     corps.extend_from_slice(MAGIC_CORPS_PUBLICATION);
     corps.push(VERSION_CORPS_PUBLICATION);
@@ -138,8 +142,11 @@ pub fn decoder_corps_publication(corps: &[u8]) -> Result<(ServiceManifest, &[u8]
         return Err("longueur de manifeste hors bornes".to_string());
     }
     let fin = TAILLE_ENTETE_CORPS + longueur;
-    let json = corps.get(TAILLE_ENTETE_CORPS..fin).ok_or_else(|| "manifeste tronqué".to_string())?;
-    let manifest: ServiceManifest = serde_json::from_slice(json).map_err(|e| format!("manifeste JSON invalide : {e}"))?;
+    let json = corps
+        .get(TAILLE_ENTETE_CORPS..fin)
+        .ok_or_else(|| "manifeste tronqué".to_string())?;
+    let manifest: ServiceManifest =
+        serde_json::from_slice(json).map_err(|e| format!("manifeste JSON invalide : {e}"))?;
     let paquet = &corps[fin..];
     if paquet.is_empty() {
         return Err("paquet signé absent".to_string());

@@ -30,7 +30,10 @@ fn descripteur_sans_cloexec_refuse_le_lancement() {
     assert!(!fcntl_getfd(&fichier).unwrap().contains(FdFlags::CLOEXEC));
     m.portail.deposer(&s, m.trame(&s, 2)).unwrap();
     let r = m.portail.relever(&s, 1).unwrap();
-    assert_eq!(r, vec![Err(ErreurPortail::Sas(ErreurSas::DescripteurHerite))]);
+    assert_eq!(
+        r,
+        vec![Err(ErreurPortail::Sas(ErreurSas::DescripteurHerite))]
+    );
 
     // FD_CLOEXEC rétabli : le sas repart.
     fcntl_setfd(&fichier, FdFlags::CLOEXEC).unwrap();

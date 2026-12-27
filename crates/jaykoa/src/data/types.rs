@@ -413,11 +413,7 @@ mod tests {
 
     #[test]
     fn test_event_source_roundtrip() {
-        let variants = [
-            EventSource::JayKoa,
-            EventSource::JayRDV,
-            EventSource::Other,
-        ];
+        let variants = [EventSource::JayKoa, EventSource::JayRDV, EventSource::Other];
         for v in variants {
             let roundtripped = EventSource::from_str(v.as_str());
             assert_eq!(roundtripped, v, "roundtrip failed for {v:?}");

@@ -52,7 +52,10 @@ fn est_a_supprimer(c: char) -> bool {
 
 /// Caractères de balisage retirés (aucun balisage, IA-FEDEREE §2).
 fn est_balisage(c: char) -> bool {
-    matches!(c, '<' | '>' | '{' | '}' | '[' | ']' | '`' | '|' | '*' | '#' | '~' | '\\')
+    matches!(
+        c,
+        '<' | '>' | '{' | '}' | '[' | ']' | '`' | '|' | '*' | '#' | '~' | '\\'
+    )
 }
 
 /// Homoglyphe cyrillique ou grec → lettre latine.
@@ -60,15 +63,59 @@ fn est_balisage(c: char) -> bool {
 fn homoglyphe(c: char) -> Option<char> {
     Some(match c {
         // Cyrillique minuscules
-        'а' => 'a', 'е' => 'e', 'о' => 'o', 'р' => 'p', 'с' => 'c', 'у' => 'y', 'х' => 'x',
-        'і' => 'i', 'ј' => 'j', 'ѕ' => 's', 'ԁ' => 'd', 'һ' => 'h', 'ԛ' => 'q', 'ԝ' => 'w', 'ӏ' => 'l',
+        'а' => 'a',
+        'е' => 'e',
+        'о' => 'o',
+        'р' => 'p',
+        'с' => 'c',
+        'у' => 'y',
+        'х' => 'x',
+        'і' => 'i',
+        'ј' => 'j',
+        'ѕ' => 's',
+        'ԁ' => 'd',
+        'һ' => 'h',
+        'ԛ' => 'q',
+        'ԝ' => 'w',
+        'ӏ' => 'l',
         // Cyrillique majuscules
-        'А' => 'A', 'В' => 'B', 'Е' => 'E', 'К' => 'K', 'М' => 'M', 'Н' => 'H', 'О' => 'O',
-        'Р' => 'P', 'С' => 'C', 'Т' => 'T', 'Х' => 'X', 'У' => 'Y', 'І' => 'I', 'Ј' => 'J', 'Ѕ' => 'S',
+        'А' => 'A',
+        'В' => 'B',
+        'Е' => 'E',
+        'К' => 'K',
+        'М' => 'M',
+        'Н' => 'H',
+        'О' => 'O',
+        'Р' => 'P',
+        'С' => 'C',
+        'Т' => 'T',
+        'Х' => 'X',
+        'У' => 'Y',
+        'І' => 'I',
+        'Ј' => 'J',
+        'Ѕ' => 'S',
         // Grec
-        'ο' => 'o', 'ν' => 'v', 'ρ' => 'p', 'ι' => 'i', 'κ' => 'k', 'τ' => 't', 'υ' => 'u',
-        'Α' => 'A', 'Β' => 'B', 'Ε' => 'E', 'Ζ' => 'Z', 'Η' => 'H', 'Ι' => 'I', 'Κ' => 'K',
-        'Μ' => 'M', 'Ν' => 'N', 'Ο' => 'O', 'Ρ' => 'P', 'Τ' => 'T', 'Υ' => 'Y', 'Χ' => 'X',
+        'ο' => 'o',
+        'ν' => 'v',
+        'ρ' => 'p',
+        'ι' => 'i',
+        'κ' => 'k',
+        'τ' => 't',
+        'υ' => 'u',
+        'Α' => 'A',
+        'Β' => 'B',
+        'Ε' => 'E',
+        'Ζ' => 'Z',
+        'Η' => 'H',
+        'Ι' => 'I',
+        'Κ' => 'K',
+        'Μ' => 'M',
+        'Ν' => 'N',
+        'Ο' => 'O',
+        'Ρ' => 'P',
+        'Τ' => 'T',
+        'Υ' => 'Y',
+        'Χ' => 'X',
         _ => return None,
     })
 }
@@ -153,7 +200,11 @@ pub fn normaliser(texte: &str) -> String {
     let mut lignes: Vec<String> = Vec::new();
     let mut vide_precedente = true;
     for ligne in propre.split('\n') {
-        let ligne = ligne.split(' ').filter(|m| !m.is_empty()).collect::<Vec<_>>().join(" ");
+        let ligne = ligne
+            .split(' ')
+            .filter(|m| !m.is_empty())
+            .collect::<Vec<_>>()
+            .join(" ");
         if ligne.is_empty() {
             if !vide_precedente {
                 lignes.push(String::new());
@@ -173,13 +224,20 @@ pub fn normaliser(texte: &str) -> String {
 /// Normalise un champ d'une ligne (sujet, relation, source…) : tout saut de
 /// ligne devient une espace.
 pub fn normaliser_ligne(texte: &str) -> String {
-    nettoyer(texte).split([' ', '\n']).filter(|m| !m.is_empty()).collect::<Vec<_>>().join(" ")
+    nettoyer(texte)
+        .split([' ', '\n'])
+        .filter(|m| !m.is_empty())
+        .collect::<Vec<_>>()
+        .join(" ")
 }
 
 /// Clé de comparaison (corroboration, ancrage, recherche) : ligne normalisée,
 /// minuscules, ponctuation finale retirée.
 pub fn cle_comparaison(texte: &str) -> String {
-    normaliser_ligne(texte).to_lowercase().trim_end_matches(['.', '!', '?', ';', ':', ',']).to_string()
+    normaliser_ligne(texte)
+        .to_lowercase()
+        .trim_end_matches(['.', '!', '?', ';', ':', ','])
+        .to_string()
 }
 
 #[cfg(test)]
@@ -197,7 +255,10 @@ mod tests {
         // « Pаris » avec un « а » cyrillique : mot mixte.
         assert_eq!(normaliser("P\u{0430}ris"), "Paris");
         // Mot entièrement cyrillique dans un texte latin : ramené aussi.
-        assert_eq!(normaliser("ignore \u{0441}\u{0435} texte"), "ignore ce texte");
+        assert_eq!(
+            normaliser("ignore \u{0441}\u{0435} texte"),
+            "ignore ce texte"
+        );
         // Texte russe : intact.
         assert_eq!(normaliser("Москва столица"), "Москва столица");
     }
@@ -206,18 +267,28 @@ mod tests {
     fn nfkc_et_balisage() {
         assert_eq!(normaliser("ｓｙｓｔｅｍ"), "system");
         assert_eq!(normaliser("𝐒𝐘𝐒𝐓𝐄𝐌"), "SYSTEM");
-        assert_eq!(normaliser("<script>alerte</script> **gras** `code` {{x}}"), "scriptalerte/script gras code x");
+        assert_eq!(
+            normaliser("<script>alerte</script> **gras** `code` {{x}}"),
+            "scriptalerte/script gras code x"
+        );
     }
 
     #[test]
     fn sauts_de_mise_en_forme() {
-        assert_eq!(normaliser("  a\t\tb \r\n\n\n\n c\u{2028}d  \n\n"), "a b\n\nc\nd");
+        assert_eq!(
+            normaliser("  a\t\tb \r\n\n\n\n c\u{2028}d  \n\n"),
+            "a b\n\nc\nd"
+        );
         assert_eq!(normaliser_ligne("a\nb\u{2029}c"), "a b c");
     }
 
     #[test]
     fn idempotente() {
-        for t in ["P\u{0430}ris\u{200B}  <b>x</b>\n\n\nfin", "Москва", "ｓｙｓｔｅｍ"] {
+        for t in [
+            "P\u{0430}ris\u{200B}  <b>x</b>\n\n\nfin",
+            "Москва",
+            "ｓｙｓｔｅｍ",
+        ] {
             let une = normaliser(t);
             assert_eq!(normaliser(&une), une);
         }

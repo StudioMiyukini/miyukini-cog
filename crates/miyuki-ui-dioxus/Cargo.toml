@@ -6,6 +6,7 @@ version = "0.1.0"
 edition = "2021"
 description = "Dioxus 0.7 UI component library for the Miyukini ecosystem"
 publish = false
+license = "LicenseRef-Miyukini-Dual"
 
 [lints]
 workspace = true

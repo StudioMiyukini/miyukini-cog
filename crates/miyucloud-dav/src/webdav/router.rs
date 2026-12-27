@@ -4,11 +4,11 @@
 //! @layer  core
 //! @human  miyucloud-dav — module « webdav router ».
 
-use axum::Router;
 use axum::routing::any;
+use axum::Router;
 
-use crate::common::dav_store::DavStore;
 use super::handlers;
+use crate::common::dav_store::DavStore;
 
 /// Create the WebDAV router mounted at `/dav/`.
 ///

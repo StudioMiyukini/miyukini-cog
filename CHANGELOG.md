@@ -20,6 +20,15 @@
 - central-remote : rotation signée de la clé d'un appareil appairé (`GET`/`POST /api/bridge/appareil/rotation`, demande `MRA1` propre à Central, requête signée par l'ancienne clé) ; l'ancienne clé est révoquée, aucun nouvel appairage (A-031)
 - Application mobile : à la régénération d'identité, rotation auprès du COG d'appairage avant confirmation ; repli sur un nouvel appairage si l'ancienne clé est illisible ou si le COG refuse
 
+### Corrigé
+
+- Compilation d'une copie neuve : `Cargo.lock` versionné, vidéo de présentation d'Origin ajoutée
+- MiyuExport : un mot plus large que la page occupe sa propre ligne au lieu d'être perdu
+
+### Sécurité
+
+- Dépendances visées par un avis RustSec remplacées (rusqlite / SQLite, sqlx, dalek, rustls, zip, quick-xml, jsonwebtoken, lettre, ammonia…) ; exceptions restantes justifiées dans `deny.toml`
+
 ## 0.9.0-beta.1 — 2026-10-25 (beta de recette)
 
 <!-- @id changelog.0-9-0-beta-1 -->

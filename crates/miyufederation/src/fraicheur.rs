@@ -85,7 +85,10 @@ pub struct Fraicheur {
 impl Fraicheur {
     /// Fraîcheur de l'état scellé `octets` de génération `generation`.
     pub fn de_etat(generation: u64, octets: &[u8]) -> Self {
-        Self { generation, empreinte: Sha256::digest(octets).into() }
+        Self {
+            generation,
+            empreinte: Sha256::digest(octets).into(),
+        }
     }
 }
 
@@ -101,10 +104,12 @@ pub trait CompteurFraicheur: Send + Sync + std::fmt::Debug {
 /// Refus d'un recul du compteur.
 fn controler_avance(actuel: Option<Fraicheur>, suivant: &Fraicheur) -> Result<(), ErreurEtat> {
     match actuel {
-        Some(a) if suivant.generation < a.generation => Err(ErreurEtat::CompteurIncoherent("recul du compteur")),
-        Some(a) if suivant.generation == a.generation && suivant.empreinte != a.empreinte => {
-            Err(ErreurEtat::CompteurIncoherent("même génération, autre empreinte"))
+        Some(a) if suivant.generation < a.generation => {
+            Err(ErreurEtat::CompteurIncoherent("recul du compteur"))
         }
+        Some(a) if suivant.generation == a.generation && suivant.empreinte != a.empreinte => Err(
+            ErreurEtat::CompteurIncoherent("même génération, autre empreinte"),
+        ),
         _ => Ok(()),
     }
 }
@@ -143,7 +148,9 @@ pub struct CompteurFichier {
 
 impl std::fmt::Debug for CompteurFichier {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("CompteurFichier").field("dossier", &self.dossier).finish_non_exhaustive()
+        f.debug_struct("CompteurFichier")
+            .field("dossier", &self.dossier)
+            .finish_non_exhaustive()
     }
 }
 
@@ -186,18 +193,25 @@ impl CompteurFichier {
         let (corps, m) = o.split_at(TAILLE_CORPS);
         let mut verif = hmac_cle32(&self.cle.0);
         verif.update(corps);
-        verif.verify_slice(m).map_err(|_| ErreurEtat::CompteurIncoherent("altéré (HMAC)"))?;
+        verif
+            .verify_slice(m)
+            .map_err(|_| ErreurEtat::CompteurIncoherent("altéré (HMAC)"))?;
         let mut g = [0u8; 8];
         g.copy_from_slice(&corps[5..13]);
         let mut empreinte = [0u8; 32];
         empreinte.copy_from_slice(&corps[13..45]);
-        Ok(Fraicheur { generation: u64::from_be_bytes(g), empreinte })
+        Ok(Fraicheur {
+            generation: u64::from_be_bytes(g),
+            empreinte,
+        })
     }
 }
 
 impl CompteurFraicheur for CompteurFichier {
     fn lire(&self) -> Result<Option<Fraicheur>, ErreurEtat> {
-        lire_prive(&self.chemin(), TAILLE_COMPTEUR as u64)?.map(|o| self.ouvrir_sceau(&o)).transpose()
+        lire_prive(&self.chemin(), TAILLE_COMPTEUR as u64)?
+            .map(|o| self.ouvrir_sceau(&o))
+            .transpose()
     }
 
     fn ecrire(&self, fraicheur: &Fraicheur) -> Result<(), ErreurEtat> {
@@ -220,7 +234,10 @@ impl CompteurMemoire {
     }
 
     fn avec<T>(&self, f: impl FnOnce(&mut Option<Fraicheur>) -> T) -> T {
-        let mut g = self.interne.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut g = self
+            .interne
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         f(&mut g)
     }
 
@@ -255,8 +272,14 @@ mod tests {
 
     #[test]
     fn compteur_fichier_aller_retour_altere_et_recul() {
-        let n = std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos();
-        let d = std::env::temp_dir().join(format!("miyufederation-fraicheur-{}-{n}", std::process::id()));
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let d = std::env::temp_dir().join(format!(
+            "miyufederation-fraicheur-{}-{n}",
+            std::process::id()
+        ));
         let c = CompteurFichier::ouvrir(&d, &[3; 32]).unwrap();
         assert_eq!(c.lire().unwrap(), None);
         let f1 = Fraicheur::de_etat(1, b"un");
@@ -265,15 +288,27 @@ mod tests {
         #[cfg(unix)]
         {
             use std::os::unix::fs::PermissionsExt;
-            assert_eq!(std::fs::metadata(c.chemin()).unwrap().permissions().mode() & 0o777, 0o600);
+            assert_eq!(
+                std::fs::metadata(c.chemin()).unwrap().permissions().mode() & 0o777,
+                0o600
+            );
         }
         // Deuxième ouverture : verrouillé.
-        assert!(matches!(CompteurFichier::ouvrir(&d, &[3; 32]), Err(ErreurEtat::Verrouille)));
+        assert!(matches!(
+            CompteurFichier::ouvrir(&d, &[3; 32]),
+            Err(ErreurEtat::Verrouille)
+        ));
         // Recul refusé.
         let f2 = Fraicheur::de_etat(2, b"deux");
         c.ecrire(&f2).unwrap();
-        assert!(matches!(c.ecrire(&f1), Err(ErreurEtat::CompteurIncoherent(_))));
-        assert!(matches!(c.ecrire(&Fraicheur::de_etat(2, b"autre")), Err(ErreurEtat::CompteurIncoherent(_))));
+        assert!(matches!(
+            c.ecrire(&f1),
+            Err(ErreurEtat::CompteurIncoherent(_))
+        ));
+        assert!(matches!(
+            c.ecrire(&Fraicheur::de_etat(2, b"autre")),
+            Err(ErreurEtat::CompteurIncoherent(_))
+        ));
         c.ecrire(&f2).unwrap();
         // Un octet altéré : refus.
         let mut o = std::fs::read(c.chemin()).unwrap();

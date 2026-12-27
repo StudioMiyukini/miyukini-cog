@@ -193,7 +193,10 @@ pub struct TtsSecurity {
 
 impl TtsSecurity {
     /// Securite avec les cles publiques Ed25519 des appelants autorises.
-    pub fn avec_appelants(cles: impl IntoIterator<Item = [u8; 32]>, enforce_local_origin: bool) -> Self {
+    pub fn avec_appelants(
+        cles: impl IntoIterator<Item = [u8; 32]>,
+        enforce_local_origin: bool,
+    ) -> Self {
         Self {
             appelants: Arc::new(GardeSignee::new(cles)),
             enforce_local_origin,
@@ -472,10 +475,10 @@ fn scrub_text(text: &mut String) {
 mod tests {
     use super::*;
     use axum::{body::Body, http::Request};
-    use serde_json::json;
-    use tower::util::ServiceExt;
     use miyauth::http::service::entetes_signees;
     use miyusceau::CleSignature;
+    use serde_json::json;
+    use tower::util::ServiceExt;
 
     /// Cle de l'appelant de test.
     fn test_key() -> CleSignature {
@@ -551,7 +554,12 @@ mod tests {
         let status = post_tts_raw(secured_app(false), &[], tts_body("Bonjour")).await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
         // Ancien jeton bearer : sans effet.
-        let status = post_tts_raw(secured_app(false), &[("authorization", "Bearer secret")], tts_body("Bonjour")).await;
+        let status = post_tts_raw(
+            secured_app(false),
+            &[("authorization", "Bearer secret")],
+            tts_body("Bonjour"),
+        )
+        .await;
         assert_eq!(status, StatusCode::UNAUTHORIZED);
     }
 
@@ -559,11 +567,20 @@ mod tests {
     async fn no_pinned_caller_refuses_everything() {
         // Pas de cle epinglee : refus (503), meme signee, meme en loopback.
         let app = router_with_state(TtsState {
-            security: TtsSecurity { enforce_local_origin: false, ..TtsSecurity::default() },
+            security: TtsSecurity {
+                enforce_local_origin: false,
+                ..TtsSecurity::default()
+            },
             ..TtsState::default()
         });
-        assert_eq!(post_tts(app.clone(), &[], tts_body("Bonjour")).await, StatusCode::SERVICE_UNAVAILABLE);
-        assert_eq!(post_tts_raw(app, &[], tts_body("Bonjour")).await, StatusCode::SERVICE_UNAVAILABLE);
+        assert_eq!(
+            post_tts(app.clone(), &[], tts_body("Bonjour")).await,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
+        assert_eq!(
+            post_tts_raw(app, &[], tts_body("Bonjour")).await,
+            StatusCode::SERVICE_UNAVAILABLE
+        );
     }
 
     #[tokio::test]
@@ -591,7 +608,12 @@ mod tests {
 
     #[tokio::test]
     async fn tts_accepts_signed_request_and_local_origin() {
-        let status = post_tts(secured_app(true), &[("origin", "http://localhost:8080")], tts_body("Bonjour")).await;
+        let status = post_tts(
+            secured_app(true),
+            &[("origin", "http://localhost:8080")],
+            tts_body("Bonjour"),
+        )
+        .await;
         assert_eq!(status, StatusCode::OK);
     }
 
@@ -631,7 +653,10 @@ mod tests {
 
     /// POST `/api/tts` non signe.
     async fn post_tts_raw(app: Router, headers: &[(&str, &str)], body: String) -> StatusCode {
-        app.oneshot(tts_request(headers, body)).await.unwrap().status()
+        app.oneshot(tts_request(headers, body))
+            .await
+            .unwrap()
+            .status()
     }
 
     #[test]
@@ -649,19 +674,31 @@ mod tests {
         // Cle inconnue.
         let other = CleSignature::generer();
         let req = sign_with(&other, tts_request(&[], body())).await;
-        assert_eq!(app.clone().oneshot(req).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(req).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Rejeu de la meme requete signee.
         let req = signed(tts_request(&[], body())).await;
         let headers = req.headers().clone();
-        assert_eq!(app.clone().oneshot(req).await.unwrap().status(), StatusCode::OK);
+        assert_eq!(
+            app.clone().oneshot(req).await.unwrap().status(),
+            StatusCode::OK
+        );
         let mut replay = tts_request(&[], body());
         replay.headers_mut().extend(headers);
-        assert_eq!(app.clone().oneshot(replay).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(replay).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Corps altere.
         let req = signed(tts_request(&[], body())).await;
         let mut tampered = tts_request(&[], tts_body("Bonsoir"));
         tampered.headers_mut().extend(req.headers().clone());
-        assert_eq!(app.clone().oneshot(tampered).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.clone().oneshot(tampered).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
         // Horodatage perime.
         let old = miyauth::http::signer_requete(
             &test_key(),
@@ -675,7 +712,10 @@ mod tests {
         for (name, value) in old.en_entetes() {
             stale.headers_mut().insert(name, value.parse().unwrap());
         }
-        assert_eq!(app.oneshot(stale).await.unwrap().status(), StatusCode::UNAUTHORIZED);
+        assert_eq!(
+            app.oneshot(stale).await.unwrap().status(),
+            StatusCode::UNAUTHORIZED
+        );
     }
 
     #[tokio::test]
@@ -711,24 +751,14 @@ mod tests {
     #[tokio::test]
     async fn oversize_body_is_413() {
         let text = "a".repeat(MAX_TTS_BODY_BYTES + 1);
-        let status = post_tts(
-            secured_app(false),
-            &[],
-            tts_body(&text),
-        )
-        .await;
+        let status = post_tts(secured_app(false), &[], tts_body(&text)).await;
         assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     }
 
     #[tokio::test]
     async fn too_long_text_is_413() {
         let text = "a".repeat(MAX_TTS_TEXT_CHARS + 1);
-        let status = post_tts(
-            secured_app(false),
-            &[],
-            tts_body(&text),
-        )
-        .await;
+        let status = post_tts(secured_app(false), &[], tts_body(&text)).await;
         assert_eq!(status, StatusCode::PAYLOAD_TOO_LARGE);
     }
 
@@ -755,8 +785,6 @@ mod tests {
             .unwrap();
         assert_eq!(health.status(), StatusCode::OK);
     }
-
-
 
     #[tokio::test]
     async fn latency_snapshot_three_presets() {

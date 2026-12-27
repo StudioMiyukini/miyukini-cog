@@ -51,8 +51,9 @@ use std::fmt;
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use miyusceau::{
-    cog_id_depuis_cle, decoder_titre, empreinte_cle, sceller, verifier, verifier_delegation, AncresDeConfiance,
-    CleSignature, DelegationCle, ErreurSceau, Kid, NiveauConfiance, Sceau, Verifie,
+    cog_id_depuis_cle, decoder_titre, empreinte_cle, sceller, verifier, verifier_delegation,
+    AncresDeConfiance, CleSignature, DelegationCle, ErreurSceau, Kid, NiveauConfiance, Sceau,
+    Verifie,
 };
 use rand_core::{OsRng, RngCore};
 use sha2::{Digest, Sha256};
@@ -136,12 +137,16 @@ impl fmt::Display for RefusIdentite {
         match self {
             Self::Sceau(e) => write!(f, "sceau refusé : {e}"),
             Self::EmetteurIncoherent => write!(f, "émetteur incohérent ou non épinglé"),
-            Self::NiveauIncoherent => write!(f, "niveau de confiance incohérent avec le COG émetteur"),
+            Self::NiveauIncoherent => {
+                write!(f, "niveau de confiance incohérent avec le COG émetteur")
+            }
             Self::DestinationIncorrecte => write!(f, "passeport émis pour un autre COG"),
             Self::VisaEtranger => write!(f, "visa non émis par ce COG"),
             Self::PasseportDifferent => write!(f, "visa lié à un autre passeport"),
             Self::SujetDifferent => write!(f, "sujet du visa différent du passeport"),
-            Self::CleAppareilDifferente => write!(f, "clé d'appareil du visa différente du passeport"),
+            Self::CleAppareilDifferente => {
+                write!(f, "clé d'appareil du visa différente du passeport")
+            }
             Self::RoleIncoherent => write!(f, "rôle incohérent"),
             Self::AudienceIncorrecte => write!(f, "audience incorrecte"),
             Self::FenetreHorsPasseport => write!(f, "validité du visa hors de celle du passeport"),
@@ -153,7 +158,10 @@ impl fmt::Display for RefusIdentite {
             Self::ArtefactManquant => write!(f, "passeport ou visa manquant"),
             Self::SansDelegation => write!(f, "clé d'usage sans délégation valide"),
             Self::UsageIncorrect { attendu, delegue } => {
-                write!(f, "clé déléguée pour l'usage {delegue}, usage {attendu} attendu")
+                write!(
+                    f,
+                    "clé déléguée pour l'usage {delegue}, usage {attendu} attendu"
+                )
             }
             Self::DelegationHorsFenetre => write!(f, "délégation hors de sa fenêtre de validité"),
             Self::DelegationIncoherente => write!(f, "délégation incohérente avec l'annuaire"),
@@ -214,7 +222,12 @@ impl AnnuaireEmetteurs {
     /// propre COG, `Reconnu` pour un COG reconnu. Refuse les clés faibles, et
     /// (`ErreurSceau::CleInvalide`) toute clé d'un COG dont la racine est
     /// épinglée, une clé déjà déléguée, ou tout ajout en mode strict.
-    pub fn ajouter(&mut self, cog: CogId, cle_publique: &[u8; 32], niveau: NiveauConfiance) -> Result<Kid, ErreurSceau> {
+    pub fn ajouter(
+        &mut self,
+        cog: CogId,
+        cle_publique: &[u8; 32],
+        niveau: NiveauConfiance,
+    ) -> Result<Kid, ErreurSceau> {
         let kid = empreinte_cle(cle_publique);
         if self.strict || self.racines.contains_key(&cog) || self.deleguees.contains_key(&kid) {
             return Err(ErreurSceau::CleInvalide);
@@ -263,18 +276,34 @@ impl AnnuaireEmetteurs {
     /// l'annuaire (une clé par `(cog, indice, génération)` ; une clé déléguée
     /// pour un seul `(cog, indice, génération)` ; jamais une ancre directe ni
     /// une clé d'identité). Rend le `kid` de la clé déléguée.
-    pub fn ajouter_delegation(&mut self, octets: &[u8], maintenant: u64) -> Result<Kid, RefusIdentite> {
+    pub fn ajouter_delegation(
+        &mut self,
+        octets: &[u8],
+        maintenant: u64,
+    ) -> Result<Kid, RefusIdentite> {
         let annoncee = decoder_titre::<DelegationCle>(&Sceau::decoder(octets)?.charge)?;
         let cog = CogId::new(annoncee.cog_id()).ok_or(RefusIdentite::DelegationIncoherente)?;
-        let (cle_identite, niveau) = *self.racines.get(&cog).ok_or(RefusIdentite::DelegationIncoherente)?;
-        let delegation = verifier_delegation(octets, &cle_identite, niveau, maintenant)?.into_titre();
+        let (cle_identite, niveau) = *self
+            .racines
+            .get(&cog)
+            .ok_or(RefusIdentite::DelegationIncoherente)?;
+        let delegation =
+            verifier_delegation(octets, &cle_identite, niveau, maintenant)?.into_titre();
         let kid = delegation.kid();
-        if self.cogs.contains_key(&kid) || self.racines.values().any(|(r, _)| r == delegation.cle_publique()) {
+        if self.cogs.contains_key(&kid)
+            || self
+                .racines
+                .values()
+                .any(|(r, _)| r == delegation.cle_publique())
+        {
             return Err(RefusIdentite::DelegationIncoherente);
         }
         if let Some(existante) = self.deleguees.get(&kid) {
             let d = &existante.delegation;
-            if existante.cog != cog || d.indice() != delegation.indice() || d.generation() != delegation.generation() {
+            if existante.cog != cog
+                || d.indice() != delegation.indice()
+                || d.generation() != delegation.generation()
+            {
                 return Err(RefusIdentite::DelegationIncoherente);
             }
         }
@@ -288,14 +317,25 @@ impl AnnuaireEmetteurs {
             return Err(RefusIdentite::DelegationIncoherente);
         }
         self.ancres.ajouter(delegation.cle_publique(), niveau)?;
-        self.deleguees.insert(kid, CleDeleguee { cog, niveau, delegation });
+        self.deleguees.insert(
+            kid,
+            CleDeleguee {
+                cog,
+                niveau,
+                delegation,
+            },
+        );
         Ok(kid)
     }
 
     /// Copie de l'annuaire augmentée des délégations **présentées avec un
     /// titre** (mêmes contrôles que [`Self::ajouter_delegation`]) ; l'annuaire
     /// d'origine n'est pas modifié.
-    pub fn avec_delegations(&self, delegations: &[&[u8]], maintenant: u64) -> Result<Self, RefusIdentite> {
+    pub fn avec_delegations(
+        &self,
+        delegations: &[&[u8]],
+        maintenant: u64,
+    ) -> Result<Self, RefusIdentite> {
         let mut copie = self.clone();
         for d in delegations {
             copie.ajouter_delegation(d, maintenant)?;
@@ -342,14 +382,20 @@ impl AnnuaireEmetteurs {
         if let Some(e) = self.deleguees.get(kid) {
             let d = &e.delegation;
             if d.indice() != indice {
-                return Err(RefusIdentite::UsageIncorrect { attendu: indice, delegue: d.indice() });
+                return Err(RefusIdentite::UsageIncorrect {
+                    attendu: indice,
+                    delegue: d.indice(),
+                });
             }
             if !d.couvre(maintenant) || fenetre.0 < d.pas_avant() || fenetre.1 > d.pas_apres() {
                 return Err(RefusIdentite::DelegationHorsFenetre);
             }
             return Ok((&e.cog, e.niveau));
         }
-        let (cog, niveau) = self.cogs.get(kid).ok_or(RefusIdentite::EmetteurIncoherent)?;
+        let (cog, niveau) = self
+            .cogs
+            .get(kid)
+            .ok_or(RefusIdentite::EmetteurIncoherent)?;
         if self.strict || self.racines.contains_key(cog) {
             return Err(RefusIdentite::SansDelegation);
         }
@@ -369,7 +415,9 @@ pub struct PolitiqueIdentite<'a> {
 
 impl fmt::Debug for PolitiqueIdentite<'_> {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.debug_struct("PolitiqueIdentite").field("cog_local", &self.cog_local).finish_non_exhaustive()
+        f.debug_struct("PolitiqueIdentite")
+            .field("cog_local", &self.cog_local)
+            .finish_non_exhaustive()
     }
 }
 
@@ -513,10 +561,19 @@ pub fn verifier_passeport(
     controler_revocation(politique.revocations, &p.emetteur_cog, &cibles, maintenant)?;
     if !local {
         // Le COG hôte peut aussi bannir localement un passeport ou un appareil étranger.
-        controler_revocation(politique.revocations, &politique.cog_local, &cibles[..2], maintenant)?;
+        controler_revocation(
+            politique.revocations,
+            &politique.cog_local,
+            &cibles[..2],
+            maintenant,
+        )?;
     }
     let empreinte = empreinte_titre(octets)?;
-    Ok(PasseportVerifie { verifie, empreinte, niveau })
+    Ok(PasseportVerifie {
+        verifie,
+        empreinte,
+        niveau,
+    })
 }
 
 // ═══════════════════════════════════════════════════════════════════════════════
@@ -547,8 +604,11 @@ fn controler_possession(
         return Err(RefusIdentite::AudienceIncorrecte);
     }
     let cle = cle_appareil_valide(cle_appareil).ok_or(RefusIdentite::PossessionInvalide)?;
-    cle.verify_strict(&message_possession(defi, audience, liaison_canal), &Signature::from_bytes(signature))
-        .map_err(|_| RefusIdentite::PossessionInvalide)
+    cle.verify_strict(
+        &message_possession(defi, audience, liaison_canal),
+        &Signature::from_bytes(signature),
+    )
+    .map_err(|_| RefusIdentite::PossessionInvalide)
 }
 
 /// Passeport dont le porteur a prouvé détenir la clé d'appareil (champs privés).
@@ -573,7 +633,13 @@ pub fn prouver_possession(
     liaison_canal: &[u8; 32],
     signature: &[u8; 64],
 ) -> Result<PossessionProuvee, RefusIdentite> {
-    controler_possession(&passeport.passeport().cle_appareil, defi, audience, liaison_canal, signature)?;
+    controler_possession(
+        &passeport.passeport().cle_appareil,
+        defi,
+        audience,
+        liaison_canal,
+        signature,
+    )?;
     Ok(PossessionProuvee { passeport })
 }
 
@@ -683,7 +749,9 @@ impl AccesVerifie {
     ) -> Result<AccesProuve, RefusIdentite> {
         let v = self.visa.titre();
         controler_possession(&v.cle_appareil, defi, &v.audience, liaison_canal, signature)?;
-        Ok(AccesProuve { acces: self.clone() })
+        Ok(AccesProuve {
+            acces: self.clone(),
+        })
     }
 }
 
@@ -732,9 +800,16 @@ pub fn verifier_visa(
     let [signataire] = visa.signataires() else {
         return Err(RefusIdentite::EmetteurIncoherent);
     };
-    let (cog_ancre, niveau) =
-        politique.annuaire.resoudre(signataire, INDICE_USAGE_VISAS, (v.pas_avant, v.pas_apres), maintenant)?;
-    if cog_ancre != &politique.cog_local || niveau != NiveauConfiance::Souverain || v.emetteur_cog != politique.cog_local {
+    let (cog_ancre, niveau) = politique.annuaire.resoudre(
+        signataire,
+        INDICE_USAGE_VISAS,
+        (v.pas_avant, v.pas_apres),
+        maintenant,
+    )?;
+    if cog_ancre != &politique.cog_local
+        || niveau != NiveauConfiance::Souverain
+        || v.emetteur_cog != politique.cog_local
+    {
         return Err(RefusIdentite::VisaEtranger);
     }
     let p = passeport.passeport();
@@ -763,7 +838,10 @@ pub fn verifier_visa(
     controler_revocation(
         politique.revocations,
         &politique.cog_local,
-        &[CibleRevocation::Serie(v.serie), CibleRevocation::Cle(*signataire)],
+        &[
+            CibleRevocation::Serie(v.serie),
+            CibleRevocation::Cle(*signataire),
+        ],
         maintenant,
     )?;
     Ok(AccesVerifie { passeport, visa })

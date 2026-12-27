@@ -64,7 +64,10 @@ async fn add_movement_returns_pending_under_strict_policy() {
         .unwrap();
     assert!(matches!(decision, Decision::PendingConfirmation { .. }));
     // Aucun épisode ni mouvement
-    assert_eq!(mem.recent_episodes(10).unwrap(), [] as [miyualicia_memory::Episode; 0]);
+    assert_eq!(
+        mem.recent_episodes(10).unwrap(),
+        [] as [miyualicia_memory::Episode; 0]
+    );
 }
 
 #[tokio::test]
@@ -196,9 +199,7 @@ async fn capabilities_serialize_to_openai_tools() {
     let enum_vals = props["kind"]["enum"].as_array().unwrap();
     assert_eq!(enum_vals.len(), 2);
 
-    let required = add_tool.function.parameters["required"]
-        .as_array()
-        .unwrap();
+    let required = add_tool.function.parameters["required"].as_array().unwrap();
     let req_strs: Vec<&str> = required.iter().filter_map(|v| v.as_str()).collect();
     assert!(req_strs.contains(&"amount"));
     assert!(req_strs.contains(&"kind"));

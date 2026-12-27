@@ -58,6 +58,7 @@
 //!   périodiquement) ; toute restauration réapplique les oublis du journal avant de
 //!   rendre la base disponible (fail-closed).
 
+use rusqlite::fallible_iterator::FallibleIterator as _;
 use rusqlite::types::Value;
 use rusqlite::{params_from_iter, Connection, OpenFlags, OptionalExtension, Statement};
 use std::collections::{BTreeSet, HashMap};
@@ -72,16 +73,18 @@ use kindmother::intent::{
 };
 
 use crate::audit::{
-    sha256_hex, AuditJournal, AuditKind, AuditRecord, CreationsIntention, IdentiteOubli, OubliRejouable,
-    MARQUE_CREATIONS, MARQUE_REJEU,
+    sha256_hex, AuditJournal, AuditKind, AuditRecord, CreationsIntention, IdentiteOubli,
+    OubliRejouable, MARQUE_CREATIONS, MARQUE_REJEU,
 };
-use crate::identite::{self, ColonnesIdentite};
 use crate::errors::ServiceError;
+use crate::identite::{self, ColonnesIdentite};
 use crate::sauvegardes::{
     analyser_nom, date_effective, effacer_fichier_sur, empreinte_sauvegarde, fichiers_de,
     lignes_du_detail, ARejouer, EntreeRejeu, RetentionSauvegardes, BACKUP_DIR, RESTORE_DIR,
 };
-use crate::sql_guard::{map_prepare_error, prepare_single, AuthorizerGuard, SqlPolicy};
+use crate::sql_guard::{
+    map_prepare_error, prepare_single, AuthorizerGuard, ConnexionGardee, SqlPolicy,
+};
 use crate::typed;
 
 /// Nombre maximal d'opérations dans une transaction (C-13).
@@ -182,7 +185,11 @@ pub(crate) fn enforce_secure_delete(conn: &Connection) -> Result<(), ServiceErro
 /// le résidu sera éliminé au prochain effacement réussi.
 fn truncate_wal_after_erasure(conn: &Connection, database: &str) -> bool {
     let result = conn.query_row("PRAGMA wal_checkpoint(TRUNCATE)", [], |r| {
-        Ok((r.get::<_, i64>(0)?, r.get::<_, i64>(1)?, r.get::<_, i64>(2)?))
+        Ok((
+            r.get::<_, i64>(0)?,
+            r.get::<_, i64>(1)?,
+            r.get::<_, i64>(2)?,
+        ))
     });
     match result {
         Ok((0, _, _)) => true,
@@ -210,7 +217,9 @@ const ERASURE_RESIDUE_REASON: &str = "erasure applied but WAL checkpoint incompl
 
 /// Espace nécessaire au VACUUM de reprise.
 pub fn vacuum_space_needed(db_len: u64, wal_len: u64) -> u64 {
-    db_len.saturating_add(wal_len).saturating_add(VACUUM_SPACE_MARGIN)
+    db_len
+        .saturating_add(wal_len)
+        .saturating_add(VACUUM_SPACE_MARGIN)
 }
 
 /// Refus propre si l'espace libre ne suffit pas au VACUUM de reprise.
@@ -254,7 +263,11 @@ fn wal_file(db_path: &Path) -> PathBuf {
 /// Copie `src` vers `dst` (créé, 0600) et la synchronise.
 fn copier_prive(src: &Path, dst: &Path) -> Result<(), ServiceError> {
     let echec = |e: std::io::Error| {
-        ServiceError::Internal(format!("Cannot copy {} to {}: {e}", src.display(), dst.display()))
+        ServiceError::Internal(format!(
+            "Cannot copy {} to {}: {e}",
+            src.display(),
+            dst.display()
+        ))
     };
     let mut entree = std::fs::File::open(src).map_err(echec)?;
     let mut options = std::fs::OpenOptions::new();
@@ -271,18 +284,23 @@ fn copier_prive(src: &Path, dst: &Path) -> Result<(), ServiceError> {
 
 /// Connexion de remplacement pendant la bascule d'une restauration : base vide en
 /// mémoire, en lecture seule (toute opération d'un appelant en attente échoue).
-fn connexion_fermee() -> Result<Connection, ServiceError> {
+fn connexion_fermee() -> Result<ConnexionGardee, ServiceError> {
     let c = Connection::open_in_memory()
         .map_err(|e| ServiceError::Internal(format!("Cannot open placeholder connection: {e}")))?;
-    c.execute_batch("PRAGMA query_only = ON;")
-        .map_err(|e| ServiceError::Internal(format!("Cannot configure placeholder connection: {e}")))?;
-    Ok(c)
+    c.execute_batch("PRAGMA query_only = ON;").map_err(|e| {
+        ServiceError::Internal(format!("Cannot configure placeholder connection: {e}"))
+    })?;
+    ConnexionGardee::new(c)
 }
 
 fn read_meta(conn: &Connection, key: &str) -> Result<Option<String>, ServiceError> {
-    conn.query_row("SELECT value FROM _kindmother_meta WHERE key = ?1", [key], |r| r.get(0))
-        .optional()
-        .map_err(|e| ServiceError::Database(format!("Cannot read metadata '{key}': {e}")))
+    conn.query_row(
+        "SELECT value FROM _kindmother_meta WHERE key = ?1",
+        [key],
+        |r| r.get(0),
+    )
+    .optional()
+    .map_err(|e| ServiceError::Database(format!("Cannot read metadata '{key}': {e}")))
 }
 
 fn write_meta(conn: &Connection, key: &str, value: &str) -> Result<(), ServiceError> {
@@ -319,9 +337,9 @@ pub struct EncryptedDatabase {
     /// Journal d'audit hors des bases opérateurs
     journal: AuditJournal,
     /// Cache des connexions ouvertes (protégé par mutex async)
-    connections: Arc<RwLock<HashMap<String, Arc<Mutex<Connection>>>>>,
+    connections: Arc<RwLock<HashMap<String, Arc<Mutex<ConnexionGardee>>>>>,
     /// Cache des connexions en lecture seule (chemin Query)
-    ro_connections: Arc<RwLock<HashMap<String, Arc<Mutex<Connection>>>>>,
+    ro_connections: Arc<RwLock<HashMap<String, Arc<Mutex<ConnexionGardee>>>>>,
     /// Durée de conservation des sauvegardes (A-022 §5)
     retention: RetentionSauvegardes,
     /// Exclusion mutuelle des opérations sur `_backups/` (copie, purge, restauration).
@@ -386,7 +404,11 @@ impl EncryptedDatabase {
         // Purge des sauvegardes expirées au démarrage (puis périodique, côté serveur).
         match db.purger_sauvegardes_expirees() {
             Ok(r) if !r.echecs.is_empty() => {
-                error!("Backup purge at startup: {} failure(s): {:?}", r.echecs.len(), r.echecs);
+                error!(
+                    "Backup purge at startup: {} failure(s): {:?}",
+                    r.echecs.len(),
+                    r.echecs
+                );
             }
             Ok(r) => info!(
                 "Backup retention {} days: {} backup(s) kept, {} purged",
@@ -457,7 +479,12 @@ impl EncryptedDatabase {
     }
 
     /// Applique la clé (mode chiffré) et vérifie qu'elle ouvre la base.
-    fn apply_key(&self, conn: &Connection, database: &str, existed: bool) -> Result<(), ServiceError> {
+    fn apply_key(
+        &self,
+        conn: &Connection,
+        database: &str,
+        existed: bool,
+    ) -> Result<(), ServiceError> {
         self.apply_key_at(conn, database, &self.database_path(database), existed)
     }
 
@@ -486,17 +513,26 @@ impl EncryptedDatabase {
                     .pragma_key(database, existed)
                     .map_err(|e| ServiceError::Encryption(e.0))?;
                 if scheme == kindmother_db_key::KeyScheme::V1Legacy {
-                    warn!("Database '{database}' uses the legacy v1 key (rekey to v2 pending, K-07)");
+                    warn!(
+                        "Database '{database}' uses the legacy v1 key (rekey to v2 pending, K-07)"
+                    );
                 }
-                conn.pragma_update(None, "key", key.as_str())
-                    .map_err(|e| ServiceError::Encryption(format!("Cannot set encryption key: {e}")))?;
+                conn.pragma_update(None, "key", key.as_str()).map_err(|e| {
+                    ServiceError::Encryption(format!("Cannot set encryption key: {e}"))
+                })?;
             }
             StorageMode::PlaintextDev => {
                 let _ = (database, path, existed);
             }
         }
-        conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| r.get::<_, i64>(0))
-            .map_err(|e| ServiceError::Encryption(format!("Cannot read database '{database}' (wrong key?): {e}")))?;
+        conn.query_row("SELECT count(*) FROM sqlite_master", [], |r| {
+            r.get::<_, i64>(0)
+        })
+        .map_err(|e| {
+            ServiceError::Encryption(format!(
+                "Cannot read database '{database}' (wrong key?): {e}"
+            ))
+        })?;
         Ok(())
     }
 
@@ -504,7 +540,7 @@ impl EncryptedDatabase {
     pub async fn get_connection(
         &self,
         database: &str,
-    ) -> Result<Arc<Mutex<Connection>>, ServiceError> {
+    ) -> Result<Arc<Mutex<ConnexionGardee>>, ServiceError> {
         {
             let connections = self.connections.read().await;
             if let Some(conn) = connections.get(database) {
@@ -529,7 +565,7 @@ impl EncryptedDatabase {
     pub async fn get_ro_connection(
         &self,
         database: &str,
-    ) -> Result<Arc<Mutex<Connection>>, ServiceError> {
+    ) -> Result<Arc<Mutex<ConnexionGardee>>, ServiceError> {
         {
             let connections = self.ro_connections.read().await;
             if let Some(conn) = connections.get(database) {
@@ -556,7 +592,7 @@ impl EncryptedDatabase {
     }
 
     /// Ouvre une base existante en lecture seule.
-    fn open_database_read_only(&self, database: &str) -> Result<Connection, ServiceError> {
+    fn open_database_read_only(&self, database: &str) -> Result<ConnexionGardee, ServiceError> {
         if !Self::is_valid_database_name(database) {
             return Err(ServiceError::Validation(format!(
                 "Invalid database name: {}",
@@ -582,11 +618,11 @@ impl EncryptedDatabase {
         )
         .map_err(|e| ServiceError::Database(format!("Cannot configure database: {}", e)))?;
 
-        Ok(conn)
+        ConnexionGardee::new(conn)
     }
 
     /// Ouvre une base de données.
-    fn open_database(&self, database: &str) -> Result<Connection, ServiceError> {
+    fn open_database(&self, database: &str) -> Result<ConnexionGardee, ServiceError> {
         if !Self::is_valid_database_name(database) {
             return Err(ServiceError::Validation(format!(
                 "Invalid database name: {}",
@@ -631,7 +667,7 @@ impl EncryptedDatabase {
             let _ = std::fs::set_permissions(&db_path, perms);
         }
 
-        Ok(conn)
+        ConnexionGardee::new(conn)
     }
 
     /// Valide un nom de base de données : `[a-z0-9_-]`, 1 à 64 caractères, sans `-`/`_`
@@ -786,7 +822,7 @@ impl EncryptedDatabase {
         let conn = self.get_ro_connection(database).await?;
         let conn = conn.lock().await;
 
-        let _guard = AuthorizerGuard::install(&conn, SqlPolicy::READ_ONLY);
+        let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::READ_ONLY);
         let mut stmt = prepare_single(&conn, sql)?;
         if !stmt.readonly() {
             return Err(ServiceError::PermissionDenied(
@@ -814,7 +850,7 @@ impl EncryptedDatabase {
             let conn = conn.lock().await;
             let changes_before = conn.total_changes();
             let rows_affected = {
-                let _guard = AuthorizerGuard::install(&conn, policy);
+                let _guard = AuthorizerGuard::install(&conn.politique(), policy);
                 let mut stmt = prepare_single(&conn, sql)?;
                 stmt.execute(params_from_iter(params))
                     .map_err(|e| ServiceError::Database(format!("Execute failed: {}", e)))?
@@ -829,7 +865,14 @@ impl EncryptedDatabase {
         }
         .await;
         let note = if wal_clean { "" } else { WAL_RESIDUE_NOTE };
-        self.audit_raw_write(database, operator_id, "execute", intent, params_hash, &result.as_ref().map(|r| (r.0, note)))?;
+        self.audit_raw_write(
+            database,
+            operator_id,
+            "execute",
+            intent,
+            params_hash,
+            &result.as_ref().map(|r| (r.0, note)),
+        )?;
         result
     }
 
@@ -858,6 +901,7 @@ impl EncryptedDatabase {
             let conn = self.get_connection(database).await?;
             let mut conn = conn.lock().await;
             let changes_before = conn.total_changes();
+            let politique = conn.politique();
             let tx = conn
                 .transaction()
                 .map_err(|e| ServiceError::Database(format!("Cannot begin transaction: {}", e)))?;
@@ -865,7 +909,7 @@ impl EncryptedDatabase {
             for (sql, params) in operations {
                 // L'autorisateur n'est actif que pendant l'opération de l'opérateur
                 // (BEGIN / COMMIT sont émis par le service). Rollback via drop de tx.
-                let _guard = AuthorizerGuard::install(&tx, policy);
+                let _guard = AuthorizerGuard::install(&politique, policy);
                 let mut stmt = prepare_single(&tx, &sql)?;
                 let rows = stmt
                     .execute(params_from_iter(params))
@@ -882,7 +926,14 @@ impl EncryptedDatabase {
         .await;
         let note = if wal_clean { "" } else { WAL_RESIDUE_NOTE };
         let total = result.as_ref().map(|r| (r.iter().sum::<u64>(), note));
-        self.audit_raw_write(database, operator_id, "transaction", intent, params_hash, &total)?;
+        self.audit_raw_write(
+            database,
+            operator_id,
+            "transaction",
+            intent,
+            params_hash,
+            &total,
+        )?;
         result
     }
 
@@ -971,7 +1022,8 @@ impl EncryptedDatabase {
                     let utile = intent.erasure
                         || matches!(
                             intent.operation,
-                            kindmother::IntentOperation::Insert | kindmother::IntentOperation::Upsert
+                            kindmother::IntentOperation::Insert
+                                | kindmother::IntentOperation::Upsert
                         );
                     if utile {
                         match identite::colonnes_identite(&conn, &intent.table) {
@@ -992,7 +1044,7 @@ impl EncryptedDatabase {
                         }
                     }
                     // Défense en profondeur : préparation sous l'autorisateur.
-                    let _guard = AuthorizerGuard::install(&conn, SqlPolicy::DATA_WRITE);
+                    let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::DATA_WRITE);
                     match conn.prepare(&stmt.0) {
                         Ok(_) => statements.push(stmt),
                         Err(e) => reasons[i] = Some(map_prepare_error(&e).to_string()),
@@ -1012,7 +1064,15 @@ impl EncryptedDatabase {
         // 2. Journal en écriture anticipée (fail-closed) + non-réutilisation des identifiants.
         let validated: Vec<AuditRecord> = intents
             .iter()
-            .map(|i| intent_record(i, operator_id, database, IntentState::Validee, i.purpose.clone()))
+            .map(|i| {
+                intent_record(
+                    i,
+                    operator_id,
+                    database,
+                    IntentState::Validee,
+                    i.purpose.clone(),
+                )
+            })
             .collect();
         if let Err(e) = self.journal.append_all(&validated, true) {
             let reason = e.to_string();
@@ -1023,6 +1083,7 @@ impl EncryptedDatabase {
 
         // 3. Application atomique.
         let applied: Applied = (|| {
+            let politique = conn.politique();
             let tx = conn
                 .transaction()
                 .map_err(|e| (0, format!("Cannot begin transaction: {e}")))?;
@@ -1034,7 +1095,8 @@ impl EncryptedDatabase {
                 let par_cle = |c: &ColonnesIdentite| {
                     let mut p = Vec::new();
                     let filtre = typed::where_clause(&intent.key, &mut p);
-                    identite::identites(&tx, &intent.table, &c.colonnes, &filtre, &p).map_err(|e| (i, e))
+                    identite::identites(&tx, &intent.table, &c.colonnes, &filtre, &p)
+                        .map_err(|e| (i, e))
                 };
                 let upsert = intent.operation == kindmother::IntentOperation::Upsert;
                 let avant = match cols {
@@ -1042,7 +1104,7 @@ impl EncryptedDatabase {
                     _ => None,
                 };
                 let rows = {
-                    let _guard = AuthorizerGuard::install(&tx, SqlPolicy::DATA_WRITE);
+                    let _guard = AuthorizerGuard::install(&politique, SqlPolicy::DATA_WRITE);
                     tx.prepare(sql)
                         .and_then(|mut s| s.execute(params_from_iter(params.iter())))
                         .map_err(|e| (i, e.to_string()))? as u64
@@ -1051,17 +1113,23 @@ impl EncryptedDatabase {
                 let effacees = if intent.erasure {
                     let avant = avant.as_deref().unwrap_or_default();
                     if avant.iter().any(|l| l.contient_null) {
-                        return Err((i, "erasure refused: an erased row has a NULL key column \
-                                        (identity not determinable, A-025)".to_string()));
+                        return Err((
+                            i,
+                            "erasure refused: an erased row has a NULL key column \
+                                        (identity not determinable, A-025)"
+                                .to_string(),
+                        ));
                     }
                     let ids: BTreeSet<String> = avant.iter().map(|l| l.identite.clone()).collect();
-                    let exacte = ids.len() == avant.len()
-                        && (upsert || ids.len() as u64 == rows);
+                    let exacte = ids.len() == avant.len() && (upsert || ids.len() as u64 == rows);
                     if !exacte {
-                        return Err((i, format!(
-                            "erasure refused: {rows} row(s) affected, {} identified (A-025)",
-                            ids.len()
-                        )));
+                        return Err((
+                            i,
+                            format!(
+                                "erasure refused: {rows} row(s) affected, {} identified (A-025)",
+                                ids.len()
+                            ),
+                        ));
                     }
                     Some(ids.into_iter().collect())
                 } else {
@@ -1074,8 +1142,11 @@ impl EncryptedDatabase {
                             .collect()
                     }
                     (kindmother::IntentOperation::Upsert, Some(c)) => {
-                        let avant: BTreeSet<&str> =
-                            avant.iter().flatten().map(|l| l.identite.as_str()).collect();
+                        let avant: BTreeSet<&str> = avant
+                            .iter()
+                            .flatten()
+                            .map(|l| l.identite.as_str())
+                            .collect();
                         par_cle(c)?
                             .into_iter()
                             .filter(|l| !l.contient_null && !avant.contains(l.identite.as_str()))
@@ -1084,9 +1155,15 @@ impl EncryptedDatabase {
                     }
                     _ => BTreeSet::new(),
                 };
-                out.push(Applique { rows, last_id: Some(rowid), effacees, creees });
+                out.push(Applique {
+                    rows,
+                    last_id: Some(rowid),
+                    effacees,
+                    creees,
+                });
             }
-            tx.commit().map_err(|e| (0, format!("Cannot commit: {e}")))?;
+            tx.commit()
+                .map_err(|e| (0, format!("Cannot commit: {e}")))?;
             Ok(out)
         })();
         // Effacement physique : un lot contenant une intention d'effacement explicite
@@ -1117,7 +1194,8 @@ impl EncryptedDatabase {
                             table: intent.table.to_ascii_lowercase(),
                             identites: a.creees.clone(),
                         };
-                        marques_creation[i] = Some(format!("; {MARQUE_CREATIONS}{}", c.empreinte()));
+                        marques_creation[i] =
+                            Some(format!("; {MARQUE_CREATIONS}{}", c.empreinte()));
                         creations.push((i, c));
                     }
                     let reason = if intent.erasure {
@@ -1130,7 +1208,14 @@ impl EncryptedDatabase {
                                 identites: ids.clone(),
                             });
                         }
-                        match erasure_record(intent, operator_id, database, a.rows, wal_clean, &oubli) {
+                        match erasure_record(
+                            intent,
+                            operator_id,
+                            database,
+                            a.rows,
+                            wal_clean,
+                            &oubli,
+                        ) {
                             Ok(rec) => erasures.push((rec, oubli)),
                             Err(e) => error!("Cannot build erasure record on '{database}': {e}"),
                         }
@@ -1157,14 +1242,18 @@ impl EncryptedDatabase {
                 (_, Some(reason)) => reason.clone(),
             };
             records.push(intent_record(intent, operator_id, database, state, detail));
-            outcomes.push((lc, IntentOutcome {
-                intent_id: intent.intent_id.clone(),
-                state,
-                archived: false,
-                rows_affected: rows,
-                last_insert_id: last_id.filter(|_| intent.operation == kindmother::IntentOperation::Insert),
-                reason,
-            }));
+            outcomes.push((
+                lc,
+                IntentOutcome {
+                    intent_id: intent.intent_id.clone(),
+                    state,
+                    archived: false,
+                    rows_affected: rows,
+                    last_insert_id: last_id
+                        .filter(|_| intent.operation == kindmother::IntentOperation::Insert),
+                    reason,
+                },
+            ));
         }
         let base = records.len();
         let mut oublis = Vec::with_capacity(erasures.len());
@@ -1172,10 +1261,15 @@ impl EncryptedDatabase {
             records.push(rec);
             oublis.push((base + i, oubli));
         }
-        let archived = match self.journal.append_all_avec_registres(&records, false, &oublis, &creations) {
+        let archived = match self
+            .journal
+            .append_all_avec_registres(&records, false, &oublis, &creations)
+        {
             Ok(()) => true,
             Err(e) => {
-                error!("AUDIT FAILURE after typed write on '{database}' (outcome not archived): {e}");
+                error!(
+                    "AUDIT FAILURE after typed write on '{database}' (outcome not archived): {e}"
+                );
                 false
             }
         };
@@ -1199,10 +1293,7 @@ impl EncryptedDatabase {
         lifecycles: Vec<IntentLifecycle>,
         reasons: Vec<Option<String>>,
     ) -> Vec<IntentOutcome> {
-        let first = reasons
-            .iter()
-            .position(Option::is_some)
-            .unwrap_or_default();
+        let first = reasons.iter().position(Option::is_some).unwrap_or_default();
         let mut records = Vec::with_capacity(intents.len());
         let mut outcomes = Vec::with_capacity(intents.len());
         for ((intent, mut lc), reason) in intents.iter().zip(lifecycles).zip(reasons) {
@@ -1216,14 +1307,17 @@ impl EncryptedDatabase {
                 IntentState::Refusee,
                 reason.clone(),
             ));
-            outcomes.push((lc, IntentOutcome {
-                intent_id: intent.intent_id.clone(),
-                state: IntentState::Refusee,
-                archived: false,
-                rows_affected: 0,
-                last_insert_id: None,
-                reason: Some(reason),
-            }));
+            outcomes.push((
+                lc,
+                IntentOutcome {
+                    intent_id: intent.intent_id.clone(),
+                    state: IntentState::Refusee,
+                    archived: false,
+                    rows_affected: 0,
+                    last_insert_id: None,
+                    reason: Some(reason),
+                },
+            ));
         }
         let archived = match self.journal.append_all(&records, false) {
             Ok(()) => true,
@@ -1260,7 +1354,7 @@ impl EncryptedDatabase {
             let conn = conn.lock().await;
             let (sql, params) =
                 typed::build_select(&conn, query).map_err(ServiceError::Validation)?;
-            let _guard = AuthorizerGuard::install(&conn, SqlPolicy::READ_ONLY);
+            let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::READ_ONLY);
             let mut stmt = conn.prepare(&sql).map_err(|e| map_prepare_error(&e))?;
             collect_rows(&mut stmt, params)
         }
@@ -1367,6 +1461,7 @@ impl EncryptedDatabase {
             Some(self.backup_database_locked(&conn, database, before, "avant migration")?)
         };
 
+        let politique = conn.politique();
         let tx = conn
             .transaction()
             .map_err(|e| ServiceError::Database(format!("Cannot begin migration: {e}")))?;
@@ -1374,7 +1469,7 @@ impl EncryptedDatabase {
             for script in &m.statements {
                 // Une entrée peut contenir plusieurs instructions (ex. `schema.sql` avec
                 // déclencheurs) : chacune est préparée sous la politique MIGRATION.
-                let _guard = AuthorizerGuard::install(&tx, SqlPolicy::MIGRATION);
+                let _guard = AuthorizerGuard::install(&politique, SqlPolicy::MIGRATION);
                 let mut batch = rusqlite::Batch::new(&tx, script);
                 let mut count = 0_usize;
                 while let Some(mut stmt) = batch.next().map_err(|e| map_prepare_error(&e))? {
@@ -1390,7 +1485,10 @@ impl EncryptedDatabase {
                     )));
                 }
             }
-            info!("Database '{database}': migration v{} ({})", m.version, m.description);
+            info!(
+                "Database '{database}': migration v{} ({})",
+                m.version, m.description
+            );
         }
         let after_snapshot = typed::schema_snapshot(&tx)?;
         typed::check_non_destructive(&snapshot, &after_snapshot).map_err(|reason| {
@@ -1499,7 +1597,8 @@ impl EncryptedDatabase {
             Err(e) => return Err(ServiceError::Internal(format!("Cannot list backups: {e}"))),
         };
         for entry in entries {
-            let entry = entry.map_err(|e| ServiceError::Internal(format!("Cannot list backups: {e}")))?;
+            let entry =
+                entry.map_err(|e| ServiceError::Internal(format!("Cannot list backups: {e}")))?;
             let Some(nom) = entry.file_name().to_str().map(str::to_string) else {
                 continue;
             };
@@ -1533,7 +1632,8 @@ impl EncryptedDatabase {
         // Une sauvegarde = son fichier principal et ses annexes `-wal` / `-shm`.
         let mut groupes = std::collections::BTreeSet::new();
         for entry in entries {
-            let entry = entry.map_err(|e| ServiceError::Internal(format!("Cannot list backups: {e}")))?;
+            let entry =
+                entry.map_err(|e| ServiceError::Internal(format!("Cannot list backups: {e}")))?;
             let Some(nom) = entry.file_name().to_str().map(str::to_string) else {
                 warn!("Backup directory: non UTF-8 file name ignored");
                 continue;
@@ -1584,7 +1684,10 @@ impl EncryptedDatabase {
                 age.num_days(),
                 self.retention.jours(),
                 effaces.join(","),
-                erreur.as_deref().map(|e| format!("; erreur={e}")).unwrap_or_default()
+                erreur
+                    .as_deref()
+                    .map(|e| format!("; erreur={e}"))
+                    .unwrap_or_default()
             );
             // Purge non journalisée = erreur : la purge s'arrête (reprise au tour suivant).
             self.journal.append(&AuditRecord {
@@ -1594,7 +1697,12 @@ impl EncryptedDatabase {
                 database: analyse.map_or_else(|| BACKUP_DIR.to_string(), |n| n.database),
                 operation: "purge-sauvegarde".to_string(),
                 table: None,
-                verdict: if erreur.is_none() { "effacee" } else { "echouee" }.to_string(),
+                verdict: if erreur.is_none() {
+                    "effacee"
+                } else {
+                    "echouee"
+                }
+                .to_string(),
                 decision_digest: None,
                 params_hash: sha256_hex(principal.as_bytes()),
                 detail,
@@ -1633,7 +1741,9 @@ impl EncryptedDatabase {
         operator_id: &str,
     ) -> Result<RapportRestauration, ServiceError> {
         if !Self::is_valid_database_name(database) {
-            return Err(ServiceError::Validation(format!("Invalid database name: {database}")));
+            return Err(ServiceError::Validation(format!(
+                "Invalid database name: {database}"
+            )));
         }
         let conn_arc = self.get_connection(database).await?;
         let mut conn = conn_arc.lock().await;
@@ -1655,9 +1765,14 @@ impl EncryptedDatabase {
                 verdict: refusal_or_failure(e).to_string(),
                 decision_digest: None,
                 params_hash: sha256_hex(fichier.as_bytes()),
-                detail: format!("fichier={fichier}; base_indisponible={}; {e}", u8::from(*fermee)),
+                detail: format!(
+                    "fichier={fichier}; base_indisponible={}; {e}",
+                    u8::from(*fermee)
+                ),
             }) {
-                error!("AUDIT FAILURE while recording a refused restoration of '{database}': {err}");
+                error!(
+                    "AUDIT FAILURE while recording a refused restoration of '{database}': {err}"
+                );
             }
         }
         drop(ro);
@@ -1683,8 +1798,8 @@ impl EncryptedDatabase {
         database: &str,
         fichier: &str,
         operator_id: &str,
-        conn: &mut Connection,
-        mut ro: Option<&mut Connection>,
+        conn: &mut ConnexionGardee,
+        mut ro: Option<&mut ConnexionGardee>,
     ) -> Result<RapportRestauration, (ServiceError, bool)> {
         let ouverte = |e: ServiceError| (e, false);
         let _verrou = self.lock_sauvegardes().map_err(ouverte)?;
@@ -1710,7 +1825,11 @@ impl EncryptedDatabase {
                     "backup {fichier} is not a regular file"
                 ))))
             }
-            Err(_) => return Err(ouverte(ServiceError::Validation(format!("backup not found: {fichier}")))),
+            Err(_) => {
+                return Err(ouverte(ServiceError::Validation(format!(
+                    "backup not found: {fichier}"
+                ))))
+            }
         }
         let empreinte = empreinte_sauvegarde(&chemin).map_err(ouverte)?;
         let champ = format!("fichier={fichier}");
@@ -1724,9 +1843,9 @@ impl EncryptedDatabase {
             Some(e) if e.record.params_hash == empreinte => e.seq,
             Some(e) => {
                 return Err(ouverte(ServiceError::PermissionDenied(format!(
-                    "restoration refused: backup {fichier} differs from the copy recorded in entry #{}",
-                    e.seq
-                ))))
+                "restoration refused: backup {fichier} differs from the copy recorded in entry #{}",
+                e.seq
+            ))))
             }
             None => {
                 warn!(
@@ -1745,7 +1864,11 @@ impl EncryptedDatabase {
                 && e.record.database == database
                 && matches!(e.record.operation.as_str(), "delete" | "update" | "upsert")
         }) {
-            let marque = e.record.detail.split("; ").find_map(|p| p.strip_prefix(MARQUE_REJEU));
+            let marque = e
+                .record
+                .detail
+                .split("; ")
+                .find_map(|p| p.strip_prefix(MARQUE_REJEU));
             let oubli = match marque {
                 Some(attendue) => {
                     let oubli = self.journal.oubli(e.seq).map_err(ouverte)?.ok_or_else(|| {
@@ -1809,12 +1932,16 @@ impl EncryptedDatabase {
             self.apply_key_at(&sc, database, &staging, true)?;
             enforce_secure_delete(&sc)?;
             sc.execute_batch("PRAGMA journal_mode = WAL; PRAGMA busy_timeout = 5000;")
-                .map_err(|e| ServiceError::Database(format!("Cannot configure backup copy: {e}")))?;
+                .map_err(|e| {
+                    ServiceError::Database(format!("Cannot configure backup copy: {e}"))
+                })?;
             let controle: String = sc
                 .query_row("PRAGMA quick_check", [], |r| r.get(0))
                 .map_err(|e| ServiceError::Database(format!("Backup check failed: {e}")))?;
             if controle != "ok" {
-                return Err(ServiceError::Database(format!("backup {fichier} is damaged: {controle}")));
+                return Err(ServiceError::Database(format!(
+                    "backup {fichier} is damaged: {controle}"
+                )));
             }
             let tx = sc
                 .transaction()
@@ -1836,13 +1963,17 @@ impl EncryptedDatabase {
                         .binary_search_by_key(&seq, |e| e.seq)
                         .ok()
                         .and_then(|i| entries.get(i))
-                        .ok_or_else(|| format!("creation registry entry #{seq} has no journal entry"))?;
+                        .ok_or_else(|| {
+                            format!("creation registry entry #{seq} has no journal entry")
+                        })?;
                     let attendue = entree
                         .record
                         .detail
                         .split("; ")
                         .find_map(|p| p.strip_prefix(MARQUE_CREATIONS))
-                        .ok_or_else(|| format!("creation registry entry #{seq} not covered by the journal"))?;
+                        .ok_or_else(|| {
+                            format!("creation registry entry #{seq} not covered by the journal")
+                        })?;
                     let c = self
                         .journal
                         .creations(seq)
@@ -1851,7 +1982,11 @@ impl EncryptedDatabase {
                     let conforme = entree.record.kind == AuditKind::Intent
                         && entree.record.verdict == IntentState::Appliquee.as_str()
                         && entree.record.database == database
-                        && entree.record.table.as_deref().is_some_and(|t| t.eq_ignore_ascii_case(table))
+                        && entree
+                            .record
+                            .table
+                            .as_deref()
+                            .is_some_and(|t| t.eq_ignore_ascii_case(table))
                         && c.database == database
                         && c.table.eq_ignore_ascii_case(table)
                         && c.empreinte() == attendue;
@@ -1977,7 +2112,9 @@ impl EncryptedDatabase {
         }
         if let Err(e) = std::fs::rename(&live, &ancien) {
             effacer_staging();
-            return Err(fermee(ServiceError::Internal(format!("Cannot move the replaced database: {e}"))));
+            return Err(fermee(ServiceError::Internal(format!(
+                "Cannot move the replaced database: {e}"
+            ))));
         }
         // Annexes de l'ancienne base (normalement retirées à la fermeture) : jamais
         // appliquées à la base restaurée.
@@ -1988,13 +2125,18 @@ impl EncryptedDatabase {
             let retour = std::fs::rename(&ancien, &live);
             error!("Cannot install the restored copy of '{database}': {e} (rollback: {retour:?})");
             effacer_staging();
-            return Err(fermee(ServiceError::Internal(format!("Cannot install the restored copy: {e}"))));
+            return Err(fermee(ServiceError::Internal(format!(
+                "Cannot install the restored copy: {e}"
+            ))));
         }
         crate::sauvegardes::sync_dossier(&self.data_dir).map_err(fermee)?;
         for f in fichiers_de(&ancien) {
             // Son contenu est dans la sauvegarde « avant restauration ».
             if let Err(e) = effacer_fichier_sur(&f) {
-                error!("Cannot erase the replaced database file {}: {e}", f.display());
+                error!(
+                    "Cannot erase the replaced database file {}: {e}",
+                    f.display()
+                );
             }
         }
         *conn = self.open_database(database).map_err(fermee)?;
@@ -2181,14 +2323,16 @@ fn erasure_record(
 
 /// Exécute une instruction préparée et convertit les lignes en JSON.
 fn collect_rows(stmt: &mut Statement<'_>, params: Vec<Value>) -> Result<Rows, ServiceError> {
-    let column_names: Vec<String> = stmt.column_names().iter().map(|s| s.to_string()).collect();
+    let column_names: Vec<String> = stmt.column_names().map(|s| s.to_string()).collect();
     let rows_iter = stmt
         .query_map(params_from_iter(params), |row| {
             let mut map = HashMap::new();
             for (i, name) in column_names.iter().enumerate() {
                 let value = match row.get_ref(i) {
                     Ok(rusqlite::types::ValueRef::Null) => serde_json::Value::Null,
-                    Ok(rusqlite::types::ValueRef::Integer(i)) => serde_json::Value::Number(i.into()),
+                    Ok(rusqlite::types::ValueRef::Integer(i)) => {
+                        serde_json::Value::Number(i.into())
+                    }
                     Ok(rusqlite::types::ValueRef::Real(f)) => serde_json::Number::from_f64(f)
                         .map(serde_json::Value::Number)
                         .unwrap_or(serde_json::Value::Null),
@@ -2270,7 +2414,9 @@ mod tests {
         let c = rusqlite::Connection::open_in_memory().expect("mem");
         c.pragma_update(None, "secure_delete", "OFF").expect("off");
         enforce_secure_delete(&c).expect("on");
-        let v: i64 = c.query_row("PRAGMA secure_delete", [], |r| r.get(0)).expect("read");
+        let v: i64 = c
+            .query_row("PRAGMA secure_delete", [], |r| r.get(0))
+            .expect("read");
         assert_eq!(v, 1);
     }
 
@@ -2280,7 +2426,10 @@ mod tests {
         assert_eq!(needed, 10_500 + VACUUM_SPACE_MARGIN);
         assert!(check_vacuum_space("b", needed, needed).is_ok());
         let err = check_vacuum_space("b", needed - 1, needed).expect_err("refus");
-        assert!(matches!(err, crate::errors::ServiceError::QuotaExceeded(_)), "{err}");
+        assert!(
+            matches!(err, crate::errors::ServiceError::QuotaExceeded(_)),
+            "{err}"
+        );
         assert!(err.to_string().contains("free disk space"), "{err}");
         assert_eq!(vacuum_space_needed(u64::MAX, 1), u64::MAX);
     }
@@ -2302,7 +2451,16 @@ mod tests {
     #[test]
     fn nom_de_base_hors_alphabet_ou_mal_forme_refuse() {
         let trop_long = "a".repeat(65);
-        for nom in ["", "-base", "_base", "a.b", "a/b", "../x", "é", trop_long.as_str()] {
+        for nom in [
+            "",
+            "-base",
+            "_base",
+            "a.b",
+            "a/b",
+            "../x",
+            "é",
+            trop_long.as_str(),
+        ] {
             assert!(!EncryptedDatabase::is_valid_database_name(nom), "{nom}");
         }
         assert!(EncryptedDatabase::is_valid_database_name(&"a".repeat(64)));

@@ -81,12 +81,22 @@ fn mel_filterbank(n_mels: usize, n_fft: usize, sr: u32, fmin: f32, fmax: f32) ->
     out
 }
 
-fn hz_to_mel(hz: f32) -> f32 { 1127.0 * (1.0 + hz / 700.0).ln() }
-fn mel_to_hz(mel: f32) -> f32 { 700.0 * ((mel / 1127.0).exp() - 1.0) }
+fn hz_to_mel(hz: f32) -> f32 {
+    1127.0 * (1.0 + hz / 700.0).ln()
+}
+fn mel_to_hz(mel: f32) -> f32 {
+    700.0 * ((mel / 1127.0).exp() - 1.0)
+}
 
 /// PCM f32 @ 16kHz → log-mel spectrogram [n_mels * N_FRAMES] row-major.
 #[allow(unused)]
-fn pcm_to_mel(samples: &[f32], filters: &[f32], n_mels: usize, n_fft: usize, hop: usize) -> Vec<f32> {
+fn pcm_to_mel(
+    samples: &[f32],
+    filters: &[f32],
+    n_mels: usize,
+    n_fft: usize,
+    hop: usize,
+) -> Vec<f32> {
     use rustfft::{num_complex::Complex, FftPlanner};
 
     let n_freqs = n_fft / 2 + 1;
@@ -106,10 +116,15 @@ fn pcm_to_mel(samples: &[f32], filters: &[f32], n_mels: usize, n_fft: usize, hop
 
     for frame in 0..N_FRAMES {
         let start = frame * hop;
-        if start + n_fft > padded.len() { break; }
+        if start + n_fft > padded.len() {
+            break;
+        }
 
         let mut buf: Vec<Complex<f32>> = (0..n_fft)
-            .map(|i| Complex { re: padded[start + i] * window[i], im: 0.0 })
+            .map(|i| Complex {
+                re: padded[start + i] * window[i],
+                im: 0.0,
+            })
             .collect();
         fft.process(&mut buf);
 
@@ -119,7 +134,8 @@ fn pcm_to_mel(samples: &[f32], filters: &[f32], n_mels: usize, n_fft: usize, hop
             .collect();
 
         for m in 0..n_mels {
-            let e: f32 = power.iter()
+            let e: f32 = power
+                .iter()
                 .zip(&filters[m * n_freqs..])
                 .map(|(&p, &f)| p * f)
                 .sum::<f32>()

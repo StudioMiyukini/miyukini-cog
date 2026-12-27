@@ -38,11 +38,12 @@
 use std::collections::{BTreeMap, HashMap, HashSet};
 
 use miyuregistre::{
-    Categorie, Cible, Corps, ErreurJournal, HorlogeConfiance, MiroirRegistre, Publication, Stockage, SuiviTetes,
+    Categorie, Cible, Corps, ErreurJournal, HorlogeConfiance, MiroirRegistre, Publication,
+    Stockage, SuiviTetes,
 };
 use miyusceau::{
-    hacher_feuille, verifier_tete, AncresDeConfiance, ErreurSceau, Kid, NiveauConfiance, PolitiqueTete,
-    PreuveInclusion, AGE_MAX_TETE_DEFAUT_SECS, TOLERANCE_HORLOGE_SECS,
+    hacher_feuille, verifier_tete, AncresDeConfiance, ErreurSceau, Kid, NiveauConfiance,
+    PolitiqueTete, PreuveInclusion, AGE_MAX_TETE_DEFAUT_SECS, TOLERANCE_HORLOGE_SECS,
 };
 use sha2::{Digest, Sha256};
 
@@ -82,7 +83,9 @@ impl ConfigCanal {
         editeur: &[u8; 32],
     ) -> Result<Self, ErreurCanal> {
         if journal_origin == origin || journal_origin == editeur {
-            return Err(ErreurCanal::Configuration("clé de journal d'Origin dédiée exigée"));
+            return Err(ErreurCanal::Configuration(
+                "clé de journal d'Origin dédiée exigée",
+            ));
         }
         let ancres = AncresCanal::nouvelles(origin, editeur)?;
         let mut ancres_tetes = AncresDeConfiance::new();
@@ -100,16 +103,26 @@ impl ConfigCanal {
     /// Politique des têtes **plus stricte** : N sur N d'un ensemble `ancres`
     /// qui contient la clé de journal d'Origin (ex. 2 sur 2 {journal d'Origin,
     /// Origin}), âge ≤ 24 h. Toute politique plus laxiste est refusée.
-    pub fn avec_tetes(mut self, ancres: AncresDeConfiance, politique: PolitiqueTete) -> Result<Self, ErreurCanal> {
+    pub fn avec_tetes(
+        mut self,
+        ancres: AncresDeConfiance,
+        politique: PolitiqueTete,
+    ) -> Result<Self, ErreurCanal> {
         let mut sans_journal = ancres.clone();
         if !sans_journal.retirer(&self.journal_origin) {
-            return Err(ErreurCanal::Configuration("têtes du canal officiel : clé de journal d'Origin exigée"));
+            return Err(ErreurCanal::Configuration(
+                "têtes du canal officiel : clé de journal d'Origin exigée",
+            ));
         }
         if politique.seuil() != ancres.len() {
-            return Err(ErreurCanal::Configuration("têtes du canal officiel : toutes les ancres doivent signer"));
+            return Err(ErreurCanal::Configuration(
+                "têtes du canal officiel : toutes les ancres doivent signer",
+            ));
         }
         if politique.age_max_secs() > AGE_MAX_TETE_DEFAUT_SECS {
-            return Err(ErreurCanal::Configuration("têtes du canal officiel : âge maximal de 24 h"));
+            return Err(ErreurCanal::Configuration(
+                "têtes du canal officiel : âge maximal de 24 h",
+            ));
         }
         self.ancres_tetes = ancres;
         self.politique_tete = politique;
@@ -146,7 +159,11 @@ impl ConfigCanal {
     }
 
     fn suivi(&self) -> SuiviTetes {
-        SuiviTetes::new(self.registre, self.ancres_tetes.clone(), self.politique_tete)
+        SuiviTetes::new(
+            self.registre,
+            self.ancres_tetes.clone(),
+            self.politique_tete,
+        )
     }
 }
 
@@ -391,7 +408,11 @@ impl<S: Stockage> Releveur<S> {
         let mut vues: Vec<VuePersistee> = self
             .en_attente
             .values()
-            .map(|a| VuePersistee { identite: *a.annonce.identite(), index: a.index, vue_le: a.vue_le })
+            .map(|a| VuePersistee {
+                identite: *a.annonce.identite(),
+                index: a.index,
+                vue_le: a.vue_le,
+            })
             .collect();
         vues.extend(self.vues_persistees.values().copied());
         sceller_quarantaine(&self.config.registre, &vues, cle)
@@ -414,7 +435,11 @@ impl<S: Stockage> Releveur<S> {
             .values()
             .map(|a| {
                 let p = a.annonce.publication();
-                (p.composant.clone(), p.version, a.vue_le.saturating_add(self.config.quarantaine_secs))
+                (
+                    p.composant.clone(),
+                    p.version,
+                    a.vue_le.saturating_add(self.config.quarantaine_secs),
+                )
             })
             .collect()
     }
@@ -460,15 +485,21 @@ impl<S: Stockage> Releveur<S> {
         let mut entrees = Vec::with_capacity(usize::try_from(manquantes).unwrap_or(0));
         let mut depuis = m;
         while depuis < n {
-            let nombre = u32::try_from((n - depuis).min(u64::from(MAX_ENTREES_PAR_DEMANDE))).unwrap_or(1);
+            let nombre =
+                u32::try_from((n - depuis).min(u64::from(MAX_ENTREES_PAR_DEMANDE))).unwrap_or(1);
             let reponse = transport.relever(&Demande::Entrees { depuis, nombre })?;
             entrees.extend(decoder_entrees(&reponse, nombre)?);
             depuis += u64::from(nombre);
         }
-        let nouvelles = self.miroir.synchroniser(&sceau_tete, &entrees, horloge, maintenant)?;
+        let nouvelles = self
+            .miroir
+            .synchroniser(&sceau_tete, &entrees, horloge, maintenant)?;
         let mut evenements = Vec::new();
         if !nouvelles.is_empty() {
-            evenements.push(Evenement::Synchronise { de: nouvelles.start, a: nouvelles.end });
+            evenements.push(Evenement::Synchronise {
+                de: nouvelles.start,
+                a: nouvelles.end,
+            });
         }
         let rescan = self.a_rescanner;
         if let Some((refuses, illisible)) = self.alteration.take() {
@@ -489,7 +520,10 @@ impl<S: Stockage> Releveur<S> {
 
     fn reference(&self, cle: &Cle, installateur: &impl Installateur) -> Option<u64> {
         let installee = installateur.version_installee(cle.0, &cle.1);
-        let attente = self.en_attente.get(cle).map(|a| a.annonce.publication().version);
+        let attente = self
+            .en_attente
+            .get(cle)
+            .map(|a| a.annonce.publication().version);
         installee.max(attente)
     }
 
@@ -509,7 +543,9 @@ impl<S: Stockage> Releveur<S> {
         };
         match entree.corps {
             Corps::Revocation { cible, .. } => self.revoquer(cible, evenements),
-            Corps::Publication(_) => self.mettre_en_quarantaine(index, octets, installateur, maintenant, evenements),
+            Corps::Publication(_) => {
+                self.mettre_en_quarantaine(index, octets, installateur, maintenant, evenements)
+            }
             _ => evenements.push(Evenement::EntreeIgnoree { index }),
         }
     }
@@ -526,7 +562,10 @@ impl<S: Stockage> Releveur<S> {
         for k in revoquees {
             if let Some(a) = self.en_attente.remove(&k) {
                 let p = a.annonce.publication();
-                evenements.push(Evenement::Annulee { composant: p.composant.clone(), version: p.version });
+                evenements.push(Evenement::Annulee {
+                    composant: p.composant.clone(),
+                    version: p.version,
+                });
             }
         }
     }
@@ -552,7 +591,10 @@ impl<S: Stockage> Releveur<S> {
         let cle = (p.categorie, p.composant.clone());
         if let Some(reference) = self.reference(&cle, installateur) {
             if p.version <= reference {
-                return evenements.push(refus(Motif::Retrogradation { reference, proposee: p.version }));
+                return evenements.push(refus(Motif::Retrogradation {
+                    reference,
+                    proposee: p.version,
+                }));
             }
         }
         if let Err(e) = self.miroir.verifier_inclusion(index, maintenant) {
@@ -560,7 +602,10 @@ impl<S: Stockage> Releveur<S> {
         }
         if let Some(ancienne) = self.en_attente.remove(&cle) {
             let a = ancienne.annonce.publication();
-            evenements.push(Evenement::Annulee { composant: a.composant.clone(), version: a.version });
+            evenements.push(Evenement::Annulee {
+                composant: a.composant.clone(),
+                version: a.version,
+            });
         }
         // Reprise : première vue authentique restaurée (même annonce, même
         // index), sinon maintenant. Une vue restaurée postérieure à maintenant
@@ -574,7 +619,14 @@ impl<S: Stockage> Releveur<S> {
             version: p.version,
             installable_a: vue_le.saturating_add(self.config.quarantaine_secs),
         });
-        self.en_attente.insert(cle, EnAttente { annonce, index, vue_le });
+        self.en_attente.insert(
+            cle,
+            EnAttente {
+                annonce,
+                index,
+                vue_le,
+            },
+        );
     }
 
     /// Vérifie une annonce livrée hors registre avec sa preuve d'inclusion
@@ -589,7 +641,9 @@ impl<S: Stockage> Releveur<S> {
     ) -> Result<AnnonceVerifiee, ErreurCanal> {
         let maintenant = horloge.maintenant(mural)?;
         let annonce = verifier_annonce(sceau, &self.config.ancres, maintenant)?;
-        self.miroir.suivi().verifier_inclusion(&hacher_feuille(sceau), preuve, maintenant)?;
+        self.miroir
+            .suivi()
+            .verifier_inclusion(&hacher_feuille(sceau), preuve, maintenant)?;
         if annonce.est_revoquee(self.revocations.iter()) {
             return Err(ErreurCanal::Revoquee);
         }
@@ -610,12 +664,17 @@ impl<S: Stockage> Releveur<S> {
         let mut evenements = Vec::new();
         let cles: Vec<Cle> = self.en_attente.keys().cloned().collect();
         for cle in cles {
-            let Some(attente) = self.en_attente.get(&cle).cloned() else { continue };
+            let Some(attente) = self.en_attente.get(&cle).cloned() else {
+                continue;
+            };
             let p = attente.annonce.publication().clone();
             let fin = attente.vue_le.saturating_add(self.config.quarantaine_secs);
             // Quarantaine écoulée ET tête émise après sa fin (révocations vues).
             if maintenant < fin || tete_emise_a.saturating_add(TOLERANCE_HORLOGE_SECS) < fin {
-                evenements.push(Evenement::EnAttente { composant: p.composant.clone(), version: p.version });
+                evenements.push(Evenement::EnAttente {
+                    composant: p.composant.clone(),
+                    version: p.version,
+                });
                 continue;
             }
             let refus = |motif| Evenement::InstallationRefusee {
@@ -631,7 +690,10 @@ impl<S: Stockage> Releveur<S> {
             if let Some(reference) = installateur.version_installee(p.categorie, &p.composant) {
                 if p.version <= reference {
                     self.en_attente.remove(&cle);
-                    evenements.push(refus(Motif::Retrogradation { reference, proposee: p.version }));
+                    evenements.push(refus(Motif::Retrogradation {
+                        reference,
+                        proposee: p.version,
+                    }));
                     continue;
                 }
             }
@@ -639,7 +701,10 @@ impl<S: Stockage> Releveur<S> {
                 evenements.push(refus(Motif::Inclusion(e.to_string())));
                 continue;
             }
-            let artefact = match transport.relever(&Demande::Artefact { empreinte: p.empreinte, taille: p.taille }) {
+            let artefact = match transport.relever(&Demande::Artefact {
+                empreinte: p.empreinte,
+                taille: p.taille,
+            }) {
                 Ok(a) => a,
                 Err(e) => {
                     evenements.push(refus(Motif::ArtefactIndisponible(e)));
@@ -651,11 +716,18 @@ impl<S: Stockage> Releveur<S> {
                 evenements.push(refus(Motif::ArtefactAltere));
                 continue;
             }
-            let maj = MiseAJourVerifiee { annonce: attente.annonce, index: attente.index, artefact };
+            let maj = MiseAJourVerifiee {
+                annonce: attente.annonce,
+                index: attente.index,
+                artefact,
+            };
             match installateur.installer(&maj) {
                 Ok(()) => {
                     self.en_attente.remove(&cle);
-                    evenements.push(Evenement::Installee { composant: p.composant.clone(), version: p.version });
+                    evenements.push(Evenement::Installee {
+                        composant: p.composant.clone(),
+                        version: p.version,
+                    });
                 }
                 Err(e) => evenements.push(refus(Motif::Installateur(e))),
             }

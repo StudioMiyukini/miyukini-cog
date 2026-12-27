@@ -216,7 +216,7 @@ impl FavoritesRepositoryPort for FavoritesPgRepository {
             }
             query.push_str(" ON CONFLICT (user_id, item_id, item_type) DO NOTHING");
 
-            let mut q = sqlx::query(&query);
+            let mut q = sqlx::query(sqlx::AssertSqlSafe(query));
             for (item_id, item_type) in chunk {
                 q = q.bind(user_id).bind(item_id).bind(item_type);
             }

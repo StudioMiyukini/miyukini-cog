@@ -88,14 +88,20 @@ impl NoteLocale {
 
     /// Enregistre une observation sur `pair`.
     pub fn observer(&mut self, pair: &Kid, observation: Observation, maintenant: u64) {
-        let fiche = self.fiches.entry(*pair).or_insert(Fiche { points: 0, maj: maintenant });
+        let fiche = self.fiches.entry(*pair).or_insert(Fiche {
+            points: 0,
+            maj: maintenant,
+        });
         let actuels = fiche.au(maintenant);
         let points = if observation == Observation::Disponible {
             actuels.saturating_sub(1)
         } else {
             actuels.saturating_add(observation.points())
         };
-        *fiche = Fiche { points, maj: maintenant.max(fiche.maj) };
+        *fiche = Fiche {
+            points,
+            maj: maintenant.max(fiche.maj),
+        };
     }
 
     /// Points actuels de `pair`.
@@ -110,7 +116,10 @@ impl NoteLocale {
 
     /// Fiches brutes `(pair, points, mise à jour)` pour l'état local scellé.
     pub(crate) fn fiches(&self) -> Vec<(Kid, u32, u64)> {
-        self.fiches.iter().map(|(k, f)| (*k, f.points, f.maj)).collect()
+        self.fiches
+            .iter()
+            .map(|(k, f)| (*k, f.points, f.maj))
+            .collect()
     }
 
     /// Restaure une fiche lue d'un état local scellé (HMAC vérifié).

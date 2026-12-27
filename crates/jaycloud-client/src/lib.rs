@@ -16,7 +16,6 @@
 //! `FakeJayCloudBackend` programmable pour les tests.
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaycloud-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -217,7 +216,9 @@ impl JayCloudClient {
     fn parse_string<'a>(params: &'a Value, key: &str) -> Result<&'a str, JayCloudError> {
         match Self::parse_string_opt(params, key)? {
             Some(s) => Ok(s),
-            None => Err(JayCloudError::InvalidParam(format!("{key} manquant ou vide"))),
+            None => Err(JayCloudError::InvalidParam(format!(
+                "{key} manquant ou vide"
+            ))),
         }
     }
 
@@ -229,9 +230,7 @@ impl JayCloudClient {
                 .filter(|v| *v > 0)
                 .and_then(|v| usize::try_from(v).ok())
                 .ok_or_else(|| {
-                    JayCloudError::InvalidParam(format!(
-                        "limit doit être un entier > 0, reçu {n}"
-                    ))
+                    JayCloudError::InvalidParam(format!("limit doit être un entier > 0, reçu {n}"))
                 }),
             Some(other) => Err(JayCloudError::InvalidParam(format!(
                 "limit doit être un entier, reçu {other}"
@@ -270,7 +269,9 @@ impl JayCloudClient {
                     data: json!({ "snapshots": snaps, "count": count }),
                     message: Some(format!(
                         "{count} snapshot(s) créé(s){}",
-                        target.as_deref().map_or(String::new(), |t| format!(" pour « {t} »"))
+                        target
+                            .as_deref()
+                            .map_or(String::new(), |t| format!(" pour « {t} »"))
                     )),
                 }
             }
@@ -340,7 +341,11 @@ impl JayCloudClient {
             Ok(s) => s.map(ToString::to_string),
             Err(e) => return ServiceCallResult::fail(e.to_string()),
         };
-        match self.backend.share_file(&file_path, expires, password.as_deref()).await {
+        match self
+            .backend
+            .share_file(&file_path, expires, password.as_deref())
+            .await
+        {
             Ok(link) => {
                 let url = link.public_url.clone();
                 ServiceCallResult {
@@ -408,9 +413,7 @@ impl ServiceClient for JayCloudClient {
             "share_file" => self.handle_share_file(params).await,
             "list_app_passwords" => self.handle_list_app_passwords(params).await,
             "revoke_app_password" => self.handle_revoke_app_password(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent JayCloud non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent JayCloud non supporté : '{other}'")),
         }
     }
 }
@@ -443,27 +446,44 @@ impl FakeJayCloudBackend {
 
     /// Pose une liste initiale de snapshots (utile pour seed des tests).
     pub fn seed_snapshots(&self, snaps: Vec<SnapshotSummary>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).snapshots = snaps;
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .snapshots = snaps;
     }
 
     /// Pose une liste initiale d'app-passwords.
     pub fn seed_app_passwords(&self, passwords: Vec<AppPasswordSummary>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).app_passwords = passwords;
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .app_passwords = passwords;
     }
 
     /// Force toutes les méthodes à renvoyer une erreur backend.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 
     /// Snapshot des snapshots actuellement en mémoire (utile en test).
     pub fn snapshot_snapshots(&self) -> Vec<SnapshotSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).snapshots.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .snapshots
+            .clone()
     }
 
     /// Snapshot des app-passwords actuellement en mémoire.
     pub fn snapshot_app_passwords(&self) -> Vec<AppPasswordSummary> {
-        self.inner.read().unwrap_or_else(PoisonError::into_inner).app_passwords.clone()
+        self.inner
+            .read()
+            .unwrap_or_else(PoisonError::into_inner)
+            .app_passwords
+            .clone()
     }
 }
 
@@ -605,7 +625,10 @@ mod tests {
         let backend = Arc::new(FakeJayCloudBackend::new());
         let client = JayCloudClient::new(backend.clone());
         let r = client
-            .call("jaycloud.trigger_backup", &json!({"target_name": "jaykonta"}))
+            .call(
+                "jaycloud.trigger_backup",
+                &json!({"target_name": "jaykonta"}),
+            )
             .await;
         assert!(r.success);
         assert_eq!(backend.snapshot_snapshots()[0].target_name, "jaykonta");
@@ -657,7 +680,10 @@ mod tests {
         ]);
         let client = JayCloudClient::new(backend);
         let r = client
-            .call("jaycloud.list_snapshots", &json!({"target_name": "jaykonta"}))
+            .call(
+                "jaycloud.list_snapshots",
+                &json!({"target_name": "jaykonta"}),
+            )
             .await;
         assert!(r.success);
         assert_eq!(r.data["count"].as_u64().unwrap(), 1);

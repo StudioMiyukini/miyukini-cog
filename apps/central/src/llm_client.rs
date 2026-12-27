@@ -190,10 +190,22 @@ impl LlmClient {
 
     /// Requête POST JSON : le corps est sérialisé une fois, et ces octets exacts
     /// sont signés puis envoyés.
-    fn post_json<T: Serialize>(&self, url: &str, corps: &T) -> Result<reqwest::RequestBuilder, LlmError> {
+    fn post_json<T: Serialize>(
+        &self,
+        url: &str,
+        corps: &T,
+    ) -> Result<reqwest::RequestBuilder, LlmError> {
         let octets = serde_json::to_vec(corps).map_err(|e| LlmError::Api(e.to_string()))?;
-        let rb = crate::cle_service::signer_maia(self.client.post(url), self.cle.as_deref(), "POST", url, &octets);
-        Ok(rb.header(reqwest::header::CONTENT_TYPE, "application/json").body(octets))
+        let rb = crate::cle_service::signer_maia(
+            self.client.post(url),
+            self.cle.as_deref(),
+            "POST",
+            url,
+            &octets,
+        );
+        Ok(rb
+            .header(reqwest::header::CONTENT_TYPE, "application/json")
+            .body(octets))
     }
 
     /// Liste les modèles chargés.
@@ -289,7 +301,10 @@ mod tests {
     fn chat_req() -> ChatRequest {
         ChatRequest {
             model: "m".into(),
-            messages: vec![ChatMessage { role: "user".into(), content: "Bonjour é".into() }],
+            messages: vec![ChatMessage {
+                role: "user".into(),
+                content: "Bonjour é".into(),
+            }],
             temperature: Some(0.8),
             max_tokens: Some(16),
         }
@@ -302,15 +317,27 @@ mod tests {
         let cle = Arc::new(CleSignature::generer());
         let garde = GardeSignee::new([cle.cle_publique()]);
         let client = LlmClient::avec_cle("http://localhost:11435/", Some(cle));
-        let get = client.get("http://localhost:11435/v1/models").build().unwrap();
-        assert_eq!(crate::cle_service::tests::verifier_comme_maia(&garde, &get), Ok(()));
+        let get = client
+            .get("http://localhost:11435/v1/models")
+            .build()
+            .unwrap();
+        assert_eq!(
+            crate::cle_service::tests::verifier_comme_maia(&garde, &get),
+            Ok(())
+        );
         let post = client
             .post_json("http://localhost:11435/v1/chat/completions", &chat_req())
             .unwrap()
             .build()
             .unwrap();
-        assert_eq!(post.headers()[reqwest::header::CONTENT_TYPE], "application/json");
-        assert_eq!(crate::cle_service::tests::verifier_comme_maia(&garde, &post), Ok(()));
+        assert_eq!(
+            post.headers()[reqwest::header::CONTENT_TYPE],
+            "application/json"
+        );
+        assert_eq!(
+            crate::cle_service::tests::verifier_comme_maia(&garde, &post),
+            Ok(())
+        );
 
         let non_signe = LlmClient::new("http://localhost:11435");
         let req = non_signe

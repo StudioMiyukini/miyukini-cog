@@ -154,8 +154,9 @@ impl OriginConfig {
             {
                 return Err(ConfigError::InvalidValue {
                     field: "web.visit_host".to_string(),
-                    message: "must be a distinct site (not the main domain nor one of its subdomains)"
-                        .to_string(),
+                    message:
+                        "must be a distinct site (not the main domain nor one of its subdomains)"
+                            .to_string(),
                 });
             }
         }
@@ -743,7 +744,10 @@ data_dir = "/var/lib/miyukini/policies"
         assert_eq!(config.relay.port, 7000);
         // O-01 : clé absente du TOML = mode strict.
         assert!(config.relay.strict_verification);
-        assert_eq!(config.relay.identite_relay(&config.identity), "miyukini.com");
+        assert_eq!(
+            config.relay.identite_relay(&config.identity),
+            "miyukini.com"
+        );
     }
 
     #[test]
@@ -770,7 +774,10 @@ data_dir = "p"
 "#;
         let config: OriginConfig = toml::from_str(toml).expect("parse");
         assert!(!config.relay.strict_verification);
-        assert_eq!(config.relay.identite_relay(&config.identity), "miyukini.com");
+        assert_eq!(
+            config.relay.identite_relay(&config.identity),
+            "miyukini.com"
+        );
     }
 
     #[test]
@@ -807,7 +814,9 @@ editeurs_officiels = ["22"]
         assert_eq!(config.forum.cogs_reconnus.len(), 1);
         assert_eq!(config.market.editeurs_officiels, vec!["22".to_string()]);
         let defaut = OriginConfig::default();
-        assert!(defaut.forum.cle_emission_path.is_none() && defaut.market.editeurs_officiels.is_empty());
+        assert!(
+            defaut.forum.cle_emission_path.is_none() && defaut.market.editeurs_officiels.is_empty()
+        );
     }
 
     #[test]

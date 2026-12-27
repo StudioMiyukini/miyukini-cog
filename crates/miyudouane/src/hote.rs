@@ -246,7 +246,11 @@ impl fmt::Display for ErreurDescription {
         if self.ligne == 0 {
             write!(f, "description refusée : {}", self.motif)
         } else {
-            write!(f, "description refusée, ligne {} : {}", self.ligne, self.motif)
+            write!(
+                f,
+                "description refusée, ligne {} : {}",
+                self.ligne, self.motif
+            )
         }
     }
 }
@@ -256,7 +260,9 @@ impl std::error::Error for ErreurDescription {}
 /// Vrai pour un nom de compte admis : `[a-z_][a-z0-9_-]{0,31}`, ni `root`.
 pub fn nom_compte_valide(nom: &str) -> bool {
     let mut octets = nom.bytes();
-    let Some(premier) = octets.next() else { return false };
+    let Some(premier) = octets.next() else {
+        return false;
+    };
     nom.len() <= LONGUEUR_MAX_NOM
         && (premier.is_ascii_lowercase() || premier == b'_')
         && octets.all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'_' || b == b'-')
@@ -265,7 +271,11 @@ pub fn nom_compte_valide(nom: &str) -> bool {
 
 /// Entier décimal strict (sans signe, sans zéro de tête, ≤ 10 chiffres).
 pub(crate) fn entier(s: &str) -> Option<u64> {
-    if s.is_empty() || s.len() > 10 || (s.len() > 1 && s.starts_with('0')) || !s.bytes().all(|b| b.is_ascii_digit()) {
+    if s.is_empty()
+        || s.len() > 10
+        || (s.len() > 1 && s.starts_with('0'))
+        || !s.bytes().all(|b| b.is_ascii_digit())
+    {
         return None;
     }
     s.parse().ok()
@@ -296,7 +306,10 @@ fn uid(u: &str) -> Result<u32, String> {
 impl DescriptionHote {
     /// Analyse stricte d'une description (voir le format au module).
     pub fn analyser(texte: &str) -> Result<Self, ErreurDescription> {
-        let fichier = |motif: &str| ErreurDescription { ligne: 0, motif: motif.into() };
+        let fichier = |motif: &str| ErreurDescription {
+            ligne: 0,
+            motif: motif.into(),
+        };
         if texte.len() > TAILLE_MAX_DESCRIPTION {
             return Err(fichier("taille maximale dépassée"));
         }
@@ -316,7 +329,10 @@ impl DescriptionHote {
             if brute.len() > LONGUEUR_MAX_LIGNE {
                 return Err(refus("ligne trop longue".into()));
             }
-            if !brute.bytes().all(|b| (0x20..=0x7e).contains(&b) || b == b'\t') {
+            if !brute
+                .bytes()
+                .all(|b| (0x20..=0x7e).contains(&b) || b == b'\t')
+            {
                 return Err(refus("caractère non ASCII ou de contrôle".into()));
             }
             let l = brute.trim();
@@ -346,7 +362,9 @@ impl DescriptionHote {
                     let g = entier(g)
                         .and_then(|g| u16::try_from(g).ok())
                         .filter(|g| *g != 0)
-                        .ok_or_else(|| refus(format!("groupe NFLOG hors bornes « {g} » (1..=65535)")))?;
+                        .ok_or_else(|| {
+                            refus(format!("groupe NFLOG hors bornes « {g} » (1..=65535)"))
+                        })?;
                     groupe = Some(g);
                 }
                 ["compte", nom] => {
@@ -390,11 +408,21 @@ impl DescriptionHote {
                     };
                     let port = port(p).map_err(refus)?;
                     if port == PORT_DNS {
-                        return Err(refus(format!("port {PORT_DNS} refusé : aucune résolution DNS pour les comptes COG")));
+                        return Err(refus(format!(
+                            "port {PORT_DNS} refusé : aucune résolution DNS pour les comptes COG"
+                        )));
                     }
-                    let flux = FluxBoucle { compte: compte.clone(), adresse, protocole, port };
+                    let flux = FluxBoucle {
+                        compte: compte.clone(),
+                        adresse,
+                        protocole,
+                        port,
+                    };
                     if !d.boucles.insert(flux) {
-                        return Err(refus(format!("flux de boucle en double « {} »", mots[1..].join(" "))));
+                        return Err(refus(format!(
+                            "flux de boucle en double « {} »",
+                            mots[1..].join(" ")
+                        )));
                     }
                     comptes_boucles.push((n, compte));
                 }
@@ -406,7 +434,9 @@ impl DescriptionHote {
                         return Err(refus(format!("exception en double « {voie} »")));
                     }
                 }
-                [mot, ..] => return Err(refus(format!("directive inconnue ou mal formée « {mot} »"))),
+                [mot, ..] => {
+                    return Err(refus(format!("directive inconnue ou mal formée « {mot} »")))
+                }
                 [] => {}
             }
             if d.comptes.len() > MAX_COMPTES
@@ -426,7 +456,10 @@ impl DescriptionHote {
         if let Some((n, c)) = comptes_boucles.iter().find(|(_, c)| !d.comptes.contains(c)) {
             return Err(ErreurDescription {
                 ligne: *n,
-                motif: format!("boucle : compte « {} » non déclaré (compte / uid)", element_compte(c)),
+                motif: format!(
+                    "boucle : compte « {} » non déclaré (compte / uid)",
+                    element_compte(c)
+                ),
             });
         }
         if let Some(g) = groupe {
@@ -476,18 +509,34 @@ pub fn exceptions_autorisees(
     let mut sortie = Vec::new();
     for v in arretes {
         let a = v.arrete();
-        if !matches!(a.frontiere, Frontiere::PortailInterne | Frontiere::PortailLocal) {
-            return Err(format!("arrêté {} : seule la zone COG ouvre, par un portail (INV-Z1)", a.frontiere));
+        if !matches!(
+            a.frontiere,
+            Frontiere::PortailInterne | Frontiere::PortailLocal
+        ) {
+            return Err(format!(
+                "arrêté {} : seule la zone COG ouvre, par un portail (INV-Z1)",
+                a.frontiere
+            ));
         }
         if !vues.insert(a.frontiere) {
             return Err(format!("frontière {} donnée deux fois", a.frontiere));
         }
         if !v.en_vigueur(maintenant) {
-            return Err(format!("arrêté {} n°{} hors vigueur", a.frontiere, a.numero));
+            return Err(format!(
+                "arrêté {} n°{} hors vigueur",
+                a.frontiere, a.numero
+            ));
         }
-        for voie in a.voies.iter().filter(|x| description.exceptions.contains(&x.id)) {
+        for voie in a
+            .voies
+            .iter()
+            .filter(|x| description.exceptions.contains(&x.id))
+        {
             if let Some(f) = origine_voie.insert(voie.id.clone(), a.frontiere) {
-                return Err(format!("exception « {} » ambiguë : arrêtés {f} et {}", voie.id, a.frontiere));
+                return Err(format!(
+                    "exception « {} » ambiguë : arrêtés {f} et {}",
+                    voie.id, a.frontiere
+                ));
             }
         }
         let regles = compiler(v, plan).map_err(|e| e.to_string())?;
@@ -512,12 +561,21 @@ pub fn exceptions_autorisees(
         }
     }
     for e in &description.exceptions {
-        let ouvre = arretes.iter().any(|v| v.arrete().flux.iter().any(|f| f.voie == *e && f.source == Zone::Cog));
+        let ouvre = arretes.iter().any(|v| {
+            v.arrete()
+                .flux
+                .iter()
+                .any(|f| f.voie == *e && f.source == Zone::Cog)
+        });
         if !ouvre {
-            return Err(format!("exception « {e} » : aucun flux zone COG → portail dans les arrêtés fournis"));
+            return Err(format!(
+                "exception « {e} » : aucun flux zone COG → portail dans les arrêtés fournis"
+            ));
         }
     }
-    sortie.sort_by(|x, y| (x.frontiere.nom(), &x.voie, x.index_flux).cmp(&(y.frontiere.nom(), &y.voie, y.index_flux)));
+    sortie.sort_by(|x, y| {
+        (x.frontiere.nom(), &x.voie, x.index_flux).cmp(&(y.frontiere.nom(), &y.voie, y.index_flux))
+    });
     Ok(sortie)
 }
 
@@ -531,17 +589,26 @@ fn element_compte(c: &Compte) -> String {
 
 /// Ports d'un protocole, triés.
 fn liste_ports(ports: &BTreeSet<(Protocole, u16)>, proto: Protocole) -> Vec<u16> {
-    ports.iter().filter(|(p, _)| *p == proto).map(|(_, n)| *n).collect()
+    ports
+        .iter()
+        .filter(|(p, _)| *p == proto)
+        .map(|(_, n)| *n)
+        .collect()
 }
 
 fn ensemble(ports: &[u16]) -> String {
-    ports.iter().map(u16::to_string).collect::<Vec<_>>().join(", ")
+    ports
+        .iter()
+        .map(u16::to_string)
+        .collect::<Vec<_>>()
+        .join(", ")
 }
 
 /// Boucle locale des autres comptes de l'hôte (chaîne `sortie`).
 const BOUCLE_AUTRES_COMPTES: &str = "meta skuid != @comptes_cog oifname \"lo\" accept";
 /// Suite des connexions admises / réponses des comptes COG en boucle locale.
-const BOUCLE_ETABLIES_COG: &str = "meta skuid @comptes_cog oifname \"lo\" ct state established,related accept";
+const BOUCLE_ETABLIES_COG: &str =
+    "meta skuid @comptes_cog oifname \"lo\" ct state established,related accept";
 
 /// Règle d'un flux de boucle locale admis.
 fn regle_boucle(f: &FluxBoucle) -> String {
@@ -559,16 +626,33 @@ pub fn generer_hote(d: &DescriptionHote, exceptions: &[ExceptionSortie]) -> Stri
     let g = d.groupe;
     let mut t = String::new();
     let _ = writeln!(t, "#!/usr/sbin/nft -f");
-    let _ = writeln!(t, "# Généré par miyudouane hote — ne pas modifier à la main.");
-    let _ = writeln!(t, "# Douane — zone COG sur l'hôte : comptes COG sans sortie, hors flux de boucle");
-    let _ = writeln!(t, "# déclarés par compte (127.0.0.1 / ::1) ; ports COG joignables par la seule");
+    let _ = writeln!(
+        t,
+        "# Généré par miyudouane hote — ne pas modifier à la main."
+    );
+    let _ = writeln!(
+        t,
+        "# Douane — zone COG sur l'hôte : comptes COG sans sortie, hors flux de boucle"
+    );
+    let _ = writeln!(
+        t,
+        "# déclarés par compte (127.0.0.1 / ::1) ; ports COG joignables par la seule"
+    );
     let _ = writeln!(t, "# boucle locale (IPv4 et IPv6). Aucune résolution DNS.");
-    let _ = writeln!(t, "# Table propre : remplacée seule (add + delete + table, une transaction) ;");
+    let _ = writeln!(
+        t,
+        "# Table propre : remplacée seule (add + delete + table, une transaction) ;"
+    );
     let _ = writeln!(t, "# aucune autre table touchée.");
     let _ = writeln!(t, "# journal : nflog groupe {g}, prefixe \"{PREFIXE_JOURNAL}|{LIEU_JOURNAL}|<chaine>|<MOTIF>|\"");
     let mut arretes: Vec<String> = exceptions
         .iter()
-        .map(|e| format!("arrete {} n°{} empreinte={}", e.frontiere, e.numero, e.empreinte))
+        .map(|e| {
+            format!(
+                "arrete {} n°{} empreinte={}",
+                e.frontiere, e.numero, e.empreinte
+            )
+        })
         .collect();
     arretes.dedup();
     for a in &arretes {
@@ -587,7 +671,10 @@ pub fn generer_hote(d: &DescriptionHote, exceptions: &[ExceptionSortie]) -> Stri
     let _ = writeln!(t);
 
     let _ = writeln!(t, "\tchain sortie {{");
-    let _ = writeln!(t, "\t\ttype filter hook output priority filter; policy accept;");
+    let _ = writeln!(
+        t,
+        "\t\ttype filter hook output priority filter; policy accept;"
+    );
     let _ = writeln!(t, "\t\t{BOUCLE_AUTRES_COMPTES}");
     let _ = writeln!(t, "\t\t{BOUCLE_ETABLIES_COG}");
     for f in &d.boucles {
@@ -602,7 +689,13 @@ pub fn generer_hote(d: &DescriptionHote, exceptions: &[ExceptionSortie]) -> Stri
             );
         }
     }
-    for r in rejet("meta skuid @comptes_cog", LIEU_JOURNAL, "sortie", "SORTIE-COG", g) {
+    for r in rejet(
+        "meta skuid @comptes_cog",
+        LIEU_JOURNAL,
+        "sortie",
+        "SORTIE-COG",
+        g,
+    ) {
         let _ = writeln!(t, "\t\t{r}");
     }
     let _ = writeln!(t, "\t}}");
@@ -610,7 +703,10 @@ pub fn generer_hote(d: &DescriptionHote, exceptions: &[ExceptionSortie]) -> Stri
     if !d.ports.is_empty() {
         let _ = writeln!(t);
         let _ = writeln!(t, "\tchain entree {{");
-        let _ = writeln!(t, "\t\ttype filter hook input priority filter; policy accept;");
+        let _ = writeln!(
+            t,
+            "\t\ttype filter hook input priority filter; policy accept;"
+        );
         let _ = writeln!(t, "\t\tiifname \"lo\" accept");
         for proto in [Protocole::Tcp, Protocole::Udp] {
             let ports = liste_ports(&d.ports, proto);
@@ -631,20 +727,33 @@ pub fn generer_hote(d: &DescriptionHote, exceptions: &[ExceptionSortie]) -> Stri
 /// [`regle_boucle`] : compte de `comptes` (éléments du set `comptes_cog`),
 /// 127.0.0.1 ou ::1, tcp | udp, un port 1..=65535 autre que 53.
 fn boucle_valide(l: &str, comptes: &BTreeSet<String>) -> bool {
-    let Some(reste) = l.strip_prefix("meta skuid ") else { return false };
-    let Some((compte, reste)) = reste.split_once(" oifname \"lo\" ") else { return false };
+    let Some(reste) = l.strip_prefix("meta skuid ") else {
+        return false;
+    };
+    let Some((compte, reste)) = reste.split_once(" oifname \"lo\" ") else {
+        return false;
+    };
     if !comptes.contains(compte) {
         return false;
     }
     let v4 = AdresseBoucle::V4.selecteur() + " ";
     let v6 = AdresseBoucle::V6.selecteur() + " ";
-    let Some(reste) = reste.strip_prefix(v4.as_str()).or_else(|| reste.strip_prefix(v6.as_str())) else {
+    let Some(reste) = reste
+        .strip_prefix(v4.as_str())
+        .or_else(|| reste.strip_prefix(v6.as_str()))
+    else {
         return false;
     };
-    let Some(reste) = reste.strip_prefix("tcp dport ").or_else(|| reste.strip_prefix("udp dport ")) else {
+    let Some(reste) = reste
+        .strip_prefix("tcp dport ")
+        .or_else(|| reste.strip_prefix("udp dport "))
+    else {
         return false;
     };
-    reste.strip_suffix(" accept").and_then(|p| port(p).ok()).is_some_and(|p| p != PORT_DNS)
+    reste
+        .strip_suffix(" accept")
+        .and_then(|p| port(p).ok())
+        .is_some_and(|p| p != PORT_DNS)
 }
 
 /// Audit structurel du texte de la table hôte (défense en profondeur,
@@ -670,7 +779,10 @@ fn boucle_valide(l: &str, comptes: &BTreeSet<String>) -> bool {
 pub fn auditer_hote(texte: &str, voies_exceptions: &BTreeSet<String>) -> Vec<String> {
     let mut ecarts = Vec::new();
     let ouverture = format!("table inet {TABLE_HOTE} {{");
-    let admises_hors_table = [format!("add table inet {TABLE_HOTE}"), format!("delete table inet {TABLE_HOTE}")];
+    let admises_hors_table = [
+        format!("add table inet {TABLE_HOTE}"),
+        format!("delete table inet {TABLE_HOTE}"),
+    ];
     let mut profondeur: i64 = 0;
     let mut chaine: Option<String> = None;
     let mut derniere = String::new();
@@ -692,7 +804,9 @@ pub fn auditer_hote(texte: &str, voies_exceptions: &BTreeSet<String>) -> Vec<Str
             if l == ouverture {
                 profondeur = 1;
             } else if !admises_hors_table.iter().any(|a| a == l) {
-                ecarts.push(format!("ligne {n} : instruction hors de la table {TABLE_HOTE}"));
+                ecarts.push(format!(
+                    "ligne {n} : instruction hors de la table {TABLE_HOTE}"
+                ));
             }
             continue;
         }
@@ -701,10 +815,16 @@ pub fn auditer_hote(texte: &str, voies_exceptions: &BTreeSet<String>) -> Vec<Str
                 chaine = Some(nom.to_owned());
                 derniere.clear();
             }
-            set_courant = l.strip_prefix("set ").and_then(|r| r.strip_suffix(" {")).map(str::to_owned);
+            set_courant = l
+                .strip_prefix("set ")
+                .and_then(|r| r.strip_suffix(" {"))
+                .map(str::to_owned);
         }
         if profondeur == 2 && set_courant.as_deref() == Some("comptes_cog") {
-            if let Some(el) = l.strip_prefix("elements = { ").and_then(|r| r.strip_suffix(" }")) {
+            if let Some(el) = l
+                .strip_prefix("elements = { ")
+                .and_then(|r| r.strip_suffix(" }"))
+            {
                 comptes_cog.extend(el.split(", ").map(str::to_owned));
             }
         }
@@ -713,7 +833,8 @@ pub fn auditer_hote(texte: &str, voies_exceptions: &BTreeSet<String>) -> Vec<Str
         let delta = ouvrantes - fermantes;
         if l == "}" && profondeur == 2 {
             if chaine.as_deref() == Some("sortie") {
-                sortie_conforme = derniere == format!("meta skuid @comptes_cog counter name \"{COMPTEUR_REJETS}\" drop")
+                sortie_conforme = derniere
+                    == format!("meta skuid @comptes_cog counter name \"{COMPTEUR_REJETS}\" drop")
                     && journal_sortie;
             }
             chaine = None;
@@ -735,7 +856,9 @@ pub fn auditer_hote(texte: &str, voies_exceptions: &BTreeSet<String>) -> Vec<Str
         l.clone_into(&mut derniere);
         if chaine.as_deref() == Some("sortie")
             && l.starts_with("meta skuid @comptes_cog update @journal_v")
-            && l.contains(&format!("log prefix \"{PREFIXE_JOURNAL}|{LIEU_JOURNAL}|sortie|SORTIE-COG|\""))
+            && l.contains(&format!(
+                "log prefix \"{PREFIXE_JOURNAL}|{LIEU_JOURNAL}|sortie|SORTIE-COG|\""
+            ))
         {
             journal_sortie = true;
         }
@@ -745,24 +868,33 @@ pub fn auditer_hote(texte: &str, voies_exceptions: &BTreeSet<String>) -> Vec<Str
         match chaine.as_deref() {
             Some("entree") if l == "iifname \"lo\" accept" => continue,
             Some("sortie")
-                if l == BOUCLE_AUTRES_COMPTES || l == BOUCLE_ETABLIES_COG || boucle_valide(l, &comptes_cog) =>
+                if l == BOUCLE_AUTRES_COMPTES
+                    || l == BOUCLE_ETABLIES_COG
+                    || boucle_valide(l, &comptes_cog) =>
             {
                 continue
             }
             _ => {}
         }
         if mots.contains(&"oifname") || mots.contains(&"iifname") {
-            ecarts.push(format!("ligne {n} : accept sur interface hors boucle locale restreinte des comptes COG"));
+            ecarts.push(format!(
+                "ligne {n} : accept sur interface hors boucle locale restreinte des comptes COG"
+            ));
             continue;
         }
-        let voie = l.split("comment \"voie=").nth(1).and_then(|s| s.split(' ').next());
+        let voie = l
+            .split("comment \"voie=")
+            .nth(1)
+            .and_then(|s| s.split(' ').next());
         let forme_exception = chaine.as_deref() == Some("sortie")
             && l.starts_with("meta skuid @comptes_cog ")
             && l.contains(" daddr ")
             && l.contains(" dport ");
         match voie {
             Some(v) if voies_exceptions.contains(v) && forme_exception => {}
-            Some(v) => ecarts.push(format!("ligne {n} : accept sur exception non déclarée « {v} »")),
+            Some(v) => ecarts.push(format!(
+                "ligne {n} : accept sur exception non déclarée « {v} »"
+            )),
             None => ecarts.push(format!("ligne {n} : accept sans exception déclarée")),
         }
     }
@@ -770,7 +902,9 @@ pub fn auditer_hote(texte: &str, voies_exceptions: &BTreeSet<String>) -> Vec<Str
         ecarts.push("table non fermée".into());
     }
     if !sortie_conforme {
-        ecarts.push("chaîne sortie absente ou non terminée par le rejet journalisé des comptes COG".into());
+        ecarts.push(
+            "chaîne sortie absente ou non terminée par le rejet journalisé des comptes COG".into(),
+        );
     }
     ecarts
 }

@@ -13,7 +13,9 @@ use std::path::{Path, PathBuf};
 
 use kindmother::intent::{IntentState, SchemaMigration, TypedSelect, TypedWriteIntent};
 use kindmother_client::{ClientError, KindMotherClient, OperatorCredential};
-use kindmother_service::audit::{verify_journal_file, AuditJournal, AuditKind, AUDIT_DIR, AUDIT_FILE};
+use kindmother_service::audit::{
+    verify_journal_file, AuditJournal, AuditKind, AUDIT_DIR, AUDIT_FILE,
+};
 use kindmother_service::KindMotherServer;
 use serde_json::json;
 use tokio::net::TcpListener;
@@ -39,7 +41,13 @@ fn journal_key(dir: &Path) -> Option<String> {
     #[cfg(feature = "db-encryption")]
     {
         let store = kindmother_service::DatabaseKeyStore::open(dir).expect("store");
-        Some(store.pragma_key("_journal", true).expect("key").0.to_string())
+        Some(
+            store
+                .pragma_key("_journal", true)
+                .expect("key")
+                .0
+                .to_string(),
+        )
     }
     #[cfg(not(feature = "db-encryption"))]
     {
@@ -78,7 +86,10 @@ async fn intentions_typees_cycle_de_vie_et_audit() {
     let (addr, dir) = start_server().await;
     let jk = client(addr, &dir, "jaykonta", "jaykonta").await;
 
-    assert_eq!(jk.apply_migrations(migrations_v1()).await.expect("v1"), (0, 1));
+    assert_eq!(
+        jk.apply_migrations(migrations_v1()).await.expect("v1"),
+        (0, 1)
+    );
 
     // Insertion appliquée et archivée, décision StrongFather jointe.
     let outcome = jk
@@ -97,17 +108,33 @@ async fn intentions_typees_cycle_de_vie_et_audit() {
     let insert_id = outcome.intent_id.clone();
 
     // Mise à jour avec incrément, upsert, lecture typée.
-    jk.submit(TypedWriteIntent::update("notes").key("id", "n1").increment("n", 5_i64))
-        .await
-        .expect("update");
-    jk.submit(TypedWriteIntent::upsert("notes").key("id", "n2").value("body", "b"))
-        .await
-        .expect("upsert insert");
-    jk.submit(TypedWriteIntent::upsert("notes").key("id", "n2").value("body", "c"))
-        .await
-        .expect("upsert update");
+    jk.submit(
+        TypedWriteIntent::update("notes")
+            .key("id", "n1")
+            .increment("n", 5_i64),
+    )
+    .await
+    .expect("update");
+    jk.submit(
+        TypedWriteIntent::upsert("notes")
+            .key("id", "n2")
+            .value("body", "b"),
+    )
+    .await
+    .expect("upsert insert");
+    jk.submit(
+        TypedWriteIntent::upsert("notes")
+            .key("id", "n2")
+            .value("body", "c"),
+    )
+    .await
+    .expect("upsert update");
     let rows = jk
-        .select(TypedSelect::from("notes").columns(["id", "body", "n"]).order_by("id", false))
+        .select(
+            TypedSelect::from("notes")
+                .columns(["id", "body", "n"])
+                .order_by("id", false),
+        )
         .await
         .expect("select");
     assert_eq!(rows.len(), 2);
@@ -132,16 +159,23 @@ async fn intentions_typees_cycle_de_vie_et_audit() {
     assert_eq!(mine.len(), 2);
     assert_eq!(mine[0].record.verdict, "validee");
     assert_eq!(mine[1].record.verdict, "appliquee");
-    assert_eq!(mine[1].record.decision_digest.as_deref(), Some("sf-decision:abc123"));
+    assert_eq!(
+        mine[1].record.decision_digest.as_deref(),
+        Some("sf-decision:abc123")
+    );
     assert_eq!(mine[1].record.table.as_deref(), Some("notes"));
     assert_eq!(mine[1].record.params_hash.len(), 64);
     assert!(
-        !entries.iter().any(|e| e.record.detail.contains("DELETE FROM notes")),
+        !entries
+            .iter()
+            .any(|e| e.record.detail.contains("DELETE FROM notes")),
         "les valeurs ne sont jamais journalisées"
     );
     // Lectures et migrations journalisées.
     assert!(entries.iter().any(|e| e.record.kind == AuditKind::Select));
-    assert!(entries.iter().any(|e| e.record.kind == AuditKind::Migration));
+    assert!(entries
+        .iter()
+        .any(|e| e.record.kind == AuditKind::Migration));
     assert!(j.verify().expect("chain") > 0);
     let _ = std::fs::remove_dir_all(dir);
 }
@@ -155,21 +189,57 @@ async fn intentions_refusees_journalisees() {
     let refused = |r: Result<_, ClientError>| matches!(r, Err(ClientError::PermissionDenied(_)));
 
     // Tables réservées, inconnues ; colonnes inconnues ; suppression sans clé.
-    assert!(refused(jk.submit(TypedWriteIntent::insert("_kindmother_meta").value("key", "k").value("value", "v")).await));
-    assert!(refused(jk.submit(TypedWriteIntent::insert("sqlite_master").value("name", "x")).await));
-    assert!(refused(jk.submit(TypedWriteIntent::insert("absente").value("id", "x")).await));
-    assert!(refused(jk.submit(TypedWriteIntent::insert("notes").value("id", "x").value("inconnue", 1_i64)).await));
+    assert!(refused(
+        jk.submit(
+            TypedWriteIntent::insert("_kindmother_meta")
+                .value("key", "k")
+                .value("value", "v")
+        )
+        .await
+    ));
+    assert!(refused(
+        jk.submit(TypedWriteIntent::insert("sqlite_master").value("name", "x"))
+            .await
+    ));
+    assert!(refused(
+        jk.submit(TypedWriteIntent::insert("absente").value("id", "x"))
+            .await
+    ));
+    assert!(refused(
+        jk.submit(
+            TypedWriteIntent::insert("notes")
+                .value("id", "x")
+                .value("inconnue", 1_i64)
+        )
+        .await
+    ));
     assert!(refused(jk.submit(TypedWriteIntent::delete("notes")).await));
 
     // Base d'un autre opérateur ; lecteur seul (central : Read sur jaykonta).
-    assert!(refused(jk.submit(TypedWriteIntent::insert("notes").value("id", "x").value("body", "b").database("jaykoa")).await));
+    assert!(refused(
+        jk.submit(
+            TypedWriteIntent::insert("notes")
+                .value("id", "x")
+                .value("body", "b")
+                .database("jaykoa")
+        )
+        .await
+    ));
     let central = client(addr, &dir, "miyukini-central", "central").await;
     assert!(refused(
         central
-            .submit(TypedWriteIntent::insert("notes").value("id", "x").value("body", "b").database("jaykonta"))
+            .submit(
+                TypedWriteIntent::insert("notes")
+                    .value("id", "x")
+                    .value("body", "b")
+                    .database("jaykonta")
+            )
             .await
     ));
-    assert!(central.apply_migrations(migrations_v1()).await.is_ok(), "Admin sur sa base");
+    assert!(
+        central.apply_migrations(migrations_v1()).await.is_ok(),
+        "Admin sur sa base"
+    );
     let rows = central
         .select_db("jaykonta", TypedSelect::from("notes"))
         .await
@@ -177,31 +247,46 @@ async fn intentions_refusees_journalisees() {
     assert!(rows.is_empty());
 
     // Identifiant d'intention réutilisé : refusé, rien n'est écrit.
-    let mut intent = TypedWriteIntent::insert("notes").value("id", "r1").value("body", "b");
+    let mut intent = TypedWriteIntent::insert("notes")
+        .value("id", "r1")
+        .value("body", "b");
     intent.intent_id = "intention-unique-1".to_string();
     jk.submit(intent.clone()).await.expect("première");
     let again = jk.submit(intent.value("id", "r2")).await;
     assert!(refused(again), "non-réutilisation");
-    let rows = jk.select(TypedSelect::from("notes").filter("id", "r2")).await.expect("select");
+    let rows = jk
+        .select(TypedSelect::from("notes").filter("id", "r2"))
+        .await
+        .expect("select");
     assert!(rows.is_empty());
 
     // Lot atomique : la seconde intention échoue (clé primaire en double) → rien appliqué.
     let outcomes = jk
         .submit_batch_outcomes(vec![
-            TypedWriteIntent::insert("notes").value("id", "b1").value("body", "b"),
-            TypedWriteIntent::insert("notes").value("id", "r1").value("body", "doublon"),
+            TypedWriteIntent::insert("notes")
+                .value("id", "b1")
+                .value("body", "b"),
+            TypedWriteIntent::insert("notes")
+                .value("id", "r1")
+                .value("body", "doublon"),
         ])
         .await
         .expect("batch");
     assert_eq!(outcomes[0].state, IntentState::Echouee);
     assert_eq!(outcomes[1].state, IntentState::Echouee);
     assert!(outcomes.iter().all(|o| o.archived));
-    let rows = jk.select(TypedSelect::from("notes").filter("id", "b1")).await.expect("select");
+    let rows = jk
+        .select(TypedSelect::from("notes").filter("id", "b1"))
+        .await
+        .expect("select");
     assert!(rows.is_empty(), "annulation du lot");
 
     // Tous les refus sont scellés dans le journal.
     let entries = journal(&dir).entries().expect("entries");
-    let refusals = entries.iter().filter(|e| e.record.verdict == "refusee").count();
+    let refusals = entries
+        .iter()
+        .filter(|e| e.record.verdict == "refusee")
+        .count();
     assert!(refusals >= 8, "refus journalisés : {refusals}");
     assert!(entries
         .iter()
@@ -214,15 +299,34 @@ async fn intentions_refusees_journalisees() {
 async fn migrations_versionnees_non_destructives() {
     let (addr, dir) = start_server().await;
     let jk = client(addr, &dir, "jaykonta", "jaykonta").await;
-    assert_eq!(jk.apply_migrations(migrations_v1()).await.expect("v1"), (0, 1));
-    jk.submit(TypedWriteIntent::insert("notes").value("id", "a").value("body", "garde"))
-        .await
-        .expect("data");
-    assert_eq!(jk.apply_migrations(migrations_v1()).await.expect("idempotent"), (1, 1));
-    assert_eq!(jk.apply_migrations(migrations_v2()).await.expect("v2"), (1, 2));
-    jk.submit(TypedWriteIntent::update("notes").key("id", "a").value("tag", "t"))
-        .await
-        .expect("nouvelle colonne");
+    assert_eq!(
+        jk.apply_migrations(migrations_v1()).await.expect("v1"),
+        (0, 1)
+    );
+    jk.submit(
+        TypedWriteIntent::insert("notes")
+            .value("id", "a")
+            .value("body", "garde"),
+    )
+    .await
+    .expect("data");
+    assert_eq!(
+        jk.apply_migrations(migrations_v1())
+            .await
+            .expect("idempotent"),
+        (1, 1)
+    );
+    assert_eq!(
+        jk.apply_migrations(migrations_v2()).await.expect("v2"),
+        (1, 2)
+    );
+    jk.submit(
+        TypedWriteIntent::update("notes")
+            .key("id", "a")
+            .value("tag", "t"),
+    )
+    .await
+    .expect("nouvelle colonne");
 
     // Sauvegarde avant migration d'une base non vide.
     let backups: Vec<_> = std::fs::read_dir(dir.join("_backups"))
@@ -250,17 +354,40 @@ async fn migrations_versionnees_non_destructives() {
         );
     }
     // Suite non contiguë et base plus récente que le code : refus.
-    assert!(jk.apply_migrations(vec![SchemaMigration::new(2, "trou", &["CREATE TABLE z (a)"])]).await.is_err());
-    assert!(jk.apply_migrations(migrations_v1()).await.is_err(), "base en v2, code en v1");
+    assert!(jk
+        .apply_migrations(vec![SchemaMigration::new(
+            2,
+            "trou",
+            &["CREATE TABLE z (a)"]
+        )])
+        .await
+        .is_err());
+    assert!(
+        jk.apply_migrations(migrations_v1()).await.is_err(),
+        "base en v2, code en v1"
+    );
 
     let rows = jk.select(TypedSelect::from("notes")).await.expect("select");
     assert_eq!(rows.len(), 1);
     assert_eq!(rows[0]["tag"], json!("t"));
 
     // SQL brut transitoire : création additive permise à l'Admin, jamais de retrait.
-    assert!(jk.execute("CREATE TABLE IF NOT EXISTS extra (a TEXT)", Vec::<String>::new(), "s").await.is_ok());
-    assert!(jk.execute("DROP TABLE notes", Vec::<String>::new(), "s").await.is_err());
-    assert!(jk.execute("ALTER TABLE notes ADD COLUMN z", Vec::<String>::new(), "s").await.is_err());
+    assert!(jk
+        .execute(
+            "CREATE TABLE IF NOT EXISTS extra (a TEXT)",
+            Vec::<String>::new(),
+            "s"
+        )
+        .await
+        .is_ok());
+    assert!(jk
+        .execute("DROP TABLE notes", Vec::<String>::new(), "s")
+        .await
+        .is_err());
+    assert!(jk
+        .execute("ALTER TABLE notes ADD COLUMN z", Vec::<String>::new(), "s")
+        .await
+        .is_err());
     let _ = std::fs::remove_dir_all(dir);
 }
 
@@ -269,9 +396,13 @@ async fn journal_hors_de_portee_des_operateurs() {
     let (addr, dir) = start_server().await;
     let jk = client(addr, &dir, "jaykonta", "jaykonta").await;
     jk.apply_migrations(migrations_v1()).await.expect("v1");
-    jk.submit(TypedWriteIntent::insert("notes").value("id", "a").value("body", "b"))
-        .await
-        .expect("write");
+    jk.submit(
+        TypedWriteIntent::insert("notes")
+            .value("id", "a")
+            .value("body", "b"),
+    )
+    .await
+    .expect("write");
     let before = journal(&dir).verify().expect("chain");
 
     let journal_path = dir.join(AUDIT_DIR).join(AUDIT_FILE);
@@ -285,16 +416,28 @@ async fn journal_hors_de_portee_des_operateurs() {
         "SELECT * FROM journal".to_string(),
     ] {
         assert!(jk.query(&sql, Vec::<String>::new()).await.is_err(), "{sql}");
-        assert!(jk.execute(&sql, Vec::<String>::new(), "x").await.is_err(), "{sql}");
+        assert!(
+            jk.execute(&sql, Vec::<String>::new(), "x").await.is_err(),
+            "{sql}"
+        );
     }
-    assert!(jk.select(TypedSelect::from("_kindmother_meta")).await.is_err());
+    assert!(jk
+        .select(TypedSelect::from("_kindmother_meta"))
+        .await
+        .is_err());
     assert!(jk
         .submit(TypedWriteIntent::delete("_kindmother_meta").key("key", "schema_version"))
         .await
         .is_err());
     // Le journal n'est pas adressable comme base (nom réservé).
-    assert!(jk.query_db("_audit", "SELECT 1", Vec::<String>::new()).await.is_err());
-    assert!(jk.select_db("journal", TypedSelect::from("journal")).await.is_err());
+    assert!(jk
+        .query_db("_audit", "SELECT 1", Vec::<String>::new())
+        .await
+        .is_err());
+    assert!(jk
+        .select_db("journal", TypedSelect::from("journal"))
+        .await
+        .is_err());
 
     // Les tentatives ont été journalisées, la chaîne tient.
     let j = journal(&dir);
@@ -330,9 +473,13 @@ async fn bases_chiffrees_par_defaut_et_cle_par_base() {
     let (addr, dir) = start_server().await;
     let jk = client(addr, &dir, "jaykonta", "jaykonta").await;
     jk.apply_migrations(migrations_v1()).await.expect("v1");
-    jk.submit(TypedWriteIntent::insert("notes").value("id", "a").value("body", "secret-visible?"))
-        .await
-        .expect("write");
+    jk.submit(
+        TypedWriteIntent::insert("notes")
+            .value("id", "a")
+            .value("body", "secret-visible?"),
+    )
+    .await
+    .expect("write");
     assert!(jk.database_info().await.expect("info").encrypted);
 
     // En-tête SQLCipher : le fichier ne commence pas par « SQLite format 3 ».
@@ -344,7 +491,10 @@ async fn bases_chiffrees_par_defaut_et_cle_par_base() {
         assert!(bytes.len() >= 16);
         assert_ne!(&bytes[..16], SQLITE_PLAINTEXT_HEADER, "{path:?} en clair");
         assert!(!is_plaintext_sqlite(&path));
-        assert!(!bytes.windows(15).any(|w| w == b"secret-visible?"), "contenu en clair");
+        assert!(
+            !bytes.windows(15).any(|w| w == b"secret-visible?"),
+            "contenu en clair"
+        );
     }
 
     // Une clé par base, issue d'un secret propre (K-07).

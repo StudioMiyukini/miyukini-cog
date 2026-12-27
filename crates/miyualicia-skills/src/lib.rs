@@ -50,9 +50,9 @@ pub use errors::SkillsError;
 pub use manifest::{AliciaCapabilityManifest, ManifestEntry};
 pub use policy::AliciaPolicy;
 pub use registry::{Skill, SkillMatch, SkillRegistry};
-pub use watcher::{ManifestWatcher, TickOutcome};
 pub use tooling::{
     build_tool_response, capabilities_to_tools, capability_to_tool, resolve_tool_call,
     split_qualified_id, FunctionCall, FunctionDefinition, ResolvedToolCall, ToolCall,
     ToolDefinition,
 };
+pub use watcher::{ManifestWatcher, TickOutcome};

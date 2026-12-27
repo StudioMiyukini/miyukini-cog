@@ -44,7 +44,11 @@ fn wopi_partial_token_rejected() {
 fn wopi_forged_signature_rejected() {
     let v = WopiTokenValidator::new(b"secret");
     // Forge a token with correct format but wrong signature
-    assert!(v.validate_token("file:owner:999999999:0000000000000000000000000000000000000000000000000000000000000000").is_err());
+    assert!(v
+        .validate_token(
+            "file:owner:999999999:0000000000000000000000000000000000000000000000000000000000000000"
+        )
+        .is_err());
 }
 
 #[test]

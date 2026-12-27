@@ -45,7 +45,8 @@
 use std::path::{Path, PathBuf};
 
 use central_remote_protocol::identite::{
-    RotationContexte, FORMAT_ROTATION, PASSEPORT_ENDPOINT, ROTATION_ENDPOINT, USAGE_PASSEPORT, USAGE_ROTATION,
+    RotationContexte, FORMAT_ROTATION, PASSEPORT_ENDPOINT, ROTATION_ENDPOINT, USAGE_PASSEPORT,
+    USAGE_ROTATION,
 };
 use central_remote_protocol::rotation::{message_rotation, octets_rotation};
 use ed25519_dalek::{Signer, SigningKey};
@@ -294,23 +295,37 @@ impl Regeneration {
     /// Requête de rotation MiyuCloud, **signée par l'ancienne clé** (en-têtes
     /// `X-Miyu-Signataire`, `-Horodatage`, `-Nonce`, `-Signature`).
     pub fn requete_rotation(&self, cog: &CogId, maintenant: u64) -> Result<RequeteSignee, String> {
-        let demande = self
-            .demande_rotation(cog, maintenant)
-            .ok_or("ancienne clé indisponible : liez la nouvelle depuis un appareil de confiance")?;
-        self.requete_signee_ancienne(&demande, maintenant, USAGE_APPAREIL_MIYUCLOUD, CHEMIN_ROTATION)
+        let demande = self.demande_rotation(cog, maintenant).ok_or(
+            "ancienne clé indisponible : liez la nouvelle depuis un appareil de confiance",
+        )?;
+        self.requete_signee_ancienne(
+            &demande,
+            maintenant,
+            USAGE_APPAREIL_MIYUCLOUD,
+            CHEMIN_ROTATION,
+        )
     }
 
     /// Requête de rotation pour Central (COG d'appairage), signée par
     /// l'ancienne clé ; `cog` est le `cog_id` de Central ([`contexte_central`]).
     /// La demande est au format `MRA1`, distinct du `MLA2` de MiyuCloud : elle
     /// voyage en HTTP sur le LAN et ne doit rien valoir ailleurs.
-    pub fn requete_rotation_central(&self, cog: &CogId, maintenant: u64) -> Result<RequeteSignee, String> {
+    pub fn requete_rotation_central(
+        &self,
+        cog: &CogId,
+        maintenant: u64,
+    ) -> Result<RequeteSignee, String> {
         let ancienne = self
             .ancienne
             .as_ref()
             .ok_or("ancienne clé indisponible : ré-appairez l'appareil")?;
-        let demande = encoder_rotation_central(cog, &self.nouvelle, ancienne, maintenant + VALIDITE_DEMANDE_SECS)
-            .ok_or("cog_id du COG Host invalide")?;
+        let demande = encoder_rotation_central(
+            cog,
+            &self.nouvelle,
+            ancienne,
+            maintenant + VALIDITE_DEMANDE_SECS,
+        )
+        .ok_or("cog_id du COG Host invalide")?;
         self.requete_signee_ancienne(&demande, maintenant, USAGE_ROTATION, ROTATION_ENDPOINT)
     }
 
@@ -326,7 +341,8 @@ impl Regeneration {
         let corps = serde_json::to_vec(&serde_json::json!({ "demande": demande }))
             .map_err(|_| "sérialisation de la demande".to_string())?;
         let cle = CleSignature::depuis_graine(&ancienne.secret_bytes());
-        let signees = miyauth::http::signer_requete(&cle, usage, "POST", chemin, &corps, maintenant);
+        let signees =
+            miyauth::http::signer_requete(&cle, usage, "POST", chemin, &corps, maintenant);
         Ok(RequeteSignee {
             chemin: chemin.to_string(),
             corps,
@@ -338,8 +354,14 @@ impl Regeneration {
     /// répond 200 que s'il a déjà épinglé cette clé (rotation déjà faite).
     pub fn requete_passeport_nouvelle(&self, maintenant: u64) -> RequeteSignee {
         let cle = CleSignature::depuis_graine(&self.nouvelle.secret_bytes());
-        let signees =
-            miyauth::http::signer_requete(&cle, USAGE_PASSEPORT, "POST", PASSEPORT_ENDPOINT, b"", maintenant);
+        let signees = miyauth::http::signer_requete(
+            &cle,
+            USAGE_PASSEPORT,
+            "POST",
+            PASSEPORT_ENDPOINT,
+            b"",
+            maintenant,
+        );
         RequeteSignee {
             chemin: PASSEPORT_ENDPOINT.to_string(),
             corps: Vec::new(),
@@ -471,7 +493,9 @@ pub async fn contexte_central(base: &str) -> Result<Option<CogId>, String> {
         return Ok(None);
     }
     if statut != 200 {
-        return Err(format!("Le COG Host ne répond pas à la rotation de clé (HTTP {statut})"));
+        return Err(format!(
+            "Le COG Host ne répond pas à la rotation de clé (HTTP {statut})"
+        ));
     }
     let c: RotationContexte =
         serde_json::from_slice(&corps).map_err(|_| "réponse du COG Host invalide".to_string())?;
@@ -504,17 +528,23 @@ pub enum IssueRotation {
 /// passeport signée par la **nouvelle** clé (200 seulement si Central l'a déjà
 /// épinglée), faite quand la rotation n'a pas répondu 200.
 pub fn classer_rotation(rotation: Option<u16>, sonde: Option<u16>) -> IssueRotation {
-    const REESSAYER: &str = "COG Host injoignable ou indisponible : réessayez (rien n'a été changé sur cet appareil).";
+    const REESSAYER: &str =
+        "COG Host injoignable ou indisponible : réessayez (rien n'a été changé sur cet appareil).";
     match (rotation, sonde) {
         // Acceptée, ou déjà acceptée (réponse perdue, tentative interrompue).
         (Some(200), _) | (_, Some(200)) => IssueRotation::Acceptee,
         // Refus de la demande elle-même : indépendant de l'état du réseau.
         (Some(400), _) => IssueRotation::Refusee(
-            "Demande de rotation refusée par le COG Host (horloge de l'appareil déréglée ?).".into(),
+            "Demande de rotation refusée par le COG Host (horloge de l'appareil déréglée ?)."
+                .into(),
         ),
-        (Some(409), _) => IssueRotation::Refusee("Nouvelle clé déjà utilisée ou révoquée sur le COG Host.".into()),
+        (Some(409), _) => {
+            IssueRotation::Refusee("Nouvelle clé déjà utilisée ou révoquée sur le COG Host.".into())
+        }
         // Ancienne clé refusée et nouvelle clé inconnue : appareil non appairé ou révoqué.
-        (Some(401), Some(401)) => IssueRotation::Refusee("Ancienne clé inconnue ou révoquée par le COG Host.".into()),
+        (Some(401), Some(401)) => {
+            IssueRotation::Refusee("Ancienne clé inconnue ou révoquée par le COG Host.".into())
+        }
         // Pas de réponse, panne (5xx), débit (429), sonde sans réponse…
         _ => IssueRotation::Incertaine(REESSAYER.into()),
     }
@@ -524,11 +554,19 @@ pub fn classer_rotation(rotation: Option<u16>, sonde: Option<u16>) -> IssueRotat
 /// l'ancienne clé). Idempotent : si Central connaît déjà la nouvelle clé
 /// (rotation acceptée lors d'une tentative dont la réponse s'est perdue),
 /// c'est un succès.
-pub async fn rotation_central(base: &str, regeneration: &Regeneration, maintenant: u64) -> IssueRotation {
+pub async fn rotation_central(
+    base: &str,
+    regeneration: &Regeneration,
+    maintenant: u64,
+) -> IssueRotation {
     if regeneration.mode() != ModeLiaison::PreuveAncienne {
-        return IssueRotation::Refusee("Ancienne clé illisible : elle ne peut pas autoriser sa remplaçante.".into());
+        return IssueRotation::Refusee(
+            "Ancienne clé illisible : elle ne peut pas autoriser sa remplaçante.".into(),
+        );
     }
-    let sonder = || async { envoyer_central(base, &regeneration.requete_passeport_nouvelle(maintenant)).await };
+    let sonder = || async {
+        envoyer_central(base, &regeneration.requete_passeport_nouvelle(maintenant)).await
+    };
     let cog = match contexte_central(base).await {
         Ok(Some(cog)) => cog,
         Ok(None) => {
@@ -546,7 +584,11 @@ pub async fn rotation_central(base: &str, regeneration: &Regeneration, maintenan
         return IssueRotation::Refusee("Demande de rotation impossible à préparer.".into());
     };
     let rotation = envoyer_central(base, &requete).await;
-    let sonde = if rotation == Some(200) { None } else { sonder().await };
+    let sonde = if rotation == Some(200) {
+        None
+    } else {
+        sonder().await
+    };
     classer_rotation(rotation, sonde)
 }
 
@@ -613,8 +655,16 @@ mod tests {
         let entetes = entetes_de(&req);
         assert_eq!(entetes.signataire, ancienne);
         let nonces = miyauth::http::RegistreNonces::default();
-        miyauth::http::verifier_requete_signee(&entetes, USAGE_ROTATION, "POST", ROTATION_ENDPOINT, &req.corps, &nonces, t)
-            .unwrap();
+        miyauth::http::verifier_requete_signee(
+            &entetes,
+            USAGE_ROTATION,
+            "POST",
+            ROTATION_ENDPOINT,
+            &req.corps,
+            &nonces,
+            t,
+        )
+        .unwrap();
         // La signature MiyuCloud ne vaut pas pour Central (usage et chemin liés).
         let autre = r.requete_rotation(&cog(), t).unwrap();
         assert!(miyauth::http::verifier_requete_signee(
@@ -632,11 +682,18 @@ mod tests {
         let o = miyauth::http::b64_decoder(v["demande"].as_str().unwrap()).unwrap();
         assert_eq!((o.len(), &o[..4]), (204, &b"MRA1"[..]));
         // La preuve de possession ne signe pas le message de liaison de MiyuCloud.
-        let liaison = miyauth::message_liaison(&cog(), &cog(), &r.cle_nouvelle(), t + VALIDITE_DEMANDE_SECS);
+        let liaison =
+            miyauth::message_liaison(&cog(), &cog(), &r.cle_nouvelle(), t + VALIDITE_DEMANDE_SECS);
         let preuve = ed25519_dalek::Signature::from_slice(&o[44..108]).unwrap();
         let nouvelle = ed25519_dalek::VerifyingKey::from_bytes(&r.cle_nouvelle()).unwrap();
         assert!(nouvelle.verify_strict(&liaison, &preuve).is_err());
-        let propre = message_rotation(cog().as_str(), &ancienne, &r.cle_nouvelle(), t + VALIDITE_DEMANDE_SECS).unwrap();
+        let propre = message_rotation(
+            cog().as_str(),
+            &ancienne,
+            &r.cle_nouvelle(),
+            t + VALIDITE_DEMANDE_SECS,
+        )
+        .unwrap();
         assert!(nouvelle.verify_strict(&propre, &preuve).is_ok());
         assert_eq!(&o[4..36], &r.cle_nouvelle());
         assert_eq!(&o[108..140], &ancienne);
@@ -646,7 +703,16 @@ mod tests {
         assert_eq!((p.chemin.as_str(), p.corps.len()), (PASSEPORT_ENDPOINT, 0));
         let e = entetes_de(&p);
         assert_eq!(e.signataire, r.cle_nouvelle());
-        miyauth::http::verifier_requete_signee(&e, USAGE_PASSEPORT, "POST", PASSEPORT_ENDPOINT, b"", &nonces, t).unwrap();
+        miyauth::http::verifier_requete_signee(
+            &e,
+            USAGE_PASSEPORT,
+            "POST",
+            PASSEPORT_ENDPOINT,
+            b"",
+            &nonces,
+            t,
+        )
+        .unwrap();
         let _ = std::fs::remove_dir_all(&d);
     }
 
@@ -666,13 +732,19 @@ mod tests {
     #[test]
     fn central_rotation_outcome_and_base() {
         use IssueRotation::{Acceptee, Incertaine, Refusee};
-        let est = |i: IssueRotation, attendu: &IssueRotation| std::mem::discriminant(&i) == std::mem::discriminant(attendu);
+        let est = |i: IssueRotation, attendu: &IssueRotation| {
+            std::mem::discriminant(&i) == std::mem::discriminant(attendu)
+        };
         let (refus, doute) = (Refusee(String::new()), Incertaine(String::new()));
 
         assert_eq!(classer_rotation(Some(200), None), Acceptee);
         // Déjà acceptée : ancienne clé refusée, réponse perdue, panne après écriture.
         for rotation in [Some(401), None, Some(503), Some(429)] {
-            assert_eq!(classer_rotation(rotation, Some(200)), Acceptee, "{rotation:?}");
+            assert_eq!(
+                classer_rotation(rotation, Some(200)),
+                Acceptee,
+                "{rotation:?}"
+            );
         }
         // Refus définitifs.
         assert!(est(classer_rotation(Some(401), Some(401)), &refus));
@@ -689,11 +761,23 @@ mod tests {
             (Some(401), Some(503)),
             (Some(500), None),
         ] {
-            assert!(est(classer_rotation(rotation, sonde), &doute), "{rotation:?} {sonde:?}");
+            assert!(
+                est(classer_rotation(rotation, sonde), &doute),
+                "{rotation:?} {sonde:?}"
+            );
         }
 
-        assert_eq!(base_central("192.168.1.10", 8091).unwrap(), "http://192.168.1.10:8091");
-        for (h, p) in [("", 8091), ("hote", 0), ("hote/chemin", 1), ("u@hote", 1), ("a b", 1)] {
+        assert_eq!(
+            base_central("192.168.1.10", 8091).unwrap(),
+            "http://192.168.1.10:8091"
+        );
+        for (h, p) in [
+            ("", 8091),
+            ("hote", 0),
+            ("hote/chemin", 1),
+            ("u@hote", 1),
+            ("a b", 1),
+        ] {
             assert!(base_central(h, p).is_err(), "{h}:{p}");
         }
     }

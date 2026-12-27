@@ -51,7 +51,10 @@ pub struct RequeteHttp {
 impl RequeteHttp {
     /// Valeur d'un en-tête (nom insensible à la casse ; doublon = absent, fail-closed).
     pub fn entete(&self, nom: &str) -> Option<&str> {
-        let mut valeurs = self.entetes.iter().filter(|(n, _)| n.eq_ignore_ascii_case(nom));
+        let mut valeurs = self
+            .entetes
+            .iter()
+            .filter(|(n, _)| n.eq_ignore_ascii_case(nom));
         let premiere = valeurs.next()?;
         if valeurs.next().is_some() {
             return None;
@@ -71,11 +74,19 @@ pub struct ReponseHttp {
 
 impl ReponseHttp {
     pub(crate) fn json<T: Serialize>(statut: u16, valeur: &T) -> Self {
-        Self { statut, corps: serde_json::to_vec(valeur).unwrap_or_default() }
+        Self {
+            statut,
+            corps: serde_json::to_vec(valeur).unwrap_or_default(),
+        }
     }
 
     pub(crate) fn refus(statut: u16, motif: &str) -> Self {
-        Self::json(statut, &RefusJson { refus: motif.to_string() })
+        Self::json(
+            statut,
+            &RefusJson {
+                refus: motif.to_string(),
+            },
+        )
     }
 }
 

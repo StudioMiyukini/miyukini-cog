@@ -87,9 +87,7 @@ impl AliciaCapabilityManifest {
     /// Les capacités invalides sont retournées sous forme d'erreur ; un manifeste
     /// peut donc contenir une capacité incorrecte sans que tout soit rejeté
     /// — le caller décide de la stratégie (skip, log, fail-fast).
-    pub fn into_capabilities(
-        self,
-    ) -> impl Iterator<Item = Result<ServiceCapability, SkillsError>> {
+    pub fn into_capabilities(self) -> impl Iterator<Item = Result<ServiceCapability, SkillsError>> {
         let service_id = self.id.clone();
         let service_id_for_check = self.id.clone();
         let header_check = if is_valid_id(&service_id_for_check) {
@@ -200,7 +198,8 @@ mod tests {
 
     #[test]
     fn from_json_returns_io_for_bad_syntax() {
-        let err = AliciaCapabilityManifest::from_json("{not json", Path::new("t.json")).unwrap_err();
+        let err =
+            AliciaCapabilityManifest::from_json("{not json", Path::new("t.json")).unwrap_err();
         assert!(matches!(err, SkillsError::Json { .. }));
     }
 

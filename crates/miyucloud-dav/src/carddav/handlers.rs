@@ -85,12 +85,19 @@ pub async fn handle_propfind(
                 responses.push(addressbook_propfind_response(ab, &href));
             }
             let xml = response::build_multistatus(&responses);
-            Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+            Ok((
+                StatusCode::MULTI_STATUS,
+                [("content-type", "application/xml; charset=utf-8")],
+                xml,
+            )
+                .into_response())
         }
         (Some(book_name), None) => {
             let ab = service
                 .get_addressbook_by_owner_and_name(parsed.owner_id, book_name)?
-                .ok_or_else(|| DavError::NotFound(format!("Address book '{book_name}' not found")))?;
+                .ok_or_else(|| {
+                    DavError::NotFound(format!("Address book '{book_name}' not found"))
+                })?;
             let contacts = service.list_contacts(&ab.id.to_string())?;
 
             let mut responses = vec![addressbook_propfind_response(&ab, &validated)];
@@ -99,18 +106,30 @@ pub async fn handle_propfind(
                 responses.push(contact_propfind_response(contact, &href));
             }
             let xml = response::build_multistatus(&responses);
-            Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+            Ok((
+                StatusCode::MULTI_STATUS,
+                [("content-type", "application/xml; charset=utf-8")],
+                xml,
+            )
+                .into_response())
         }
         (Some(book_name), Some(uid)) => {
             let ab = service
                 .get_addressbook_by_owner_and_name(parsed.owner_id, book_name)?
-                .ok_or_else(|| DavError::NotFound(format!("Address book '{book_name}' not found")))?;
+                .ok_or_else(|| {
+                    DavError::NotFound(format!("Address book '{book_name}' not found"))
+                })?;
             let contact = service
                 .get_contact(&ab.id.to_string(), uid)?
                 .ok_or_else(|| DavError::NotFound(format!("Contact '{uid}' not found")))?;
             let responses = vec![contact_propfind_response(&contact, &validated)];
             let xml = response::build_multistatus(&responses);
-            Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+            Ok((
+                StatusCode::MULTI_STATUS,
+                [("content-type", "application/xml; charset=utf-8")],
+                xml,
+            )
+                .into_response())
         }
     }
 }
@@ -155,7 +174,12 @@ pub async fn handle_report(
         .collect();
 
     let xml = response::build_multistatus(&responses);
-    Ok((StatusCode::MULTI_STATUS, [("content-type", "application/xml; charset=utf-8")], xml).into_response())
+    Ok((
+        StatusCode::MULTI_STATUS,
+        [("content-type", "application/xml; charset=utf-8")],
+        xml,
+    )
+        .into_response())
 }
 
 #[allow(clippy::unused_async)] // API homogène des handlers DAV, appelés avec `.await` par le routeur.
@@ -217,16 +241,18 @@ pub async fn handle_put(
     let existing = service.get_contact(&ab_id, uid)?;
 
     let (contact, status) = if existing.is_some() {
-        (service.update_contact(&ab_id, uid, vcard_data)?, StatusCode::NO_CONTENT)
+        (
+            service.update_contact(&ab_id, uid, vcard_data)?,
+            StatusCode::NO_CONTENT,
+        )
     } else {
-        (service.create_contact(&ab_id, vcard_data)?, StatusCode::CREATED)
+        (
+            service.create_contact(&ab_id, vcard_data)?,
+            StatusCode::CREATED,
+        )
     };
 
-    Ok((
-        status,
-        [("etag", format!("\"{}\"", contact.etag).as_str())],
-    )
-        .into_response())
+    Ok((status, [("etag", format!("\"{}\"", contact.etag).as_str())]).into_response())
 }
 
 #[allow(clippy::unused_async)] // API homogène des handlers DAV, appelés avec `.await` par le routeur.
@@ -266,7 +292,10 @@ pub async fn handle_mkcol(
         .book_name
         .ok_or_else(|| DavError::BadRequest("MKCOL requires addressbook name in path".into()))?;
 
-    if service.get_addressbook_by_owner_and_name(parsed.owner_id, book_name)?.is_some() {
+    if service
+        .get_addressbook_by_owner_and_name(parsed.owner_id, book_name)?
+        .is_some()
+    {
         return Err(DavError::MethodNotAllowed);
     }
 
@@ -283,7 +312,10 @@ pub async fn handle_options() -> Response {
     (
         StatusCode::OK,
         [
-            ("allow", "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, REPORT, MKCOL"),
+            (
+                "allow",
+                "OPTIONS, GET, HEAD, PUT, DELETE, PROPFIND, REPORT, MKCOL",
+            ),
             ("dav", "1, 2, addressbook"),
         ],
         Body::empty(),

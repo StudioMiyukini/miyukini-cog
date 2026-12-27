@@ -4,11 +4,11 @@
 //! @layer  core
 //! @human  miyucloud-dav — module « caldav router ».
 
-use axum::Router;
 use axum::routing::any;
+use axum::Router;
 
-use crate::caldav::service::CalDavService;
 use super::handlers;
+use crate::caldav::service::CalDavService;
 
 /// Create the CalDAV router mounted at `/caldav/`.
 ///

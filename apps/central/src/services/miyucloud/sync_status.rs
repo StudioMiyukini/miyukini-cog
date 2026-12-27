@@ -899,4 +899,3 @@ fn format_sync_date(iso: &str) -> String {
     }
     iso.to_string()
 }
-

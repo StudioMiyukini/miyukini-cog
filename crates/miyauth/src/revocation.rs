@@ -67,8 +67,14 @@ impl fmt::Display for ErreurRevocation {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::ListeAbsente => write!(f, "aucune liste de révocation pour ce COG"),
-            Self::Perimee { a_jour_au, maintenant } => {
-                write!(f, "liste de révocation périmée (à jour au {a_jour_au}, maintenant {maintenant})")
+            Self::Perimee {
+                a_jour_au,
+                maintenant,
+            } => {
+                write!(
+                    f,
+                    "liste de révocation périmée (à jour au {a_jour_au}, maintenant {maintenant})"
+                )
             }
             Self::HorlogeIncoherente => write!(f, "liste de révocation datée dans le futur"),
             Self::Indisponible(m) => write!(f, "source de révocation indisponible : {m}"),
@@ -84,8 +90,12 @@ impl std::error::Error for ErreurRevocation {}
 /// révoquée avec une information fraîche ; tout doute est une erreur (refus).
 pub trait SourceRevocation {
     /// Statut de `cible` émise sous l'autorité de `emetteur`, à l'instant `maintenant_secs`.
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation>;
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation>;
 }
 
 /// Liste de révocation d'un COG à un instant donné (instantané du registre).
@@ -100,7 +110,12 @@ pub struct ListeRevocation {
 impl ListeRevocation {
     /// Liste vide pour `cog`, à jour au `a_jour_au` (secondes Unix).
     pub fn new(cog: CogId, a_jour_au: u64, fraicheur_max: u64) -> Self {
-        Self { cog, a_jour_au, fraicheur_max, cibles: HashSet::new() }
+        Self {
+            cog,
+            a_jour_au,
+            fraicheur_max,
+            cibles: HashSet::new(),
+        }
     }
 
     /// Révoque une cible (geste unique côté Central : [`CibleRevocation::appareil`]).
@@ -142,15 +157,22 @@ impl ListeRevocation {
             return Err(ErreurRevocation::HorlogeIncoherente);
         }
         if self.a_jour_au.saturating_add(self.fraicheur_max) < maintenant {
-            return Err(ErreurRevocation::Perimee { a_jour_au: self.a_jour_au, maintenant });
+            return Err(ErreurRevocation::Perimee {
+                a_jour_au: self.a_jour_au,
+                maintenant,
+            });
         }
         Ok(())
     }
 }
 
 impl SourceRevocation for ListeRevocation {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
         if emetteur != &self.cog {
             return Err(ErreurRevocation::ListeAbsente);
         }
@@ -188,8 +210,15 @@ impl RevocationsFederees {
 }
 
 impl SourceRevocation for RevocationsFederees {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
-        self.listes.get(emetteur).ok_or(ErreurRevocation::ListeAbsente)?.est_revoque(emetteur, cible, maintenant_secs)
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
+        self.listes
+            .get(emetteur)
+            .ok_or(ErreurRevocation::ListeAbsente)?
+            .est_revoque(emetteur, cible, maintenant_secs)
     }
 }

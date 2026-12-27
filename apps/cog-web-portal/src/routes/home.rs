@@ -6,14 +6,14 @@
 //! @layer app
 //! @human  GET / — liste les services enregistrés dans le Portal.
 
-use axum::Extension;
 use axum::extract::State;
 use axum::http::StatusCode;
 use axum::response::Html;
+use axum::Extension;
 
-use crate::AppState;
 use crate::security_headers::CspNonce;
-use crate::templates::{ServiceInfo, render_home};
+use crate::templates::{render_home, ServiceInfo};
+use crate::AppState;
 
 /// Handler GET / — liste les services disponibles.
 pub async fn home(
@@ -24,9 +24,7 @@ pub async fn home(
         .services
         .iter()
         .map(|svc| {
-            let page_count = svc
-                .public_pages()
-                .map_or(0, |pages| pages.len());
+            let page_count = svc.public_pages().map_or(0, |pages| pages.len());
             ServiceInfo {
                 slug: svc.service_slug().to_string(),
                 name: svc.service_name().to_string(),

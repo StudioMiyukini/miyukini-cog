@@ -92,37 +92,69 @@ impl fmt::Display for ErreurCompilation {
 
 impl std::error::Error for ErreurCompilation {}
 
-fn hote_sandbox(plan: &PlanReseau, zone: Zone, service: &str, voie: &str) -> Result<Reseau, ErreurCompilation> {
+fn hote_sandbox(
+    plan: &PlanReseau,
+    zone: Zone,
+    service: &str,
+    voie: &str,
+) -> Result<Reseau, ErreurCompilation> {
     plan.sandbox(zone, service)
         .map(|s| Reseau::hote(s.adresse))
-        .ok_or_else(|| ErreurCompilation(format!("voie {voie} : aucune sandbox {zone}/{service} dans le plan")))
+        .ok_or_else(|| {
+            ErreurCompilation(format!(
+                "voie {voie} : aucune sandbox {zone}/{service} dans le plan"
+            ))
+        })
 }
 
 /// Adresses de l'extrémité extérieure : liste blanche, sinon réseau connu de
 /// la zone (Fédération), sinon refus (jamais « toute adresse » implicite).
-fn extremite_exterieure(plan: &PlanReseau, f: &Flux, zone: Zone) -> Result<Vec<Reseau>, ErreurCompilation> {
+fn extremite_exterieure(
+    plan: &PlanReseau,
+    f: &Flux,
+    zone: Zone,
+) -> Result<Vec<Reseau>, ErreurCompilation> {
     if !f.pairs.is_empty() {
         return Ok(f.pairs.clone());
     }
-    plan.reseau_exterieur(zone)
-        .map(|r| vec![r])
-        .ok_or_else(|| ErreurCompilation(format!("voie {} : zone {zone} sans liste blanche ni réseau connu", f.voie)))
+    plan.reseau_exterieur(zone).map(|r| vec![r]).ok_or_else(|| {
+        ErreurCompilation(format!(
+            "voie {} : zone {zone} sans liste blanche ni réseau connu",
+            f.voie
+        ))
+    })
 }
 
-fn interface_exterieure(def: &DefinitionFrontiere, zone: Zone, voie: &str) -> Result<String, ErreurCompilation> {
+fn interface_exterieure(
+    def: &DefinitionFrontiere,
+    zone: Zone,
+    voie: &str,
+) -> Result<String, ErreurCompilation> {
     def.exterieure(zone)
         .map(|e| e.interface.clone())
         .ok_or_else(|| ErreurCompilation(format!("voie {voie} : aucune interface vers {zone}")))
 }
 
-fn lien(def: &DefinitionFrontiere, zone: Zone, voie: &str) -> Result<(String, std::net::IpAddr), ErreurCompilation> {
+fn lien(
+    def: &DefinitionFrontiere,
+    zone: Zone,
+    voie: &str,
+) -> Result<(String, std::net::IpAddr), ErreurCompilation> {
     def.lien(zone)
         .map(|l| (l.interface.clone(), l.adresse))
-        .ok_or_else(|| ErreurCompilation(format!("voie {voie} : aucun lien {} → {zone}", def.frontiere)))
+        .ok_or_else(|| {
+            ErreurCompilation(format!(
+                "voie {voie} : aucun lien {} → {zone}",
+                def.frontiere
+            ))
+        })
 }
 
 /// Compile un arrêté vérifié pour sa frontière.
-pub fn compiler(arrete: &ArreteVerifie, plan: &PlanReseau) -> Result<Vec<RegleCompilee>, ErreurCompilation> {
+pub fn compiler(
+    arrete: &ArreteVerifie,
+    plan: &PlanReseau,
+) -> Result<Vec<RegleCompilee>, ErreurCompilation> {
     let a = arrete.arrete();
     let def = plan
         .frontiere(a.frontiere)
@@ -152,7 +184,10 @@ pub fn compiler(arrete: &ArreteVerifie, plan: &PlanReseau) -> Result<Vec<RegleCo
         match def.mode {
             ModeFrontiere::Routage => {
                 if a.frontiere != Frontiere::Externe {
-                    return Err(ErreurCompilation(format!("frontière {} en routage", a.frontiere)));
+                    return Err(ErreurCompilation(format!(
+                        "frontière {} en routage",
+                        a.frontiere
+                    )));
                 }
                 let (iif, oif, sources, destinations) = if f.source.est_exterieure() {
                     (
@@ -169,11 +204,20 @@ pub fn compiler(arrete: &ArreteVerifie, plan: &PlanReseau) -> Result<Vec<RegleCo
                         extremite_exterieure(plan, f, f.destination)?,
                     )
                 };
-                regles.push(base(Crochet::Transit, Some(iif), Some(oif), sources, destinations));
+                regles.push(base(
+                    Crochet::Transit,
+                    Some(iif),
+                    Some(oif),
+                    sources,
+                    destinations,
+                ));
             }
             ModeFrontiere::Rupture => {
                 if f.source.est_exterieure() || f.destination.est_exterieure() {
-                    return Err(ErreurCompilation(format!("voie {} : extérieur sur un portail", f.voie)));
+                    return Err(ErreurCompilation(format!(
+                        "voie {} : extérieur sur un portail",
+                        f.voie
+                    )));
                 }
                 let (iif, adresse_entree) = lien(def, f.source, &f.voie)?;
                 let (oif, adresse_sortie) = lien(def, f.destination, &f.voie)?;

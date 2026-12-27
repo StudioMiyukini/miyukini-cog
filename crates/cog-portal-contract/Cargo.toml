@@ -5,6 +5,7 @@
 [package]
 name = "cog-portal-contract"
 version.workspace = true
+publish = false
 edition.workspace = true
 authors.workspace = true
 license.workspace = true

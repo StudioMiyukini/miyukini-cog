@@ -1,6 +1,7 @@
 [package]
 name = "jaybureau"
 version = "0.1.0"
+publish = false
 edition = "2021"
 description = "Jay Bureau — hub lanceur de la suite bureautique collaborative"
 authors = ["Miyukini Contributors"]

@@ -329,8 +329,8 @@ mod tests {
 
     #[test]
     fn test_personas_roundtrip_and_require() {
-        let claims = JwtClaims::new("c", vec![JwtScope::Write], 3600)
-            .with_personas(vec!["voice".into()]);
+        let claims =
+            JwtClaims::new("c", vec![JwtScope::Write], 3600).with_personas(vec!["voice".into()]);
         let token = generate_token(&claims, TEST_SECRET).expect("generate token");
         let verified = verify_token(&token, TEST_SECRET).expect("verify token");
         assert_eq!(verified.personas, vec!["voice".to_string()]);

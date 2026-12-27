@@ -36,14 +36,14 @@ pub async fn health_handler(State(state): State<AppState>) -> impl IntoResponse 
     let model_info = state.engine.model_info();
     let models_available = state.store.scan().len();
 
-    let uptime_secs = state
-        .started_at
-        .elapsed()
-        .unwrap_or_default()
-        .as_secs();
+    let uptime_secs = state.started_at.elapsed().unwrap_or_default().as_secs();
 
     let health = LlmHealth {
-        status: if model_info.is_some() { "ready" } else { "idle" },
+        status: if model_info.is_some() {
+            "ready"
+        } else {
+            "idle"
+        },
         model_loaded: model_info.is_some(),
         model_name: model_info.as_ref().map(|m| m.name.clone()),
         size_bytes: model_info.as_ref().map(|m| m.size_bytes),

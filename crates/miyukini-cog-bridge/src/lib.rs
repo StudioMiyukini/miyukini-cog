@@ -31,11 +31,11 @@ pub mod ssh;
 pub mod whitelist;
 
 pub use bridge::{BridgeStatus, CogBridge, ConnectionMode};
-pub use identite::{ClientAppareil, EntetesAuth};
 pub use e2e::{
     parse_identity_key_hex, E2eError, E2eHandshake, E2eIdentity, E2eRole, E2eSession,
     EncryptedMessage, PendingHandshake, RequestBinding, E2E_PROTOCOL_VERSION, E2E_SESSION_HEADER,
 };
+pub use identite::{ClientAppareil, EntetesAuth};
 pub use pairing::{
     format_sas_code, identity_fingerprint, identity_fingerprint_hex, normalize_sas_code,
     pairing_commitment, pairing_sas_code, parse_commitment_hex, parse_pairing_signature_hex,

@@ -301,7 +301,6 @@ fn RiteCatSituation(
     }
 }
 
-
 #[component]
 pub fn RiteEntree() -> Element {
     let connections = use_service_connections();

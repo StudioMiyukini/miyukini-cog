@@ -82,8 +82,11 @@ fn nom_lobby_valide(nom: &str) -> bool {
 fn refus_auth(type_reponse: TrackerMessageType, raison: &str) -> TrackerMessage {
     TrackerMessage::new(
         type_reponse,
-        ErrorPayload::new(error_codes::INVALID_PERMIS, format!("authentication failed: {raison}"))
-            .to_bytes(),
+        ErrorPayload::new(
+            error_codes::INVALID_PERMIS,
+            format!("authentication failed: {raison}"),
+        )
+        .to_bytes(),
     )
 }
 
@@ -317,42 +320,44 @@ impl TrackerServer {
             _ => None,
         };
         let authentifie = match type_refus {
-            Some(type_reponse) => match garde.authentifier(type_message as u8, &msg.payload).await {
-                Ok(v) => Some(v),
-                Err(e) => {
-                    warn!(
-                        "[Tracker] {:?} refusé depuis {} : {}",
-                        type_message, peer_addr, e
-                    );
-                    metrics.record_protocol_error();
-                    if type_message == TrackerMessageType::Announce {
-                        metrics.record_announce(false);
-                        let ack = AnnounceAckPayload {
-                            success: false,
-                            message: format!("Authentication failed: {e}"),
-                            heartbeat_interval: config.limits.heartbeat_interval_seconds,
-                            ttl: config.limits.tunnel_timeout_seconds,
-                            assigned_subdomain: None,
-                        };
-                        return Some(TrackerMessage::new(
-                            TrackerMessageType::AnnounceAck,
-                            ack.to_bytes(),
-                        ));
-                    }
-                    if type_message == TrackerMessageType::JoinLobby {
-                        return Some(TrackerMessage::new(
-                            TrackerMessageType::JoinLobbyResult,
-                            JoinLobbyResultPayload {
+            Some(type_reponse) => {
+                match garde.authentifier(type_message as u8, &msg.payload).await {
+                    Ok(v) => Some(v),
+                    Err(e) => {
+                        warn!(
+                            "[Tracker] {:?} refusé depuis {} : {}",
+                            type_message, peer_addr, e
+                        );
+                        metrics.record_protocol_error();
+                        if type_message == TrackerMessageType::Announce {
+                            metrics.record_announce(false);
+                            let ack = AnnounceAckPayload {
                                 success: false,
-                                message: "Authentication failed".to_string(),
-                                host_address: None,
-                            }
-                            .to_bytes(),
-                        ));
+                                message: format!("Authentication failed: {e}"),
+                                heartbeat_interval: config.limits.heartbeat_interval_seconds,
+                                ttl: config.limits.tunnel_timeout_seconds,
+                                assigned_subdomain: None,
+                            };
+                            return Some(TrackerMessage::new(
+                                TrackerMessageType::AnnounceAck,
+                                ack.to_bytes(),
+                            ));
+                        }
+                        if type_message == TrackerMessageType::JoinLobby {
+                            return Some(TrackerMessage::new(
+                                TrackerMessageType::JoinLobbyResult,
+                                JoinLobbyResultPayload {
+                                    success: false,
+                                    message: "Authentication failed".to_string(),
+                                    host_address: None,
+                                }
+                                .to_bytes(),
+                            ));
+                        }
+                        return Some(refus_auth(type_reponse, &e.to_string()));
                     }
-                    return Some(refus_auth(type_reponse, &e.to_string()));
                 }
-            },
+            }
             None => None,
         };
         let (cog_id, corps) = match &authentifie {
@@ -447,7 +452,10 @@ impl TrackerServer {
         // Vérifier le permis_id avec le registre partagé Relay (R-011) : le permis doit
         // avoir été délivré à ce même cog_id (O-01).
         if let Some(registry) = permis_registry {
-            if !registry.is_valid_for(&announce.permis_id, &announce.cog_id).await {
+            if !registry
+                .is_valid_for(&announce.permis_id, &announce.cog_id)
+                .await
+            {
                 metrics.record_announce(false);
                 let ack = AnnounceAckPayload {
                     success: false,
@@ -818,8 +826,11 @@ impl TrackerServer {
         if !nom_lobby_valide(&create.name) || metadata.len() > TAILLE_MAX_METADONNEES_LOBBY {
             return Some(TrackerMessage::new(
                 TrackerMessageType::CreateLobbyErr,
-                ErrorPayload::new(error_codes::INTERNAL_ERROR, "Invalid lobby name or metadata")
-                    .to_bytes(),
+                ErrorPayload::new(
+                    error_codes::INTERNAL_ERROR,
+                    "Invalid lobby name or metadata",
+                )
+                .to_bytes(),
             ));
         }
 
@@ -1161,7 +1172,10 @@ mod tests {
             })
             .to_string();
             let r = self
-                .envoyer(TrackerMessageType::Announce, signe(&id, TrackerMessageType::Announce, &corps))
+                .envoyer(
+                    TrackerMessageType::Announce,
+                    signe(&id, TrackerMessageType::Announce, &corps),
+                )
                 .await
                 .expect("ack");
             let ack: serde_json::Value = serde_json::from_slice(&r.payload).expect("json");
@@ -1192,7 +1206,9 @@ mod tests {
         let r = banc
             .envoyer(
                 TrackerMessageType::Withdraw,
-                serde_json::json!({"cog_id": id.cog_id()}).to_string().into_bytes(),
+                serde_json::json!({"cog_id": id.cog_id()})
+                    .to_string()
+                    .into_bytes(),
             )
             .await
             .expect("réponse");
@@ -1205,7 +1221,11 @@ mod tests {
         let r = banc
             .envoyer(
                 TrackerMessageType::Withdraw,
-                signe(&id, TrackerMessageType::Withdraw, &serde_json::json!({"cog_id": id.cog_id()}).to_string()),
+                signe(
+                    &id,
+                    TrackerMessageType::Withdraw,
+                    &serde_json::json!({"cog_id": id.cog_id()}).to_string(),
+                ),
             )
             .await
             .expect("réponse");
@@ -1220,7 +1240,9 @@ mod tests {
         let r = banc
             .envoyer(
                 TrackerMessageType::Heartbeat,
-                serde_json::json!({"cog_id": id.cog_id(), "timestamp": 1}).to_string().into_bytes(),
+                serde_json::json!({"cog_id": id.cog_id(), "timestamp": 1})
+                    .to_string()
+                    .into_bytes(),
             )
             .await
             .expect("réponse");
@@ -1252,9 +1274,10 @@ mod tests {
             .expect("réponse");
         assert_eq!(r.header.message_type, TrackerMessageType::CreateLobbyErr);
         // Nom de lobby avec balisage refusé même signé.
-        let corps = serde_json::json!({"cog_id": victime.cog_id(), "name": "<img src=x onerror=alert(1)>",
+        let corps =
+            serde_json::json!({"cog_id": victime.cog_id(), "name": "<img src=x onerror=alert(1)>",
             "is_public": true, "password": null, "max_players": 4, "metadata": {}})
-        .to_string();
+            .to_string();
         let r = banc
             .envoyer(
                 TrackerMessageType::CreateLobby,
@@ -1300,7 +1323,11 @@ mod tests {
             .await
             .expect("épinglage");
         banc.permis
-            .register("p".into(), id.cog_id(), chrono::Utc::now() + chrono::Duration::hours(1))
+            .register(
+                "p".into(),
+                id.cog_id(),
+                chrono::Utc::now() + chrono::Duration::hours(1),
+            )
             .await;
         for adresse in ["169.254.169.254:80", "[::ffff:127.0.0.1]:80", "10.0.0.1:80"] {
             let corps = serde_json::json!({
@@ -1309,7 +1336,10 @@ mod tests {
             })
             .to_string();
             let r = banc
-                .envoyer(TrackerMessageType::Announce, signe(&id, TrackerMessageType::Announce, &corps))
+                .envoyer(
+                    TrackerMessageType::Announce,
+                    signe(&id, TrackerMessageType::Announce, &corps),
+                )
                 .await
                 .expect("ack");
             let ack: serde_json::Value = serde_json::from_slice(&r.payload).expect("json");

@@ -149,10 +149,7 @@ impl AuthService {
     /// @do load_registry
     pub async fn load_registry(&self) -> Result<Vec<AdminAccount>, std::io::Error> {
         let path = self.admin_registry_path();
-        if !fs::metadata(&path)
-            .await
-            .is_ok_and(|m| m.is_file())
-        {
+        if !fs::metadata(&path).await.is_ok_and(|m| m.is_file()) {
             return Ok(Vec::new());
         }
         let content = fs::read_to_string(&path).await?;
@@ -379,7 +376,10 @@ mod tests {
     async fn good_login_works_after_reload_from_disk() {
         let svc = svc_with_admin().await;
         // Le hash doit survivre à la persistance (régression : skip_serializing).
-        assert!(svc.login("root", "un-mot-de-passe-long", None, None).await.is_ok());
+        assert!(svc
+            .login("root", "un-mot-de-passe-long", None, None)
+            .await
+            .is_ok());
     }
 
     #[tokio::test]
@@ -406,7 +406,10 @@ mod tests {
         accs[0].locked_until = Some(Utc::now() - Duration::minutes(1));
         accs[0].failed_attempts = 3;
         svc.save_registry(&accs).await.unwrap();
-        assert!(svc.login("root", "un-mot-de-passe-long", None, None).await.is_ok());
+        assert!(svc
+            .login("root", "un-mot-de-passe-long", None, None)
+            .await
+            .is_ok());
         let acc = &svc.load_registry().await.unwrap()[0];
         assert_eq!(acc.failed_attempts, 0);
         assert!(acc.locked_until.is_none());
@@ -418,7 +421,10 @@ mod tests {
         for _ in 0..(MAX_FAILED_ATTEMPTS - 1) {
             let _ = svc.login("root", "x", None, None).await;
         }
-        assert!(svc.login("root", "un-mot-de-passe-long", None, None).await.is_ok());
+        assert!(svc
+            .login("root", "un-mot-de-passe-long", None, None)
+            .await
+            .is_ok());
         assert_eq!(svc.load_registry().await.unwrap()[0].failed_attempts, 0);
     }
 
@@ -428,6 +434,9 @@ mod tests {
         std::fs::write(d.join("admin_registry.json"), "{pas du json").unwrap();
         let svc = AuthService::new(d);
         assert!(svc.load_registry().await.is_err());
-        assert!(svc.create_account("a", "un-mot-de-passe-long", AdminRole::Admin).await.is_err());
+        assert!(svc
+            .create_account("a", "un-mot-de-passe-long", AdminRole::Admin)
+            .await
+            .is_err());
     }
 }

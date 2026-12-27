@@ -5,10 +5,10 @@
 //! @human  miyucloud-dav — module « carddav mod ».
 
 pub mod handlers;
-pub mod vcard;
+pub mod router;
+pub mod schema;
 pub mod service;
 pub mod types;
-pub mod schema;
-pub mod router;
+pub mod vcard;
 
 pub use router::carddav_router;

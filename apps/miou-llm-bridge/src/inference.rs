@@ -677,9 +677,11 @@ mod tests {
             amont.chat_completion(&serde_json::json!({})).await,
             Err(InferenceError::UpstreamRefuse)
         ));
-        assert!(!UpstreamBackend::new(c.clone(), "http://127.0.0.1:9".into())
-            .autoriser(false)
-            .est_autorise());
+        assert!(
+            !UpstreamBackend::new(c.clone(), "http://127.0.0.1:9".into())
+                .autoriser(false)
+                .est_autorise()
+        );
         assert!(!UpstreamBackend::new(c.clone(), "  ".into())
             .autoriser(true)
             .est_autorise());

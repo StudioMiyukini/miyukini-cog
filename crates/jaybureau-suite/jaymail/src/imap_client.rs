@@ -33,7 +33,11 @@ pub fn fetch_message(config: &ImapConfig, _folder: &str, uid: u32) -> Result<Ema
     if let Some(idx) = emails.iter().position(|e| e.uid == uid) {
         Ok(emails.remove(idx))
     } else {
-        Ok(demo_email(uid, "Email introuvable", "Cet email n'existe pas dans le store."))
+        Ok(demo_email(
+            uid,
+            "Email introuvable",
+            "Cet email n'existe pas dans le store.",
+        ))
     }
 }
 

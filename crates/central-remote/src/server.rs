@@ -87,14 +87,17 @@
 use crate::bridge::RemoteBridge;
 use crate::e2e::{load_or_create_cog_identity, E2eSessionStore, DEFAULT_IDENTITY_FILE};
 use crate::identite::{
-    texte_role, AccesAppareil, AutoriteAppareils, RefusRotationAppareil, FICHIER_CLE_EMISSION_DEFAUT,
+    texte_role, AccesAppareil, AutoriteAppareils, RefusRotationAppareil,
+    FICHIER_CLE_EMISSION_DEFAUT,
 };
 use crate::paired_store::DEFAULT_PAIRED_DEVICES_FILE;
-use crate::pairing::{mask_device_id, PairingConfig, PairingError, PairingManager, DEFAULT_PENDING_TTL};
+use crate::pairing::{
+    mask_device_id, PairingConfig, PairingError, PairingManager, DEFAULT_PENDING_TTL,
+};
 use crate::protocol::identite::{
-    RotationContexte, RotationResponse, FORMAT_ROTATION, ROTATION_ENDPOINT, STATUS_ROTATION_OK,
-    DefiResponse, PasseportResponse, ValidateResponse, VisaResponse, DEFI_ENDPOINT,
-    PASSEPORT_ENDPOINT, VALIDATE_ENDPOINT, VISA_ENDPOINT, WS_ENDPOINT,
+    DefiResponse, PasseportResponse, RotationContexte, RotationResponse, ValidateResponse,
+    VisaResponse, DEFI_ENDPOINT, FORMAT_ROTATION, PASSEPORT_ENDPOINT, ROTATION_ENDPOINT,
+    STATUS_ROTATION_OK, VALIDATE_ENDPOINT, VISA_ENDPOINT, WS_ENDPOINT,
 };
 use crate::protocol::pairing::{
     check_pairing_version, PairCommitRequest, PairCommitResponse, PairRevealRequest,
@@ -117,8 +120,8 @@ use axum::{Json, Router};
 use futures_util::{SinkExt, StreamExt};
 use miyauth::http::service::maintenant_unix;
 use miyauth::http::{
-    b64_encoder, EntetesSignees, RefusHttp, RequeteHttp, ENTETE_HORODATAGE, ENTETE_NONCE,
-    ENTETE_POP, ENTETE_SIGNATAIRE, ENTETE_SIGNATURE, ENTETE_DELEGATIONS, formater_delegations,
+    b64_encoder, formater_delegations, EntetesSignees, RefusHttp, RequeteHttp, ENTETE_DELEGATIONS,
+    ENTETE_HORODATAGE, ENTETE_NONCE, ENTETE_POP, ENTETE_SIGNATAIRE, ENTETE_SIGNATURE,
 };
 use miyukini_central::auth::CentralAuthDb;
 use miyukini_cog_bridge::e2e::MAX_HANDSHAKE_JSON_LEN;
@@ -207,7 +210,9 @@ impl Default for RemoteServerConfig {
             pairing_require_same_source: true,
             cle_emission_path: None,
             cog_id: None,
-            chaine_dir: std::env::var("CENTRAL_REMOTE_CHAINE_DIR").ok().filter(|v| !v.trim().is_empty()),
+            chaine_dir: std::env::var("CENTRAL_REMOTE_CHAINE_DIR")
+                .ok()
+                .filter(|v| !v.trim().is_empty()),
         }
     }
 }
@@ -221,12 +226,18 @@ struct RateLimiter {
 
 impl RateLimiter {
     fn new(window: Duration, max: usize) -> Self {
-        Self { window, max, hits: Mutex::new(HashMap::new()) }
+        Self {
+            window,
+            max,
+            hits: Mutex::new(HashMap::new()),
+        }
     }
 
     /// Enregistre une tentative ; false si la limite est dépassée (ou verrou empoisonné).
     fn check(&self, ip: IpAddr) -> bool {
-        let Ok(mut hits) = self.hits.lock() else { return false };
+        let Ok(mut hits) = self.hits.lock() else {
+            return false;
+        };
         let now = Instant::now();
         // Purge opportuniste pour borner la mémoire.
         if hits.len() > 4096 {
@@ -234,7 +245,10 @@ impl RateLimiter {
             hits.retain(|_, q| q.back().is_some_and(|t| now.duration_since(*t) < window));
         }
         let q = hits.entry(ip).or_default();
-        while q.front().is_some_and(|t| now.duration_since(*t) >= self.window) {
+        while q
+            .front()
+            .is_some_and(|t| now.duration_since(*t) >= self.window)
+        {
             q.pop_front();
         }
         if q.len() >= self.max {
@@ -337,8 +351,7 @@ fn build_router(state: ServerState, cors: Option<CorsLayer>) -> Router {
         )
         .route(
             "/api/bridge/e2e-handshake",
-            post(handle_bridge_e2e_handshake)
-                .layer(DefaultBodyLimit::max(MAX_HANDSHAKE_JSON_LEN)),
+            post(handle_bridge_e2e_handshake).layer(DefaultBodyLimit::max(MAX_HANDSHAKE_JSON_LEN)),
         )
         .route("/api/bridge/discovery", get(handle_bridge_discovery))
         .with_state(state);
@@ -392,15 +405,15 @@ pub async fn start_remote_server(
         require_same_source: config.pairing_require_same_source,
         ..PairingConfig::default()
     };
-    let pairing = Arc::new(PairingManager::open(pairing_config, paired_path.clone()).map_err(
-        |e| {
+    let pairing = Arc::new(
+        PairingManager::open(pairing_config, paired_path.clone()).map_err(|e| {
             format!(
                 "CentralRemote: {e} ({}) — démarrage refusé ; corriger ou supprimer \
                  ce fichier (suppression = ré-appairage de tous les appareils)",
                 paired_path.display()
             )
-        },
-    )?);
+        })?,
+    );
 
     // Clé d'émission (passeports + visas) et liste de révocation : sans elles,
     // refus de démarrer (fail-closed).
@@ -417,7 +430,10 @@ pub async fn start_remote_server(
         )
         .map_err(|e| format!("CentralRemote: {e}"))?,
     );
-    info!("CentralRemote: COG d'origine des appareils, cog_id {}", autorite.cog());
+    info!(
+        "CentralRemote: COG d'origine des appareils, cog_id {}",
+        autorite.cog()
+    );
 
     let listener = TcpListener::bind(&config.listen_addr)
         .await
@@ -568,7 +584,12 @@ fn entete<'a>(headers: &'a HeaderMap, nom: &str) -> Option<&'a str> {
 }
 
 /// Vue `miyauth::http` d'une requête (liaison = méthode, chemin, SHA-256 du corps).
-fn requete_http<'a>(methode: &'a str, chemin: &'a str, headers: &'a HeaderMap, corps: &'a [u8]) -> RequeteHttp<'a> {
+fn requete_http<'a>(
+    methode: &'a str,
+    chemin: &'a str,
+    headers: &'a HeaderMap,
+    corps: &'a [u8],
+) -> RequeteHttp<'a> {
     RequeteHttp {
         methode,
         chemin,
@@ -633,11 +654,20 @@ async fn handle_bridge_passeport(
         Ok(e) => e,
         Err(e) => return refus_reply("passeport", &e),
     };
-    match state.autorite.delivrer_passeport(&entetes, &body, maintenant) {
+    match state
+        .autorite
+        .delivrer_passeport(&entetes, &body, maintenant)
+    {
         Ok((passeport, expire_a)) => {
-            if let Some(d) = state.pairing.device_for_identity_key(&hex::encode(entetes.signataire)) {
+            if let Some(d) = state
+                .pairing
+                .device_for_identity_key(&hex::encode(entetes.signataire))
+            {
                 state.pairing.touch_device(&d.device_id);
-                info!("CentralRemote: passeport émis ({})", mask_device_id(&d.device_id));
+                info!(
+                    "CentralRemote: passeport émis ({})",
+                    mask_device_id(&d.device_id)
+                );
             }
             Json(PasseportResponse {
                 passeport: b64_encoder(&passeport),
@@ -687,9 +717,15 @@ async fn handle_bridge_rotation(
         Ok(e) => e,
         Err(e) => return refus_reply("rotation", &e),
     };
-    match state.autorite.accepter_rotation(&entetes, &body, maintenant_unix()) {
+    match state
+        .autorite
+        .accepter_rotation(&entetes, &body, maintenant_unix())
+    {
         Ok(appareil) => {
-            info!("CentralRemote: clé d'appareil remplacée ({})", mask_device_id(&appareil.device_id));
+            info!(
+                "CentralRemote: clé d'appareil remplacée ({})",
+                mask_device_id(&appareil.device_id)
+            );
             Json(RotationResponse {
                 status: STATUS_ROTATION_OK.into(),
                 cog_id: state.autorite.cog().to_string(),
@@ -702,7 +738,9 @@ async fn handle_bridge_rotation(
             let (code, statut) = match &e {
                 RefusRotationAppareil::Demande(_) => (StatusCode::BAD_REQUEST, "invalid_rotation"),
                 RefusRotationAppareil::Appairage(
-                    PairingError::KeyInUse | PairingError::KeyRevoked | PairingError::PendingConflict,
+                    PairingError::KeyInUse
+                    | PairingError::KeyRevoked
+                    | PairingError::PendingConflict,
                 ) => (StatusCode::CONFLICT, "key_unusable"),
                 // Ancienne clé retirée entre le contrôle du signataire et le remplacement.
                 RefusRotationAppareil::Appairage(PairingError::InvalidIdentityKey) => {
@@ -751,7 +789,10 @@ async fn handle_bridge_visa(
     }
     let requete = requete_http("POST", VISA_ENDPOINT, &headers, &body);
     let delegations = entete(&headers, ENTETE_DELEGATIONS);
-    match state.autorite.delivrer_visa_avec_delegations(&requete, delegations, maintenant_unix()) {
+    match state
+        .autorite
+        .delivrer_visa_avec_delegations(&requete, delegations, maintenant_unix())
+    {
         Ok(v) => {
             state.pairing.touch_device(&v.acces.appareil.device_id);
             let mut reponse = Json(VisaResponse {
@@ -763,7 +804,12 @@ async fn handle_bridge_visa(
             })
             .into_response();
             // Délégations 0x45 (`visas`, `emission`) à présenter avec le visa (A-024).
-            let d: Vec<&[u8]> = state.autorite.delegations_visa().iter().map(Vec::as_slice).collect();
+            let d: Vec<&[u8]> = state
+                .autorite
+                .delegations_visa()
+                .iter()
+                .map(Vec::as_slice)
+                .collect();
             if !d.is_empty() {
                 if let Ok(valeur) = HeaderValue::from_str(&formater_delegations(&d)) {
                     reponse.headers_mut().insert(ENTETE_DELEGATIONS, valeur);
@@ -787,7 +833,10 @@ async fn handle_bridge_validate(
     }
     let requete = requete_http("POST", VALIDATE_ENDPOINT, &headers, &body);
     let delegations = entete(&headers, ENTETE_DELEGATIONS);
-    match state.autorite.verifier_acces_avec_delegations(&requete, delegations, maintenant_unix()) {
+    match state
+        .autorite
+        .verifier_acces_avec_delegations(&requete, delegations, maintenant_unix())
+    {
         Ok(acces) => {
             state.pairing.touch_device(&acces.appareil.device_id);
             Json(ValidateResponse {
@@ -816,12 +865,18 @@ async fn handle_ws_upgrade(
     // (400 / 401) avant tout examen de l'upgrade.
     if uri.query().is_some() {
         warn!("CentralRemote WS refusé: chaîne de requête (jeton en URL non supporté)");
-        return (StatusCode::BAD_REQUEST, Json(serde_json::json!({"status": "query_refused"})))
+        return (
+            StatusCode::BAD_REQUEST,
+            Json(serde_json::json!({"status": "query_refused"})),
+        )
             .into_response();
     }
     let requete = requete_http("GET", WS_ENDPOINT, &headers, b"");
     let delegations = entete(&headers, ENTETE_DELEGATIONS);
-    match state.autorite.verifier_acces_avec_delegations(&requete, delegations, maintenant_unix()) {
+    match state
+        .autorite
+        .verifier_acces_avec_delegations(&requete, delegations, maintenant_unix())
+    {
         Ok(acces) => {
             info!(
                 "CentralRemote WS upgrade ({})",
@@ -843,7 +898,11 @@ async fn handle_ws_connection(socket: WebSocket, state: ServerState, acces: Acce
     let (mut ws_tx, mut ws_rx) = socket.split();
     let mut shutdown = state.shutdown.clone();
     let mut recheck = tokio::time::interval(WS_RECHECK_INTERVAL);
-    let valide = |state: &ServerState| state.autorite.acces_toujours_valide(&acces, maintenant_unix());
+    let valide = |state: &ServerState| {
+        state
+            .autorite
+            .acces_toujours_valide(&acces, maintenant_unix())
+    };
 
     // Envoyer le snapshot initial.
     let snapshot = state.bridge.current_snapshot();
@@ -989,7 +1048,9 @@ fn pairing_signature_field(s: &str) -> Result<[u8; PAIRING_SIGNATURE_SIZE], &'st
 
 /// Refus explicite d'une requête d'appairage d'une autre version (v1 comprise).
 fn unsupported_version_reply(version: u8) -> Response {
-    warn!("CentralRemote appairage refusé: version {version} (attendue {PAIRING_PROTOCOL_VERSION})");
+    warn!(
+        "CentralRemote appairage refusé: version {version} (attendue {PAIRING_PROTOCOL_VERSION})"
+    );
     (
         StatusCode::BAD_REQUEST,
         Json(serde_json::json!({
@@ -1197,15 +1258,11 @@ async fn handle_bridge_e2e_handshake(
     Json(cog_offer).into_response()
 }
 
-
 /// GET /api/bridge/discovery — info de découverte LAN.
-async fn handle_bridge_discovery(
-    State(state): State<ServerState>,
-) -> Json<serde_json::Value> {
+async fn handle_bridge_discovery(State(state): State<ServerState>) -> Json<serde_json::Value> {
     let info = state.pairing.discovery_info();
     Json(serde_json::to_value(info).unwrap_or_default())
 }
-
 
 #[cfg(test)]
 mod tests {
@@ -1223,13 +1280,17 @@ mod tests {
     const PASSWORD: &str = "Str0ng!Passw0rd-xyz";
 
     fn test_state() -> (ServerState, tokio::sync::watch::Sender<bool>, String) {
-        let path = std::env::temp_dir().join(format!("central-remote-test-{}.db", uuid::Uuid::new_v4()));
+        let path =
+            std::env::temp_dir().join(format!("central-remote-test-{}.db", uuid::Uuid::new_v4()));
         let db = CentralAuthDb::open(&path).expect("open db");
-        let profile = db.sign_up("alice@example.org", PASSWORD, Some("Alice")).expect("sign_up");
+        let profile = db
+            .sign_up("alice@example.org", PASSWORD, Some("Alice"))
+            .expect("sign_up");
 
         let pairing = Arc::new(PairingManager::new());
         let autorite = Arc::new(
-            AutoriteAppareils::new(CleSignature::generer(), None, [9; 32], pairing.clone()).unwrap(),
+            AutoriteAppareils::new(CleSignature::generer(), None, [9; 32], pairing.clone())
+                .unwrap(),
         );
         let (tx, rx) = tokio::sync::watch::channel(false);
         let state = ServerState {
@@ -1268,7 +1329,9 @@ mod tests {
         let key = device.public_key_bytes();
         let pairing = DevicePairing::start(key);
         let c = parse_commitment_hex(&pairing.commitment_hex()).unwrap();
-        let sig = parse_pairing_signature_hex(&pairing.commit_signature_hex(device, device_id).unwrap()).unwrap();
+        let sig =
+            parse_pairing_signature_hex(&pairing.commit_signature_hex(device, device_id).unwrap())
+                .unwrap();
         let src: IpAddr = src.parse().unwrap();
         let nc = mgr
             .request_pairing(device_id, "Pixel", &hex::encode(key), c, &sig, src)
@@ -1276,8 +1339,11 @@ mod tests {
         let revealed = pairing.receive_cog_nonce(cog_key, nc).unwrap();
         let nd = PairingNonce::from_hex(&revealed.device_nonce_hex()).unwrap();
         let rsig =
-            parse_pairing_signature_hex(&revealed.reveal_signature_hex(device, device_id).unwrap()).unwrap();
-        let code = mgr.reveal_pairing(device_id, &nd, &rsig, src, &cog_key).unwrap();
+            parse_pairing_signature_hex(&revealed.reveal_signature_hex(device, device_id).unwrap())
+                .unwrap();
+        let code = mgr
+            .reveal_pairing(device_id, &nd, &rsig, src, &cog_key)
+            .unwrap();
         assert_eq!(code, revealed.code());
         code
     }
@@ -1290,7 +1356,9 @@ mod tests {
     async fn call(app: Router, req: axum::http::Request<Body>) -> (StatusCode, String) {
         let resp = app.oneshot(req).await.unwrap();
         let status = resp.status();
-        let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20).await.unwrap();
+        let bytes = axum::body::to_bytes(resp.into_body(), 1 << 20)
+            .await
+            .unwrap();
         (status, String::from_utf8_lossy(&bytes).to_string())
     }
 
@@ -1352,7 +1420,10 @@ mod tests {
             PendingHandshake::initiate(E2eRole::Device, device, &cog_key).unwrap();
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json("/api/bridge/e2e-handshake", serde_json::to_string(&offer).unwrap()),
+            post_json(
+                "/api/bridge/e2e-handshake",
+                serde_json::to_string(&offer).unwrap(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::OK, "{body}");
@@ -1360,20 +1431,35 @@ mod tests {
         pending.complete(&cog_offer).unwrap()
     }
 
-
     // ── Identité signée : passeport → visa → requête (sortie du lot 2) ──────
 
     /// Appareil appairé, lié au profil `profile_id`, et sa clé de signature.
-    fn appareil_appaire(state: &ServerState, device_id: &str, profile_id: Option<&str>) -> (E2eIdentity, CleSignature) {
+    fn appareil_appaire(
+        state: &ServerState,
+        device_id: &str,
+        profile_id: Option<&str>,
+    ) -> (E2eIdentity, CleSignature) {
         let (device, code) = commit_reveal(state, device_id);
-        state.pairing.approve_device_for(device_id, &code, profile_id).unwrap();
+        state
+            .pairing
+            .approve_device_for(device_id, &code, profile_id)
+            .unwrap();
         let cle = CleSignature::depuis_graine(&device.secret_bytes());
         (device, cle)
     }
 
     fn req_passeport(cle: &CleSignature) -> axum::http::Request<Body> {
-        let e = signer_requete(cle, USAGE_PASSEPORT, "POST", PASSEPORT_ENDPOINT, b"", maintenant_unix());
-        let mut b = axum::http::Request::builder().method("POST").uri(PASSEPORT_ENDPOINT);
+        let e = signer_requete(
+            cle,
+            USAGE_PASSEPORT,
+            "POST",
+            PASSEPORT_ENDPOINT,
+            b"",
+            maintenant_unix(),
+        );
+        let mut b = axum::http::Request::builder()
+            .method("POST")
+            .uri(PASSEPORT_ENDPOINT);
         for (k, v) in e.en_entetes() {
             b = b.header(k, v);
         }
@@ -1392,7 +1478,11 @@ mod tests {
     async fn pop(state: &ServerState, cle: &CleSignature, methode: &str, chemin: &str) -> String {
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            axum::http::Request::builder().method("POST").uri(DEFI_ENDPOINT).body(Body::empty()).unwrap(),
+            axum::http::Request::builder()
+                .method("POST")
+                .uri(DEFI_ENDPOINT)
+                .body(Body::empty())
+                .unwrap(),
         )
         .await;
         assert_eq!(st, StatusCode::OK, "{body}");
@@ -1404,7 +1494,12 @@ mod tests {
         formater_pop(&id, &sig)
     }
 
-    fn req_titre(methode: &str, uri: &str, autorisation: &str, pop: &str) -> axum::http::Request<Body> {
+    fn req_titre(
+        methode: &str,
+        uri: &str,
+        autorisation: &str,
+        pop: &str,
+    ) -> axum::http::Request<Body> {
         axum::http::Request::builder()
             .method(methode)
             .uri(uri)
@@ -1429,11 +1524,20 @@ mod tests {
             .unwrap()
     }
 
-    async fn visa(state: &ServerState, cle: &CleSignature, passeport: &[u8]) -> (StatusCode, String) {
+    async fn visa(
+        state: &ServerState,
+        cle: &CleSignature,
+        passeport: &[u8],
+    ) -> (StatusCode, String) {
         let pop = pop(state, cle, "POST", VISA_ENDPOINT).await;
         call(
             app_for(state.clone(), PEER_LAN),
-            req_titre("POST", VISA_ENDPOINT, &formater_autorisation_passeport(passeport), &pop),
+            req_titre(
+                "POST",
+                VISA_ENDPOINT,
+                &formater_autorisation_passeport(passeport),
+                &pop,
+            ),
         )
         .await
     }
@@ -1457,15 +1561,24 @@ mod tests {
         let v: VisaResponse = serde_json::from_str(&body).unwrap();
         assert_eq!(v.role, "citizen");
         assert_eq!(v.display_name, "Alice");
-        assert!(v.identite.starts_with(&format!("pw:{}:", state.autorite.cog())));
+        assert!(v
+            .identite
+            .starts_with(&format!("pw:{}:", state.autorite.cog())));
         assert!(v.expire_a <= maintenant_unix() + miyauth::titres::DUREE_MAX_VISA_SECS);
 
         let auth = formater_autorisation_visa(&b64_decoder(&v.visa).unwrap(), &p);
         let pop1 = pop(&state, &cle, "POST", VALIDATE_ENDPOINT).await;
-        let (st, body) = call(app_for(state.clone(), PEER_LAN), req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1)).await;
+        let (st, body) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1),
+        )
+        .await;
         assert_eq!(st, StatusCode::OK, "{body}");
         let r: ValidateResponse = serde_json::from_str(&body).unwrap();
-        assert_eq!((r.status.as_str(), r.identite.as_str()), ("ok", v.identite.as_str()));
+        assert_eq!(
+            (r.status.as_str(), r.identite.as_str()),
+            ("ok", v.identite.as_str())
+        );
 
         // Visa sans preuve de possession : refus (pas de jeton au porteur).
         let req = axum::http::Request::builder()
@@ -1480,7 +1593,12 @@ mod tests {
         let pop2 = pop(&state, &cle, "POST", VALIDATE_ENDPOINT).await;
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            req_titre("POST", VALIDATE_ENDPOINT, &formater_autorisation_passeport(&p), &pop2),
+            req_titre(
+                "POST",
+                VALIDATE_ENDPOINT,
+                &formater_autorisation_passeport(&p),
+                &pop2,
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
@@ -1492,20 +1610,34 @@ mod tests {
         let (_d, cle) = appareil_appaire(&state, "device-replay-01", None);
         let auth = autorisation_visa(&state, &cle).await;
         let pop1 = pop(&state, &cle, "POST", VALIDATE_ENDPOINT).await;
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1),
+        )
+        .await;
         assert_eq!(st, StatusCode::OK);
         // Même preuve rejouée : défi déjà consommé.
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Preuve produite pour une autre requête (liaison) : refus.
         let pop_ws = pop(&state, &cle, "GET", WS_ENDPOINT).await;
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop_ws)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop_ws),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Requête de passeport rejouée (même nonce) : refus.
         let req = req_passeport(&cle);
         let (parts, _) = req.into_parts();
         let rebuild = || {
-            let mut b = axum::http::Request::builder().method("POST").uri(PASSEPORT_ENDPOINT);
+            let mut b = axum::http::Request::builder()
+                .method("POST")
+                .uri(PASSEPORT_ENDPOINT);
             for (k, v) in &parts.headers {
                 b = b.header(k, v);
             }
@@ -1526,14 +1658,30 @@ mod tests {
         // Révocation depuis Central (bouton « Révoquer » → PairingManager::revoke_device).
         assert_eq!(state.pairing.revoke_device("device-revoke-01"), Ok(true));
         let pop1 = pop(&state, &cle, "POST", VALIDATE_ENDPOINT).await;
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1)).await;
-        assert_eq!(st, StatusCode::UNAUTHORIZED, "visa d'un appareil révoqué accepté");
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1),
+        )
+        .await;
+        assert_eq!(
+            st,
+            StatusCode::UNAUTHORIZED,
+            "visa d'un appareil révoqué accepté"
+        );
         let (st, _) = visa(&state, &cle, &p).await;
-        assert_eq!(st, StatusCode::UNAUTHORIZED, "passeport d'un appareil révoqué accepté");
+        assert_eq!(
+            st,
+            StatusCode::UNAUTHORIZED,
+            "passeport d'un appareil révoqué accepté"
+        );
         let (st, _) = call(app_for(state.clone(), PEER_LAN), req_passeport(&cle)).await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         let pop2 = pop(&state, &cle, "GET", WS_ENDPOINT).await;
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_ws(WS_ENDPOINT, &auth, &pop2)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_ws(WS_ENDPOINT, &auth, &pop2),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
     }
 
@@ -1553,15 +1701,31 @@ mod tests {
         nouvelle: &E2eIdentity,
         pas_apres: u64,
     ) -> axum::http::Request<Body> {
-        let demande =
-            crate::rotation::tests::demande(state.autorite.cog(), &graine(nouvelle), &graine(ancienne), pas_apres);
-        req_rotation_corps(signataire, serde_json::json!({ "demande": demande.encoder() }).to_string())
+        let demande = crate::rotation::tests::demande(
+            state.autorite.cog(),
+            &graine(nouvelle),
+            &graine(ancienne),
+            pas_apres,
+        );
+        req_rotation_corps(
+            signataire,
+            serde_json::json!({ "demande": demande.encoder() }).to_string(),
+        )
     }
 
     fn req_rotation_corps(signataire: &E2eIdentity, corps: String) -> axum::http::Request<Body> {
         let cle = CleSignature::depuis_graine(&graine(signataire));
-        let e = signer_requete(&cle, USAGE_ROTATION, "POST", ROTATION_ENDPOINT, corps.as_bytes(), maintenant_unix());
-        let mut b = axum::http::Request::builder().method("POST").uri(ROTATION_ENDPOINT);
+        let e = signer_requete(
+            &cle,
+            USAGE_ROTATION,
+            "POST",
+            ROTATION_ENDPOINT,
+            corps.as_bytes(),
+            maintenant_unix(),
+        );
+        let mut b = axum::http::Request::builder()
+            .method("POST")
+            .uri(ROTATION_ENDPOINT);
         for (k, v) in e.en_entetes() {
             b = b.header(k, v);
         }
@@ -1580,7 +1744,10 @@ mod tests {
         // Contexte public : le cog_id à signer.
         let (st, corps) = call(
             app_for(state.clone(), PEER_LAN),
-            axum::http::Request::builder().uri(ROTATION_ENDPOINT).body(Body::empty()).unwrap(),
+            axum::http::Request::builder()
+                .uri(ROTATION_ENDPOINT)
+                .body(Body::empty())
+                .unwrap(),
         )
         .await;
         assert_eq!(st, StatusCode::OK);
@@ -1590,18 +1757,37 @@ mod tests {
 
         let (st, corps) = call(
             app_for(state.clone(), PEER_LAN),
-            req_rotation(&state, &ancienne, &ancienne, &nouvelle, maintenant_unix() + 120),
+            req_rotation(
+                &state,
+                &ancienne,
+                &ancienne,
+                &nouvelle,
+                maintenant_unix() + 120,
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::OK, "{corps}");
-        assert_eq!(serde_json::from_str::<RotationResponse>(&corps).unwrap().status, STATUS_ROTATION_OK);
+        assert_eq!(
+            serde_json::from_str::<RotationResponse>(&corps)
+                .unwrap()
+                .status,
+            STATUS_ROTATION_OK
+        );
 
         // Même appareil (identifiant, profil), nouvelle clé épinglée.
-        let d = state.pairing.device_for_identity_key(&hex::encode(nouvelle.public_key_bytes())).unwrap();
+        let d = state
+            .pairing
+            .device_for_identity_key(&hex::encode(nouvelle.public_key_bytes()))
+            .unwrap();
         assert_eq!(d.device_id, "device-rot-01");
         assert_eq!(d.profile_id.as_deref(), Some("profil-1"));
-        assert!(state.pairing.device_for_identity_key(&hex::encode(ancienne.public_key_bytes())).is_none());
-        assert!(state.pairing.is_key_revoked(&hex::encode(ancienne.public_key_bytes())));
+        assert!(state
+            .pairing
+            .device_for_identity_key(&hex::encode(ancienne.public_key_bytes()))
+            .is_none());
+        assert!(state
+            .pairing
+            .is_key_revoked(&hex::encode(ancienne.public_key_bytes())));
 
         // La nouvelle clé obtient passeport et visa sans appairage.
         let p2 = passeport(&state, &cle_nouvelle).await;
@@ -1609,19 +1795,40 @@ mod tests {
         assert_eq!(st, StatusCode::OK);
 
         // L'ancienne clé ne vaut plus rien : passeport, visa et titres déjà émis.
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_passeport(&cle_ancienne)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_passeport(&cle_ancienne),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         let (st, _) = visa(&state, &cle_ancienne, &p).await;
-        assert_eq!(st, StatusCode::UNAUTHORIZED, "passeport de l'ancienne clé accepté");
+        assert_eq!(
+            st,
+            StatusCode::UNAUTHORIZED,
+            "passeport de l'ancienne clé accepté"
+        );
         let pop1 = pop(&state, &cle_ancienne, "POST", VALIDATE_ENDPOINT).await;
-        let (st, _) =
-            call(app_for(state.clone(), PEER_LAN), req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1)).await;
-        assert_eq!(st, StatusCode::UNAUTHORIZED, "visa de l'ancienne clé accepté");
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_titre("POST", VALIDATE_ENDPOINT, &auth, &pop1),
+        )
+        .await;
+        assert_eq!(
+            st,
+            StatusCode::UNAUTHORIZED,
+            "visa de l'ancienne clé accepté"
+        );
 
         // Seconde rotation par l'ancienne clé (vers une autre clé) : refusée.
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            req_rotation(&state, &ancienne, &ancienne, &E2eIdentity::generate(), maintenant_unix() + 120),
+            req_rotation(
+                &state,
+                &ancienne,
+                &ancienne,
+                &E2eIdentity::generate(),
+                maintenant_unix() + 120,
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
@@ -1637,62 +1844,127 @@ mod tests {
         let intrus = E2eIdentity::generate();
 
         // Signataire non appairé (même avec une demande valide pour lui-même).
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_rotation(&state, &intrus, &intrus, &nouvelle, t + 120)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_rotation(&state, &intrus, &intrus, &nouvelle, t + 120),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Appareil appairé qui tente de remplacer la clé d'un autre appareil.
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_rotation(&state, &autre, &ancienne, &nouvelle, t + 120)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_rotation(&state, &autre, &ancienne, &nouvelle, t + 120),
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         // Nouvelle clé déjà épinglée par un autre appareil.
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_rotation(&state, &ancienne, &ancienne, &autre, t + 120)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_rotation(&state, &ancienne, &ancienne, &autre, t + 120),
+        )
+        .await;
         assert_eq!(st, StatusCode::CONFLICT);
         // Échéance passée ou trop lointaine.
         for pas_apres in [t - 5, t + 3600] {
-            let (st, _) =
-                call(app_for(state.clone(), PEER_LAN), req_rotation(&state, &ancienne, &ancienne, &nouvelle, pas_apres)).await;
+            let (st, _) = call(
+                app_for(state.clone(), PEER_LAN),
+                req_rotation(&state, &ancienne, &ancienne, &nouvelle, pas_apres),
+            )
+            .await;
             assert_eq!(st, StatusCode::BAD_REQUEST);
         }
         // Demande pour un autre COG.
         let ailleurs = miyauth::CogId::new(&miyusceau::cog_id_depuis_cle(&[7; 32])).unwrap();
-        let d = crate::rotation::tests::demande(&ailleurs, &graine(&nouvelle), &graine(&ancienne), t + 120);
+        let d = crate::rotation::tests::demande(
+            &ailleurs,
+            &graine(&nouvelle),
+            &graine(&ancienne),
+            t + 120,
+        );
         let corps = serde_json::json!({ "demande": d.encoder() }).to_string();
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_rotation_corps(&ancienne, corps)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_rotation_corps(&ancienne, corps),
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         // Forme tronquée (possession seule), corps non JSON.
-        let d = crate::rotation::tests::demande(state.autorite.cog(), &graine(&nouvelle), &graine(&ancienne), t + 120);
+        let d = crate::rotation::tests::demande(
+            state.autorite.cog(),
+            &graine(&nouvelle),
+            &graine(&ancienne),
+            t + 120,
+        );
         let simple = miyauth::http::b64_encoder(&b64_decoder(&d.encoder()).unwrap()[..108]);
-        for corps in [serde_json::json!({ "demande": simple }).to_string(), "MRA1".to_string()] {
-            let (st, _) = call(app_for(state.clone(), PEER_LAN), req_rotation_corps(&ancienne, corps)).await;
+        for corps in [
+            serde_json::json!({ "demande": simple }).to_string(),
+            "MRA1".to_string(),
+        ] {
+            let (st, _) = call(
+                app_for(state.clone(), PEER_LAN),
+                req_rotation_corps(&ancienne, corps),
+            )
+            .await;
             assert_eq!(st, StatusCode::BAD_REQUEST);
         }
         // Sans en-têtes de signature.
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(ROTATION_ENDPOINT, serde_json::json!({ "demande": d.encoder() }).to_string()),
+            post_json(
+                ROTATION_ENDPOINT,
+                serde_json::json!({ "demande": d.encoder() }).to_string(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Usage d'une autre route (signature de demande de passeport rejouée ici).
         let corps = serde_json::json!({ "demande": d.encoder() }).to_string();
-        let e = signer_requete(&cle_ancienne, USAGE_PASSEPORT, "POST", ROTATION_ENDPOINT, corps.as_bytes(), t);
-        let mut b = axum::http::Request::builder().method("POST").uri(ROTATION_ENDPOINT);
+        let e = signer_requete(
+            &cle_ancienne,
+            USAGE_PASSEPORT,
+            "POST",
+            ROTATION_ENDPOINT,
+            corps.as_bytes(),
+            t,
+        );
+        let mut b = axum::http::Request::builder()
+            .method("POST")
+            .uri(ROTATION_ENDPOINT);
         for (k, v) in e.en_entetes() {
             b = b.header(k, v);
         }
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), b.body(Body::from(corps)).unwrap()).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            b.body(Body::from(corps)).unwrap(),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
 
         // Nouvelle clé présentée par une demande d'appairage en attente : conflit, pas une panne.
         let (attente, _) = commit_reveal(&state, "device-rot-05");
-        let (st, corps) =
-            call(app_for(state.clone(), PEER_LAN), req_rotation(&state, &ancienne, &ancienne, &attente, t + 120)).await;
+        let (st, corps) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_rotation(&state, &ancienne, &ancienne, &attente, t + 120),
+        )
+        .await;
         assert_eq!(st, StatusCode::CONFLICT, "{corps}");
         assert!(corps.contains("key_unusable"));
 
         // Rien n'a changé : l'ancienne clé est toujours celle de l'appareil.
-        let d = state.pairing.device_for_identity_key(&hex::encode(ancienne.public_key_bytes())).unwrap();
+        let d = state
+            .pairing
+            .device_for_identity_key(&hex::encode(ancienne.public_key_bytes()))
+            .unwrap();
         assert_eq!(d.device_id, "device-rot-02");
-        assert!(state.pairing.device_for_identity_key(&hex::encode(nouvelle.public_key_bytes())).is_none());
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_passeport(&cle_ancienne)).await;
+        assert!(state
+            .pairing
+            .device_for_identity_key(&hex::encode(nouvelle.public_key_bytes()))
+            .is_none());
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_passeport(&cle_ancienne),
+        )
+        .await;
         assert_eq!(st, StatusCode::OK);
     }
 
@@ -1709,9 +1981,18 @@ mod tests {
         );
         let corps = serde_json::json!({ "demande": d.encoder() }).to_string();
         let cle = CleSignature::depuis_graine(&graine(&ancienne));
-        let e = signer_requete(&cle, USAGE_ROTATION, "POST", ROTATION_ENDPOINT, corps.as_bytes(), maintenant_unix());
+        let e = signer_requete(
+            &cle,
+            USAGE_ROTATION,
+            "POST",
+            ROTATION_ENDPOINT,
+            corps.as_bytes(),
+            maintenant_unix(),
+        );
         let requete = || {
-            let mut b = axum::http::Request::builder().method("POST").uri(ROTATION_ENDPOINT);
+            let mut b = axum::http::Request::builder()
+                .method("POST")
+                .uri(ROTATION_ENDPOINT);
             for (k, v) in e.en_entetes() {
                 b = b.header(k, v);
             }
@@ -1723,7 +2004,9 @@ mod tests {
         let (st, _) = call(app_for(state.clone(), PEER_LAN), requete()).await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Un appareil dont la clé a été remplacée ne peut pas ré-appairer l'ancienne.
-        assert!(state.pairing.is_key_revoked(&hex::encode(ancienne.public_key_bytes())));
+        assert!(state
+            .pairing
+            .is_key_revoked(&hex::encode(ancienne.public_key_bytes())));
     }
 
     #[tokio::test]
@@ -1740,9 +2023,18 @@ mod tests {
             maintenant_unix() + 120,
         );
         let corps = serde_json::json!({ "demande": d.encoder() }).to_string();
-        let e = signer_requete(&cle_ancienne, USAGE_ROTATION, "POST", ROTATION_ENDPOINT, corps.as_bytes(), maintenant_unix());
+        let e = signer_requete(
+            &cle_ancienne,
+            USAGE_ROTATION,
+            "POST",
+            ROTATION_ENDPOINT,
+            corps.as_bytes(),
+            maintenant_unix(),
+        );
         let requete = || {
-            let mut b = axum::http::Request::builder().method("POST").uri(ROTATION_ENDPOINT);
+            let mut b = axum::http::Request::builder()
+                .method("POST")
+                .uri(ROTATION_ENDPOINT);
             for (k, v) in e.en_entetes() {
                 b = b.header(k, v);
             }
@@ -1750,7 +2042,10 @@ mod tests {
         };
         let (st, _) = call(app_for(state.clone(), PEER_LAN), requete()).await;
         assert_eq!(st, StatusCode::CONFLICT);
-        assert!(state.pairing.device_for_identity_key(&hex::encode(ancienne.public_key_bytes())).is_some());
+        assert!(state
+            .pairing
+            .device_for_identity_key(&hex::encode(ancienne.public_key_bytes()))
+            .is_some());
         // Rejeu de la requête exacte : le signataire est toujours appairé, seul
         // le nonce déjà consommé la fait refuser.
         let (st, _) = call(app_for(state.clone(), PEER_LAN), requete()).await;
@@ -1758,7 +2053,13 @@ mod tests {
         // Une requête neuve du même appareil passe toujours le contrôle du nonce.
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            req_rotation(&state, &ancienne, &ancienne, &autre, maintenant_unix() + 120),
+            req_rotation(
+                &state,
+                &ancienne,
+                &ancienne,
+                &autre,
+                maintenant_unix() + 120,
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::CONFLICT);
@@ -1767,7 +2068,11 @@ mod tests {
     #[tokio::test]
     async fn unpaired_key_gets_no_passport() {
         let (state, _tx, _) = test_state();
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_passeport(&CleSignature::generer())).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_passeport(&CleSignature::generer()),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Appareil seulement en attente (révélé, non approuvé) : refus aussi.
         let (device, _code) = commit_reveal(&state, "device-pending-02");
@@ -1775,7 +2080,11 @@ mod tests {
         let (st, _) = call(app_for(state.clone(), PEER_LAN), req_passeport(&cle)).await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Sans en-têtes signés.
-        let req = axum::http::Request::builder().method("POST").uri(PASSEPORT_ENDPOINT).body(Body::empty()).unwrap();
+        let req = axum::http::Request::builder()
+            .method("POST")
+            .uri(PASSEPORT_ENDPOINT)
+            .body(Body::empty())
+            .unwrap();
         let (st, _) = call(app_for(state.clone(), PEER_LAN), req).await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
     }
@@ -1787,9 +2096,16 @@ mod tests {
         let auth = autorisation_visa(&state, &cle).await;
         // `?token=` : refusé, même accompagné d'un visa valide.
         let pop1 = pop(&state, &cle, "GET", WS_ENDPOINT).await;
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_ws("/ws?token=abc", &auth, &pop1)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_ws("/ws?token=abc", &auth, &pop1),
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
-        let req = axum::http::Request::builder().uri("/ws?token=abc").body(Body::empty()).unwrap();
+        let req = axum::http::Request::builder()
+            .uri("/ws?token=abc")
+            .body(Body::empty())
+            .unwrap();
         let (st, _) = call(app_for(state.clone(), PEER_LAN), req).await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         // Ancien jeton HMAC en Bearer : refus.
@@ -1803,10 +2119,18 @@ mod tests {
         // Visa + preuve neuve : authentification acceptée ; la requête de test
         // n'étant pas une vraie connexion HTTP/1.1, seul l'upgrade échoue (426).
         let pop2 = pop(&state, &cle, "GET", WS_ENDPOINT).await;
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_ws(WS_ENDPOINT, &auth, &pop2)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_ws(WS_ENDPOINT, &auth, &pop2),
+        )
+        .await;
         assert_eq!(st, StatusCode::UPGRADE_REQUIRED);
         // La même preuve ne rouvre pas de session (défi consommé).
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), req_ws(WS_ENDPOINT, &auth, &pop2)).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            req_ws(WS_ENDPOINT, &auth, &pop2),
+        )
+        .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
     }
 
@@ -1817,26 +2141,39 @@ mod tests {
         // Mode clé API retiré.
         let req = axum::http::Request::builder()
             .uri("/api/bridge/validate-token")
-            .header(header::AUTHORIZATION, "Bearer myk_0123456789abcdef0123456789abcdef")
+            .header(
+                header::AUTHORIZATION,
+                "Bearer myk_0123456789abcdef0123456789abcdef",
+            )
             .body(Body::empty())
             .unwrap();
         let (st, _) = call(app_for(state.clone(), "127.0.0.1:5000"), req).await;
         assert_eq!(st, StatusCode::NOT_FOUND);
         let (st, _) = call(
             app_for(state.clone(), "127.0.0.1:5000"),
-            post_json("/api/bridge/generate-token", "{\"device_name\":\"Tel\"}".into()),
+            post_json(
+                "/api/bridge/generate-token",
+                "{\"device_name\":\"Tel\"}".into(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::NOT_FOUND);
         // `device_id` au porteur : plus aucune valeur.
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(VALIDATE_ENDPOINT, "{\"device_id\":\"device-legacy-01\"}".into()),
+            post_json(
+                VALIDATE_ENDPOINT,
+                "{\"device_id\":\"device-legacy-01\"}".into(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Routes d'administration HTTP supprimées (appel dans le processus).
-        for (m, uri) in [("GET", "/api/bridge/devices"), ("POST", "/api/bridge/approve"), ("POST", "/api/bridge/reject")] {
+        for (m, uri) in [
+            ("GET", "/api/bridge/devices"),
+            ("POST", "/api/bridge/approve"),
+            ("POST", "/api/bridge/reject"),
+        ] {
             let req = axum::http::Request::builder()
                 .method(m)
                 .uri(uri)
@@ -1845,7 +2182,10 @@ mod tests {
                 .body(Body::from("{\"device_id\":\"x\"}"))
                 .unwrap();
             let (st, _) = call(app_for(state.clone(), "127.0.0.1:5000"), req).await;
-            assert!(st == StatusCode::NOT_FOUND || st == StatusCode::METHOD_NOT_ALLOWED, "{uri}: {st}");
+            assert!(
+                st == StatusCode::NOT_FOUND || st == StatusCode::METHOD_NOT_ALLOWED,
+                "{uri}: {st}"
+            );
         }
     }
 
@@ -1853,9 +2193,14 @@ mod tests {
     async fn password_alone_refused() {
         let (state, _tx, _) = test_state();
         let device = paired_device(&state, "device-pwd-0001");
-        let body = serde_json::json!({"email": "alice@example.org", "password": PASSWORD}).to_string();
+        let body =
+            serde_json::json!({"email": "alice@example.org", "password": PASSWORD}).to_string();
         for peer in ["127.0.0.1:6000", PEER_LAN] {
-            let (st, resp) = call(app_for(state.clone(), peer), post_json("/auth", body.clone())).await;
+            let (st, resp) = call(
+                app_for(state.clone(), peer),
+                post_json("/auth", body.clone()),
+            )
+            .await;
             assert_eq!(st, StatusCode::NOT_FOUND, "{resp}");
             assert!(!resp.contains("token"));
         }
@@ -1865,7 +2210,10 @@ mod tests {
             .method("POST")
             .uri("/auth")
             .header("content-type", "application/json")
-            .header(miyukini_cog_bridge::E2E_SESSION_HEADER, hex::encode(session.session_id()))
+            .header(
+                miyukini_cog_bridge::E2E_SESSION_HEADER,
+                hex::encode(session.session_id()),
+            )
             .body(Body::from(body))
             .unwrap();
         let (st, _) = call(app_for(state.clone(), PEER_LAN), req).await;
@@ -1876,7 +2224,13 @@ mod tests {
     async fn defi_rate_limited() {
         let (mut state, _tx, _) = test_state();
         state.defi_limiter = Arc::new(RateLimiter::new(BRIDGE_RATE_WINDOW, 2));
-        let req = || axum::http::Request::builder().method("POST").uri(DEFI_ENDPOINT).body(Body::empty()).unwrap();
+        let req = || {
+            axum::http::Request::builder()
+                .method("POST")
+                .uri(DEFI_ENDPOINT)
+                .body(Body::empty())
+                .unwrap()
+        };
         for _ in 0..2 {
             let (st, _) = call(app_for(state.clone(), "10.9.9.9:1"), req()).await;
             assert_eq!(st, StatusCode::OK);
@@ -1909,7 +2263,10 @@ mod tests {
         .unwrap();
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json("/api/bridge/e2e-handshake", serde_json::to_string(&offer).unwrap()),
+            post_json(
+                "/api/bridge/e2e-handshake",
+                serde_json::to_string(&offer).unwrap(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::FORBIDDEN);
@@ -1923,7 +2280,10 @@ mod tests {
         .unwrap();
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json("/api/bridge/e2e-handshake", serde_json::to_string(&offer).unwrap()),
+            post_json(
+                "/api/bridge/e2e-handshake",
+                serde_json::to_string(&offer).unwrap(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::FORBIDDEN);
@@ -1957,7 +2317,10 @@ mod tests {
         // Corps surdimensionné : refusé avant tout décodage.
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json("/api/bridge/e2e-handshake", " ".repeat(MAX_HANDSHAKE_JSON_LEN + 1)),
+            post_json(
+                "/api/bridge/e2e-handshake",
+                " ".repeat(MAX_HANDSHAKE_JSON_LEN + 1),
+            ),
         )
         .await;
         assert!(st.is_client_error());
@@ -1970,21 +2333,29 @@ mod tests {
         let device = paired_device(&state, "device-0003-abcdef");
         let cog_key = state.cog_identity.public_key_bytes();
         // Clé éphémère substituée (signature invalide).
-        let (_p, mut offer) = PendingHandshake::initiate(E2eRole::Device, &device, &cog_key).unwrap();
+        let (_p, mut offer) =
+            PendingHandshake::initiate(E2eRole::Device, &device, &cog_key).unwrap();
         let (_q, other) = PendingHandshake::initiate(E2eRole::Device, &device, &cog_key).unwrap();
         offer.ephemeral_key = other.ephemeral_key;
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json("/api/bridge/e2e-handshake", serde_json::to_string(&offer).unwrap()),
+            post_json(
+                "/api/bridge/e2e-handshake",
+                serde_json::to_string(&offer).unwrap(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         // Rôle usurpé (offre « COG »).
-        let (_p, mut offer) = PendingHandshake::initiate(E2eRole::Device, &device, &cog_key).unwrap();
+        let (_p, mut offer) =
+            PendingHandshake::initiate(E2eRole::Device, &device, &cog_key).unwrap();
         offer.role = E2eRole::Cog;
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json("/api/bridge/e2e-handshake", serde_json::to_string(&offer).unwrap()),
+            post_json(
+                "/api/bridge/e2e-handshake",
+                serde_json::to_string(&offer).unwrap(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
@@ -1995,7 +2366,10 @@ mod tests {
                 .unwrap();
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json("/api/bridge/e2e-handshake", serde_json::to_string(&offer).unwrap()),
+            post_json(
+                "/api/bridge/e2e-handshake",
+                serde_json::to_string(&offer).unwrap(),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
@@ -2026,7 +2400,11 @@ mod tests {
     }
 
     /// Corps d'engagement signé honnête pour `device`.
-    fn signed_commit_body(device_id: &str, device: &E2eIdentity, pairing: &DevicePairing) -> String {
+    fn signed_commit_body(
+        device_id: &str,
+        device: &E2eIdentity,
+        pairing: &DevicePairing,
+    ) -> String {
         commit_body(
             device_id,
             &hex::encode(device.public_key_bytes()),
@@ -2045,7 +2423,10 @@ mod tests {
     ) -> PairingNonce {
         let (st, body) = call(
             app_for(state.clone(), peer),
-            post_json(PAIR_ENDPOINT, signed_commit_body(device_id, device, pairing)),
+            post_json(
+                PAIR_ENDPOINT,
+                signed_commit_body(device_id, device, pairing),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::OK, "{body}");
@@ -2058,7 +2439,8 @@ mod tests {
             app_for(state.clone(), PEER_LAN),
             post_json(
                 PAIR_STATUS_ENDPOINT,
-                serde_json::json!({"device_id": device_id, "e2e_identity_key": key_hex}).to_string(),
+                serde_json::json!({"device_id": device_id, "e2e_identity_key": key_hex})
+                    .to_string(),
             ),
         )
         .await;
@@ -2066,7 +2448,6 @@ mod tests {
         let v: serde_json::Value = serde_json::from_str(&body).unwrap();
         v["status"].as_str().unwrap().to_string()
     }
-
 
     #[tokio::test]
     async fn http_pairing_v2_end_to_end() {
@@ -2098,7 +2479,10 @@ mod tests {
         let rsig = revealed.reveal_signature_hex(&device, id).unwrap();
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_REVEAL_ENDPOINT, reveal_body(id, &revealed.device_nonce_hex(), &rsig)),
+            post_json(
+                PAIR_REVEAL_ENDPOINT,
+                reveal_body(id, &revealed.device_nonce_hex(), &rsig),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::OK, "{body}");
@@ -2106,19 +2490,35 @@ mod tests {
         // Seconde révélation refusée.
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_REVEAL_ENDPOINT, reveal_body(id, &revealed.device_nonce_hex(), &rsig)),
+            post_json(
+                PAIR_REVEAL_ENDPOINT,
+                reveal_body(id, &revealed.device_nonce_hex(), &rsig),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::CONFLICT);
 
         // 4. Central affiche le même code que le téléphone.
         let pending = state.pairing.pending_devices();
-        assert_eq!(pending[0].confirmation_code.as_deref(), Some(revealed.code()));
-        assert!(!state.pairing.is_whitelisted(id), "jamais d'approbation implicite");
+        assert_eq!(
+            pending[0].confirmation_code.as_deref(),
+            Some(revealed.code())
+        );
+        assert!(
+            !state.pairing.is_whitelisted(id),
+            "jamais d'approbation implicite"
+        );
 
         // Approbation (Central, dans le processus) : mauvais code refusé, bon code accepté.
-        let wrong = if revealed.code() == "00000000" { "11111111" } else { "00000000" };
-        assert_eq!(state.pairing.approve_device(id, wrong), Err(PairingError::CodeMismatch));
+        let wrong = if revealed.code() == "00000000" {
+            "11111111"
+        } else {
+            "00000000"
+        };
+        assert_eq!(
+            state.pairing.approve_device(id, wrong),
+            Err(PairingError::CodeMismatch)
+        );
         assert!(!state.pairing.is_whitelisted(id));
         state.pairing.approve_device(id, revealed.code()).unwrap();
         assert_eq!(pair_status(&state, id, &key_hex).await, "approved");
@@ -2127,7 +2527,6 @@ mod tests {
         // La clé épinglée permet le handshake E2E.
         let _session = handshake(&state, &device).await;
     }
-
 
     #[tokio::test]
     async fn http_old_pairing_protocol_refused() {
@@ -2138,14 +2537,27 @@ mod tests {
             "device_id": "d-000000001", "device_name": "x",
             "mode": "whitelist", "e2e_identity_key": key_hex,
         });
-        let (st, body) = call(app_for(state.clone(), PEER_LAN), post_json(PAIR_ENDPOINT, v1.to_string())).await;
+        let (st, body) = call(
+            app_for(state.clone(), PEER_LAN),
+            post_json(PAIR_ENDPOINT, v1.to_string()),
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(body.contains(STATUS_UNSUPPORTED_VERSION), "{body}");
         // Version future.
-        let mut v3: serde_json::Value =
-            serde_json::from_str(&commit_body("d-000000001", &key_hex, &"00".repeat(32), &"00".repeat(64))).unwrap();
+        let mut v3: serde_json::Value = serde_json::from_str(&commit_body(
+            "d-000000001",
+            &key_hex,
+            &"00".repeat(32),
+            &"00".repeat(64),
+        ))
+        .unwrap();
         v3["pairing_version"] = 3.into();
-        let (st, body) = call(app_for(state.clone(), PEER_LAN), post_json(PAIR_ENDPOINT, v3.to_string())).await;
+        let (st, body) = call(
+            app_for(state.clone(), PEER_LAN),
+            post_json(PAIR_ENDPOINT, v3.to_string()),
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(body.contains(STATUS_UNSUPPORTED_VERSION));
         // Révélation v1 refusée aussi.
@@ -2153,7 +2565,8 @@ mod tests {
             app_for(state.clone(), PEER_LAN),
             post_json(
                 PAIR_REVEAL_ENDPOINT,
-                serde_json::json!({"device_id": "d-000000001", "device_nonce": "00".repeat(32)}).to_string(),
+                serde_json::json!({"device_id": "d-000000001", "device_nonce": "00".repeat(32)})
+                    .to_string(),
             ),
         )
         .await;
@@ -2184,13 +2597,19 @@ mod tests {
         let sig = miyukini_cog_bridge::sign_pairing_reveal(&device, id, &wrong_nd, &nc).unwrap();
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_REVEAL_ENDPOINT, reveal_body(id, &"22".repeat(32), &hex::encode(sig))),
+            post_json(
+                PAIR_REVEAL_ENDPOINT,
+                reveal_body(id, &"22".repeat(32), &hex::encode(sig)),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::FORBIDDEN, "{body}");
         assert!(body.contains("commitment_mismatch"));
         assert_eq!(state.pairing.pending_devices().len(), 0);
-        assert_eq!(pair_status(&state, "device-0011-abcdef", &key_hex).await, "rejected");
+        assert_eq!(
+            pair_status(&state, "device-0011-abcdef", &key_hex).await,
+            "rejected"
+        );
     }
 
     #[tokio::test]
@@ -2198,9 +2617,17 @@ mod tests {
         let (state, _tx, _) = test_state();
         let commit = |id: &str| {
             let device = E2eIdentity::generate();
-            signed_commit_body(id, &device, &DevicePairing::start(device.public_key_bytes()))
+            signed_commit_body(
+                id,
+                &device,
+                &DevicePairing::start(device.public_key_bytes()),
+            )
         };
-        let (st, _) = call(app_for(state.clone(), PEER_LAN), post_json(PAIR_ENDPOINT, commit("device-0020-abcdef"))).await;
+        let (st, _) = call(
+            app_for(state.clone(), PEER_LAN),
+            post_json(PAIR_ENDPOINT, commit("device-0020-abcdef")),
+        )
+        .await;
         assert_eq!(st, StatusCode::OK);
         // Autre clé pour le même appareil, depuis une autre IP : conflit.
         let (st, body) = call(
@@ -2219,7 +2646,11 @@ mod tests {
             .await;
             assert_eq!(st, StatusCode::OK);
         }
-        let (st, body) = call(app_for(state.clone(), PEER_LAN), post_json(PAIR_ENDPOINT, commit("device-0029-abcdef"))).await;
+        let (st, body) = call(
+            app_for(state.clone(), PEER_LAN),
+            post_json(PAIR_ENDPOINT, commit("device-0029-abcdef")),
+        )
+        .await;
         assert_eq!(st, StatusCode::TOO_MANY_REQUESTS);
         assert!(body.contains("too_many_pending_for_source"));
         assert_eq!(state.pairing.pending_devices().len(), 3);
@@ -2237,13 +2668,20 @@ mod tests {
             "pairing_version": PAIRING_PROTOCOL_VERSION, "device_id": id, "device_name": "Pixel",
             "mode": "whitelist", "e2e_identity_key": key_hex, "commitment": pairing.commitment_hex(),
         });
-        let (st, body) = call(app_for(state.clone(), PEER_LAN), post_json(PAIR_ENDPOINT, unsigned.to_string())).await;
+        let (st, body) = call(
+            app_for(state.clone(), PEER_LAN),
+            post_json(PAIR_ENDPOINT, unsigned.to_string()),
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(body.contains(STATUS_MISSING_SIGNATURE), "{body}");
         // Signature mal formée.
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_ENDPOINT, commit_body(id, &key_hex, &pairing.commitment_hex(), "zz")),
+            post_json(
+                PAIR_ENDPOINT,
+                commit_body(id, &key_hex, &pairing.commitment_hex(), "zz"),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
@@ -2254,7 +2692,10 @@ mod tests {
         let sig = miyukini_cog_bridge::sign_pairing_commit(&other, id, &c).unwrap();
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_ENDPOINT, commit_body(id, &key_hex, &pairing.commitment_hex(), &hex::encode(sig))),
+            post_json(
+                PAIR_ENDPOINT,
+                commit_body(id, &key_hex, &pairing.commitment_hex(), &hex::encode(sig)),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
@@ -2275,8 +2716,11 @@ mod tests {
         let unsigned = serde_json::json!({
             "pairing_version": PAIRING_PROTOCOL_VERSION, "device_id": id, "device_nonce": wrong,
         });
-        let (st, body) =
-            call(app_for(state.clone(), PEER_LAN), post_json(PAIR_REVEAL_ENDPOINT, unsigned.to_string())).await;
+        let (st, body) = call(
+            app_for(state.clone(), PEER_LAN),
+            post_json(PAIR_REVEAL_ENDPOINT, unsigned.to_string()),
+        )
+        .await;
         assert_eq!(st, StatusCode::BAD_REQUEST);
         assert!(body.contains(STATUS_MISSING_SIGNATURE), "{body}");
         // 2. Signée par un tiers qui connaît device_id.
@@ -2285,17 +2729,25 @@ mod tests {
         let sig = miyukini_cog_bridge::sign_pairing_reveal(&attacker, id, &wrong_nd, &nc).unwrap();
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_REVEAL_ENDPOINT, reveal_body(id, &wrong, &hex::encode(sig))),
+            post_json(
+                PAIR_REVEAL_ENDPOINT,
+                reveal_body(id, &wrong, &hex::encode(sig)),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::UNAUTHORIZED);
         assert!(body.contains(STATUS_INVALID_SIGNATURE), "{body}");
         // 3. Révélation honnête rejouée depuis une autre adresse.
-        let revealed = pairing.receive_cog_nonce(state.cog_identity.public_key_bytes(), nc).unwrap();
+        let revealed = pairing
+            .receive_cog_nonce(state.cog_identity.public_key_bytes(), nc)
+            .unwrap();
         let rsig = revealed.reveal_signature_hex(&device, id).unwrap();
         let (st, body) = call(
             app_for(state.clone(), "192.168.1.99:7000"),
-            post_json(PAIR_REVEAL_ENDPOINT, reveal_body(id, &revealed.device_nonce_hex(), &rsig)),
+            post_json(
+                PAIR_REVEAL_ENDPOINT,
+                reveal_body(id, &revealed.device_nonce_hex(), &rsig),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::FORBIDDEN);
@@ -2304,7 +2756,10 @@ mod tests {
         assert_eq!(pair_status(&state, id, &key_hex).await, "committed");
         let (st, body) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_REVEAL_ENDPOINT, reveal_body(id, &revealed.device_nonce_hex(), &rsig)),
+            post_json(
+                PAIR_REVEAL_ENDPOINT,
+                reveal_body(id, &revealed.device_nonce_hex(), &rsig),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::OK, "{body}");
@@ -2328,11 +2783,16 @@ mod tests {
         assert_eq!(st, StatusCode::FORBIDDEN);
         assert!(body.contains(STATUS_SOURCE_MISMATCH), "{body}");
         // Révélation, puis relance depuis la même source : refusée (PendingConflict).
-        let revealed = pairing.receive_cog_nonce(state.cog_identity.public_key_bytes(), nc).unwrap();
+        let revealed = pairing
+            .receive_cog_nonce(state.cog_identity.public_key_bytes(), nc)
+            .unwrap();
         let rsig = revealed.reveal_signature_hex(&device, id).unwrap();
         let (st, _) = call(
             app_for(state.clone(), PEER_LAN),
-            post_json(PAIR_REVEAL_ENDPOINT, reveal_body(id, &revealed.device_nonce_hex(), &rsig)),
+            post_json(
+                PAIR_REVEAL_ENDPOINT,
+                reveal_body(id, &revealed.device_nonce_hex(), &rsig),
+            ),
         )
         .await;
         assert_eq!(st, StatusCode::OK);
@@ -2344,7 +2804,9 @@ mod tests {
         assert_eq!(st, StatusCode::CONFLICT);
         assert!(body.contains("pending_conflict"), "{body}");
         assert_eq!(
-            state.pairing.pending_devices()[0].confirmation_code.as_deref(),
+            state.pairing.pending_devices()[0]
+                .confirmation_code
+                .as_deref(),
             Some(revealed.code())
         );
     }
@@ -2373,7 +2835,10 @@ mod tests {
         for key in [hex::encode(weak), "zz".into(), "00".repeat(31)] {
             let (st, _) = call(
                 app_for(state.clone(), PEER_LAN),
-                post_json(PAIR_ENDPOINT, commit_body("d-000000001", &key, &"00".repeat(32), &"00".repeat(64))),
+                post_json(
+                    PAIR_ENDPOINT,
+                    commit_body("d-000000001", &key, &"00".repeat(32), &"00".repeat(64)),
+                ),
             )
             .await;
             assert_eq!(st, StatusCode::BAD_REQUEST);
@@ -2383,14 +2848,16 @@ mod tests {
         for c in ["", "zz", &"00".repeat(31)] {
             let (st, _) = call(
                 app_for(state.clone(), PEER_LAN),
-                post_json(PAIR_ENDPOINT, commit_body("d-000000001", &key_hex, c, &"00".repeat(64))),
+                post_json(
+                    PAIR_ENDPOINT,
+                    commit_body("d-000000001", &key_hex, c, &"00".repeat(64)),
+                ),
             )
             .await;
             assert_eq!(st, StatusCode::BAD_REQUEST);
         }
         assert_eq!(state.pairing.pending_devices().len(), 0);
     }
-
 
     /// Bout en bout sur un vrai serveur : appairage → client de l'appareil
     /// (`miyukini_cog_bridge::ClientAppareil`) → passeport → visa → validation →
@@ -2405,11 +2872,19 @@ mod tests {
             auth_db_path: dir.join("central.db").to_string_lossy().to_string(),
             ..RemoteServerConfig::default()
         };
-        let h = start_remote_server(config, RemoteBridge::new()).await.unwrap();
+        let h = start_remote_server(config, RemoteBridge::new())
+            .await
+            .unwrap();
         assert!(dir.join(FICHIER_CLE_EMISSION_DEFAUT).exists());
         let device = E2eIdentity::generate();
         let cog_key = parse_identity_key_hex(h.e2e_identity_public_key_hex()).unwrap();
-        let code = direct_pair(&h.pairing, cog_key, &device, "device-real-0001", "127.0.0.1");
+        let code = direct_pair(
+            &h.pairing,
+            cog_key,
+            &device,
+            "device-real-0001",
+            "127.0.0.1",
+        );
         h.pairing.approve_device("device-real-0001", &code).unwrap();
 
         let base = format!("http://{}", h.addr);
@@ -2419,7 +2894,9 @@ mod tests {
         let r = client.valider().await.unwrap();
         assert_eq!(r.identite, v.identite);
 
-        let mut req = format!("ws://{}{WS_ENDPOINT}", h.addr).into_client_request().unwrap();
+        let mut req = format!("ws://{}{WS_ENDPOINT}", h.addr)
+            .into_client_request()
+            .unwrap();
         for (k, val) in client.entetes_ws().await.unwrap() {
             req.headers_mut().insert(k, val.parse().unwrap());
         }
@@ -2428,7 +2905,9 @@ mod tests {
         assert!(first.to_text().unwrap().contains("snapshot"), "{first:?}");
 
         // Sans en-têtes : upgrade refusé.
-        let nu = format!("ws://{}{WS_ENDPOINT}", h.addr).into_client_request().unwrap();
+        let nu = format!("ws://{}{WS_ENDPOINT}", h.addr)
+            .into_client_request()
+            .unwrap();
         assert!(tokio_tungstenite::connect_async(nu).await.is_err());
 
         // Révocation : la session ouverte est fermée à la revérification suivante.
@@ -2457,11 +2936,15 @@ mod tests {
             auth_db_path: dir.join("central.db").to_string_lossy().to_string(),
             ..RemoteServerConfig::default()
         };
-        let h1 = start_remote_server(config.clone(), RemoteBridge::new()).await.unwrap();
+        let h1 = start_remote_server(config.clone(), RemoteBridge::new())
+            .await
+            .unwrap();
         let k1 = h1.e2e_identity_public_key_hex().to_string();
         drop(h1);
         assert!(dir.join(DEFAULT_IDENTITY_FILE).exists());
-        let h2 = start_remote_server(config, RemoteBridge::new()).await.unwrap();
+        let h2 = start_remote_server(config, RemoteBridge::new())
+            .await
+            .unwrap();
         assert_eq!(h2.e2e_identity_public_key_hex(), k1);
         assert_eq!(h2.e2e_identity_fingerprint().split(' ').count(), 8);
     }
@@ -2475,12 +2958,22 @@ mod tests {
             auth_db_path: dir.join("central.db").to_string_lossy().to_string(),
             ..RemoteServerConfig::default()
         };
-        let h1 = start_remote_server(config.clone(), RemoteBridge::new()).await.unwrap();
+        let h1 = start_remote_server(config.clone(), RemoteBridge::new())
+            .await
+            .unwrap();
         let device = E2eIdentity::generate();
         let key = device.public_key_bytes();
         let cog_key = parse_identity_key_hex(h1.e2e_identity_public_key_hex()).unwrap();
-        let code = direct_pair(&h1.pairing, cog_key, &device, "device-persist-01", "10.0.0.5");
-        h1.pairing.approve_device("device-persist-01", &code).unwrap();
+        let code = direct_pair(
+            &h1.pairing,
+            cog_key,
+            &device,
+            "device-persist-01",
+            "10.0.0.5",
+        );
+        h1.pairing
+            .approve_device("device-persist-01", &code)
+            .unwrap();
         drop(h1);
 
         let file = dir.join(DEFAULT_PAIRED_DEVICES_FILE);
@@ -2490,8 +2983,12 @@ mod tests {
             let mode = std::fs::metadata(&file).unwrap().permissions().mode();
             assert_eq!(mode & 0o777, 0o600);
         }
-        let h2 = start_remote_server(config.clone(), RemoteBridge::new()).await.unwrap();
-        assert!(h2.pairing.is_paired_with_key("device-persist-01", &hex::encode(key)));
+        let h2 = start_remote_server(config.clone(), RemoteBridge::new())
+            .await
+            .unwrap();
+        assert!(h2
+            .pairing
+            .is_paired_with_key("device-persist-01", &hex::encode(key)));
         drop(h2);
 
         // Fichier corrompu : refus de démarrer (fail-closed), message explicite.

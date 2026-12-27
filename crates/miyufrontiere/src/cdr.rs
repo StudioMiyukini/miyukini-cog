@@ -78,7 +78,10 @@ pub struct CdrPortail {
 impl CdrPortail {
     /// CDR avec des limites explicites.
     pub fn new(limites: Limites) -> Self {
-        Self { cdr: Cdr::new(limites), refus: Mutex::new(BTreeMap::new()) }
+        Self {
+            cdr: Cdr::new(limites),
+            refus: Mutex::new(BTreeMap::new()),
+        }
     }
 
     /// Refus comptés par motif.
@@ -93,14 +96,19 @@ impl CdrPortail {
         RefusDesarmement
     }
 
-    fn type_a_desarmer(&self, objet: &ObjetADesarmer<'_>) -> Result<&'static str, RefusDesarmement> {
+    fn type_a_desarmer(
+        &self,
+        objet: &ObjetADesarmer<'_>,
+    ) -> Result<&'static str, RefusDesarmement> {
         match objet.nature {
             NatureDocument::Archive => Err(self.refuser(MotifRefusCdr::Archive)),
             NatureDocument::Image => TypeContenu::image_depuis_detecte(detecter(objet.octets))
                 .map(TypeContenu::mime)
                 .ok_or_else(|| self.refuser(MotifRefusCdr::ImageNonReconnue)),
             NatureDocument::Document => {
-                let mime = objet.mime.ok_or_else(|| self.refuser(MotifRefusCdr::MimeAbsent))?;
+                let mime = objet
+                    .mime
+                    .ok_or_else(|| self.refuser(MotifRefusCdr::MimeAbsent))?;
                 TypeContenu::depuis_mime(mime.as_str())
                     .map(TypeContenu::mime)
                     .map_err(|e| self.refuser(MotifRefusCdr::depuis(&e)))
@@ -112,12 +120,16 @@ impl CdrPortail {
 impl Desarmement for CdrPortail {
     fn desarmer(&self, objet: &ObjetADesarmer<'_>) -> Result<ObjetDesarme, RefusDesarmement> {
         let mime = self.type_a_desarmer(objet)?;
-        let reconstruit =
-            self.cdr.desarmer_detaille(mime, objet.octets).map_err(|e| self.refuser(MotifRefusCdr::depuis(&e)))?;
+        let reconstruit = self
+            .cdr
+            .desarmer_detaille(mime, objet.octets)
+            .map_err(|e| self.refuser(MotifRefusCdr::depuis(&e)))?;
         if reconstruit.octets.len() > objet.taille_max {
             return Err(self.refuser(MotifRefusCdr::SortieTropGrande));
         }
-        Ok(ObjetDesarme { octets: reconstruit.octets })
+        Ok(ObjetDesarme {
+            octets: reconstruit.octets,
+        })
     }
 }
 
@@ -163,11 +175,16 @@ mod tests {
         let s = IdService::new("docs").unwrap();
         let cdr = CdrPortail::default();
         let entree = png();
-        let sortie = cdr.desarmer(&objet(&s, NatureDocument::Image, None, 65_536, &entree)).unwrap();
+        let sortie = cdr
+            .desarmer(&objet(&s, NatureDocument::Image, None, 65_536, &entree))
+            .unwrap();
         assert!(sortie.octets.starts_with(b"\x89PNG"));
         assert!(!sortie.octets.windows(8).any(|w| w == b"<script>"));
         // Contenu non image sous la nature Image : refusé.
-        assert_eq!(cdr.desarmer(&objet(&s, NatureDocument::Image, None, 65_536, b"bonjour")), Err(RefusDesarmement));
+        assert_eq!(
+            cdr.desarmer(&objet(&s, NatureDocument::Image, None, 65_536, b"bonjour")),
+            Err(RefusDesarmement)
+        );
         assert_eq!(cdr.refus().get(&MotifRefusCdr::ImageNonReconnue), Some(&1));
     }
 
@@ -176,17 +193,40 @@ mod tests {
         let s = IdService::new("docs").unwrap();
         let cdr = CdrPortail::default();
         let texte = "ligne\u{202e} 1\r\nligne 2".as_bytes();
-        let r = cdr.desarmer(&objet(&s, NatureDocument::Document, Some("text/plain"), 1024, texte)).unwrap();
+        let r = cdr
+            .desarmer(&objet(
+                &s,
+                NatureDocument::Document,
+                Some("text/plain"),
+                1024,
+                texte,
+            ))
+            .unwrap();
         assert_eq!(r.octets, "ligne 1\nligne 2".as_bytes());
-        assert_eq!(cdr.desarmer(&objet(&s, NatureDocument::Document, None, 1024, texte)), Err(RefusDesarmement));
         assert_eq!(
-            cdr.desarmer(&objet(&s, NatureDocument::Document, Some("application/pdf"), 1024, b"%PDF-1.7")),
+            cdr.desarmer(&objet(&s, NatureDocument::Document, None, 1024, texte)),
+            Err(RefusDesarmement)
+        );
+        assert_eq!(
+            cdr.desarmer(&objet(
+                &s,
+                NatureDocument::Document,
+                Some("application/pdf"),
+                1024,
+                b"%PDF-1.7"
+            )),
             Err(RefusDesarmement)
         );
         // Type déclaré JSON, contenu PNG : discordant.
         let image = png();
         assert_eq!(
-            cdr.desarmer(&objet(&s, NatureDocument::Document, Some("application/json"), 65_536, &image)),
+            cdr.desarmer(&objet(
+                &s,
+                NatureDocument::Document,
+                Some("application/json"),
+                65_536,
+                &image
+            )),
             Err(RefusDesarmement)
         );
         let refus = cdr.refus();
@@ -199,10 +239,22 @@ mod tests {
     fn archive_refusee_et_sortie_bornee() {
         let s = IdService::new("docs").unwrap();
         let cdr = CdrPortail::default();
-        assert_eq!(cdr.desarmer(&objet(&s, NatureDocument::Archive, None, 1024, b"PK\x03\x04")), Err(RefusDesarmement));
+        assert_eq!(
+            cdr.desarmer(&objet(
+                &s,
+                NatureDocument::Archive,
+                None,
+                1024,
+                b"PK\x03\x04"
+            )),
+            Err(RefusDesarmement)
+        );
         // Sortie reconstruite (PNG réencodé) plus grande que la borne du champ.
         let image = png();
-        assert_eq!(cdr.desarmer(&objet(&s, NatureDocument::Image, None, 16, &image)), Err(RefusDesarmement));
+        assert_eq!(
+            cdr.desarmer(&objet(&s, NatureDocument::Image, None, 16, &image)),
+            Err(RefusDesarmement)
+        );
         let refus = cdr.refus();
         assert_eq!(refus.get(&MotifRefusCdr::Archive), Some(&1));
         assert_eq!(refus.get(&MotifRefusCdr::SortieTropGrande), Some(&1));

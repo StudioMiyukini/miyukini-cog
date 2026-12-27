@@ -27,7 +27,9 @@ mod tests {
     fn seeded_service() -> ConnectService {
         let mut service = ConnectService::new("2026.03.05");
         let mut identity = IdentitySetup::new("alice");
-        identity.set_password("pw-Strong!42").expect("password hash");
+        identity
+            .set_password("pw-Strong!42")
+            .expect("password hash");
         identity.enable_totp(vec![1_u8; 20]);
         identity.enable_passkey();
         identity.enable_hardware_key();
@@ -133,7 +135,10 @@ mod tests {
             latency_ms: Some(220),
             capabilities: vec!["email_otp".to_string()],
         });
-        assert_eq!(service.bootstrap().runtime_state, RuntimeState::OnlineDegraded);
+        assert_eq!(
+            service.bootstrap().runtime_state,
+            RuntimeState::OnlineDegraded
+        );
 
         service.origin_ping(OriginProbeResult {
             status: OriginProbeStatus::Unavailable,
@@ -244,13 +249,23 @@ mod tests {
     fn qr_attested_session_requires_online_full_and_grants_aal3() {
         let mut service = seeded_service();
         service.set_runtime_state(RuntimeState::Isolated);
-        let blocked =
-            service.auth_issue_attested_session("alice", PermissionTier::SensitiveRead, AuthMethod::QrSigned);
-        assert!(matches!(blocked, Err(ConnectError::FactorNotAllowed(AuthMethod::QrSigned))));
+        let blocked = service.auth_issue_attested_session(
+            "alice",
+            PermissionTier::SensitiveRead,
+            AuthMethod::QrSigned,
+        );
+        assert!(matches!(
+            blocked,
+            Err(ConnectError::FactorNotAllowed(AuthMethod::QrSigned))
+        ));
 
         service.set_runtime_state(RuntimeState::OnlineFull);
         let session = service
-            .auth_issue_attested_session("alice", PermissionTier::SensitiveRead, AuthMethod::QrSigned)
+            .auth_issue_attested_session(
+                "alice",
+                PermissionTier::SensitiveRead,
+                AuthMethod::QrSigned,
+            )
             .expect("qr session");
         assert_eq!(session.aal, 3);
         assert_eq!(session.methods, vec![AuthMethod::QrSigned]);

@@ -47,7 +47,9 @@ use miyauth::CogId;
 use miyusceau::CleSignature;
 
 use super::Instantane;
-use crate::enveloppe::{octets_enveloppe, DUREE_MAX_ENVELOPPE_SECS, MAX_ENTREES_SYNCHRO, TAILLE_MAX_CORPS_REVOCATIONS};
+use crate::enveloppe::{
+    octets_enveloppe, DUREE_MAX_ENVELOPPE_SECS, MAX_ENTREES_SYNCHRO, TAILLE_MAX_CORPS_REVOCATIONS,
+};
 
 /// Échéance par défaut d'une enveloppe (10 min : tolère une dérive d'horloge).
 pub const VALIDITE_ENVELOPPE_DEFAUT_SECS: u64 = 10 * 60;
@@ -185,7 +187,9 @@ impl<T: Transport> std::fmt::Debug for PublicationOrigin<T> {
 
 /// Heure murale (secondes Unix).
 pub fn maintenant_unix() -> u64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).map_or(0, |d| d.as_secs())
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
 }
 
 /// Longueur d'un titre dans le JSON (base64 URL sans remplissage, guillemets, virgule).
@@ -194,7 +198,14 @@ fn longueur_json(octets: usize) -> usize {
 }
 
 /// Corps JSON d'un envoi signé.
-fn corps_json(cog: &CogId, depuis: u64, tete: Option<&[u8]>, entrees: &[Vec<u8>], echeance: u64, signature: &[u8; 64]) -> Vec<u8> {
+fn corps_json(
+    cog: &CogId,
+    depuis: u64,
+    tete: Option<&[u8]>,
+    entrees: &[Vec<u8>],
+    echeance: u64,
+    signature: &[u8; 64],
+) -> Vec<u8> {
     let mut corps = serde_json::json!({
         "cog_id": cog.as_str(),
         "depuis": depuis,
@@ -209,11 +220,16 @@ fn corps_json(cog: &CogId, depuis: u64, tete: Option<&[u8]>, entrees: &[Vec<u8>]
 }
 
 fn champ(json: &serde_json::Value, nom: &str) -> Result<u64, ErreurOrigin> {
-    json.get(nom).and_then(serde_json::Value::as_u64).ok_or_else(|| ErreurOrigin::Incoherente(format!("champ `{nom}` absent")))
+    json.get(nom)
+        .and_then(serde_json::Value::as_u64)
+        .ok_or_else(|| ErreurOrigin::Incoherente(format!("champ `{nom}` absent")))
 }
 
 fn motif(json: Option<&serde_json::Value>) -> String {
-    json.and_then(|j| j.get("error")).and_then(serde_json::Value::as_str).unwrap_or("").to_string()
+    json.and_then(|j| j.get("error"))
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("")
+        .to_string()
 }
 
 impl<T: Transport> PublicationOrigin<T> {
@@ -242,7 +258,11 @@ impl<T: Transport> PublicationOrigin<T> {
     }
 
     /// Remplace l'horloge (secondes Unix) et la pause (tests).
-    pub fn avec_horloge(mut self, horloge: impl Fn() -> u64 + Send + 'static, pause: impl Fn(Duration) + Send + 'static) -> Self {
+    pub fn avec_horloge(
+        mut self,
+        horloge: impl Fn() -> u64 + Send + 'static,
+        pause: impl Fn(Duration) + Send + 'static,
+    ) -> Self {
         self.horloge = Box::new(horloge);
         self.pause = Box::new(pause);
         self
@@ -259,7 +279,11 @@ impl<T: Transport> PublicationOrigin<T> {
     }
 
     /// Nombre d'entrées envoyées à partir de `depuis` et présence de la tête.
-    fn decouper(&self, instantane: &Instantane, depuis: u64) -> Result<(usize, bool), ErreurOrigin> {
+    fn decouper(
+        &self,
+        instantane: &Instantane,
+        depuis: u64,
+    ) -> Result<(usize, bool), ErreurOrigin> {
         let budget = TAILLE_MAX_CORPS_REVOCATIONS.saturating_sub(MARGE_CORPS);
         let debut = usize::try_from(depuis).map_err(|_| ErreurOrigin::TropGrande(depuis))?;
         let mut taille = 0usize;
@@ -284,7 +308,12 @@ impl<T: Transport> PublicationOrigin<T> {
         Ok((k, false))
     }
 
-    fn envoyer(&mut self, depuis: u64, tete: Option<&[u8]>, entrees: &[Vec<u8>]) -> Result<(ReponseHttp, Option<serde_json::Value>), ErreurOrigin> {
+    fn envoyer(
+        &mut self,
+        depuis: u64,
+        tete: Option<&[u8]>,
+        entrees: &[Vec<u8>],
+    ) -> Result<(ReponseHttp, Option<serde_json::Value>), ErreurOrigin> {
         if let Some(d) = self.dernier_envoi {
             let ecoule = d.elapsed();
             if ecoule < self.reglages.intervalle_min {
@@ -301,10 +330,18 @@ impl<T: Transport> PublicationOrigin<T> {
         }
         .min(maintenant.saturating_add(DUREE_MAX_ENVELOPPE_SECS));
         self.derniere_echeance = Some(echeance);
-        let signature = self.cle.sign(&octets_enveloppe(&self.cog, depuis, tete, entrees, echeance)).to_bytes();
+        let signature = self
+            .cle
+            .sign(&octets_enveloppe(
+                &self.cog, depuis, tete, entrees, echeance,
+            ))
+            .to_bytes();
         let corps = corps_json(&self.cog, depuis, tete, entrees, echeance, &signature);
         self.dernier_envoi = Some(Instant::now());
-        let reponse = self.transport.poster(&corps).map_err(ErreurOrigin::Transport)?;
+        let reponse = self
+            .transport
+            .poster(&corps)
+            .map_err(ErreurOrigin::Transport)?;
         let json = serde_json::from_slice::<serde_json::Value>(&reponse.corps).ok();
         Ok((reponse, json))
     }
@@ -321,41 +358,56 @@ impl<T: Transport> PublicationOrigin<T> {
     }
 
     fn publier_interne(&mut self, instantane: &Instantane) -> Result<Bilan, ErreurOrigin> {
-        if self.reglages.validite_enveloppe_secs == 0 || self.reglages.validite_enveloppe_secs > DUREE_MAX_ENVELOPPE_SECS {
-            return Err(ErreurOrigin::Reglage("validité de l'enveloppe hors 1..=900 s"));
+        if self.reglages.validite_enveloppe_secs == 0
+            || self.reglages.validite_enveloppe_secs > DUREE_MAX_ENVELOPPE_SECS
+        {
+            return Err(ErreurOrigin::Reglage(
+                "validité de l'enveloppe hors 1..=900 s",
+            ));
         }
         let n = instantane.taille;
         if instantane.entrees.len() as u64 != n {
-            return Err(ErreurOrigin::Incoherente("instantané : entrées ≠ taille".into()));
+            return Err(ErreurOrigin::Incoherente(
+                "instantané : entrées ≠ taille".into(),
+            ));
         }
         let mut position = self.position.filter(|&p| p <= n).unwrap_or(n);
         let (mut envois, mut conflits, mut debit) = (0u32, 0u32, 0u32);
         loop {
             let (k, avec_tete) = self.decouper(instantane, position)?;
-            let debut = usize::try_from(position).map_err(|_| ErreurOrigin::TropGrande(position))?;
+            let debut =
+                usize::try_from(position).map_err(|_| ErreurOrigin::TropGrande(position))?;
             let entrees = &instantane.entrees[debut..debut + k];
             let tete = avec_tete.then_some(instantane.tete.as_slice());
             let (reponse, json) = self.envoyer(position, tete, entrees)?;
             envois += 1;
             match reponse.statut {
                 200 => {
-                    let json = json.ok_or_else(|| ErreurOrigin::Incoherente("corps illisible".into()))?;
+                    let json =
+                        json.ok_or_else(|| ErreurOrigin::Incoherente("corps illisible".into()))?;
                     let taille = champ(&json, "taille")?;
                     if avec_tete {
                         if taille != n {
-                            return Err(ErreurOrigin::Incoherente(format!("Origin annonce {taille} entrées, journal {n}")));
+                            return Err(ErreurOrigin::Incoherente(format!(
+                                "Origin annonce {taille} entrées, journal {n}"
+                            )));
                         }
                         return Ok(Bilan {
                             envois,
                             conflits,
                             taille,
                             ajoutees: champ(&json, "ajoutees").unwrap_or(0),
-                            rejeu: json.get("rejeu").and_then(serde_json::Value::as_bool).unwrap_or(false),
+                            rejeu: json
+                                .get("rejeu")
+                                .and_then(serde_json::Value::as_bool)
+                                .unwrap_or(false),
                         });
                     }
                     let suivante = taille.saturating_add(champ(&json, "en_attente")?);
                     if suivante > n {
-                        return Err(ErreurOrigin::Incoherente(format!("Origin en avance ({suivante} > {n})")));
+                        return Err(ErreurOrigin::Incoherente(format!(
+                            "Origin en avance ({suivante} > {n})"
+                        )));
                     }
                     if suivante <= position {
                         // Morceau accepté sans progrès (attente purgée, rejeu) : compté comme reprise.
@@ -365,13 +417,23 @@ impl<T: Transport> PublicationOrigin<T> {
                 }
                 409 => {
                     conflits += 1;
-                    let attendu = json.as_ref().map_or(Err(ErreurOrigin::Incoherente("409 illisible".into())), |j| champ(j, "attendu"))?;
+                    let attendu = json.as_ref().map_or(
+                        Err(ErreurOrigin::Incoherente("409 illisible".into())),
+                        |j| champ(j, "attendu"),
+                    )?;
                     if attendu > n {
-                        return Err(ErreurOrigin::Incoherente(format!("Origin attend {attendu} > {n} entrées locales")));
+                        return Err(ErreurOrigin::Incoherente(format!(
+                            "Origin attend {attendu} > {n} entrées locales"
+                        )));
                     }
                     position = attendu;
                 }
-                401 | 403 => return Err(ErreurOrigin::Refusee { statut: reponse.statut, motif: motif(json.as_ref()) }),
+                401 | 403 => {
+                    return Err(ErreurOrigin::Refusee {
+                        statut: reponse.statut,
+                        motif: motif(json.as_ref()),
+                    })
+                }
                 429 => {
                     debit += 1;
                     if debit > self.reglages.max_attentes_debit {
@@ -379,7 +441,12 @@ impl<T: Transport> PublicationOrigin<T> {
                     }
                     (self.pause)(self.reglages.attente_debit);
                 }
-                statut => return Err(ErreurOrigin::Statut { statut, motif: motif(json.as_ref()) }),
+                statut => {
+                    return Err(ErreurOrigin::Statut {
+                        statut,
+                        motif: motif(json.as_ref()),
+                    })
+                }
             }
             if conflits > self.reglages.max_conflits {
                 return Err(ErreurOrigin::Conflits(conflits));
@@ -406,54 +473,106 @@ mod tests {
     }
 
     fn rep(statut: u16, json: serde_json::Value) -> ReponseHttp {
-        ReponseHttp { statut, corps: json.to_string().into_bytes() }
+        ReponseHttp {
+            statut,
+            corps: json.to_string().into_bytes(),
+        }
     }
 
     fn instantane(n: usize, l: usize) -> Instantane {
-        Instantane { tete: vec![7; 300], taille: n as u64, racine: [0; 32], emise_a: 0, entrees: vec![vec![1; l]; n] }
+        Instantane {
+            tete: vec![7; 300],
+            taille: n as u64,
+            racine: [0; 32],
+            emise_a: 0,
+            entrees: vec![vec![1; l]; n],
+        }
     }
 
     fn client(script: Vec<ReponseHttp>) -> PublicationOrigin<Script> {
         let cog = CogId::new(&"k".repeat(26)).unwrap();
-        PublicationOrigin::new(cog, &CleSignature::generer(), Script(script, Vec::new())).avec_horloge(|| 1_000, |_| {})
+        PublicationOrigin::new(cog, &CleSignature::generer(), Script(script, Vec::new()))
+            .avec_horloge(|| 1_000, |_| {})
     }
 
     #[test]
     fn decoupage_borne_en_nombre_et_en_octets() {
         let c = client(Vec::new());
-        assert_eq!(c.decouper(&instantane(5000, 10), 0).unwrap(), (MAX_ENTREES_SYNCHRO, false));
-        assert_eq!(c.decouper(&instantane(5000, 10), 4096).unwrap(), (904, true));
+        assert_eq!(
+            c.decouper(&instantane(5000, 10), 0).unwrap(),
+            (MAX_ENTREES_SYNCHRO, false)
+        );
+        assert_eq!(
+            c.decouper(&instantane(5000, 10), 4096).unwrap(),
+            (904, true)
+        );
         // Entrées de 64 Kio : ~ 85 Kio en base64, au plus 23 par corps de 2 Mio.
         let (k, tete) = c.decouper(&instantane(100, 64 * 1024), 0).unwrap();
         assert!(!tete && k < 25 && k > 20, "{k}");
         // Une entrée qui ne tient pas seule : refus.
-        assert_eq!(c.decouper(&instantane(1, 2 << 20), 0), Err(ErreurOrigin::TropGrande(0)));
+        assert_eq!(
+            c.decouper(&instantane(1, 2 << 20), 0),
+            Err(ErreurOrigin::TropGrande(0))
+        );
     }
 
     #[test]
     fn statuts_et_arret() {
-        let mut c = client(vec![rep(401, serde_json::json!({"ok": false, "error": "non_authentifie"}))]);
+        let mut c = client(vec![rep(
+            401,
+            serde_json::json!({"ok": false, "error": "non_authentifie"}),
+        )]);
         let e = c.publier(&instantane(3, 10)).unwrap_err();
         assert!(e.est_definitive());
         assert_eq!(c.transport().1.len(), 1, "aucun nouvel essai après 401");
         // 429 puis 409 puis succès.
         let mut c = client(vec![
             rep(429, serde_json::json!({"ok": false})),
-            rep(409, serde_json::json!({"ok": false, "taille": 0, "attendu": 0})),
-            rep(200, serde_json::json!({"ok": true, "taille": 3, "en_attente": 0, "ajoutees": 3, "rejeu": false})),
+            rep(
+                409,
+                serde_json::json!({"ok": false, "taille": 0, "attendu": 0}),
+            ),
+            rep(
+                200,
+                serde_json::json!({"ok": true, "taille": 3, "en_attente": 0, "ajoutees": 3, "rejeu": false}),
+            ),
         ]);
         let b = c.publier(&instantane(3, 10)).unwrap();
         assert_eq!((b.envois, b.conflits, b.ajoutees), (3, 1, 3));
         let envoyes = &c.transport().1;
-        assert_eq!((envoyes[0]["depuis"].as_u64(), envoyes[0]["entrees"].as_array().unwrap().len()), (Some(3), 0));
-        assert_eq!((envoyes[2]["depuis"].as_u64(), envoyes[2]["entrees"].as_array().unwrap().len()), (Some(0), 3));
+        assert_eq!(
+            (
+                envoyes[0]["depuis"].as_u64(),
+                envoyes[0]["entrees"].as_array().unwrap().len()
+            ),
+            (Some(3), 0)
+        );
+        assert_eq!(
+            (
+                envoyes[2]["depuis"].as_u64(),
+                envoyes[2]["entrees"].as_array().unwrap().len()
+            ),
+            (Some(0), 3)
+        );
         assert_eq!(c.position(), Some(3));
         // Origin en avance sur le journal local : incohérent, position oubliée.
-        let mut c = client(vec![rep(409, serde_json::json!({"taille": 9, "attendu": 9}))]);
-        assert!(matches!(c.publier(&instantane(3, 10)), Err(ErreurOrigin::Incoherente(_))));
+        let mut c = client(vec![rep(
+            409,
+            serde_json::json!({"taille": 9, "attendu": 9}),
+        )]);
+        assert!(matches!(
+            c.publier(&instantane(3, 10)),
+            Err(ErreurOrigin::Incoherente(_))
+        ));
         assert_eq!(c.position(), None);
         // Conflits sans fin : borne.
-        let mut c = client(vec![rep(409, serde_json::json!({"taille": 0, "attendu": 0})); 20]);
-        assert!(matches!(c.publier(&instantane(3, 10)), Err(ErreurOrigin::Conflits(_))));
+        let mut c = client(vec![
+            rep(409, serde_json::json!({"taille": 0, "attendu": 0}));
+            20
+        ]);
+        assert!(matches!(
+            c.publier(&instantane(3, 10)),
+            Err(ErreurOrigin::Conflits(_))
+        ));
     }
 }

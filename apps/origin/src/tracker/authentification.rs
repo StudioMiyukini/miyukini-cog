@@ -238,10 +238,16 @@ mod tests {
         let p = signe(&id, HEARTBEAT, c, "{}");
         assert!(garde.authentifier(HEARTBEAT, &p).await.is_ok());
         // Rejeu exact.
-        assert_eq!(garde.authentifier(HEARTBEAT, &p).await, Err(RefusTracker::Rejeu));
+        assert_eq!(
+            garde.authentifier(HEARTBEAT, &p).await,
+            Err(RefusTracker::Rejeu)
+        );
         // Compteur plus ancien.
         let p = signe(&id, HEARTBEAT, c - 1, "{}");
-        assert_eq!(garde.authentifier(HEARTBEAT, &p).await, Err(RefusTracker::Rejeu));
+        assert_eq!(
+            garde.authentifier(HEARTBEAT, &p).await,
+            Err(RefusTracker::Rejeu)
+        );
         // Hors fenêtre.
         let p = signe(&id, HEARTBEAT, c - FENETRE_COMPTEUR_MS - 10_000, "{}");
         assert_eq!(

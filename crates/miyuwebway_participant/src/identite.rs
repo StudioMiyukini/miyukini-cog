@@ -17,7 +17,7 @@
 //! Vérification par `verify_strict` (refus des signatures malléables et des clés faibles).
 
 use ed25519_dalek::{Signature, Signer, SigningKey, VerifyingKey};
-use rand::rngs::OsRng;
+use getrandom::{rand_core::UnwrapErr, SysRng};
 use serde::{Deserialize, Serialize};
 use sha2::{Digest, Sha256};
 use std::path::Path;
@@ -143,7 +143,7 @@ impl IdentiteCog {
     #[must_use]
     pub fn generer() -> Self {
         Self {
-            cle: SigningKey::generate(&mut OsRng),
+            cle: SigningKey::generate(&mut UnwrapErr(SysRng)),
         }
     }
 
@@ -377,15 +377,20 @@ impl EnveloppeTracker {
         if self.corps.len() > TAILLE_MAX_CORPS_TRACKER {
             return Err(ErreurIdentite::CorpsTropGrand);
         }
-        let cle_publique: [u8; TAILLE_CLE_PUBLIQUE] = hex_decoder(&self.cle_publique)?
-            .try_into()
-            .map_err(|_| ErreurIdentite::ClePubliqueInvalide)?;
+        let cle_publique: [u8; TAILLE_CLE_PUBLIQUE] =
+            hex_decoder(&self.cle_publique)?
+                .try_into()
+                .map_err(|_| ErreurIdentite::ClePubliqueInvalide)?;
         let signature: [u8; TAILLE_SIGNATURE] = hex_decoder(&self.signature)?
             .try_into()
             .map_err(|_| ErreurIdentite::SignatureMalFormee)?;
         verifier_lien_cog_id(&self.cog_id, &cle_publique)?;
-        let message =
-            message_tracker(type_message, &self.cog_id, self.compteur, self.corps.as_bytes());
+        let message = message_tracker(
+            type_message,
+            &self.cog_id,
+            self.compteur,
+            self.corps.as_bytes(),
+        );
         verifier_signature(&cle_publique, &signature, &message)?;
         Ok(MessageTrackerVerifie {
             cog_id: self.cog_id.clone(),

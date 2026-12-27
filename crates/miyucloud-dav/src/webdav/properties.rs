@@ -81,13 +81,7 @@ impl DeadPropertyStore {
         Ok(None)
     }
 
-    pub fn set(
-        &self,
-        _href: &str,
-        _ns: &str,
-        _name: &str,
-        _value: &str,
-    ) -> Result<(), DavError> {
+    pub fn set(&self, _href: &str, _ns: &str, _name: &str, _value: &str) -> Result<(), DavError> {
         Ok(())
     }
 

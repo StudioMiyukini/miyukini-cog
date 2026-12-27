@@ -11,7 +11,9 @@
 //! de source : déductions. Seules les compétences **acceptées** deviennent des
 //! procédures (acceptation authentifiée côté miyualicia-api).
 
-use miyualicia_memory::{Episode, EpisodeOutcome, Fact, LearnedSkill, LearnedSkillStatus, Preference};
+use miyualicia_memory::{
+    Episode, EpisodeOutcome, Fact, LearnedSkill, LearnedSkillStatus, Preference,
+};
 
 use crate::erreurs::ErreurMemoire;
 use crate::ident::{Branche, TypeUnite};
@@ -42,7 +44,13 @@ fn segment(libre: &str, defaut: &str) -> String {
     let mut s: String = libre
         .to_lowercase()
         .chars()
-        .map(|c| if c.is_ascii_lowercase() || c.is_ascii_digit() { c } else { '_' })
+        .map(|c| {
+            if c.is_ascii_lowercase() || c.is_ascii_digit() {
+                c
+            } else {
+                '_'
+            }
+        })
         .take(30)
         .collect();
     if !s.starts_with(|c: char| c.is_ascii_lowercase()) {
@@ -57,10 +65,21 @@ fn segment(libre: &str, defaut: &str) -> String {
 }
 
 fn branche(domaine: &str, sujet: &str) -> Result<Branche, ErreurMemoire> {
-    Branche::parse(&format!("{}.{}", segment(domaine, "alicia"), segment(sujet, "sujet")))
+    Branche::parse(&format!(
+        "{}.{}",
+        segment(domaine, "alicia"),
+        segment(sujet, "sujet")
+    ))
 }
 
-fn import(provenance: Provenance, branche: Branche, t: TypeUnite, texte: String, importance: u8, confiance: u8) -> Import {
+fn import(
+    provenance: Provenance,
+    branche: Branche,
+    t: TypeUnite,
+    texte: String,
+    importance: u8,
+    confiance: u8,
+) -> Import {
     match provenance {
         Provenance::Utilisateur => Import::Ecrit(Ecrit::new(branche, t, texte, importance)),
         p => Import::Proposition(Proposition {
@@ -148,7 +167,12 @@ mod tests {
 
     #[test]
     fn conversions() {
-        let f = Fact::new("work".into(), "cat:mochi".into(), "Le chat s'appelle Mochi".into(), "user".into());
+        let f = Fact::new(
+            "work".into(),
+            "cat:mochi".into(),
+            "Le chat s'appelle Mochi".into(),
+            "user".into(),
+        );
         match depuis_fait(&f).expect("fait") {
             Import::Ecrit(e) => assert_eq!(e.branche.as_str(), "work.cat_mochi"),
             Import::Proposition(_) => panic!("propos de l'utilisateur attendu"),
@@ -161,7 +185,12 @@ mod tests {
             }
             Import::Ecrit(_) => panic!("etranger attendu"),
         }
-        let k = LearnedSkill::proposed("voice".into(), "café".into(), "jaykonta.add".into(), serde_json::json!({}));
+        let k = LearnedSkill::proposed(
+            "voice".into(),
+            "café".into(),
+            "jaykonta.add".into(),
+            serde_json::json!({}),
+        );
         assert!(depuis_competence(&k).expect("k").is_none());
     }
 }

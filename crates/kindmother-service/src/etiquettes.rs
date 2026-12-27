@@ -72,13 +72,16 @@ use std::sync::{Mutex, PoisonError};
 
 use ed25519_dalek::{Signature, VerifyingKey};
 use kindmother::etiquette::{
-    base_valide, decode_hex, encode_hex, sensibilite_par_regle, ActionEtiquette, EtatEtiquette, IntentionEtiquette,
-    ParametresPublication, RefDonnee, Sensibilite, DOMAINE_CONTENU, FENETRE_HORODATAGE_SECS, FICHIER_BASES_NATIONALES,
+    base_valide, decode_hex, encode_hex, sensibilite_par_regle, ActionEtiquette, EtatEtiquette,
+    IntentionEtiquette, ParametresPublication, RefDonnee, Sensibilite, DOMAINE_CONTENU,
+    FENETRE_HORODATAGE_SECS, FICHIER_BASES_NATIONALES,
 };
 use rusqlite::types::Value;
 use sha2::{Digest, Sha256};
 
-use crate::audit::{sha256_hex, AuditKind, AuditRecord, VERDICT_ETIQUETTE_POSEE, VERDICT_ETIQUETTE_RETIREE};
+use crate::audit::{
+    sha256_hex, AuditKind, AuditRecord, VERDICT_ETIQUETTE_POSEE, VERDICT_ETIQUETTE_RETIREE,
+};
 use crate::database::EncryptedDatabase;
 use crate::errors::ServiceError;
 use crate::sql_guard::{map_prepare_error, AuthorizerGuard, SqlPolicy};
@@ -152,7 +155,12 @@ fn analyser_detail(detail: &str) -> Option<Evenement> {
         e if decode_hex::<32>(e).is_some() => Some(e.to_string()),
         _ => return None,
     };
-    Some(Evenement { empreinte, utilisateur: utilisateur.to_string(), horodatage: horodatage.parse().ok()?, parametres })
+    Some(Evenement {
+        empreinte,
+        utilisateur: utilisateur.to_string(),
+        horodatage: horodatage.parse().ok()?,
+        parametres,
+    })
 }
 
 fn horodatage_du_detail(detail: &str) -> Option<u64> {
@@ -189,7 +197,9 @@ pub fn lire_bases_nationales(data_dir: &Path) -> Result<Vec<String>, ServiceErro
     match std::fs::read_to_string(&chemin) {
         Ok(c) => lire_liste_bases(&c, FICHIER_BASES_NATIONALES),
         Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Vec::new()),
-        Err(e) => Err(ServiceError::Internal(format!("Cannot read {chemin:?}: {e}"))),
+        Err(e) => Err(ServiceError::Internal(format!(
+            "Cannot read {chemin:?}: {e}"
+        ))),
     }
 }
 
@@ -209,16 +219,26 @@ impl ClesUtilisateurs {
         let entrees = match std::fs::read_dir(dossier) {
             Ok(e) => e,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Self { cles, bases }),
-            Err(e) => return Err(ServiceError::Internal(format!("Cannot read {dossier:?}: {e}"))),
+            Err(e) => {
+                return Err(ServiceError::Internal(format!(
+                    "Cannot read {dossier:?}: {e}"
+                )))
+            }
         };
         for entree in entrees {
-            let chemin = entree.map_err(|e| ServiceError::Internal(format!("Cannot read {dossier:?}: {e}")))?.path();
+            let chemin = entree
+                .map_err(|e| ServiceError::Internal(format!("Cannot read {dossier:?}: {e}")))?
+                .path();
             let Some(nom) = chemin.file_name().and_then(|n| n.to_str()) else {
-                return Err(ServiceError::Internal(format!("Invalid user key file name in {dossier:?}")));
+                return Err(ServiceError::Internal(format!(
+                    "Invalid user key file name in {dossier:?}"
+                )));
             };
             if let Some(utilisateur) = nom.strip_suffix(SUFFIXE_BASES) {
                 if !kindmother::etiquette::utilisateur_valide(utilisateur) {
-                    return Err(ServiceError::Internal(format!("Invalid user bases file: {nom:?}")));
+                    return Err(ServiceError::Internal(format!(
+                        "Invalid user bases file: {nom:?}"
+                    )));
                 }
                 let texte = std::fs::read_to_string(&chemin)
                     .map_err(|e| ServiceError::Internal(format!("Cannot read {chemin:?}: {e}")))?;
@@ -230,7 +250,9 @@ impl ClesUtilisateurs {
                 continue;
             };
             if !kindmother::etiquette::utilisateur_valide(utilisateur) {
-                return Err(ServiceError::Internal(format!("Invalid user key file: {nom:?}")));
+                return Err(ServiceError::Internal(format!(
+                    "Invalid user key file: {nom:?}"
+                )));
             }
             let texte = std::fs::read_to_string(&chemin)
                 .map_err(|e| ServiceError::Internal(format!("Cannot read {chemin:?}: {e}")))?;
@@ -265,19 +287,29 @@ impl ClesUtilisateurs {
 
     /// Vrai si `utilisateur` est propriétaire de `base` (fichier `.bases`).
     pub fn proprietaire(&self, utilisateur: &str, base: &str) -> bool {
-        self.bases.get(utilisateur).is_some_and(|b| b.contains(base))
+        self.bases
+            .get(utilisateur)
+            .is_some_and(|b| b.contains(base))
     }
 
     /// Vérifie la signature de l'utilisateur ; retourne le `kid` (SHA-256 hex de la clé).
-    fn verifier(&self, intention: &IntentionEtiquette, cle_serveur: &[u8; 32]) -> Result<String, ServiceError> {
-        let refus = || ServiceError::PermissionDenied("label intent not signed by the user".to_string());
+    fn verifier(
+        &self,
+        intention: &IntentionEtiquette,
+        cle_serveur: &[u8; 32],
+    ) -> Result<String, ServiceError> {
+        let refus =
+            || ServiceError::PermissionDenied("label intent not signed by the user".to_string());
         let cle = self.cles.get(&intention.utilisateur).ok_or_else(refus)?;
         if decode_hex::<32>(&intention.cle_publique) != Some(cle.to_bytes()) {
             return Err(refus());
         }
         let signature = decode_hex::<64>(&intention.signature).ok_or_else(refus)?;
-        let message = intention.message_signe(cle_serveur).map_err(ServiceError::Validation)?;
-        cle.verify_strict(&message, &Signature::from_bytes(&signature)).map_err(|_| refus())?;
+        let message = intention
+            .message_signe(cle_serveur)
+            .map_err(ServiceError::Validation)?;
+        cle.verify_strict(&message, &Signature::from_bytes(&signature))
+            .map_err(|_| refus())?;
         Ok(sha256_hex(cle.as_bytes()))
     }
 }
@@ -341,7 +373,10 @@ impl Garde {
     }
 
     fn prendre(e: &mut EtatOperateur, t: u64) -> RefusAgreges {
-        let r = RefusAgreges { nombre: e.refus_en_attente, depuis: e.premier_en_attente };
+        let r = RefusAgreges {
+            nombre: e.refus_en_attente,
+            depuis: e.premier_en_attente,
+        };
         e.refus_en_attente = 0;
         e.dernier_journalise = Some(t);
         r
@@ -359,7 +394,12 @@ pub struct Etiquettes {
 impl Etiquettes {
     /// Assemble la couche d'étiquettes.
     pub fn new(cles: ClesUtilisateurs, nationales: Vec<String>, cle_serveur: [u8; 32]) -> Self {
-        Self { cles, nationales, cle_serveur, garde: Garde::default() }
+        Self {
+            cles,
+            nationales,
+            cle_serveur,
+            garde: Garde::default(),
+        }
     }
 
     /// Clés des utilisateurs.
@@ -379,17 +419,32 @@ impl Etiquettes {
     }
 
     /// Débit des requêtes d'étiquette de `operateur` (M6) ; refus agrégé.
-    pub fn admettre(&self, db: &EncryptedDatabase, operateur: &str, donnee: &RefDonnee, operation: &str) -> Result<(), ServiceError> {
+    pub fn admettre(
+        &self,
+        db: &EncryptedDatabase,
+        operateur: &str,
+        donnee: &RefDonnee,
+        operation: &str,
+    ) -> Result<(), ServiceError> {
         if self.garde.admettre(operateur, maintenant()) {
             return Ok(());
         }
-        let e = ServiceError::QuotaExceeded("label request rate exceeded for this operator".to_string());
+        let e = ServiceError::QuotaExceeded(
+            "label request rate exceeded for this operator".to_string(),
+        );
         self.refuser(db, operateur, donnee, operation, &e);
         Err(e)
     }
 
     /// Note un refus de `operateur` ; agrégé (voir la documentation du module).
-    pub fn refuser(&self, db: &EncryptedDatabase, operateur: &str, donnee: &RefDonnee, operation: &str, e: &ServiceError) {
+    pub fn refuser(
+        &self,
+        db: &EncryptedDatabase,
+        operateur: &str,
+        donnee: &RefDonnee,
+        operation: &str,
+        e: &ServiceError,
+    ) {
         if let Some(r) = self.garde.noter_refus(operateur, maintenant()) {
             ecrire_refus(db, operateur, donnee, operation, &r, &e.to_string());
         }
@@ -403,10 +458,19 @@ impl Etiquettes {
         intention: &IntentionEtiquette,
     ) -> Result<EtatEtiquette, ServiceError> {
         let ref_hex = empreinte_donnee(&intention.donnee);
-        match self.etiqueter_inner(db, operateur, intention, &ref_hex).await {
+        match self
+            .etiqueter_inner(db, operateur, intention, &ref_hex)
+            .await
+        {
             Ok(()) => self.etat(db, &intention.donnee, &ref_hex).await,
             Err(e) => {
-                self.refuser(db, operateur, &intention.donnee, intention.action.as_str(), &e);
+                self.refuser(
+                    db,
+                    operateur,
+                    &intention.donnee,
+                    intention.action.as_str(),
+                    &e,
+                );
                 Err(e)
             }
         }
@@ -421,7 +485,9 @@ impl Etiquettes {
     ) -> Result<(), ServiceError> {
         intention.check_shape().map_err(ServiceError::Validation)?;
         let donnee = &intention.donnee;
-        if intention.action == ActionEtiquette::Poser && self.sensibilite(&donnee.base) == Sensibilite::Nationale {
+        if intention.action == ActionEtiquette::Poser
+            && self.sensibilite(&donnee.base) == Sensibilite::Nationale
+        {
             return Err(ServiceError::PermissionDenied(
                 "nationale data: the publiable label is refused (EX-47)".to_string(),
             ));
@@ -433,12 +499,20 @@ impl Etiquettes {
             ));
         }
         if maintenant().abs_diff(intention.horodatage) > FENETRE_HORODATAGE_SECS {
-            return Err(ServiceError::PermissionDenied("label intent timestamp outside the window".to_string()));
+            return Err(ServiceError::PermissionDenied(
+                "label intent timestamp outside the window".to_string(),
+            ));
         }
         let verdict = match intention.action {
             ActionEtiquette::Poser => {
                 let actuelle = contenu_actuel(db, donnee).await?;
-                if actuelle.is_none() || actuelle != intention.empreinte_contenu.as_ref().map(|e| e.to_ascii_lowercase()) {
+                if actuelle.is_none()
+                    || actuelle
+                        != intention
+                            .empreinte_contenu
+                            .as_ref()
+                            .map(|e| e.to_ascii_lowercase())
+                {
                     return Err(ServiceError::PermissionDenied(
                         "content digest does not match the current value of the data".to_string(),
                     ));
@@ -448,7 +522,10 @@ impl Etiquettes {
             ActionEtiquette::Retirer => VERDICT_ETIQUETTE_RETIREE,
         };
         let signature = decode_hex::<64>(&intention.signature).unwrap_or([0; 64]);
-        let empreinte = intention.empreinte_contenu.as_ref().map(|e| e.to_ascii_lowercase());
+        let empreinte = intention
+            .empreinte_contenu
+            .as_ref()
+            .map(|e| e.to_ascii_lowercase());
         let record = AuditRecord {
             kind: AuditKind::Etiquette,
             intent_id: Some(format!("etiquette:{}", sha256_hex(&signature))),
@@ -467,10 +544,19 @@ impl Etiquettes {
                 intention.parametres.as_ref(),
             ),
         };
-        let seq = db.journal().append_etiquette(&record, intention.horodatage, horodatage_du_detail)?;
+        let seq =
+            db.journal()
+                .append_etiquette(&record, intention.horodatage, horodatage_du_detail)?;
         // Refus en attente de cet opérateur : écrits juste après l'événement effectif.
         if let Some(r) = self.garde.vider(operateur, maintenant()) {
-            ecrire_refus(db, operateur, donnee, intention.action.as_str(), &r, "refus agrégés");
+            ecrire_refus(
+                db,
+                operateur,
+                donnee,
+                intention.action.as_str(),
+                &r,
+                "refus agrégés",
+            );
         }
         tracing::info!(
             target: "kindmother::etiquette",
@@ -498,13 +584,19 @@ impl Etiquettes {
         resultat
     }
 
-    async fn etat(&self, db: &EncryptedDatabase, donnee: &RefDonnee, ref_hex: &str) -> Result<EtatEtiquette, ServiceError> {
+    async fn etat(
+        &self,
+        db: &EncryptedDatabase,
+        donnee: &RefDonnee,
+        ref_hex: &str,
+    ) -> Result<EtatEtiquette, ServiceError> {
         let sensibilite = self.sensibilite(&donnee.base);
         let dernier = db.journal().dernier_evenement_etiquette(ref_hex)?;
         let evenement = match &dernier {
             Some((seq, verdict, detail)) => {
-                let e = analyser_detail(detail)
-                    .ok_or_else(|| ServiceError::Internal("audit journal corrupt: label event".to_string()))?;
+                let e = analyser_detail(detail).ok_or_else(|| {
+                    ServiceError::Internal("audit journal corrupt: label event".to_string())
+                })?;
                 Some((*seq, verdict == VERDICT_ETIQUETTE_POSEE, e))
             }
             None => None,
@@ -533,7 +625,14 @@ impl Etiquettes {
 }
 
 /// Écrit une entrée de refus agrégés (échec de journalisation : signalé, le refus reste un refus).
-fn ecrire_refus(db: &EncryptedDatabase, operateur: &str, donnee: &RefDonnee, operation: &str, r: &RefusAgreges, motif: &str) {
+fn ecrire_refus(
+    db: &EncryptedDatabase,
+    operateur: &str,
+    donnee: &RefDonnee,
+    operation: &str,
+    r: &RefusAgreges,
+    motif: &str,
+) {
     let record = AuditRecord {
         kind: AuditKind::Etiquette,
         intent_id: None,
@@ -559,7 +658,10 @@ fn ecrire_refus(db: &EncryptedDatabase, operateur: &str, donnee: &RefDonnee, ope
 /// Empreinte (hex) du contenu courant de la donnée : `None` si la base n'existe
 /// pas, si la clé ne désigne pas exactement une ligne, ou si la valeur n'est pas
 /// du texte.
-async fn contenu_actuel(db: &EncryptedDatabase, donnee: &RefDonnee) -> Result<Option<String>, ServiceError> {
+async fn contenu_actuel(
+    db: &EncryptedDatabase,
+    donnee: &RefDonnee,
+) -> Result<Option<String>, ServiceError> {
     donnee.check_shape().map_err(ServiceError::Validation)?;
     if !db.database_path(&donnee.base).exists() {
         return Ok(None);
@@ -570,11 +672,17 @@ async fn contenu_actuel(db: &EncryptedDatabase, donnee: &RefDonnee) -> Result<Op
         return Ok(None);
     };
     if schema.kind != ObjectKind::Table {
-        return Err(ServiceError::Validation(format!("not a table: {}", donnee.table)));
+        return Err(ServiceError::Validation(format!(
+            "not a table: {}",
+            donnee.table
+        )));
     }
     for colonne in donnee.cle.keys().chain(std::iter::once(&donnee.colonne)) {
         if !schema.has_column(colonne) {
-            return Err(ServiceError::Validation(format!("unknown column {}.{colonne}", donnee.table)));
+            return Err(ServiceError::Validation(format!(
+                "unknown column {}.{colonne}",
+                donnee.table
+            )));
         }
     }
     // Identifiants validés (`[A-Za-z_][A-Za-z0-9_]*`) ; valeurs liées.
@@ -593,7 +701,7 @@ async fn contenu_actuel(db: &EncryptedDatabase, donnee: &RefDonnee) -> Result<Op
         donnee.table,
         filtre.join(" AND ")
     );
-    let _guard = AuthorizerGuard::install(&conn, SqlPolicy::READ_ONLY);
+    let _guard = AuthorizerGuard::install(&conn.politique(), SqlPolicy::READ_ONLY);
     let mut stmt = conn.prepare(&sql).map_err(|e| map_prepare_error(&e))?;
     let valeurs: Vec<Value> = stmt
         .query_map(rusqlite::params_from_iter(params), |r| r.get::<_, Value>(0))
@@ -620,7 +728,8 @@ mod tests {
         );
     }
 
-    pub(crate) const VECTEUR_PARIS: &str = "fc13b5df90b60dd6b4fcc79af479c7c6e6eb0b5f791fd19845d523897f865284";
+    pub(crate) const VECTEUR_PARIS: &str =
+        "fc13b5df90b60dd6b4fcc79af479c7c6e6eb0b5f791fd19845d523897f865284";
 
     fn parametres() -> ParametresPublication {
         ParametresPublication {
@@ -638,15 +747,31 @@ mod tests {
         assert!(d.starts_with("v2;"));
         assert_eq!(
             analyser_detail(&d),
-            Some(Evenement { empreinte: Some(e.clone()), utilisateur: "alice".into(), horodatage: 42, parametres: Some(parametres()) })
+            Some(Evenement {
+                empreinte: Some(e.clone()),
+                utilisateur: "alice".into(),
+                horodatage: 42,
+                parametres: Some(parametres())
+            })
         );
         let r = analyser_detail(&detail_evenement(None, "alice", "kid", 7, None));
-        assert_eq!(r, Some(Evenement { empreinte: None, utilisateur: "alice".into(), horodatage: 7, parametres: None }));
+        assert_eq!(
+            r,
+            Some(Evenement {
+                empreinte: None,
+                utilisateur: "alice".into(),
+                horodatage: 7,
+                parametres: None
+            })
+        );
         // Ancien format v1 : lu, sans paramètres (jamais publiable par maia-federee).
         let v1 = analyser_detail(&format!("v1;{e};alice;kid;9")).expect("v1");
         assert_eq!((v1.horodatage, v1.parametres), (9, None));
         assert_eq!(analyser_detail("v2;x"), None);
-        assert_eq!(analyser_detail(&format!("v2;{e};alice;kid;9;n:pas-un-cog")), None);
+        assert_eq!(
+            analyser_detail(&format!("v2;{e};alice;kid;9;n:pas-un-cog")),
+            None
+        );
     }
 
     /// M6 : débit borné par opérateur et par fenêtre.
@@ -658,23 +783,50 @@ mod tests {
         }
         assert!(!g.admettre("jaykonta", 1_000 + FENETRE_DEBIT_SECS - 1));
         assert!(g.admettre("jaykoa", 1_000), "opérateurs indépendants");
-        assert!(g.admettre("jaykonta", 1_000 + FENETRE_DEBIT_SECS), "fenêtre suivante");
+        assert!(
+            g.admettre("jaykonta", 1_000 + FENETRE_DEBIT_SECS),
+            "fenêtre suivante"
+        );
     }
 
     /// M6 : refus agrégés par opérateur (premier écrit, suivants comptés).
     #[test]
     fn refus_agreges_par_operateur() {
         let g = Garde::default();
-        assert_eq!(g.noter_refus("op", 100), Some(RefusAgreges { nombre: 1, depuis: 100 }));
+        assert_eq!(
+            g.noter_refus("op", 100),
+            Some(RefusAgreges {
+                nombre: 1,
+                depuis: 100
+            })
+        );
         for t in 101..150 {
             assert_eq!(g.noter_refus("op", t), None);
         }
-        assert_eq!(g.noter_refus("autre", 120), Some(RefusAgreges { nombre: 1, depuis: 120 }));
+        assert_eq!(
+            g.noter_refus("autre", 120),
+            Some(RefusAgreges {
+                nombre: 1,
+                depuis: 120
+            })
+        );
         // Période échue : une entrée porte tous les refus en attente.
-        assert_eq!(g.noter_refus("op", 100 + PERIODE_REFUS_SECS), Some(RefusAgreges { nombre: 50, depuis: 101 }));
+        assert_eq!(
+            g.noter_refus("op", 100 + PERIODE_REFUS_SECS),
+            Some(RefusAgreges {
+                nombre: 50,
+                depuis: 101
+            })
+        );
         // Vidage avant un événement effectif.
         assert_eq!(g.noter_refus("op", 170), None);
-        assert_eq!(g.vider("op", 171), Some(RefusAgreges { nombre: 1, depuis: 170 }));
+        assert_eq!(
+            g.vider("op", 171),
+            Some(RefusAgreges {
+                nombre: 1,
+                depuis: 170
+            })
+        );
         assert_eq!(g.vider("op", 172), None);
     }
 
@@ -684,8 +836,16 @@ mod tests {
         let dir = std::env::temp_dir().join(format!("km-bases-{}", uuid::Uuid::new_v4()));
         std::fs::create_dir_all(&dir).expect("dossier");
         let cle = ed25519_dalek::SigningKey::from_bytes(&[7; 32]);
-        std::fs::write(dir.join("alice.pub"), encode_hex(cle.verifying_key().as_bytes())).expect("pub");
-        std::fs::write(dir.join("alice.bases"), "# bases d'Alice\njaykonta\n\nnotes-alice\n").expect("bases");
+        std::fs::write(
+            dir.join("alice.pub"),
+            encode_hex(cle.verifying_key().as_bytes()),
+        )
+        .expect("pub");
+        std::fs::write(
+            dir.join("alice.bases"),
+            "# bases d'Alice\njaykonta\n\nnotes-alice\n",
+        )
+        .expect("bases");
         let c = ClesUtilisateurs::charger(&dir, &[]).expect("charger");
         assert!(c.proprietaire("alice", "jaykonta") && c.proprietaire("alice", "notes-alice"));
         assert!(!c.proprietaire("alice", "jaykoa") && !c.proprietaire("bob", "jaykonta"));
@@ -699,14 +859,19 @@ mod tests {
         std::fs::remove_file(dir.join("bob.bases")).expect("rm");
         // Sans `.bases` : aucune base.
         std::fs::remove_file(dir.join("alice.bases")).expect("rm");
-        assert!(!ClesUtilisateurs::charger(&dir, &[]).expect("charger").proprietaire("alice", "jaykonta"));
+        assert!(!ClesUtilisateurs::charger(&dir, &[])
+            .expect("charger")
+            .proprietaire("alice", "jaykonta"));
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     #[test]
     fn nationales_insensibles_a_la_casse() {
         let e = Etiquettes::new(
-            ClesUtilisateurs { cles: HashMap::new(), bases: HashMap::new() },
+            ClesUtilisateurs {
+                cles: HashMap::new(),
+                bases: HashMap::new(),
+            },
             vec!["jaykoa".into()],
             [0; 32],
         );

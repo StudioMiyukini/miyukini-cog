@@ -32,7 +32,9 @@ use rustix::io::Errno;
 use rustix::net::netlink::{self, SocketAddrNetlink};
 use rustix::net::{AddressFamily, RecvFlags, SendFlags, SocketFlags, SocketType};
 
-use crate::netlink::{decoder_datagramme, requete_liaison, requete_parametres, Message, ParametresInstance};
+use crate::netlink::{
+    decoder_datagramme, requete_liaison, requete_parametres, Message, ParametresInstance,
+};
 use crate::relais::{ErreurTransport, Transport, TAMPON_RECEPTION};
 
 /// Délai d'attente d'un acquittement du noyau.
@@ -82,7 +84,10 @@ fn erreur(contexte: &str, e: Errno) -> ErreurOuverture {
 
 impl SocketNflog {
     /// Ouvre la socket et lie les `groupes`.
-    pub fn ouvrir(groupes: &[u16], parametres: ParametresInstance) -> Result<Self, ErreurOuverture> {
+    pub fn ouvrir(
+        groupes: &[u16],
+        parametres: ParametresInstance,
+    ) -> Result<Self, ErreurOuverture> {
         let fd = rustix::net::socket_with(
             AddressFamily::NETLINK,
             SocketType::RAW,
@@ -92,15 +97,25 @@ impl SocketNflog {
         .map_err(|e| erreur("socket", e))?;
         rustix::net::bind(&fd, &SocketAddrNetlink::new(0, 0)).map_err(|e| erreur("bind", e))?;
         // SO_RCVBUFFORCE (CAP_NET_ADMIN, au-delà de rmem_max), repli SO_RCVBUF.
-        let force = rustix::net::sockopt::set_socket_recv_buffer_size_force(&fd, TAMPON_SOCKET).is_ok();
+        let force =
+            rustix::net::sockopt::set_socket_recv_buffer_size_force(&fd, TAMPON_SOCKET).is_ok();
         if !force {
-            rustix::net::sockopt::set_socket_recv_buffer_size(&fd, TAMPON_SOCKET).map_err(|e| erreur("SO_RCVBUF", e))?;
+            rustix::net::sockopt::set_socket_recv_buffer_size(&fd, TAMPON_SOCKET)
+                .map_err(|e| erreur("SO_RCVBUF", e))?;
         }
-        let effectif =
-            rustix::net::sockopt::socket_recv_buffer_size(&fd).map_err(|e| erreur("SO_RCVBUF (lecture)", e))?;
-        rustix::net::sockopt::set_socket_timeout(&fd, rustix::net::sockopt::Timeout::Recv, Some(DELAI_ACQUITTEMENT))
-            .map_err(|e| erreur("SO_RCVTIMEO", e))?;
-        let mut s = Self { fd, groupes: Vec::new(), tampon: TamponReception { effectif, force } };
+        let effectif = rustix::net::sockopt::socket_recv_buffer_size(&fd)
+            .map_err(|e| erreur("SO_RCVBUF (lecture)", e))?;
+        rustix::net::sockopt::set_socket_timeout(
+            &fd,
+            rustix::net::sockopt::Timeout::Recv,
+            Some(DELAI_ACQUITTEMENT),
+        )
+        .map_err(|e| erreur("SO_RCVTIMEO", e))?;
+        let mut s = Self {
+            fd,
+            groupes: Vec::new(),
+            tampon: TamponReception { effectif, force },
+        };
         let mut sequence = 1u32;
         for &g in groupes {
             s.requete(&requete_liaison(sequence, g), sequence)
@@ -127,27 +142,41 @@ impl SocketNflog {
     /// Envoie une requête et attend son acquittement (les paquets reçus entre
     /// temps, antérieurs à la configuration, sont écartés).
     fn requete(&mut self, octets: &[u8], sequence: u32) -> Result<(), ErreurOuverture> {
-        rustix::net::sendto(&self.fd, octets, SendFlags::empty(), &SocketAddrNetlink::new(0, 0))
-            .map_err(|e| erreur("sendto", e))?;
+        rustix::net::sendto(
+            &self.fd,
+            octets,
+            SendFlags::empty(),
+            &SocketAddrNetlink::new(0, 0),
+        )
+        .map_err(|e| erreur("sendto", e))?;
         let limite = Instant::now() + DELAI_ACQUITTEMENT;
         let mut tampon = vec![0u8; TAMPON_RECEPTION];
         while Instant::now() < limite {
-            let (n, reel, adresse) = rustix::net::recvfrom(&self.fd, &mut tampon[..], RecvFlags::TRUNC)
-                .map_err(|e| erreur("recvfrom (acquittement)", e))?;
+            let (n, reel, adresse) =
+                rustix::net::recvfrom(&self.fd, &mut tampon[..], RecvFlags::TRUNC)
+                    .map_err(|e| erreur("recvfrom (acquittement)", e))?;
             if reel > n || pid_emetteur(adresse) != Some(0) {
                 // Tronqué, ou émis par un autre que le noyau : écarté.
                 continue;
             }
-            let messages = decoder_datagramme(&tampon[..n]).map_err(|e| ErreurOuverture(e.to_string()))?;
+            let messages =
+                decoder_datagramme(&tampon[..n]).map_err(|e| ErreurOuverture(e.to_string()))?;
             for m in messages {
-                if let Message::Acquittement { sequence: s, erreur: e } = m {
+                if let Message::Acquittement {
+                    sequence: s,
+                    erreur: e,
+                } = m
+                {
                     if s != sequence {
                         continue;
                     }
                     return if e == 0 {
                         Ok(())
                     } else {
-                        Err(ErreurOuverture(format!("refus du noyau : {}", Errno::from_raw_os_error(-e))))
+                        Err(ErreurOuverture(format!(
+                            "refus du noyau : {}",
+                            Errno::from_raw_os_error(-e)
+                        )))
                     };
                 }
             }

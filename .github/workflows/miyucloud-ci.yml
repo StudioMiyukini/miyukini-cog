@@ -20,29 +20,36 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@ff7f6a3374ce205788da40198ec918bd5d67aea7 # 1.99.0
+        with:
+          toolchain: 1.99.0
+          components: clippy, rustfmt
       - uses: Swatinem/rust-cache@v2
       - name: fmt
         run: cargo fmt --manifest-path apps/miyucloud/Cargo.toml --all -- --check
       - name: clippy
-        run: cargo clippy -p miyucloud -p miyucloud-server --all-targets -- -D warnings
+        run: cargo clippy --locked -p miyucloud -p miyucloud-server --all-targets -- -D warnings
 
   test:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@ff7f6a3374ce205788da40198ec918bd5d67aea7 # 1.99.0
+        with:
+          toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
       - name: test miyucloud core
-        run: cargo test -p miyucloud
+        run: cargo test --locked -p miyucloud
       - name: test miyucloud server
-        run: cargo test -p miyucloud-server
+        run: cargo test --locked -p miyucloud-server
 
   security:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@ff7f6a3374ce205788da40198ec918bd5d67aea7 # 1.99.0
+        with:
+          toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
       - name: install cargo-audit
         run: cargo install cargo-audit --locked
@@ -57,10 +64,12 @@ jobs:
       - security
     steps:
       - uses: actions/checkout@v4
-      - uses: dtolnay/rust-toolchain@stable
+      - uses: dtolnay/rust-toolchain@ff7f6a3374ce205788da40198ec918bd5d67aea7 # 1.99.0
+        with:
+          toolchain: 1.99.0
       - uses: Swatinem/rust-cache@v2
       - name: build release
-        run: cargo build -p miyucloud-server --release
+        run: cargo build --locked -p miyucloud-server --release
       - name: upload artifact
         uses: actions/upload-artifact@v4
         with:

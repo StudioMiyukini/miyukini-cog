@@ -1,6 +1,8 @@
 [package]
 name = "toolkit-skeleton"
 version = "0.1.0"
+publish = false
+license = "LicenseRef-Miyukini-Dual"
 edition = "2021"
 description = "Générateur de squelettes de crates toolkit (Phase 1)"
 

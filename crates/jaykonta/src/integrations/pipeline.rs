@@ -9,9 +9,7 @@
 use crate::data::{
     AuditRecord, InvoiceRecord, JayKontaDb, PaymentRecord, QuoteRecord, ReminderRecord,
 };
-use crate::integrations::contracts::{
-    IntegrationError, JayKoaReminderEvent, JayRDVEvent,
-};
+use crate::integrations::contracts::{IntegrationError, JayKoaReminderEvent, JayRDVEvent};
 use serde::Serialize;
 use std::sync::Arc;
 

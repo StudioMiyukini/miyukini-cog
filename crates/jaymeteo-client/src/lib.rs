@@ -13,7 +13,6 @@
 //! runtime. Ce crate livre un `FakeJayMeteoBackend` programmable pour tests.
 
 #![doc(html_root_url = "https://docs.miyukini.com/jaymeteo-client")]
-
 // C-10 : aucun unwrap/expect/panic hors tests dans le code exposé au réseau.
 #![cfg_attr(
     not(test),
@@ -249,9 +248,7 @@ impl JayMeteoClient {
                         "days": days,
                         "count": count,
                     }),
-                    message: Some(format!(
-                        "{count} jour(s) de prévision pour {location}"
-                    )),
+                    message: Some(format!("{count} jour(s) de prévision pour {location}")),
                 }
             }
             Err(e) => ServiceCallResult::fail(e.to_string()),
@@ -280,9 +277,7 @@ impl ServiceClient for JayMeteoClient {
         match intent.as_str() {
             "query_current_weather" => self.handle_current(params).await,
             "query_forecast" => self.handle_forecast(params).await,
-            other => ServiceCallResult::fail(format!(
-                "intent JayMeteo non supporté : '{other}'"
-            )),
+            other => ServiceCallResult::fail(format!("intent JayMeteo non supporté : '{other}'")),
         }
     }
 }
@@ -313,17 +308,26 @@ impl FakeJayMeteoBackend {
 
     /// Pose la météo courante renvoyée pour toute localité.
     pub fn set_current(&self, weather: WeatherNow) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).now = Some(weather);
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .now = Some(weather);
     }
 
     /// Pose les prévisions renvoyées pour toute localité.
     pub fn set_forecast(&self, days: Vec<WeatherForecastDay>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).forecast = days;
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .forecast = days;
     }
 
     /// Force toutes les méthodes à renvoyer une erreur backend.
     pub fn force_failure(&self, message: impl Into<String>) {
-        self.inner.write().unwrap_or_else(PoisonError::into_inner).fail_with = Some(message.into());
+        self.inner
+            .write()
+            .unwrap_or_else(PoisonError::into_inner)
+            .fail_with = Some(message.into());
     }
 }
 
@@ -349,12 +353,7 @@ impl JayMeteoBackend for FakeJayMeteoBackend {
         if let Some(msg) = &state.fail_with {
             return Err(JayMeteoError::Backend(msg.clone()));
         }
-        Ok(state
-            .forecast
-            .iter()
-            .take(days as usize)
-            .cloned()
-            .collect())
+        Ok(state.forecast.iter().take(days as usize).cloned().collect())
     }
 }
 

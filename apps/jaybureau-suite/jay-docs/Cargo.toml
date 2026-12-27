@@ -1,6 +1,7 @@
 [package]
 name = "jay-docs"
 version = "0.1.0"
+publish = false
 edition = "2021"
 description = "Jay Docs — éditeur de documents collaboratif (Google Docs-like)"
 authors = ["Miyukini Contributors"]

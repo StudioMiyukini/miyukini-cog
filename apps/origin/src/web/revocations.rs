@@ -99,7 +99,8 @@ use crate::config::ForumConfig;
 // Format de l'enveloppe et bornes du protocole : partagés avec l'émetteur
 // côté COG (`miyuregistre::editeur`), définis une seule fois dans `miyuregistre`.
 pub use miyuregistre::enveloppe::{
-    octets_enveloppe, DUREE_MAX_ENVELOPPE_SECS, MAX_ENTREES_SYNCHRO, ROUTE_REVOCATIONS, TAILLE_MAX_CORPS_REVOCATIONS,
+    octets_enveloppe, DUREE_MAX_ENVELOPPE_SECS, MAX_ENTREES_SYNCHRO, ROUTE_REVOCATIONS,
+    TAILLE_MAX_CORPS_REVOCATIONS,
 };
 /// Durée de vie d'une attente sans tête (15 min).
 pub const DUREE_ATTENTE_SECS: u64 = FRAICHEUR_MAX_DEFAUT_SECS;
@@ -194,7 +195,10 @@ impl std::fmt::Display for RefusSynchro {
             Self::NonAuthentifie => f.write_str("enveloppe non authentifiée"),
             Self::EnveloppeExpiree => f.write_str("échéance de l'enveloppe hors fenêtre"),
             Self::Position { taille, attendu } => {
-                write!(f, "position incorrecte (taille du miroir : {taille}, attendue : {attendu})")
+                write!(
+                    f,
+                    "position incorrecte (taille du miroir : {taille}, attendue : {attendu})"
+                )
             }
             Self::TropDEntrees => write!(f, "plus de {MAX_ENTREES_SYNCHRO} entrées"),
             Self::Bornes => f.write_str("registre au-delà des bornes"),
@@ -264,7 +268,11 @@ struct BudgetGlobal {
 
 impl BudgetGlobal {
     fn new(max_entrees: u64, max_octets: u64) -> Self {
-        Self { max_entrees, max_octets, utilise: Mutex::new((0, 0)) }
+        Self {
+            max_entrees,
+            max_octets,
+            utilise: Mutex::new((0, 0)),
+        }
     }
 
     fn reserver(&self, entrees: u64, octets: u64) -> bool {
@@ -353,7 +361,11 @@ impl JournalRefus {
         }
         let total: u64 = comptes.values().sum();
         let detail: Vec<String> = comptes.iter().map(|(m, n)| format!("{m}={n}")).collect();
-        let resume = format!("{total} refus en {} s ({})", maintenant.saturating_sub(*debut), detail.join(", "));
+        let resume = format!(
+            "{total} refus en {} s ({})",
+            maintenant.saturating_sub(*debut),
+            detail.join(", ")
+        );
         comptes.clear();
         Some(resume)
     }
@@ -381,23 +393,42 @@ impl Default for RevocationsReconnues {
 impl RevocationsReconnues {
     /// Suivi des registres déclarés. Doublon de COG ou clé invalide ⇒ erreur.
     pub fn new(registres: &[RegistreReconnu]) -> Result<Self, String> {
-        Self::avec_budget(registres, MAX_ENTREES_ATTENTE_GLOBALE, MAX_OCTETS_ATTENTE_GLOBALE)
+        Self::avec_budget(
+            registres,
+            MAX_ENTREES_ATTENTE_GLOBALE,
+            MAX_OCTETS_ATTENTE_GLOBALE,
+        )
     }
 
     /// Comme [`Self::new`], avec un budget global d'attente explicite.
-    pub fn avec_budget(registres: &[RegistreReconnu], max_entrees: u64, max_octets: u64) -> Result<Self, String> {
+    pub fn avec_budget(
+        registres: &[RegistreReconnu],
+        max_entrees: u64,
+        max_octets: u64,
+    ) -> Result<Self, String> {
         let mut cogs = BTreeMap::new();
         for r in registres {
             let suivi = SuiviRevocationsRegistre::new(r.cog.clone(), r.registre, &r.cle_journal)
                 .map_err(|e| format!("cle_journal ({}) : {e}", r.cog))?;
-            let cle_journal =
-                VerifyingKey::from_bytes(&r.cle_journal).map_err(|e| format!("cle_journal ({}) : {e}", r.cog))?;
-            let ancien = cogs.insert(r.cog.clone(), SuiviCog { suivi, cle_journal, etat: Mutex::new(EtatCog::default()) });
+            let cle_journal = VerifyingKey::from_bytes(&r.cle_journal)
+                .map_err(|e| format!("cle_journal ({}) : {e}", r.cog))?;
+            let ancien = cogs.insert(
+                r.cog.clone(),
+                SuiviCog {
+                    suivi,
+                    cle_journal,
+                    etat: Mutex::new(EtatCog::default()),
+                },
+            );
             if ancien.is_some() {
                 return Err(format!("registre déclaré deux fois pour {}", r.cog));
             }
         }
-        Ok(Self { cogs, refus: JournalRefus::default(), budget: BudgetGlobal::new(max_entrees, max_octets) })
+        Ok(Self {
+            cogs,
+            refus: JournalRefus::default(),
+            budget: BudgetGlobal::new(max_entrees, max_octets),
+        })
     }
 
     /// Registres déclarés dans `[[forum.cogs_reconnus]]` (`registre` + `cle_journal`).
@@ -407,11 +438,14 @@ impl RevocationsReconnues {
             hex::decode(texte.trim())
                 .ok()
                 .and_then(|v| v.try_into().ok())
-                .ok_or_else(|| format!("forum.cogs_reconnus.{champ} : 32 octets hexadécimaux attendus"))
+                .ok_or_else(|| {
+                    format!("forum.cogs_reconnus.{champ} : 32 octets hexadécimaux attendus")
+                })
         };
         let mut registres = Vec::new();
         for c in &config.cogs_reconnus {
-            let cog = CogId::new(c.cog_id.trim()).ok_or_else(|| format!("forum.cogs_reconnus : cog_id invalide « {} »", c.cog_id))?;
+            let cog = CogId::new(c.cog_id.trim())
+                .ok_or_else(|| format!("forum.cogs_reconnus : cog_id invalide « {} »", c.cog_id))?;
             match (c.registre.as_deref(), c.cle_journal.as_deref()) {
                 (None, None) => {}
                 (Some(registre), Some(cle)) => registres.push(RegistreReconnu {
@@ -419,7 +453,11 @@ impl RevocationsReconnues {
                     registre: hex32(registre, "registre")?,
                     cle_journal: hex32(cle, "cle_journal")?,
                 }),
-                _ => return Err(format!("forum.cogs_reconnus ({cog}) : `registre` et `cle_journal` vont ensemble")),
+                _ => {
+                    return Err(format!(
+                        "forum.cogs_reconnus ({cog}) : `registre` et `cle_journal` vont ensemble"
+                    ))
+                }
             }
         }
         Self::new(&registres)
@@ -470,7 +508,9 @@ impl RevocationsReconnues {
             return Err(RefusSynchro::TropDEntrees);
         }
         let suivi_cog = self.cogs.get(cog).ok_or(RefusSynchro::CogInconnu)?;
-        let limite = maintenant.saturating_add(DUREE_MAX_ENVELOPPE_SECS).saturating_add(TOLERANCE_HORLOGE_SECS);
+        let limite = maintenant
+            .saturating_add(DUREE_MAX_ENVELOPPE_SECS)
+            .saturating_add(TOLERANCE_HORLOGE_SECS);
         if echeance < maintenant || echeance > limite {
             return Err(RefusSynchro::EnveloppeExpiree);
         }
@@ -511,12 +551,19 @@ impl RevocationsReconnues {
     /// tête refusée par le registre ou un dépassement des bornes du COG purge
     /// l'attente ; une position incohérente ou le budget global la conservent.
     /// Une enveloppe déjà traitée est sans effet (`rejeu`).
-    pub fn synchroniser(&self, envoi: &EnvoiAuthentifie, maintenant: u64) -> Result<Synchronise, RefusSynchro> {
+    pub fn synchroniser(
+        &self,
+        envoi: &EnvoiAuthentifie,
+        maintenant: u64,
+    ) -> Result<Synchronise, RefusSynchro> {
         if envoi.echeance < maintenant {
             return Err(RefusSynchro::EnveloppeExpiree);
         }
         let suivi_cog = self.cogs.get(&envoi.cog).ok_or(RefusSynchro::CogInconnu)?;
-        let mut etat = suivi_cog.etat.lock().map_err(|_| RefusSynchro::EtatIndisponible)?;
+        let mut etat = suivi_cog
+            .etat
+            .lock()
+            .map_err(|_| RefusSynchro::EtatIndisponible)?;
         let suivi = &suivi_cog.suivi;
         let taille = suivi.taille().ok_or(RefusSynchro::EtatIndisponible)?;
         let EtatCog { attente, vues } = &mut *etat;
@@ -529,7 +576,13 @@ impl RevocationsReconnues {
         // Anti-rejeu : une enveloppe ne sert qu'une fois, quelle qu'en soit l'issue.
         vues.retain(|_, echeance| *echeance >= maintenant);
         if vues.contains_key(&envoi.empreinte) {
-            return Ok(Synchronise { taille, en_attente, a_jour_au: suivi.a_jour_au(), ajoutees: 0, rejeu: true });
+            return Ok(Synchronise {
+                taille,
+                en_attente,
+                a_jour_au: suivi.a_jour_au(),
+                ajoutees: 0,
+                rejeu: true,
+            });
         }
         if vues.len() >= MAX_ENVELOPPES_VUES {
             return Err(RefusSynchro::TropDEnvois);
@@ -542,9 +595,13 @@ impl RevocationsReconnues {
             if envoi.depuis != attendu {
                 return Err(RefusSynchro::Position { taille, attendu });
             }
-            let ajout: u64 = entrees.iter().fold(0u64, |t, e| t.saturating_add(e.len() as u64));
+            let ajout: u64 = entrees
+                .iter()
+                .fold(0u64, |t, e| t.saturating_add(e.len() as u64));
             let octets = attente.octets.saturating_add(ajout);
-            if attendu.saturating_add(entrees.len() as u64) > MAX_ENTREES_SUIVI || octets > MAX_OCTETS_SUIVI {
+            if attendu.saturating_add(entrees.len() as u64) > MAX_ENTREES_SUIVI
+                || octets > MAX_OCTETS_SUIVI
+            {
                 attente.purger(&self.budget);
                 return Err(RefusSynchro::Bornes);
             }
@@ -589,7 +646,10 @@ impl RevocationsReconnues {
                 ajoutees: a.ajoutees,
                 rejeu: a.rejeu,
             }),
-            Err(RefusSuivi::Couverture { taille, .. }) => Err(RefusSynchro::Position { taille, attendu: taille }),
+            Err(RefusSuivi::Couverture { taille, .. }) => Err(RefusSynchro::Position {
+                taille,
+                attendu: taille,
+            }),
             Err(RefusSuivi::Bornes) => Err(RefusSynchro::Bornes),
             Err(RefusSuivi::EtatIndisponible) => Err(RefusSynchro::EtatIndisponible),
             Err(e @ RefusSuivi::Registre(_)) => Err(RefusSynchro::Registre(e.to_string())),
@@ -598,10 +658,18 @@ impl RevocationsReconnues {
 }
 
 impl SourceRevocation for RevocationsReconnues {
-    fn est_revoque(&self, emetteur: &CogId, cible: &CibleRevocation, maintenant_secs: u64)
-        -> Result<bool, ErreurRevocation> {
+    fn est_revoque(
+        &self,
+        emetteur: &CogId,
+        cible: &CibleRevocation,
+        maintenant_secs: u64,
+    ) -> Result<bool, ErreurRevocation> {
         // Aucun verrou global : seul le RwLock (lecture) du suivi du COG est pris.
-        self.cogs.get(emetteur).ok_or(ErreurRevocation::ListeAbsente)?.suivi.est_revoque(emetteur, cible, maintenant_secs)
+        self.cogs
+            .get(emetteur)
+            .ok_or(ErreurRevocation::ListeAbsente)?
+            .suivi
+            .est_revoque(emetteur, cible, maintenant_secs)
     }
 }
 
@@ -658,12 +726,21 @@ fn reponse(statut: u16, corps: &serde_json::Value) -> RouteResponse {
 }
 
 /// Réponse de refus `statut` de motif `motif` (noté au journal agrégé).
-pub fn refus(revocations: &RevocationsReconnues, statut: u16, motif: &'static str, maintenant: u64) -> RouteResponse {
+pub fn refus(
+    revocations: &RevocationsReconnues,
+    statut: u16,
+    motif: &'static str,
+    maintenant: u64,
+) -> RouteResponse {
     revocations.noter_refus(motif, maintenant);
     reponse(statut, &serde_json::json!({ "ok": false, "error": motif }))
 }
 
-fn reponse_refus(revocations: &RevocationsReconnues, e: &RefusSynchro, maintenant: u64) -> RouteResponse {
+fn reponse_refus(
+    revocations: &RevocationsReconnues,
+    e: &RefusSynchro,
+    maintenant: u64,
+) -> RouteResponse {
     revocations.noter_refus(e.motif(), maintenant);
     let mut corps = serde_json::json!({ "ok": false, "error": e.motif() });
     if let RefusSynchro::Position { taille, attendu } = e {
@@ -683,7 +760,11 @@ pub fn cle_debit(cog: &CogId) -> [u8; 16] {
 }
 
 /// Analyse le corps : JSON, `cog_id`, nombre d'entrées (**avant** tout décodage base64).
-pub fn analyser(revocations: &RevocationsReconnues, body: &[u8], maintenant: u64) -> Result<RequeteSynchro, RouteResponse> {
+pub fn analyser(
+    revocations: &RevocationsReconnues,
+    body: &[u8],
+    maintenant: u64,
+) -> Result<RequeteSynchro, RouteResponse> {
     if body.len() > TAILLE_MAX_CORPS_REVOCATIONS {
         return Err(refus(revocations, 413, "payload_too_large", maintenant));
     }
@@ -710,7 +791,8 @@ pub fn authentifier_requete(
     maintenant: u64,
 ) -> Result<EnvoiAuthentifie, RouteResponse> {
     let non_authentifie = |m| reponse_refus(revocations, &RefusSynchro::NonAuthentifie, m);
-    let (Some(echeance), Some(signature)) = (r.requete.echeance, r.requete.signature.as_deref()) else {
+    let (Some(echeance), Some(signature)) = (r.requete.echeance, r.requete.signature.as_deref())
+    else {
         return Err(non_authentifie(maintenant));
     };
     let Some(signature) = b64_decoder(signature).and_then(|s| <[u8; 64]>::try_from(s).ok()) else {
@@ -721,16 +803,34 @@ pub fn authentifier_requete(
         Some(Some(t)) => Some(t),
         Some(None) => return Err(refus(revocations, 400, "base64", maintenant)),
     };
-    let Some(entrees) = r.requete.entrees.iter().map(|e| b64_decoder(e)).collect::<Option<Vec<Vec<u8>>>>() else {
+    let Some(entrees) = r
+        .requete
+        .entrees
+        .iter()
+        .map(|e| b64_decoder(e))
+        .collect::<Option<Vec<Vec<u8>>>>()
+    else {
         return Err(refus(revocations, 400, "base64", maintenant));
     };
     revocations
-        .authentifier(&r.cog, r.requete.depuis, tete, entrees, echeance, &signature, maintenant)
+        .authentifier(
+            &r.cog,
+            r.requete.depuis,
+            tete,
+            entrees,
+            echeance,
+            &signature,
+            maintenant,
+        )
         .map_err(|e| reponse_refus(revocations, &e, maintenant))
 }
 
 /// Applique un envoi authentifié (calcul lourd : hors de la boucle async).
-pub fn appliquer_envoi(revocations: &RevocationsReconnues, envoi: &EnvoiAuthentifie, maintenant: u64) -> RouteResponse {
+pub fn appliquer_envoi(
+    revocations: &RevocationsReconnues,
+    envoi: &EnvoiAuthentifie,
+    maintenant: u64,
+) -> RouteResponse {
     match revocations.synchroniser(envoi, maintenant) {
         Ok(s) => reponse(
             200,
@@ -749,8 +849,14 @@ pub fn appliquer_envoi(revocations: &RevocationsReconnues, envoi: &EnvoiAuthenti
 
 /// [`analyser`], [`authentifier_requete`] puis [`appliquer_envoi`] (sans
 /// limitation de débit : voir `web::server`).
-pub fn route_synchro(revocations: &RevocationsReconnues, body: &[u8], maintenant: u64) -> RouteResponse {
-    let envoi = match analyser(revocations, body, maintenant).and_then(|r| authentifier_requete(revocations, &r, maintenant)) {
+pub fn route_synchro(
+    revocations: &RevocationsReconnues,
+    body: &[u8],
+    maintenant: u64,
+) -> RouteResponse {
+    let envoi = match analyser(revocations, body, maintenant)
+        .and_then(|r| authentifier_requete(revocations, &r, maintenant))
+    {
         Ok(e) => e,
         Err(refus) => return refus,
     };
@@ -777,7 +883,9 @@ pub(crate) mod banc {
         entrees: &[Vec<u8>],
         echeance: u64,
     ) -> [u8; 64] {
-        SigningKey::from_bytes(&cle.graine()).sign(&octets_enveloppe(cog, depuis, tete, entrees, echeance)).to_bytes()
+        SigningKey::from_bytes(&cle.graine())
+            .sign(&octets_enveloppe(cog, depuis, tete, entrees, echeance))
+            .to_bytes()
     }
 
     /// Registre d'un COG reconnu (côté COG).
@@ -792,7 +900,8 @@ pub(crate) mod banc {
         pub(crate) fn new(cog: CogId) -> Self {
             let registre = [0x52; 32];
             Self {
-                journal: Journal::ouvrir(registre, StockageMemoire::new(), StockageMemoire::new()).unwrap(),
+                journal: Journal::ouvrir(registre, StockageMemoire::new(), StockageMemoire::new())
+                    .unwrap(),
                 cog,
                 registre,
                 cle_journal: CleSignature::generer(),
@@ -800,23 +909,41 @@ pub(crate) mod banc {
         }
 
         pub(crate) fn declaration(&self) -> RegistreReconnu {
-            RegistreReconnu { cog: self.cog.clone(), registre: self.registre, cle_journal: self.cle_journal.cle_publique() }
+            RegistreReconnu {
+                cog: self.cog.clone(),
+                registre: self.registre,
+                cle_journal: self.cle_journal.cle_publique(),
+            }
         }
 
         /// Inscrit une révocation signée par `cle` (la clé de journal par défaut).
-        pub(crate) fn revoquer(&mut self, cible: &CibleRevocation, cle: Option<&CleSignature>, t: u64) {
+        pub(crate) fn revoquer(
+            &mut self,
+            cible: &CibleRevocation,
+            cle: Option<&CleSignature>,
+            t: u64,
+        ) {
             let cible = match cible {
                 CibleRevocation::Cle(kid) => Cible::Cle(*kid),
                 CibleRevocation::Serie(s) => cible_serie(s),
             };
-            let e = EntreeRegistre { inscrite_a: t, corps: Corps::Revocation { cible, motif: "test".into() } };
+            let e = EntreeRegistre {
+                inscrite_a: t,
+                corps: Corps::Revocation {
+                    cible,
+                    motif: "test".into(),
+                },
+            };
             let octets = sceller(&e, cle.unwrap_or(&self.cle_journal)).unwrap();
             self.journal.ajouter(&octets).unwrap();
         }
 
         /// Tête émise à `t` et entrées depuis `depuis`.
         pub(crate) fn publier(&mut self, depuis: u64, t: u64) -> (Vec<u8>, Vec<Vec<u8>>) {
-            let tete = self.journal.emettre_tete(&[&self.cle_journal], t, 86_400).unwrap();
+            let tete = self
+                .journal
+                .emettre_tete(&[&self.cle_journal], t, 86_400)
+                .unwrap();
             (tete, self.journal.entrees(depuis, u64::MAX).unwrap())
         }
 
@@ -830,8 +957,23 @@ pub(crate) mod banc {
             t: u64,
         ) -> Result<EnvoiAuthentifie, RefusSynchro> {
             let echeance = t + VALIDITE;
-            let sig = signer(&self.cle_journal, &self.cog, depuis, tete, entrees, echeance);
-            origin.authentifier(&self.cog, depuis, tete.map(<[u8]>::to_vec), entrees.to_vec(), echeance, &sig, t)
+            let sig = signer(
+                &self.cle_journal,
+                &self.cog,
+                depuis,
+                tete,
+                entrees,
+                echeance,
+            );
+            origin.authentifier(
+                &self.cog,
+                depuis,
+                tete.map(<[u8]>::to_vec),
+                entrees.to_vec(),
+                echeance,
+                &sig,
+                t,
+            )
         }
 
         /// Comme [`Self::envoi`], sans copier les entrées.
@@ -843,7 +985,14 @@ pub(crate) mod banc {
             t: u64,
         ) -> Result<EnvoiAuthentifie, RefusSynchro> {
             let echeance = t + VALIDITE;
-            let sig = signer(&self.cle_journal, &self.cog, depuis, None, &entrees, echeance);
+            let sig = signer(
+                &self.cle_journal,
+                &self.cog,
+                depuis,
+                None,
+                &entrees,
+                echeance,
+            );
             origin.authentifier(&self.cog, depuis, None, entrees, echeance, &sig, t)
         }
 
@@ -860,10 +1009,23 @@ pub(crate) mod banc {
         }
 
         /// Corps JSON signé de la route.
-        pub(crate) fn corps_json(&self, depuis: u64, tete: Option<&[u8]>, entrees: &[Vec<u8>], t: u64) -> String {
+        pub(crate) fn corps_json(
+            &self,
+            depuis: u64,
+            tete: Option<&[u8]>,
+            entrees: &[Vec<u8>],
+            t: u64,
+        ) -> String {
             let b64 = |o: &[u8]| miyauth::http::b64_encoder(o);
             let echeance = t + VALIDITE;
-            let sig = signer(&self.cle_journal, &self.cog, depuis, tete, entrees, echeance);
+            let sig = signer(
+                &self.cle_journal,
+                &self.cog,
+                depuis,
+                tete,
+                entrees,
+                echeance,
+            );
             let mut corps = serde_json::json!({
                 "cog_id": self.cog.as_str(),
                 "depuis": depuis,
@@ -878,7 +1040,11 @@ pub(crate) mod banc {
         }
 
         /// Synchronise `origin` (tête à `t`).
-        pub(crate) fn pousser(&mut self, origin: &RevocationsReconnues, t: u64) -> Result<Synchronise, RefusSynchro> {
+        pub(crate) fn pousser(
+            &mut self,
+            origin: &RevocationsReconnues,
+            t: u64,
+        ) -> Result<Synchronise, RefusSynchro> {
             let depuis = origin.taille(&self.cog).unwrap_or(0);
             let (tete, entrees) = self.publier(depuis, t);
             self.envoyer(origin, depuis, Some(&tete), &entrees, t)
@@ -919,7 +1085,10 @@ mod tests {
         let origin = RevocationsReconnues::new(&[r.declaration()]).unwrap();
         let cible = CibleRevocation::Cle([7; 32]);
         // Jamais synchronisé : liste absente (refus).
-        assert_eq!(origin.est_revoque(&r.cog, &cible, T0), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            origin.est_revoque(&r.cog, &cible, T0),
+            Err(ErreurRevocation::ListeAbsente)
+        );
 
         r.revoquer(&cible, None, T0);
         r.revoquer(&CibleRevocation::Serie([4; 16]), None, T0);
@@ -929,15 +1098,27 @@ mod tests {
         let s = r.pousser(&origin, T0).unwrap();
         assert_eq!((s.taille, s.a_jour_au, s.ajoutees), (3, Some(T0), 2));
         assert_eq!(origin.est_revoque(&r.cog, &cible, T0), Ok(true));
-        assert_eq!(origin.est_revoque(&r.cog, &CibleRevocation::Serie([4; 16]), T0), Ok(true));
-        assert_eq!(origin.est_revoque(&r.cog, &CibleRevocation::Cle([8; 32]), T0), Ok(false));
+        assert_eq!(
+            origin.est_revoque(&r.cog, &CibleRevocation::Serie([4; 16]), T0),
+            Ok(true)
+        );
+        assert_eq!(
+            origin.est_revoque(&r.cog, &CibleRevocation::Cle([8; 32]), T0),
+            Ok(false)
+        );
         // COG non déclaré : absente.
-        assert_eq!(origin.est_revoque(&cog('z'), &cible, T0), Err(ErreurRevocation::ListeAbsente));
+        assert_eq!(
+            origin.est_revoque(&cog('z'), &cible, T0),
+            Err(ErreurRevocation::ListeAbsente)
+        );
 
         // Synchronisation incrémentale.
         r.revoquer(&CibleRevocation::Cle([9; 32]), None, T0 + 60);
         assert_eq!(r.pousser(&origin, T0 + 60).unwrap().ajoutees, 1);
-        assert_eq!(origin.est_revoque(&r.cog, &CibleRevocation::Cle([9; 32]), T0 + 60), Ok(true));
+        assert_eq!(
+            origin.est_revoque(&r.cog, &CibleRevocation::Cle([9; 32]), T0 + 60),
+            Ok(true)
+        );
     }
 
     #[test]
@@ -949,17 +1130,37 @@ mod tests {
             registre: registre.map(str::to_string),
             cle_journal: cle.map(str::to_string),
         };
-        let config = |e: CogReconnuConfig| ForumConfig { cogs_reconnus: vec![e], ..Default::default() };
+        let config = |e: CogReconnuConfig| ForumConfig {
+            cogs_reconnus: vec![e],
+            ..Default::default()
+        };
         let cle = hex::encode(CleSignature::generer().cle_publique());
-        let r = RevocationsReconnues::depuis_config(&config(entree(Some(&"52".repeat(32)), Some(&cle)))).unwrap();
+        let r = RevocationsReconnues::depuis_config(&config(entree(
+            Some(&"52".repeat(32)),
+            Some(&cle),
+        )))
+        .unwrap();
         assert!(r.suit(&cog('h')));
         // Sans registre déclaré : non suivi (ses passeports seront refusés).
-        assert!(!RevocationsReconnues::depuis_config(&config(entree(None, None))).unwrap().suit(&cog('h')));
+        assert!(
+            !RevocationsReconnues::depuis_config(&config(entree(None, None)))
+                .unwrap()
+                .suit(&cog('h'))
+        );
         // Un seul des deux champs, ou valeur invalide : erreur.
-        assert!(RevocationsReconnues::depuis_config(&config(entree(Some(&"52".repeat(32)), None))).is_err());
+        assert!(
+            RevocationsReconnues::depuis_config(&config(entree(Some(&"52".repeat(32)), None)))
+                .is_err()
+        );
         assert!(RevocationsReconnues::depuis_config(&config(entree(None, Some(&cle)))).is_err());
-        assert!(RevocationsReconnues::depuis_config(&config(entree(Some("52"), Some(&cle)))).is_err());
-        assert!(RevocationsReconnues::depuis_config(&config(entree(Some(&"52".repeat(32)), Some(&"00".repeat(32))))).is_err());
+        assert!(
+            RevocationsReconnues::depuis_config(&config(entree(Some("52"), Some(&cle)))).is_err()
+        );
+        assert!(RevocationsReconnues::depuis_config(&config(entree(
+            Some(&"52".repeat(32)),
+            Some(&"00".repeat(32))
+        )))
+        .is_err());
     }
 
     #[test]
@@ -968,7 +1169,10 @@ mod tests {
         let origin = RevocationsReconnues::new(&[r.declaration()]).unwrap();
         r.pousser(&origin, T0).unwrap();
         let cible = CibleRevocation::Cle([1; 32]);
-        assert_eq!(origin.est_revoque(&r.cog, &cible, T0 + FRAICHEUR_MAX_DEFAUT_SECS), Ok(false));
+        assert_eq!(
+            origin.est_revoque(&r.cog, &cible, T0 + FRAICHEUR_MAX_DEFAUT_SECS),
+            Ok(false)
+        );
         // Au-delà de 15 min sans nouvelle tête : périmée, refus.
         assert!(matches!(
             origin.est_revoque(&r.cog, &cible, T0 + FRAICHEUR_MAX_DEFAUT_SECS + 1),
@@ -977,26 +1181,53 @@ mod tests {
 
         // Mauvaise position : 409 avec la taille.
         let (tete, entrees) = r.publier(0, T0 + 10);
-        assert_eq!(r.envoyer(&origin, 5, Some(&tete), &entrees, T0 + 10), Err(RefusSynchro::Position { taille: 0, attendu: 0 }));
+        assert_eq!(
+            r.envoyer(&origin, 5, Some(&tete), &entrees, T0 + 10),
+            Err(RefusSynchro::Position {
+                taille: 0,
+                attendu: 0
+            })
+        );
         // Tête signée par une autre clé que la clé de journal : refusée dès l'enveloppe.
         let mut faux = RegistreCog::new(r.cog.clone());
         let (tete_f, entrees_f) = faux.publier(0, T0 + 20);
-        assert_eq!(faux.envoyer(&origin, 0, Some(&tete_f), &entrees_f, T0 + 20), Err(RefusSynchro::NonAuthentifie));
+        assert_eq!(
+            faux.envoyer(&origin, 0, Some(&tete_f), &entrees_f, T0 + 20),
+            Err(RefusSynchro::NonAuthentifie)
+        );
         // Enveloppe authentique, tête d'une autre clé : refus du registre, état inchangé.
-        assert!(matches!(r.envoyer(&origin, 0, Some(&tete_f), &entrees_f, T0 + 20), Err(RefusSynchro::Registre(_))));
+        assert!(matches!(
+            r.envoyer(&origin, 0, Some(&tete_f), &entrees_f, T0 + 20),
+            Err(RefusSynchro::Registre(_))
+        ));
         // Entrée omise : position à reprendre ; entrée altérée (racine différente) : refus.
         r.revoquer(&cible, None, T0 + 30);
         let (tete, entrees) = r.publier(0, T0 + 30);
-        assert_eq!(r.envoyer(&origin, 0, Some(&tete), &[], T0 + 30), Err(RefusSynchro::Position { taille: 0, attendu: 0 }));
+        assert_eq!(
+            r.envoyer(&origin, 0, Some(&tete), &[], T0 + 30),
+            Err(RefusSynchro::Position {
+                taille: 0,
+                attendu: 0
+            })
+        );
         let mut alterees = entrees.clone();
         alterees[0] = b"faux".to_vec();
-        assert!(matches!(r.envoyer(&origin, 0, Some(&tete), &alterees, T0 + 30), Err(RefusSynchro::Registre(_))));
+        assert!(matches!(
+            r.envoyer(&origin, 0, Some(&tete), &alterees, T0 + 30),
+            Err(RefusSynchro::Registre(_))
+        ));
         assert_eq!(origin.est_revoque(&r.cog, &cible, T0 + 30), Ok(false));
         // COG inconnu, trop d'entrées.
         let z = RegistreCog::new(cog('z'));
-        assert_eq!(z.envoi(&origin, 0, Some(&tete), &[], T0).unwrap_err(), RefusSynchro::CogInconnu);
+        assert_eq!(
+            z.envoi(&origin, 0, Some(&tete), &[], T0).unwrap_err(),
+            RefusSynchro::CogInconnu
+        );
         let trop = vec![Vec::new(); MAX_ENTREES_SYNCHRO + 1];
-        assert_eq!(r.envoi(&origin, 0, Some(&tete), &trop, T0).unwrap_err(), RefusSynchro::TropDEntrees);
+        assert_eq!(
+            r.envoi(&origin, 0, Some(&tete), &trop, T0).unwrap_err(),
+            RefusSynchro::TropDEntrees
+        );
         // Déclaration en double refusée.
         assert!(RevocationsReconnues::new(&[r.declaration(), r.declaration()]).is_err());
     }
@@ -1032,13 +1263,23 @@ mod tests {
         let (tete, entrees) = r.publier(0, T0);
         assert_eq!(entrees.len(), 5000);
         // D'un seul envoi : impossible (borne par envoi).
-        assert_eq!(r.envoi(&origin, 0, Some(&tete), &entrees, T0).unwrap_err(), RefusSynchro::TropDEntrees);
-        let s = pousser_par_morceaux(&origin, &r, 0, &tete, &entrees, MAX_ENTREES_SYNCHRO, T0).unwrap();
-        assert_eq!((s.taille, s.en_attente, s.ajoutees, s.a_jour_au), (5000, 0, 5000, Some(T0)));
+        assert_eq!(
+            r.envoi(&origin, 0, Some(&tete), &entrees, T0).unwrap_err(),
+            RefusSynchro::TropDEntrees
+        );
+        let s =
+            pousser_par_morceaux(&origin, &r, 0, &tete, &entrees, MAX_ENTREES_SYNCHRO, T0).unwrap();
+        assert_eq!(
+            (s.taille, s.en_attente, s.ajoutees, s.a_jour_au),
+            (5000, 0, 5000, Some(T0))
+        );
         assert_eq!(origin.attente_globale(), (0, 0), "budget global rendu");
         let mut derniere = [0u8; 32];
         derniere[..4].copy_from_slice(&4999u32.to_be_bytes());
-        assert_eq!(origin.est_revoque(&r.cog, &CibleRevocation::Cle(derniere), T0), Ok(true));
+        assert_eq!(
+            origin.est_revoque(&r.cog, &CibleRevocation::Cle(derniere), T0),
+            Ok(true)
+        );
         // Rejeu de tête à l'identique (nouvelle enveloppe) : 200, rien de recalculé.
         let s = r.envoyer(&origin, 5000, Some(&tete), &[], T0 + 1).unwrap();
         assert!(s.rejeu);
@@ -1053,32 +1294,59 @@ mod tests {
             r.revoquer(&CibleRevocation::Cle([i; 32]), None, T0);
         }
         let (tete, entrees) = r.publier(0, T0);
-        assert_eq!(r.envoyer(&origin, 0, None, &entrees[..4], T0).unwrap().en_attente, 4);
+        assert_eq!(
+            r.envoyer(&origin, 0, None, &entrees[..4], T0)
+                .unwrap()
+                .en_attente,
+            4
+        );
         let echeance = T0 + VALIDITE;
         let tenter = |depuis: u64, morceau: &[Vec<u8>], sig: &[u8; 64], echeance: u64| {
-            origin.authentifier(&r.cog, depuis, None, morceau.to_vec(), echeance, sig, T0).map(|_| ())
+            origin
+                .authentifier(&r.cog, depuis, None, morceau.to_vec(), echeance, sig, T0)
+                .map(|_| ())
         };
         // Non signé (signature nulle), mal signé (autre contenu), signé par une autre clé :
         // refusés à l'authentification ; aucun ne peut purger (mauvaise position 6) ni enrichir.
-        assert_eq!(tenter(6, &entrees[6..], &[0u8; 64], echeance), Err(RefusSynchro::NonAuthentifie));
+        assert_eq!(
+            tenter(6, &entrees[6..], &[0u8; 64], echeance),
+            Err(RefusSynchro::NonAuthentifie)
+        );
         let sig_autre_contenu = signer(&r.cle_journal, &r.cog, 4, None, &entrees[4..6], echeance);
-        assert_eq!(tenter(6, &entrees[6..], &sig_autre_contenu, echeance), Err(RefusSynchro::NonAuthentifie));
+        assert_eq!(
+            tenter(6, &entrees[6..], &sig_autre_contenu, echeance),
+            Err(RefusSynchro::NonAuthentifie)
+        );
         let intrus = CleSignature::generer();
         let sig_intrus = signer(&intrus, &r.cog, 6, None, &entrees[6..], echeance);
-        assert_eq!(tenter(6, &entrees[6..], &sig_intrus, echeance), Err(RefusSynchro::NonAuthentifie));
+        assert_eq!(
+            tenter(6, &entrees[6..], &sig_intrus, echeance),
+            Err(RefusSynchro::NonAuthentifie)
+        );
         let sig_intrus = signer(&intrus, &r.cog, 4, None, &[b"faux".to_vec()], echeance);
-        assert_eq!(tenter(4, &[b"faux".to_vec()], &sig_intrus, echeance), Err(RefusSynchro::NonAuthentifie));
+        assert_eq!(
+            tenter(4, &[b"faux".to_vec()], &sig_intrus, echeance),
+            Err(RefusSynchro::NonAuthentifie)
+        );
         // Échéance trop lointaine ou dépassée : refus, même bien signée.
         let loin = T0 + DUREE_MAX_ENVELOPPE_SECS + TOLERANCE_HORLOGE_SECS + 1;
         let sig = signer(&r.cle_journal, &r.cog, 4, None, &entrees[4..6], loin);
-        assert_eq!(tenter(4, &entrees[4..6], &sig, loin), Err(RefusSynchro::EnveloppeExpiree));
+        assert_eq!(
+            tenter(4, &entrees[4..6], &sig, loin),
+            Err(RefusSynchro::EnveloppeExpiree)
+        );
         let sig = signer(&r.cle_journal, &r.cog, 4, None, &entrees[4..6], T0 - 1);
-        assert_eq!(tenter(4, &entrees[4..6], &sig, T0 - 1), Err(RefusSynchro::EnveloppeExpiree));
+        assert_eq!(
+            tenter(4, &entrees[4..6], &sig, T0 - 1),
+            Err(RefusSynchro::EnveloppeExpiree)
+        );
         assert_eq!(origin.en_attente(&r.cog), Some(4), "attente intacte");
 
         // Par la route : sans enveloppe, mal signée ⇒ 401, attente intacte.
         let b64 = |o: &[u8]| miyauth::http::b64_encoder(o);
-        let sans = serde_json::json!({"cog_id": r.cog.as_str(), "depuis": 9, "entrees": [b64(b"x")]}).to_string();
+        let sans =
+            serde_json::json!({"cog_id": r.cog.as_str(), "depuis": 9, "entrees": [b64(b"x")]})
+                .to_string();
         assert!(statut(&route_synchro(&origin, sans.as_bytes(), T0)).starts_with("401"));
         let mal = serde_json::json!({
             "cog_id": r.cog.as_str(), "depuis": 9, "entrees": [b64(b"x")], "echeance": echeance, "signature": b64(&sig_intrus),
@@ -1088,11 +1356,19 @@ mod tests {
         assert_eq!(origin.en_attente(&r.cog), Some(4), "attente intacte");
 
         // Morceau authentifié à une mauvaise position : 409 avec la position attendue, sans purge.
-        assert_eq!(r.envoyer(&origin, 6, None, &entrees[6..], T0), Err(RefusSynchro::Position { taille: 0, attendu: 4 }));
+        assert_eq!(
+            r.envoyer(&origin, 6, None, &entrees[6..], T0),
+            Err(RefusSynchro::Position {
+                taille: 0,
+                attendu: 4
+            })
+        );
         assert_eq!(origin.en_attente(&r.cog), Some(4));
         // Reprise à `attendu` : le flot authentique aboutit.
         r.envoyer(&origin, 4, None, &entrees[4..8], T0).unwrap();
-        let s = r.envoyer(&origin, 8, Some(&tete), &entrees[8..], T0).unwrap();
+        let s = r
+            .envoyer(&origin, 8, Some(&tete), &entrees[8..], T0)
+            .unwrap();
         assert_eq!((s.taille, s.ajoutees, s.en_attente), (10, 10, 0));
     }
 
@@ -1124,7 +1400,10 @@ mod tests {
         assert!(s.rejeu);
         assert_eq!((s.taille, s.ajoutees), (6, 0));
         // Enveloppe échue : refusée même à l'application.
-        assert_eq!(origin.synchroniser(&fin, T0 + VALIDITE + 1), Err(RefusSynchro::EnveloppeExpiree));
+        assert_eq!(
+            origin.synchroniser(&fin, T0 + VALIDITE + 1),
+            Err(RefusSynchro::EnveloppeExpiree)
+        );
     }
 
     #[test]
@@ -1137,25 +1416,47 @@ mod tests {
         let (tete, entrees) = r.publier(0, T0);
         // Morceau falsifié mais signé par le COG : la tête refuse le tout, l'attente est purgée.
         r.envoyer(&origin, 0, None, &entrees[..5], T0).unwrap();
-        r.envoyer(&origin, 5, None, &[b"faux".to_vec()], T0).unwrap();
-        assert!(matches!(r.envoyer(&origin, 6, Some(&tete), &entrees[6..], T0), Err(RefusSynchro::Registre(_))));
+        r.envoyer(&origin, 5, None, &[b"faux".to_vec()], T0)
+            .unwrap();
+        assert!(matches!(
+            r.envoyer(&origin, 6, Some(&tete), &entrees[6..], T0),
+            Err(RefusSynchro::Registre(_))
+        ));
         assert_eq!(origin.taille(&r.cog), Some(0));
         assert_eq!(origin.en_attente(&r.cog), Some(0));
         assert_eq!(origin.attente_globale(), (0, 0));
         // Même morceau, même enveloppe : rejeu sans effet (rien n'est remis en attente).
-        assert!(r.envoyer(&origin, 0, None, &entrees[..5], T0).unwrap().rejeu);
+        assert!(
+            r.envoyer(&origin, 0, None, &entrees[..5], T0)
+                .unwrap()
+                .rejeu
+        );
         assert_eq!(origin.en_attente(&r.cog), Some(0));
         // Tête avant la fin des morceaux : position à reprendre, attente conservée.
         r.envoyer(&origin, 0, None, &entrees[..5], T0 + 1).unwrap();
-        assert_eq!(r.envoyer(&origin, 3, Some(&tete), &[], T0 + 1), Err(RefusSynchro::Position { taille: 0, attendu: 5 }));
+        assert_eq!(
+            r.envoyer(&origin, 3, Some(&tete), &[], T0 + 1),
+            Err(RefusSynchro::Position {
+                taille: 0,
+                attendu: 5
+            })
+        );
         assert_eq!(origin.en_attente(&r.cog), Some(5));
         // Attente abandonnée plus de 15 min : purgée au morceau suivant.
         let tard = T0 + 1 + DUREE_ATTENTE_SECS + 1;
-        assert_eq!(r.envoyer(&origin, 5, None, &entrees[5..], tard), Err(RefusSynchro::Position { taille: 0, attendu: 0 }));
+        assert_eq!(
+            r.envoyer(&origin, 5, None, &entrees[5..], tard),
+            Err(RefusSynchro::Position {
+                taille: 0,
+                attendu: 0
+            })
+        );
         assert_eq!(origin.attente_globale(), (0, 0));
         // Puis tout en règle : accepté (dernière partie portée par l'envoi de la tête).
         r.envoyer(&origin, 0, None, &entrees[..5], tard).unwrap();
-        let s = r.envoyer(&origin, 5, Some(&tete), &entrees[5..], tard).unwrap();
+        let s = r
+            .envoyer(&origin, 5, Some(&tete), &entrees[5..], tard)
+            .unwrap();
         assert_eq!((s.taille, s.ajoutees, s.en_attente), (10, 10, 0));
     }
 
@@ -1166,12 +1467,20 @@ mod tests {
         // Octets : 256 Mio au plus en attente. Pages nulles non touchées : rien n'est
         // réellement occupé, le refus a lieu avant toute copie.
         r.envoyer(&origin, 0, None, &[vec![1u8]], T0).unwrap();
-        let gros: Vec<Vec<u8>> = (0..MAX_ENTREES_SYNCHRO).map(|_| vec![0u8; 64 * 1024]).collect();
+        let gros: Vec<Vec<u8>> = (0..MAX_ENTREES_SYNCHRO)
+            .map(|_| vec![0u8; 64 * 1024])
+            .collect();
         let envoi = r.envoi_vec(&origin, 1, gros, T0).unwrap();
         assert_eq!(origin.synchroniser(&envoi, T0), Err(RefusSynchro::Bornes));
         drop(envoi);
         // Purgée : on repart de 0.
-        assert_eq!(r.envoyer(&origin, 1, None, &[], T0), Err(RefusSynchro::Position { taille: 0, attendu: 0 }));
+        assert_eq!(
+            r.envoyer(&origin, 1, None, &[], T0),
+            Err(RefusSynchro::Position {
+                taille: 0,
+                attendu: 0
+            })
+        );
         assert_eq!(origin.attente_globale(), (0, 0));
         // Entrées : miroir + attente ≤ 1 048 576.
         let petit = vec![vec![1u8]; MAX_ENTREES_SYNCHRO];
@@ -1180,30 +1489,54 @@ mod tests {
             r.envoyer(&origin, position, None, &petit, T0).unwrap();
             position += MAX_ENTREES_SYNCHRO as u64;
         }
-        assert_eq!(r.envoyer(&origin, position, None, &petit[..1], T0), Err(RefusSynchro::Bornes));
+        assert_eq!(
+            r.envoyer(&origin, position, None, &petit[..1], T0),
+            Err(RefusSynchro::Bornes)
+        );
         assert_eq!(origin.attente_globale(), (0, 0));
     }
 
     #[test]
     fn attente_bornee_globalement() {
-        let (a, b, c) = (RegistreCog::new(cog('a')), RegistreCog::new(cog('b')), RegistreCog::new(cog('c')));
+        let (a, b, c) = (
+            RegistreCog::new(cog('a')),
+            RegistreCog::new(cog('b')),
+            RegistreCog::new(cog('c')),
+        );
         // Budget global : 10 entrées, 1 000 octets.
-        let origin = RevocationsReconnues::avec_budget(&[a.declaration(), b.declaration(), c.declaration()], 10, 1000).unwrap();
+        let origin = RevocationsReconnues::avec_budget(
+            &[a.declaration(), b.declaration(), c.declaration()],
+            10,
+            1000,
+        )
+        .unwrap();
         let e = |n: usize, l: usize| vec![vec![7u8; l]; n];
         a.envoyer(&origin, 0, None, &e(6, 10), T0).unwrap();
         assert_eq!(origin.attente_globale(), (6, 60));
         // B dépasserait le budget en entrées : 503 sans purge ni effet sur A.
-        assert_eq!(b.envoyer(&origin, 0, None, &e(5, 10), T0), Err(RefusSynchro::BudgetGlobal));
+        assert_eq!(
+            b.envoyer(&origin, 0, None, &e(5, 10), T0),
+            Err(RefusSynchro::BudgetGlobal)
+        );
         b.envoyer(&origin, 0, None, &e(4, 10), T0).unwrap();
         assert_eq!(origin.attente_globale(), (10, 100));
-        assert_eq!((origin.en_attente(&a.cog), origin.en_attente(&b.cog)), (Some(6), Some(4)));
+        assert_eq!(
+            (origin.en_attente(&a.cog), origin.en_attente(&b.cog)),
+            (Some(6), Some(4))
+        );
         // Octets : C seul, mais au-delà de 1 000 octets cumulés.
-        assert_eq!(c.envoyer(&origin, 0, None, &e(1, 1), T0), Err(RefusSynchro::BudgetGlobal));
+        assert_eq!(
+            c.envoyer(&origin, 0, None, &e(1, 1), T0),
+            Err(RefusSynchro::BudgetGlobal)
+        );
         // Les attentes de A et B périment : le budget est récupéré au besoin (balayage).
         let tard = T0 + DUREE_ATTENTE_SECS + 1;
         c.envoyer(&origin, 0, None, &e(1, 901), tard).unwrap();
         assert_eq!(origin.attente_globale(), (1, 901));
-        assert_eq!(c.envoyer(&origin, 1, None, &e(1, 100), tard), Err(RefusSynchro::BudgetGlobal));
+        assert_eq!(
+            c.envoyer(&origin, 1, None, &e(1, 100), tard),
+            Err(RefusSynchro::BudgetGlobal)
+        );
         assert_eq!(origin.en_attente(&c.cog), Some(1), "attente conservée");
     }
 
@@ -1214,9 +1547,14 @@ mod tests {
         for _ in 0..100 {
             assert_eq!(j.noter("rejected", T0 + 10), None);
         }
-        let resume = j.noter("position", T0 + FENETRE_JOURNAL_REFUS_SECS).unwrap();
+        let resume = j
+            .noter("position", T0 + FENETRE_JOURNAL_REFUS_SECS)
+            .unwrap();
         assert!(resume.starts_with("102 refus"), "{resume}");
-        assert!(resume.contains("position=2") && resume.contains("rejected=100"), "{resume}");
+        assert!(
+            resume.contains("position=2") && resume.contains("rejected=100"),
+            "{resume}"
+        );
         assert_eq!(j.noter("position", T0 + 61), None, "nouvelle fenêtre");
     }
 
@@ -1231,7 +1569,9 @@ mod tests {
         .to_string();
         assert!(statut(&route_synchro(&origin, corps.as_bytes(), T0)).starts_with("413"));
         // COG inconnu : 403 avant décodage.
-        let corps = serde_json::json!({"cog_id": cog('z').as_str(), "depuis": 0, "entrees": ["!!"]}).to_string();
+        let corps =
+            serde_json::json!({"cog_id": cog('z').as_str(), "depuis": 0, "entrees": ["!!"]})
+                .to_string();
         assert!(statut(&route_synchro(&origin, corps.as_bytes(), T0)).starts_with("403"));
         assert!(statut(&route_synchro(&origin, b"{}", T0)).starts_with("400"));
         // Morceau puis tête, par la route.
@@ -1240,12 +1580,25 @@ mod tests {
         let corps = r.corps_json(0, None, &entrees[..1], T0);
         assert!(statut(&route_synchro(&origin, corps.as_bytes(), T0)).starts_with("200"));
         // Mauvaise position : 409 avec `taille` et `attendu`.
-        let rep = route_synchro(&origin, r.corps_json(0, Some(&tete), &[], T0).as_bytes(), T0);
+        let rep = route_synchro(
+            &origin,
+            r.corps_json(0, Some(&tete), &[], T0).as_bytes(),
+            T0,
+        );
         assert!(statut(&rep).starts_with("409"));
-        assert_eq!((json(&rep)["taille"].as_u64(), json(&rep)["attendu"].as_u64()), (Some(0), Some(1)));
+        assert_eq!(
+            (
+                json(&rep)["taille"].as_u64(),
+                json(&rep)["attendu"].as_u64()
+            ),
+            (Some(0), Some(1))
+        );
         let corps = r.corps_json(1, Some(&tete), &[], T0);
         assert!(statut(&route_synchro(&origin, corps.as_bytes(), T0)).starts_with("200"));
-        assert_eq!(origin.est_revoque(&r.cog, &CibleRevocation::Cle([3; 32]), T0), Ok(true));
+        assert_eq!(
+            origin.est_revoque(&r.cog, &CibleRevocation::Cle([3; 32]), T0),
+            Ok(true)
+        );
         assert_ne!(cle_debit(&r.cog), cle_debit(&cog('z')));
     }
 }

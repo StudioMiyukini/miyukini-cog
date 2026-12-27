@@ -228,7 +228,10 @@ impl KindMotherClient {
     /// l'utilisateur ; le service la refuse si la signature n'est pas celle d'une
     /// clé d'utilisateur épinglée, si la donnée est `nationale`, ou si l'empreinte
     /// ne correspond pas au contenu courant. Retourne l'état après application.
-    pub async fn etiqueter(&self, intention: IntentionEtiquette) -> Result<EtatEtiquette, ClientError> {
+    pub async fn etiqueter(
+        &self,
+        intention: IntentionEtiquette,
+    ) -> Result<EtatEtiquette, ClientError> {
         let request = Request::Etiqueter {
             operator_id: self.operator_id.clone(),
             intention,
@@ -619,8 +622,14 @@ pub struct DatabaseInfo {
 /// État d'étiquette d'une réponse.
 fn etat_of(response: Response) -> Result<EtatEtiquette, ClientError> {
     match response {
-        Response::EtiquetteResult { success: true, etat: Some(etat), .. } => Ok(*etat),
-        Response::EtiquetteResult { error, .. } => Err(ClientError::Service(error.unwrap_or_default())),
+        Response::EtiquetteResult {
+            success: true,
+            etat: Some(etat),
+            ..
+        } => Ok(*etat),
+        Response::EtiquetteResult { error, .. } => {
+            Err(ClientError::Service(error.unwrap_or_default()))
+        }
         _ => Err(ClientError::Service("Unexpected response type".to_string())),
     }
 }

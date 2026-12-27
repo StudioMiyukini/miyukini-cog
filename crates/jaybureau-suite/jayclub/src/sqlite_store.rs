@@ -42,7 +42,8 @@ impl SqliteStore {
 
     /// Cree une DB en memoire (pour tests).
     pub fn in_memory() -> Result<Self, JayClubError> {
-        let conn = Connection::open_in_memory().map_err(|e| JayClubError::Invalid(e.to_string()))?;
+        let conn =
+            Connection::open_in_memory().map_err(|e| JayClubError::Invalid(e.to_string()))?;
         let store = Self {
             conn: Mutex::new(conn),
         };
@@ -51,7 +52,10 @@ impl SqliteStore {
     }
 
     fn migrate(&self) -> Result<(), JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute_batch(
             r"
             CREATE TABLE IF NOT EXISTS profiles (
@@ -126,7 +130,10 @@ impl SqliteStore {
     pub fn upsert_profile(&self, profile: &Profile) -> Result<(), JayClubError> {
         let json = serde_json::to_string(profile)
             .map_err(|e| JayClubError::Invalid(format!("ser profile: {e}")))?;
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "INSERT OR REPLACE INTO profiles (user_id, json) VALUES (?1, ?2)",
             params![profile.user_id, json],
@@ -136,7 +143,10 @@ impl SqliteStore {
     }
 
     pub fn get_profile(&self, user_id: &str) -> Result<Option<Profile>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let json_opt: Option<String> = conn
             .query_row(
                 "SELECT json FROM profiles WHERE user_id = ?1",
@@ -146,10 +156,11 @@ impl SqliteStore {
             .optional()
             .map_err(|e| JayClubError::Invalid(format!("get profile: {e}")))?;
         match json_opt {
-            Some(j) => Ok(Some(
-                serde_json::from_str(&j)
-                    .map_err(|e| JayClubError::Invalid(format!("deser profile: {e}")))?,
-            )),
+            Some(j) => {
+                Ok(Some(serde_json::from_str(&j).map_err(|e| {
+                    JayClubError::Invalid(format!("deser profile: {e}"))
+                })?))
+            }
             None => Ok(None),
         }
     }
@@ -166,7 +177,10 @@ impl SqliteStore {
             PostVisibility::Tribe { .. } => "tribe",
             PostVisibility::Draft => "draft",
         };
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "INSERT INTO posts (id, author_id, content, visibility, created_at, json_full) VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
             params![
@@ -183,7 +197,10 @@ impl SqliteStore {
     }
 
     pub fn get_post(&self, post_id: &str) -> Result<Option<Post>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let json_opt: Option<String> = conn
             .query_row(
                 "SELECT json_full FROM posts WHERE id = ?1",
@@ -202,7 +219,10 @@ impl SqliteStore {
     }
 
     pub fn delete_post(&self, post_id: &str, user_id: &str) -> Result<(), JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let author: Option<String> = conn
             .query_row(
                 "SELECT author_id FROM posts WHERE id = ?1",
@@ -215,8 +235,10 @@ impl SqliteStore {
             Some(a) if a == user_id => {
                 conn.execute("DELETE FROM posts WHERE id = ?1", params![post_id])
                     .map_err(|e| JayClubError::Invalid(format!("delete: {e}")))?;
-                conn.execute("DELETE FROM reactions WHERE post_id = ?1", params![post_id]).ok();
-                conn.execute("DELETE FROM comments WHERE post_id = ?1", params![post_id]).ok();
+                conn.execute("DELETE FROM reactions WHERE post_id = ?1", params![post_id])
+                    .ok();
+                conn.execute("DELETE FROM comments WHERE post_id = ?1", params![post_id])
+                    .ok();
                 Ok(())
             }
             Some(_) => Err(JayClubError::PermissionDenied),
@@ -225,7 +247,10 @@ impl SqliteStore {
     }
 
     pub fn list_user_posts(&self, user_id: &str) -> Result<Vec<Post>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let mut stmt = conn
             .prepare(
                 "SELECT json_full FROM posts WHERE author_id = ?1 ORDER BY created_at DESC LIMIT 100",
@@ -246,7 +271,10 @@ impl SqliteStore {
 
     /// Feed = posts publics + posts des followings (followers visibility).
     pub fn feed_for(&self, user_id: &str, limit: usize) -> Result<Vec<Post>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         // Construire la liste des authorIds visibles (self + followings + tous public)
         let mut stmt = conn
             .prepare(
@@ -260,9 +288,10 @@ impl SqliteStore {
             )
             .map_err(|e| JayClubError::Invalid(format!("prepare: {e}")))?;
         let rows = stmt
-            .query_map(params![user_id, i64::try_from(limit).unwrap_or(i64::MAX)], |row| {
-                row.get::<_, String>(0)
-            })
+            .query_map(
+                params![user_id, i64::try_from(limit).unwrap_or(i64::MAX)],
+                |row| row.get::<_, String>(0),
+            )
             .map_err(|e| JayClubError::Invalid(format!("query: {e}")))?;
         let mut jsons = Vec::new();
         for r in rows {
@@ -283,7 +312,10 @@ impl SqliteStore {
     ) -> Result<(), JayClubError> {
         let kind_str = format!("{kind:?}").to_lowercase();
         let now = chrono::Utc::now().to_rfc3339();
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "INSERT OR REPLACE INTO reactions (post_id, user_id, kind, at) VALUES (?1, ?2, ?3, ?4)",
             params![post_id, user_id, kind_str, now],
@@ -293,7 +325,10 @@ impl SqliteStore {
     }
 
     pub fn remove_reaction(&self, post_id: &str, user_id: &str) -> Result<(), JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "DELETE FROM reactions WHERE post_id = ?1 AND user_id = ?2",
             params![post_id, user_id],
@@ -303,7 +338,10 @@ impl SqliteStore {
     }
 
     pub fn list_reactions(&self, post_id: &str) -> Result<Vec<Reaction>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let mut stmt = conn
             .prepare("SELECT user_id, kind, at FROM reactions WHERE post_id = ?1")
             .map_err(|e| JayClubError::Invalid(format!("prepare: {e}")))?;
@@ -331,7 +369,10 @@ impl SqliteStore {
     pub fn create_comment(&self, comment: &Comment) -> Result<(), JayClubError> {
         let json = serde_json::to_string(comment)
             .map_err(|e| JayClubError::Invalid(format!("ser comment: {e}")))?;
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "INSERT INTO comments (id, post_id, author_id, created_at, json_full) VALUES (?1, ?2, ?3, ?4, ?5)",
             params![
@@ -347,7 +388,10 @@ impl SqliteStore {
     }
 
     pub fn list_comments(&self, post_id: &str) -> Result<Vec<Comment>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let mut stmt = conn
             .prepare("SELECT json_full FROM comments WHERE post_id = ?1 ORDER BY created_at ASC")
             .map_err(|e| JayClubError::Invalid(format!("prepare: {e}")))?;
@@ -369,7 +413,10 @@ impl SqliteStore {
     pub fn create_story(&self, story: &Story) -> Result<(), JayClubError> {
         let json = serde_json::to_string(story)
             .map_err(|e| JayClubError::Invalid(format!("ser story: {e}")))?;
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "INSERT INTO stories (id, author_id, expires_at, json_full) VALUES (?1, ?2, ?3, ?4)",
             params![
@@ -385,7 +432,10 @@ impl SqliteStore {
 
     pub fn stories_for(&self, user_id: &str) -> Result<Vec<Story>, JayClubError> {
         let now = chrono::Utc::now().to_rfc3339();
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let mut stmt = conn
             .prepare(
                 "SELECT json_full FROM stories
@@ -410,7 +460,10 @@ impl SqliteStore {
 
     pub fn purge_expired_stories(&self) -> Result<usize, JayClubError> {
         let now = chrono::Utc::now().to_rfc3339();
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let removed = conn
             .execute("DELETE FROM stories WHERE expires_at <= ?1", params![now])
             .map_err(|e| JayClubError::Invalid(format!("purge: {e}")))?;
@@ -424,7 +477,10 @@ impl SqliteStore {
             return Ok(());
         }
         let now = chrono::Utc::now().to_rfc3339();
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "INSERT OR IGNORE INTO follows (follower_id, following_id, at, notify) VALUES (?1, ?2, ?3, 1)",
             params![follower_id, following_id, now],
@@ -434,7 +490,10 @@ impl SqliteStore {
     }
 
     pub fn unfollow(&self, follower_id: &str, following_id: &str) -> Result<(), JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "DELETE FROM follows WHERE follower_id = ?1 AND following_id = ?2",
             params![follower_id, following_id],
@@ -444,7 +503,10 @@ impl SqliteStore {
     }
 
     pub fn list_followers(&self, user_id: &str) -> Result<Vec<UserId>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let mut stmt = conn
             .prepare("SELECT follower_id FROM follows WHERE following_id = ?1")
             .map_err(|e| JayClubError::Invalid(format!("prepare: {e}")))?;
@@ -455,7 +517,10 @@ impl SqliteStore {
     }
 
     pub fn list_following(&self, user_id: &str) -> Result<Vec<UserId>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let mut stmt = conn
             .prepare("SELECT following_id FROM follows WHERE follower_id = ?1")
             .map_err(|e| JayClubError::Invalid(format!("prepare: {e}")))?;
@@ -467,11 +532,18 @@ impl SqliteStore {
 
     // ─── Notifications ────────────────────────────────────────────────
 
-    pub fn add_notification(&self, user_id: &str, kind: NotificationKind) -> Result<(), JayClubError> {
+    pub fn add_notification(
+        &self,
+        user_id: &str,
+        kind: NotificationKind,
+    ) -> Result<(), JayClubError> {
         let notif = Notification::new(user_id.to_string(), kind);
         let json = serde_json::to_string(&notif)
             .map_err(|e| JayClubError::Invalid(format!("ser notif: {e}")))?;
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         conn.execute(
             "INSERT INTO notifications (id, user_id, read, created_at, json_full) VALUES (?1, ?2, 0, ?3, ?4)",
             params![notif.id, user_id, notif.created_at.to_rfc3339(), json],
@@ -481,7 +553,10 @@ impl SqliteStore {
     }
 
     pub fn list_notifications(&self, user_id: &str) -> Result<Vec<Notification>, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let mut stmt = conn
             .prepare(
                 "SELECT json_full FROM notifications WHERE user_id = ?1 ORDER BY created_at DESC LIMIT 100",
@@ -501,7 +576,10 @@ impl SqliteStore {
     }
 
     pub fn unread_count(&self, user_id: &str) -> Result<usize, JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let count: i64 = conn
             .query_row(
                 "SELECT COUNT(*) FROM notifications WHERE user_id = ?1 AND read = 0",
@@ -518,8 +596,15 @@ impl SqliteStore {
     /// destinataire de la notification peut la marquer lue (R-011) ; une
     /// notification d'un autre utilisateur est traitée comme introuvable
     /// (pas de divulgation de son existence).
-    pub fn mark_notification_read(&self, owner_id: &str, notif_id: &str) -> Result<(), JayClubError> {
-        let conn = self.conn.lock().map_err(|_| JayClubError::Invalid("lock".into()))?;
+    pub fn mark_notification_read(
+        &self,
+        owner_id: &str,
+        notif_id: &str,
+    ) -> Result<(), JayClubError> {
+        let conn = self
+            .conn
+            .lock()
+            .map_err(|_| JayClubError::Invalid("lock".into()))?;
         let changed = conn
             .execute(
                 "UPDATE notifications SET read = 1 WHERE id = ?1 AND user_id = ?2",
@@ -566,7 +651,9 @@ mod tests {
     #[test]
     fn upsert_get_profile() {
         let store = fresh_store();
-        store.upsert_profile(&Profile::new("alice".into(), "alice".into())).unwrap();
+        store
+            .upsert_profile(&Profile::new("alice".into(), "alice".into()))
+            .unwrap();
         let p = store.get_profile("alice").unwrap().unwrap();
         assert_eq!(p.user_id, "alice");
     }
@@ -574,7 +661,9 @@ mod tests {
     #[test]
     fn create_and_list_posts() {
         let store = fresh_store();
-        store.upsert_profile(&Profile::new("alice".into(), "alice".into())).unwrap();
+        store
+            .upsert_profile(&Profile::new("alice".into(), "alice".into()))
+            .unwrap();
         let post = Post::new("alice".into(), "Hello world!".into());
         store.create_post(&post).unwrap();
         let posts = store.list_user_posts("alice").unwrap();
@@ -587,8 +676,12 @@ mod tests {
         let store = fresh_store();
         let post = Post::new("alice".into(), "Test".into());
         store.create_post(&post).unwrap();
-        store.add_reaction(&post.id, "bob", ReactionKind::Love).unwrap();
-        store.add_reaction(&post.id, "carol", ReactionKind::Like).unwrap();
+        store
+            .add_reaction(&post.id, "bob", ReactionKind::Love)
+            .unwrap();
+        store
+            .add_reaction(&post.id, "carol", ReactionKind::Like)
+            .unwrap();
 
         let got = store.get_post(&post.id).unwrap().unwrap();
         assert_eq!(got.reactions.len(), 2);
@@ -598,8 +691,12 @@ mod tests {
     #[test]
     fn follows_and_feed() {
         let store = fresh_store();
-        store.upsert_profile(&Profile::new("alice".into(), "alice".into())).unwrap();
-        store.upsert_profile(&Profile::new("bob".into(), "bob".into())).unwrap();
+        store
+            .upsert_profile(&Profile::new("alice".into(), "alice".into()))
+            .unwrap();
+        store
+            .upsert_profile(&Profile::new("bob".into(), "bob".into()))
+            .unwrap();
         store.follow("alice", "bob").unwrap();
 
         let mut bob_post = Post::new("bob".into(), "Bob's post".into());
@@ -649,22 +746,28 @@ mod tests {
     #[test]
     fn notifications_unread_count() {
         let store = fresh_store();
-        store.add_notification(
-            "alice",
-            crate::NotificationKind::Follow {
-                from_user_id: "bob".into(),
-            },
-        ).unwrap();
-        store.add_notification(
-            "alice",
-            crate::NotificationKind::Follow {
-                from_user_id: "carol".into(),
-            },
-        ).unwrap();
+        store
+            .add_notification(
+                "alice",
+                crate::NotificationKind::Follow {
+                    from_user_id: "bob".into(),
+                },
+            )
+            .unwrap();
+        store
+            .add_notification(
+                "alice",
+                crate::NotificationKind::Follow {
+                    from_user_id: "carol".into(),
+                },
+            )
+            .unwrap();
         assert_eq!(store.unread_count("alice").unwrap(), 2);
 
         let notifs = store.list_notifications("alice").unwrap();
-        store.mark_notification_read("alice", &notifs[0].id).unwrap();
+        store
+            .mark_notification_read("alice", &notifs[0].id)
+            .unwrap();
         assert_eq!(store.unread_count("alice").unwrap(), 1);
     }
 

@@ -8,9 +8,10 @@
 
 use ed25519_dalek::{Signer, SigningKey};
 use miyauth::{
-    cle_appareil_pour, emettre_passeport_lie, emettre_visa, lier_cle_appareil, message_liaison, prouver_possession,
-    verifier_liaison, verifier_passeport, verifier_visa, AnnuaireEmetteurs, CibleRevocation, CogId, DemandeVisa,
-    GraineAppareil, ListeRevocation, PolitiqueIdentite, Portees, RefusIdentite, RevocationsFederees, SecretTitulaire,
+    cle_appareil_pour, emettre_passeport_lie, emettre_visa, lier_cle_appareil, message_liaison,
+    prouver_possession, verifier_liaison, verifier_passeport, verifier_visa, AnnuaireEmetteurs,
+    CibleRevocation, CogId, DemandeVisa, GraineAppareil, ListeRevocation, PolitiqueIdentite,
+    Portees, RefusIdentite, RevocationsFederees, SecretTitulaire,
 };
 use miyusceau::{CleSignature, NiveauConfiance};
 
@@ -18,7 +19,9 @@ const T0: u64 = 1_800_000_000;
 const AUDIENCE: &str = "jaykoa";
 
 fn signer_pop(cle: &CleSignature, defi: &[u8; 32], audience: &str, liaison: &[u8; 32]) -> [u8; 64] {
-    SigningKey::from_bytes(&cle.graine()).sign(&miyauth::message_possession(defi, audience, liaison)).to_bytes()
+    SigningKey::from_bytes(&cle.graine())
+        .sign(&miyauth::message_possession(defi, audience, liaison))
+        .to_bytes()
 }
 
 fn cog(c: char) -> CogId {
@@ -48,8 +51,12 @@ impl Monde {
                 let d = cog(c);
                 let cle = CleSignature::generer();
                 let mut annuaire = AnnuaireEmetteurs::new();
-                annuaire.ajouter(h.clone(), &cle_h.cle_publique(), NiveauConfiance::Reconnu).unwrap();
-                annuaire.ajouter(d.clone(), &cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+                annuaire
+                    .ajouter(h.clone(), &cle_h.cle_publique(), NiveauConfiance::Reconnu)
+                    .unwrap();
+                annuaire
+                    .ajouter(d.clone(), &cle.cle_publique(), NiveauConfiance::Souverain)
+                    .unwrap();
                 revocations.inserer(ListeRevocation::new(d.clone(), T0, 900));
                 (d, cle, annuaire)
             })
@@ -67,14 +74,26 @@ impl Monde {
 
     fn politique(&self, i: usize) -> PolitiqueIdentite<'_> {
         let (d, _, annuaire) = &self.destinations[i];
-        PolitiqueIdentite { cog_local: d.clone(), annuaire, revocations: &self.revocations }
+        PolitiqueIdentite {
+            cog_local: d.clone(),
+            annuaire,
+            revocations: &self.revocations,
+        }
     }
 
     /// Passeport émis par `h` pour la destination `i`, avec la clé dérivée pour elle.
     fn passeport(&self, i: usize) -> Vec<u8> {
         let d = &self.destinations[i].0;
-        let demande = lier_cle_appareil(&self.principale, &self.graine, &self.h, d, T0 + 60).unwrap();
-        let liaison = verifier_liaison(&self.h, &self.principale.cle_publique(), &demande, &self.revocations, T0).unwrap();
+        let demande =
+            lier_cle_appareil(&self.principale, &self.graine, &self.h, d, T0 + 60).unwrap();
+        let liaison = verifier_liaison(
+            &self.h,
+            &self.principale.cle_publique(),
+            &demande,
+            &self.revocations,
+            T0,
+        )
+        .unwrap();
         emettre_passeport_lie(
             &self.h,
             &self.cle_h,
@@ -113,10 +132,20 @@ fn mauth_cad_001_cle_distincte_par_destination() {
     assert_eq!(a.emetteur_cog, b.emetteur_cog);
 
     // Déterministe : l'appareil retrouve sa clé sans état.
-    assert_eq!(cle_appareil_pour(&m.graine, &m.destinations[0].0).unwrap().cle_publique(), a.cle_appareil);
+    assert_eq!(
+        cle_appareil_pour(&m.graine, &m.destinations[0].0)
+            .unwrap()
+            .cle_publique(),
+        a.cle_appareil
+    );
     // Une autre graine (autre appareil) donne une autre clé pour la même destination.
     let autre = GraineAppareil::generer();
-    assert_ne!(cle_appareil_pour(&autre, &m.destinations[0].0).unwrap().cle_publique(), a.cle_appareil);
+    assert_ne!(
+        cle_appareil_pour(&autre, &m.destinations[0].0)
+            .unwrap()
+            .cle_publique(),
+        a.cle_appareil
+    );
 }
 
 /// @id MAUTH_CAD_002
@@ -136,10 +165,20 @@ fn mauth_cad_002_possession_par_cle_de_destination() {
     for mauvaise in [&m.principale, &cle_b] {
         let pv = verifier_passeport(&p, &m.politique(0), T0).unwrap();
         let sig = signer_pop(mauvaise, &defi, "visa", &liaison);
-        assert_eq!(prouver_possession(pv, &defi, "visa", &liaison, &sig).err(), Some(RefusIdentite::PossessionInvalide));
+        assert_eq!(
+            prouver_possession(pv, &defi, "visa", &liaison, &sig).err(),
+            Some(RefusIdentite::PossessionInvalide)
+        );
     }
     let pv = verifier_passeport(&p, &m.politique(0), T0).unwrap();
-    let possession = prouver_possession(pv, &defi, "visa", &liaison, &signer_pop(&cle_a, &defi, "visa", &liaison)).unwrap();
+    let possession = prouver_possession(
+        pv,
+        &defi,
+        "visa",
+        &liaison,
+        &signer_pop(&cle_a, &defi, "visa", &liaison),
+    )
+    .unwrap();
     let demande = DemandeVisa {
         audience: AUDIENCE.into(),
         portees: Portees::new(["jaykoa:read"]).unwrap(),
@@ -152,10 +191,16 @@ fn mauth_cad_002_possession_par_cle_de_destination() {
     let sig = signer_pop(&cle_a, &[3; 32], AUDIENCE, &[4; 32]);
     assert!(acces.verifier_possession(&[3; 32], &[4; 32], &sig).is_ok());
     let sig = signer_pop(&m.principale, &[3; 32], AUDIENCE, &[4; 32]);
-    assert_eq!(acces.verifier_possession(&[3; 32], &[4; 32], &sig).err(), Some(RefusIdentite::PossessionInvalide));
+    assert_eq!(
+        acces.verifier_possession(&[3; 32], &[4; 32], &sig).err(),
+        Some(RefusIdentite::PossessionInvalide)
+    );
 
     // Passeport de `a` présenté à `b` : refusé (destination), la clé n'y sert à rien.
-    assert_eq!(verifier_passeport(&p, &m.politique(1), T0).err(), Some(RefusIdentite::DestinationIncorrecte));
+    assert_eq!(
+        verifier_passeport(&p, &m.politique(1), T0).err(),
+        Some(RefusIdentite::DestinationIncorrecte)
+    );
 }
 
 /// @id MAUTH_CAD_003
@@ -175,22 +220,36 @@ fn mauth_cad_003_liaison_refusee() {
     // Destination modifiée après signature.
     let mut d = bonne.clone();
     d.destination = b.clone();
-    assert_eq!(verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(), Some(RefusIdentite::PossessionInvalide));
+    assert_eq!(
+        verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(),
+        Some(RefusIdentite::PossessionInvalide)
+    );
     // Clé de destination substituée (celle d'autrui) : signature de possession invalide.
     let mut d = bonne.clone();
     d.cle_destination = CleSignature::generer().cle_publique();
-    assert_eq!(verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(), Some(RefusIdentite::PossessionInvalide));
+    assert_eq!(
+        verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(),
+        Some(RefusIdentite::PossessionInvalide)
+    );
     // Non autorisée par la clé principale appairée (autre appareil).
     let intrus = CleSignature::generer();
     let d = lier_cle_appareil(&intrus, &m.graine, &m.h, a, T0 + 60).unwrap();
-    assert_eq!(verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(), Some(RefusIdentite::PossessionInvalide));
+    assert_eq!(
+        verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(),
+        Some(RefusIdentite::PossessionInvalide)
+    );
     // Liaison faite pour un autre COG d'origine.
     let d = lier_cle_appareil(&m.principale, &m.graine, &cog('x'), a, T0 + 60).unwrap();
-    assert_eq!(verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(), Some(RefusIdentite::PossessionInvalide));
+    assert_eq!(
+        verifier_liaison(&m.h, &cle_principale, &d, &m.revocations, T0).err(),
+        Some(RefusIdentite::PossessionInvalide)
+    );
 
     // Clé de destination = clé principale (corrélante), même correctement signée.
     let msg = message_liaison(&m.h, a, &cle_principale, T0 + 60);
-    let sig = SigningKey::from_bytes(&m.principale.graine()).sign(&msg).to_bytes();
+    let sig = SigningKey::from_bytes(&m.principale.graine())
+        .sign(&msg)
+        .to_bytes();
     let correlante = miyauth::DemandeLiaison {
         destination: a.clone(),
         cle_destination: cle_principale,
@@ -234,20 +293,42 @@ fn mauth_cad_004_revocation_par_cle_de_destination() {
         .iter()
         .map(|(d, _, _)| {
             let demande = lier_cle_appareil(&m.principale, &m.graine, &m.h, d, T0 + 60).unwrap();
-            verifier_liaison(&m.h, &m.principale.cle_publique(), &demande, &m.revocations, T0).unwrap()
+            verifier_liaison(
+                &m.h,
+                &m.principale.cle_publique(),
+                &demande,
+                &m.revocations,
+                T0,
+            )
+            .unwrap()
         })
         .collect();
     let h = m.h.clone();
 
     // Révoquer la seule clé principale ne touche pas les clés de destination (non reliables) :
     // le COG d'origine doit révoquer chaque liaison qu'il a acceptée.
-    m.revocations.liste_mut(&h).unwrap().revoquer(CibleRevocation::appareil(&m.principale.cle_publique()));
+    m.revocations
+        .liste_mut(&h)
+        .unwrap()
+        .revoquer(CibleRevocation::appareil(&m.principale.cle_publique()));
     assert!(verifier_passeport(&pa, &m.politique(0), T0).is_ok());
 
-    m.revocations.liste_mut(&h).unwrap().revoquer(liaisons[0].cible_revocation());
+    m.revocations
+        .liste_mut(&h)
+        .unwrap()
+        .revoquer(liaisons[0].cible_revocation());
     let cible_a = liaisons[0].cible_revocation();
-    assert_eq!(verifier_passeport(&pa, &m.politique(0), T0).err(), Some(RefusIdentite::Revoque(cible_a)));
+    assert_eq!(
+        verifier_passeport(&pa, &m.politique(0), T0).err(),
+        Some(RefusIdentite::Revoque(cible_a))
+    );
     assert!(verifier_passeport(&pb, &m.politique(1), T0).is_ok());
-    m.revocations.liste_mut(&h).unwrap().revoquer(liaisons[1].cible_revocation());
-    assert!(matches!(verifier_passeport(&pb, &m.politique(1), T0), Err(RefusIdentite::Revoque(_))));
+    m.revocations
+        .liste_mut(&h)
+        .unwrap()
+        .revoquer(liaisons[1].cible_revocation());
+    assert!(matches!(
+        verifier_passeport(&pb, &m.politique(1), T0),
+        Err(RefusIdentite::Revoque(_))
+    ));
 }

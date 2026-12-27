@@ -116,9 +116,7 @@ impl JayKontaBackend {
 impl Default for JayKontaBackend {
     fn default() -> Self {
         Self::new_with_db("jaykonta.db").unwrap_or_else(|e| {
-            panic!(
-                "JayKonta: impossible d'ouvrir la base SQLite (KindMother fille): {e}"
-            )
+            panic!("JayKonta: impossible d'ouvrir la base SQLite (KindMother fille): {e}")
         })
     }
 }
@@ -612,7 +610,8 @@ fn implementation_items() -> Vec<ImplementationItem> {
     vec![
         ImplementationItem {
             phase: "Phase 1",
-            in_scope: "Purse coeur, Account coeur, devis/factures, paiements initiaux, integr. JayRDV",
+            in_scope:
+                "Purse coeur, Account coeur, devis/factures, paiements initiaux, integr. JayRDV",
             out_scope: "rapprochement bancaire avance, portail client externe",
             exit_criteria: "Parcours P1..P6 couverts + contrats CK-SVC/CK-OP/CK-TK essentiels",
         },

@@ -74,12 +74,18 @@ mod tests {
 
     #[test]
     fn test_extract_summary() {
-        assert_eq!(extract_vevent_summary(SAMPLE_VEVENT), Some("Team Meeting".into()));
+        assert_eq!(
+            extract_vevent_summary(SAMPLE_VEVENT),
+            Some("Team Meeting".into())
+        );
     }
 
     #[test]
     fn test_extract_uid() {
-        assert_eq!(extract_vevent_uid(SAMPLE_VEVENT).unwrap(), "test-uid-123@miyucloud");
+        assert_eq!(
+            extract_vevent_uid(SAMPLE_VEVENT).unwrap(),
+            "test-uid-123@miyucloud"
+        );
     }
 
     #[test]

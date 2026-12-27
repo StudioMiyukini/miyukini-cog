@@ -231,7 +231,10 @@ mod tests {
         ServiceCapability {
             service_id: "jaykoa".into(),
             intent: "schedule_event".into(),
-            phrases_examples: vec!["ajoute une réunion".into(), "planifie un rendez-vous".into()],
+            phrases_examples: vec![
+                "ajoute une réunion".into(),
+                "planifie un rendez-vous".into(),
+            ],
             params,
             writes: true,
             confirmation_default: ConfirmationPolicy::AlwaysForWrites,
@@ -271,7 +274,10 @@ mod tests {
                 description: None,
             },
         );
-        assert!(matches!(cap.validate(), Err(SkillsError::MissingField { .. })));
+        assert!(matches!(
+            cap.validate(),
+            Err(SkillsError::MissingField { .. })
+        ));
     }
 
     #[test]

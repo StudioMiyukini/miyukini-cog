@@ -10,7 +10,8 @@ mod commun;
 
 use commun::*;
 use miyuportail::msce::{
-    decoder_interne, decoder_trame, encoder_interne, kid, sceller, Contexte, TAILLE_MAX_TRAME, TYPE_DECLARATION,
+    decoder_interne, decoder_trame, encoder_interne, kid, sceller, Contexte, TAILLE_MAX_TRAME,
+    TYPE_DECLARATION,
 };
 use miyuportail::validation2;
 use miyuportail::*;
@@ -21,12 +22,19 @@ fn hex(o: &[u8]) -> String {
 }
 
 fn ancres() -> Ancres {
-    Ancres { emetteur: cle(7).verifying_key().to_bytes(), auteurs: vec![cle(9).verifying_key().to_bytes()] }
+    Ancres {
+        emetteur: cle(7).verifying_key().to_bytes(),
+        auteurs: vec![cle(9).verifying_key().to_bytes()],
+    }
 }
 
 fn trame_reference() -> Vec<u8> {
     let s = id("jayoffice.docs");
-    sceller(&declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()), &[&cle(7), &cle(9)]).unwrap()
+    sceller(
+        &declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples()),
+        &[&cle(7), &cle(9)],
+    )
+    .unwrap()
 }
 
 /// Vecteur figé : toute modification du format casse ce test (C-61).
@@ -58,7 +66,8 @@ fn vecteur_trame_fige() {
 }
 
 /// SHA-256 de la trame de référence (clés `[7; 32]` façade, `[9; 32]` auteur ; Ed25519 déterministe).
-const EMPREINTE_REFERENCE: &str = "bbfb440d1ac796938dd2a02ad79e9de355c731c7e3203983a3b6b065bd689257";
+const EMPREINTE_REFERENCE: &str =
+    "bbfb440d1ac796938dd2a02ad79e9de355c731c7e3203983a3b6b065bd689257";
 
 #[test]
 fn vecteur_format_interne_fige() {
@@ -78,7 +87,12 @@ fn deux_decodeurs_d_accord_sur_la_reference() {
     let s = id("jayoffice.docs");
     let tr = traite();
     let a = ancres();
-    let ctx = Contexte { service: &s, sens: Sens::Entrante, traite: &tr, ancres: &a };
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Entrante,
+        traite: &tr,
+        ancres: &a,
+    };
     let t = trame_reference();
     let d1 = decoder_trame(&t, &ctx).unwrap();
     let d2 = validation2::valider(&t, &ctx).unwrap();
@@ -96,13 +110,24 @@ fn toute_alteration_refusee_par_les_deux_decodeurs() {
     let s = id("jayoffice.docs");
     let tr = traite();
     let a = ancres();
-    let ctx = Contexte { service: &s, sens: Sens::Entrante, traite: &tr, ancres: &a };
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Entrante,
+        traite: &tr,
+        ancres: &a,
+    };
     let t = trame_reference();
     for i in 0..t.len() {
         let mut m = t.clone();
         m[i] ^= 0x01;
-        assert!(decoder_trame(&m, &ctx).is_err(), "décodeur 1 accepte l'altération de l'octet {i}");
-        assert!(validation2::valider(&m, &ctx).is_err(), "décodeur 2 accepte l'altération de l'octet {i}");
+        assert!(
+            decoder_trame(&m, &ctx).is_err(),
+            "décodeur 1 accepte l'altération de l'octet {i}"
+        );
+        assert!(
+            validation2::valider(&m, &ctx).is_err(),
+            "décodeur 2 accepte l'altération de l'octet {i}"
+        );
     }
     for n in 0..t.len() {
         assert!(decoder_trame(&t[..n], &ctx).is_err());
@@ -115,7 +140,10 @@ fn toute_alteration_refusee_par_les_deux_decodeurs() {
 }
 
 fn refus_des_deux(t: &[u8], ctx: &Contexte<'_>) -> (RefusDecodage, RefusDecodage) {
-    (decoder_trame(t, ctx).unwrap_err(), validation2::valider(t, ctx).unwrap_err())
+    (
+        decoder_trame(t, ctx).unwrap_err(),
+        validation2::valider(t, ctx).unwrap_err(),
+    )
 }
 
 #[test]
@@ -123,19 +151,39 @@ fn politique_de_signatures() {
     let s = id("jayoffice.docs");
     let tr = traite();
     let a = ancres();
-    let ctx = Contexte { service: &s, sens: Sens::Entrante, traite: &tr, ancres: &a };
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Entrante,
+        traite: &tr,
+        ancres: &a,
+    };
     let d = declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples());
     // Façade seule.
     let t = sceller(&d, &[&cle(7)]).unwrap();
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Signataires, RefusDecodage::Signataires));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Signataires, RefusDecodage::Signataires)
+    );
     // Auteur inconnu.
     let t = sceller(&d, &[&cle(7), &cle(11)]).unwrap();
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Signataires, RefusDecodage::Signataires));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Signataires, RefusDecodage::Signataires)
+    );
     // Deux auteurs sans façade.
-    let a2 = Ancres { emetteur: a.emetteur, auteurs: vec![cle(9).verifying_key().to_bytes(), cle(11).verifying_key().to_bytes()] };
+    let a2 = Ancres {
+        emetteur: a.emetteur,
+        auteurs: vec![
+            cle(9).verifying_key().to_bytes(),
+            cle(11).verifying_key().to_bytes(),
+        ],
+    };
     let ctx2 = Contexte { ancres: &a2, ..ctx };
     let t = sceller(&d, &[&cle(9), &cle(11)]).unwrap();
-    assert_eq!(refus_des_deux(&t, &ctx2), (RefusDecodage::Signataires, RefusDecodage::Signataires));
+    assert_eq!(
+        refus_des_deux(&t, &ctx2),
+        (RefusDecodage::Signataires, RefusDecodage::Signataires)
+    );
     // Trois signatures.
     let t = sceller(&d, &[&cle(7), &cle(9), &cle(11)]).unwrap();
     assert!(decoder_trame(&t, &ctx2).is_err());
@@ -147,46 +195,138 @@ fn rupture_et_traite() {
     let s = id("jayoffice.docs");
     let tr = traite();
     let a = ancres();
-    let ctx = Contexte { service: &s, sens: Sens::Entrante, traite: &tr, ancres: &a };
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Entrante,
+        traite: &tr,
+        ancres: &a,
+    };
     let signer = |d: &Declaration| sceller(d, &[&cle(7), &cle(9)]).unwrap();
 
     // Mauvais service.
     let autre = id("autre");
-    let t = signer(&declaration(&autre, Sens::Entrante, ENTRANT, 1, champs_simples()));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Service, RefusDecodage::Service));
+    let t = signer(&declaration(
+        &autre,
+        Sens::Entrante,
+        ENTRANT,
+        1,
+        champs_simples(),
+    ));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Service, RefusDecodage::Service)
+    );
     // Mauvais sens.
-    let t = signer(&declaration(&s, Sens::Sortante, ENTRANT, 1, champs_simples()));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Sens, RefusDecodage::Sens));
+    let t = signer(&declaration(
+        &s,
+        Sens::Sortante,
+        ENTRANT,
+        1,
+        champs_simples(),
+    ));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Sens, RefusDecodage::Sens)
+    );
     // Type sortant présenté en entrée.
-    let t = signer(&declaration(&s, Sens::Entrante, SORTANT, 1, champs_simples()));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::TypeDeclaration, RefusDecodage::TypeDeclaration));
+    let t = signer(&declaration(
+        &s,
+        Sens::Entrante,
+        SORTANT,
+        1,
+        champs_simples(),
+    ));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (
+            RefusDecodage::TypeDeclaration,
+            RefusDecodage::TypeDeclaration
+        )
+    );
     // Version de traité.
     let mut d = declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples());
     d.version_traite = 2;
-    assert_eq!(refus_des_deux(&signer(&d), &ctx), (RefusDecodage::VersionTraite, RefusDecodage::VersionTraite));
+    assert_eq!(
+        refus_des_deux(&signer(&d), &ctx),
+        (RefusDecodage::VersionTraite, RefusDecodage::VersionTraite)
+    );
     // Champ hors traité.
     let mut c = champs_simples();
-    c.push(Champ { tag: 9, valeur: Valeur::Entier(1) });
+    c.push(Champ {
+        tag: 9,
+        valeur: Valeur::Entier(1),
+    });
     let t = signer(&declaration(&s, Sens::Entrante, ENTRANT, 1, c));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Champ, RefusDecodage::Champ));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Champ, RefusDecodage::Champ)
+    );
     // Champ obligatoire manquant.
-    let t = signer(&declaration(&s, Sens::Entrante, ENTRANT, 1, vec![Champ { tag: 2, valeur: Valeur::Entier(1) }]));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Champ, RefusDecodage::Champ));
+    let t = signer(&declaration(
+        &s,
+        Sens::Entrante,
+        ENTRANT,
+        1,
+        vec![Champ {
+            tag: 2,
+            valeur: Valeur::Entier(1),
+        }],
+    ));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Champ, RefusDecodage::Champ)
+    );
     // Texte trop long.
-    let t = signer(&declaration(&s, Sens::Entrante, ENTRANT, 1, vec![Champ { tag: 1, valeur: Valeur::Texte("x".repeat(129)) }]));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Champ, RefusDecodage::Champ));
+    let t = signer(&declaration(
+        &s,
+        Sens::Entrante,
+        ENTRANT,
+        1,
+        vec![Champ {
+            tag: 1,
+            valeur: Valeur::Texte("x".repeat(129)),
+        }],
+    ));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Champ, RefusDecodage::Champ)
+    );
     // Caractère de contrôle.
-    let t = signer(&declaration(&s, Sens::Entrante, ENTRANT, 1, vec![Champ { tag: 1, valeur: Valeur::Texte("a\u{1b}[31m".into()) }]));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Valeur, RefusDecodage::Valeur));
+    let t = signer(&declaration(
+        &s,
+        Sens::Entrante,
+        ENTRANT,
+        1,
+        vec![Champ {
+            tag: 1,
+            valeur: Valeur::Texte("a\u{1b}[31m".into()),
+        }],
+    ));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Valeur, RefusDecodage::Valeur)
+    );
     // Nature incohérente : entier sur 4 octets (Octets dans un champ Entier).
     let t = signer(&declaration(
         &s,
         Sens::Entrante,
         ENTRANT,
         1,
-        vec![Champ { tag: 1, valeur: Valeur::Texte("a".into()) }, Champ { tag: 2, valeur: Valeur::Octets(vec![0; 4]) }],
+        vec![
+            Champ {
+                tag: 1,
+                valeur: Valeur::Texte("a".into()),
+            },
+            Champ {
+                tag: 2,
+                valeur: Valeur::Octets(vec![0; 4]),
+            },
+        ],
     ));
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Valeur, RefusDecodage::Valeur));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Valeur, RefusDecodage::Valeur)
+    );
 }
 
 #[test]
@@ -194,21 +334,38 @@ fn bornes_de_taille() {
     let s = id("jayoffice.docs");
     let tr = traite();
     let a = ancres();
-    let ctx = Contexte { service: &s, sens: Sens::Entrante, traite: &tr, ancres: &a };
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Entrante,
+        traite: &tr,
+        ancres: &a,
+    };
     let enorme = vec![0u8; TAILLE_MAX_TRAME + 1];
-    assert_eq!(refus_des_deux(&enorme, &ctx), (RefusDecodage::Taille, RefusDecodage::Taille));
+    assert_eq!(
+        refus_des_deux(&enorme, &ctx),
+        (RefusDecodage::Taille, RefusDecodage::Taille)
+    );
     // Longueur de charge annoncée au-delà de 64 Kio.
     let mut t = b"MSCE\x02\x01\x08".to_vec();
     t.extend_from_slice(&(65_537u32).to_be_bytes());
-    assert_eq!(refus_des_deux(&t, &ctx), (RefusDecodage::Taille, RefusDecodage::Taille));
+    assert_eq!(
+        refus_des_deux(&t, &ctx),
+        (RefusDecodage::Taille, RefusDecodage::Taille)
+    );
     // Sceau d'identité (type passeport) : hors liste.
     let mut p = trame_reference();
     p[6] = 0x01;
-    assert_eq!(refus_des_deux(&p, &ctx), (RefusDecodage::TypeTrame, RefusDecodage::TypeTrame));
+    assert_eq!(
+        refus_des_deux(&p, &ctx),
+        (RefusDecodage::TypeTrame, RefusDecodage::TypeTrame)
+    );
     // Algorithme post-quantique réservé : refusé.
     let mut q = trame_reference();
     q[5] = 0x02;
-    assert_eq!(refus_des_deux(&q, &ctx), (RefusDecodage::Algorithme, RefusDecodage::Algorithme));
+    assert_eq!(
+        refus_des_deux(&q, &ctx),
+        (RefusDecodage::Algorithme, RefusDecodage::Algorithme)
+    );
 }
 
 /// `miyusceau` refuse une déclaration de voie (type inconnu) : aucune confusion avec un titre d'identité.
@@ -226,23 +383,49 @@ fn cosignature_externe_identique_au_scellement_conjoint() {
     let s = id("jayoffice.docs");
     let d = declaration(&s, Sens::Entrante, ENTRANT, 1, champs_simples());
     // L'auteur signe sur son appareil ; la façade ajoute sa clé de session.
-    let sig = cle(9).sign(&octets_signes(&encoder_charge(&d).unwrap())).to_bytes();
-    let cosigne = sceller_cosigne(&d, &[&cle(7)], &[(cle(9).verifying_key().to_bytes(), sig)]).unwrap();
+    let sig = cle(9)
+        .sign(&octets_signes(&encoder_charge(&d).unwrap()))
+        .to_bytes();
+    let cosigne =
+        sceller_cosigne(&d, &[&cle(7)], &[(cle(9).verifying_key().to_bytes(), sig)]).unwrap();
     assert_eq!(cosigne, trame_reference(), "même trame canonique");
-    let ctx = Contexte { service: &s, sens: Sens::Entrante, traite: &traite(), ancres: &ancres() };
-    assert_eq!(decoder_trame(&cosigne, &ctx).unwrap().champs, champs_simples());
+    let ctx = Contexte {
+        service: &s,
+        sens: Sens::Entrante,
+        traite: &traite(),
+        ancres: &ancres(),
+    };
+    assert_eq!(
+        decoder_trame(&cosigne, &ctx).unwrap().champs,
+        champs_simples()
+    );
     // Cosignature fausse (autre charge) : aucune trame produite.
     let autre = declaration(&s, Sens::Entrante, ENTRANT, 2, champs_simples());
-    let fausse = cle(9).sign(&octets_signes(&encoder_charge(&autre).unwrap())).to_bytes();
+    let fausse = cle(9)
+        .sign(&octets_signes(&encoder_charge(&autre).unwrap()))
+        .to_bytes();
     assert_eq!(
-        sceller_cosigne(&d, &[&cle(7)], &[(cle(9).verifying_key().to_bytes(), fausse)]),
+        sceller_cosigne(
+            &d,
+            &[&cle(7)],
+            &[(cle(9).verifying_key().to_bytes(), fausse)]
+        ),
         Err(RefusDecodage::Signature)
     );
     // Doublon (même clé locale et externe) et absence de clé locale : refus.
-    let propre = cle(7).sign(&octets_signes(&encoder_charge(&d).unwrap())).to_bytes();
+    let propre = cle(7)
+        .sign(&octets_signes(&encoder_charge(&d).unwrap()))
+        .to_bytes();
     assert_eq!(
-        sceller_cosigne(&d, &[&cle(7)], &[(cle(7).verifying_key().to_bytes(), propre)]),
+        sceller_cosigne(
+            &d,
+            &[&cle(7)],
+            &[(cle(7).verifying_key().to_bytes(), propre)]
+        ),
         Err(RefusDecodage::Signataires)
     );
-    assert_eq!(sceller_cosigne(&d, &[], &[(cle(9).verifying_key().to_bytes(), sig)]), Err(RefusDecodage::Signataires));
+    assert_eq!(
+        sceller_cosigne(&d, &[], &[(cle(9).verifying_key().to_bytes(), sig)]),
+        Err(RefusDecodage::Signataires)
+    );
 }

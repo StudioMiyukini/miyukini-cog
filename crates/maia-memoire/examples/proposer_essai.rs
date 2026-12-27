@@ -12,7 +12,9 @@
 use std::path::Path;
 use std::sync::Arc;
 
-use maia_memoire::{Branche, BorneOctets, EntrepotKindMother, MemoireMaia, Proposition, Provenance, TypeUnite};
+use maia_memoire::{
+    BorneOctets, Branche, EntrepotKindMother, MemoireMaia, Proposition, Provenance, TypeUnite,
+};
 
 #[tokio::main]
 async fn main() -> Result<(), String> {

@@ -24,7 +24,11 @@ fn durcissement_core_dumps_et_politique_mlock() {
     let limite = getrlimit(Resource::Memlock);
     let cap_eff = std::fs::read_to_string("/proc/self/status")
         .ok()
-        .and_then(|t| t.lines().find_map(|l| l.strip_prefix("CapEff:")).map(|v| v.trim().to_owned()))
+        .and_then(|t| {
+            t.lines()
+                .find_map(|l| l.strip_prefix("CapEff:"))
+                .map(|v| v.trim().to_owned())
+        })
         .and_then(|v| u64::from_str_radix(&v, 16).ok())
         .unwrap_or(0);
     let privilegie = rustix::process::geteuid().is_root() || cap_eff & (1 << 14) != 0;

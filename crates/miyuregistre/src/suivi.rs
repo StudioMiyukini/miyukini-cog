@@ -18,8 +18,8 @@
 //!   Toute révocation est ainsi visible du consommateur.
 
 use miyusceau::{
-    hacher_feuille, racine, verifier_tete, Acceptation, AncresDeConfiance, Empreinte, EtatRegistre, PolitiqueTete,
-    PreuveCoherence, PreuveInclusion, TeteRegistre, TeteVerifiee,
+    hacher_feuille, racine, verifier_tete, Acceptation, AncresDeConfiance, Empreinte, EtatRegistre,
+    PolitiqueTete, PreuveCoherence, PreuveInclusion, TeteRegistre, TeteVerifiee,
 };
 
 use crate::erreurs::{ErreurJournal, ErreurStockage};
@@ -88,7 +88,13 @@ impl SuiviTetes {
     /// Suivi sans tête acceptée : la première tête valide sera retenue
     /// (confiance au premier usage, décidée par l'appelant).
     pub fn new(registre: [u8; 32], ancres: AncresDeConfiance, politique: PolitiqueTete) -> Self {
-        Self { registre, ancres, politique, etat: None, temps: TempsMedian::new() }
+        Self {
+            registre,
+            ancres,
+            politique,
+            etat: None,
+            temps: TempsMedian::new(),
+        }
     }
 
     /// Reprend un suivi persistant (`etat` = [`EtatRegistre::encoder`],
@@ -102,7 +108,13 @@ impl SuiviTetes {
     ) -> Result<Self, ErreurJournal> {
         let etat = EtatRegistre::decoder(etat, &ancres, &politique, &registre)?;
         let temps = TempsMedian::decoder(temps)?;
-        Ok(Self { registre, ancres, politique, etat: Some(etat), temps })
+        Ok(Self {
+            registre,
+            ancres,
+            politique,
+            etat: Some(etat),
+            temps,
+        })
     }
 
     /// Identifiant du registre suivi.
@@ -133,7 +145,13 @@ impl SuiviTetes {
         coherence: Option<&PreuveCoherence>,
         maintenant: u64,
     ) -> Result<TetePreparee, ErreurJournal> {
-        let verifiee: TeteVerifiee = verifier_tete(sceau, &self.ancres, &self.politique, &self.registre, maintenant)?;
+        let verifiee: TeteVerifiee = verifier_tete(
+            sceau,
+            &self.ancres,
+            &self.politique,
+            &self.registre,
+            maintenant,
+        )?;
         let emise_a = verifiee.tete().emise_a;
         self.temps.controler(emise_a)?;
         let precedente = self.etat.as_ref().map(|e| e.tete().clone());
@@ -145,12 +163,21 @@ impl SuiviTetes {
                 (copie, a)
             }
         };
-        Ok(TetePreparee { etat, acceptation, emise_a, precedente })
+        Ok(TetePreparee {
+            etat,
+            acceptation,
+            emise_a,
+            precedente,
+        })
     }
 
     /// Applique une acceptation préparée : état, fenêtre MTP du registre et
     /// horloge de confiance commune.
-    pub fn appliquer(&mut self, preparee: TetePreparee, horloge: &mut HorlogeConfiance) -> Acceptation {
+    pub fn appliquer(
+        &mut self,
+        preparee: TetePreparee,
+        horloge: &mut HorlogeConfiance,
+    ) -> Acceptation {
         if preparee.acceptation == Acceptation::Nouvelle {
             self.temps.observer(preparee.emise_a);
             horloge.observer_tete(preparee.emise_a);
@@ -217,7 +244,11 @@ impl<S: Stockage> MiroirRegistre<S> {
                 return Err(ErreurJournal::StockageIncoherent);
             }
         }
-        Ok(Self { suivi, stockage, feuilles })
+        Ok(Self {
+            suivi,
+            stockage,
+            feuilles,
+        })
     }
 
     /// Suivi des têtes.
@@ -284,12 +315,18 @@ impl<S: Stockage> MiroirRegistre<S> {
         }
         let attendues = n - m;
         if entrees.len() as u64 != attendues {
-            return Err(ErreurJournal::EntreesIncoherentes { attendues, recues: entrees.len() as u64 });
+            return Err(ErreurJournal::EntreesIncoherentes {
+                attendues,
+                recues: entrees.len() as u64,
+            });
         }
         let racine_signee = verifiee.tete().racine;
         let (feuilles, coherence) = if n == m {
             // Rien de neuf : la racine doit être celle déjà acceptée (ou l'arbre vide).
-            let actuelle = self.suivi.etat().map_or_else(|| racine(&self.feuilles), |e| e.tete().racine);
+            let actuelle = self
+                .suivi
+                .etat()
+                .map_or_else(|| racine(&self.feuilles), |e| e.tete().racine);
             if actuelle != racine_signee {
                 return Err(ErreurJournal::RacineDifferente);
             }
@@ -301,14 +338,23 @@ impl<S: Stockage> MiroirRegistre<S> {
                 return Err(ErreurJournal::RacineDifferente);
             }
             let coherence = if m > 0 {
-                PreuveCoherence::generer(&feuilles, usize::try_from(m).map_err(|_| ErreurJournal::TailleHorsJournal)?)
+                PreuveCoherence::generer(
+                    &feuilles,
+                    usize::try_from(m).map_err(|_| ErreurJournal::TailleHorsJournal)?,
+                )
             } else {
                 None
             };
             (Some(feuilles), coherence)
         };
-        let tete = self.suivi.preparer(sceau_tete, coherence.as_ref(), maintenant)?;
-        Ok(SynchroPreparee { depuis: m, feuilles, tete })
+        let tete = self
+            .suivi
+            .preparer(sceau_tete, coherence.as_ref(), maintenant)?;
+        Ok(SynchroPreparee {
+            depuis: m,
+            feuilles,
+            tete,
+        })
     }
 
     /// Seconde phase : écrit les entrées préparées et applique la tête.
@@ -335,8 +381,15 @@ impl<S: Stockage> MiroirRegistre<S> {
         }
         if let Some(feuilles) = &preparee.feuilles {
             let debut = usize::try_from(m).map_err(|_| ErreurJournal::TailleHorsJournal)?;
-            let nouvelles = feuilles.get(debut..).ok_or(ErreurJournal::StockageIncoherent)?;
-            if nouvelles.len() != entrees.len() || nouvelles.iter().zip(entrees).any(|(f, e)| *f != hacher_feuille(e)) {
+            let nouvelles = feuilles
+                .get(debut..)
+                .ok_or(ErreurJournal::StockageIncoherent)?;
+            if nouvelles.len() != entrees.len()
+                || nouvelles
+                    .iter()
+                    .zip(entrees)
+                    .any(|(f, e)| *f != hacher_feuille(e))
+            {
                 return Err(ErreurJournal::RacineDifferente);
             }
         }
@@ -358,14 +411,21 @@ impl<S: Stockage> MiroirRegistre<S> {
     /// tête, si elle est fraîche (preuve RFC 9162 calculée sur la copie).
     pub fn verifier_inclusion(&self, index: u64, maintenant: u64) -> Result<(), ErreurJournal> {
         let i = usize::try_from(index).map_err(|_| ErreurJournal::TailleHorsJournal)?;
-        let preuve = PreuveInclusion::generer(&self.feuilles, i).ok_or(ErreurJournal::TailleHorsJournal)?;
-        let feuille = *self.feuilles.get(i).ok_or(ErreurJournal::TailleHorsJournal)?;
+        let preuve =
+            PreuveInclusion::generer(&self.feuilles, i).ok_or(ErreurJournal::TailleHorsJournal)?;
+        let feuille = *self
+            .feuilles
+            .get(i)
+            .ok_or(ErreurJournal::TailleHorsJournal)?;
         self.suivi.verifier_inclusion(&feuille, &preuve, maintenant)
     }
 
     /// Index d'une feuille confirmée, si présente.
     pub fn index_de(&self, feuille: &Empreinte) -> Option<u64> {
-        self.feuilles.iter().position(|f| f == feuille).map(|i| i as u64)
+        self.feuilles
+            .iter()
+            .position(|f| f == feuille)
+            .map(|i| i as u64)
     }
 }
 
@@ -381,7 +441,13 @@ mod tests {
 
     fn entree(n: u8) -> Vec<u8> {
         let cle = CleSignature::depuis_graine(&[5; 32]);
-        let e = EntreeRegistre { inscrite_a: T0, corps: Corps::Evenement { objet: "e".into(), empreinte: [n; 32] } };
+        let e = EntreeRegistre {
+            inscrite_a: T0,
+            corps: Corps::Evenement {
+                objet: "e".into(),
+                empreinte: [n; 32],
+            },
+        };
         sceller(&e, &cle).unwrap()
     }
 
@@ -395,11 +461,14 @@ mod tests {
     fn banc() -> Banc {
         let cle = CleSignature::generer();
         let mut ancres = AncresDeConfiance::new();
-        ancres.ajouter(&cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+        ancres
+            .ajouter(&cle.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
         let suivi = SuiviTetes::new([3; 32], ancres, PolitiqueTete::journal_cog());
         Banc {
             cle,
-            journal: Journal::ouvrir([3; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap(),
+            journal: Journal::ouvrir([3; 32], StockageMemoire::new(), StockageMemoire::new())
+                .unwrap(),
             miroir: MiroirRegistre::ouvrir(suivi, StockageMemoire::new()).unwrap(),
             horloge: HorlogeConfiance::new(),
         }
@@ -411,9 +480,17 @@ mod tests {
             self.journal.emettre_tete(&[&self.cle], t, 86_400).unwrap()
         }
 
-        fn synchroniser(&mut self, tete: &[u8], t: u64) -> Result<std::ops::Range<u64>, ErreurJournal> {
-            let nouvelles = self.journal.entrees(self.miroir.taille(), u64::MAX).unwrap();
-            self.miroir.synchroniser(tete, &nouvelles, &mut self.horloge, t)
+        fn synchroniser(
+            &mut self,
+            tete: &[u8],
+            t: u64,
+        ) -> Result<std::ops::Range<u64>, ErreurJournal> {
+            let nouvelles = self
+                .journal
+                .entrees(self.miroir.taille(), u64::MAX)
+                .unwrap();
+            self.miroir
+                .synchroniser(tete, &nouvelles, &mut self.horloge, t)
         }
     }
 
@@ -447,7 +524,10 @@ mod tests {
         ));
         assert!(matches!(
             b.miroir.synchroniser(&t, &[], &mut b.horloge, T0),
-            Err(ErreurJournal::EntreesIncoherentes { attendues: 1, recues: 0 })
+            Err(ErreurJournal::EntreesIncoherentes {
+                attendues: 1,
+                recues: 0
+            })
         ));
         assert_eq!(b.miroir.taille(), 0);
         assert!(b.miroir.suivi().etat().is_none());
@@ -465,7 +545,8 @@ mod tests {
             Err(ErreurJournal::Temps(_) | ErreurJournal::Registre(ErreurRegistre::RetourArriere))
         ));
         // Histoire réécrite par la clé de journal : autre entrée à l'index 1.
-        let mut fourbe = Journal::ouvrir([3; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
+        let mut fourbe =
+            Journal::ouvrir([3; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
         fourbe.ajouter(&entree(1)).unwrap();
         fourbe.ajouter(&entree(9)).unwrap();
         fourbe.ajouter(&entree(10)).unwrap();
@@ -475,7 +556,8 @@ mod tests {
         let tf = fourbe.sceau_derniere_tete().unwrap().unwrap();
         let nouvelles = fourbe.entrees(2, 1).unwrap();
         assert!(matches!(
-            b.miroir.synchroniser(&tf, &nouvelles, &mut b.horloge, T0 + 30),
+            b.miroir
+                .synchroniser(&tf, &nouvelles, &mut b.horloge, T0 + 30),
             Err(ErreurJournal::RacineDifferente)
         ));
     }
@@ -484,24 +566,32 @@ mod tests {
     fn mtp_refuse_une_tete_anterieure_a_la_mediane() {
         let cle = CleSignature::generer();
         let mut ancres = AncresDeConfiance::new();
-        ancres.ajouter(&cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
+        ancres
+            .ajouter(&cle.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
         let mut suivi = SuiviTetes::new([4; 32], ancres.clone(), PolitiqueTete::journal_cog());
         let mut horloge = HorlogeConfiance::new();
-        let mut j = Journal::ouvrir([4; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
+        let mut j =
+            Journal::ouvrir([4; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
         for k in 0..11 {
             let s = j.emettre_tete(&[&cle], T0 + 100 * k, 86_400).unwrap();
-            suivi.accepter(&s, None, &mut horloge, T0 + 100 * k).unwrap();
+            suivi
+                .accepter(&s, None, &mut horloge, T0 + 100 * k)
+                .unwrap();
         }
         assert_eq!(suivi.temps().mtp(), Some(T0 + 500));
         // Une tête à séquence supérieure mais horodatée sous la médiane : refus MTP.
         // (État remis à une tête plus ancienne pour isoler la règle MTP de la monotonie.)
         let mut isole = SuiviTetes::new([4; 32], ancres, PolitiqueTete::journal_cog());
         isole.temps = suivi.temps().clone();
-        let mut j2 = Journal::ouvrir([4; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
+        let mut j2 =
+            Journal::ouvrir([4; 32], StockageMemoire::new(), StockageMemoire::new()).unwrap();
         let s = j2.emettre_tete(&[&cle], T0 + 400, 86_400).unwrap();
         assert!(matches!(
             isole.accepter(&s, None, &mut horloge, T0 + 1_100),
-            Err(ErreurJournal::Temps(crate::ErreurTemps::AnterieurMedian { .. }))
+            Err(ErreurJournal::Temps(
+                crate::ErreurTemps::AnterieurMedian { .. }
+            ))
         ));
         // Horloge murale recalée sous le MTP commun : refus.
         assert!(horloge.maintenant(T0 + 100).is_err());
@@ -521,8 +611,12 @@ mod tests {
         // Entrée non confirmée ajoutée avant la coupure : retirée à la réouverture.
         stockage.ajouter(&entree(7)).unwrap();
         let mut ancres = AncresDeConfiance::new();
-        ancres.ajouter(&cle.cle_publique(), NiveauConfiance::Souverain).unwrap();
-        let suivi = SuiviTetes::reprendre([3; 32], ancres, PolitiqueTete::journal_cog(), &etat, &temps).unwrap();
+        ancres
+            .ajouter(&cle.cle_publique(), NiveauConfiance::Souverain)
+            .unwrap();
+        let suivi =
+            SuiviTetes::reprendre([3; 32], ancres, PolitiqueTete::journal_cog(), &etat, &temps)
+                .unwrap();
         let m = MiroirRegistre::ouvrir(suivi, stockage).unwrap();
         assert_eq!(m.taille(), 2);
         m.verifier_inclusion(1, T0 + 1).unwrap();

@@ -40,7 +40,11 @@ impl AncresDeConfiance {
 
     /// Épingle une clé publique. Refuse les clés invalides ou faibles
     /// (point d'ordre petit), qui permettraient de forger des signatures.
-    pub fn ajouter(&mut self, cle_publique: &[u8; 32], niveau: NiveauConfiance) -> Result<Kid, ErreurSceau> {
+    pub fn ajouter(
+        &mut self,
+        cle_publique: &[u8; 32],
+        niveau: NiveauConfiance,
+    ) -> Result<Kid, ErreurSceau> {
         let cle = VerifyingKey::from_bytes(cle_publique).map_err(|_| ErreurSceau::CleInvalide)?;
         if cle.is_weak() {
             return Err(ErreurSceau::CleInvalide);

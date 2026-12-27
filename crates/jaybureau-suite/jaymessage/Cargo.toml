@@ -1,6 +1,7 @@
 [package]
 name = "jaymessage"
 version.workspace = true
+publish = false
 edition.workspace = true
 authors.workspace = true
 license.workspace = true
@@ -16,8 +17,10 @@ tracing = "0.1"
 
 # Crypto (crates éprouvées uniquement, C-24) — le handshake n'utilise plus
 # `miyukini_cog_bridge::e2e` (clé éphémère non signée, dérivation maison, R-009)
-x25519-dalek = { version = "2", features = ["static_secrets", "zeroize"] }
-ed25519-dalek = { version = "2", features = ["zeroize"] }
+x25519-dalek = { version = "3", features = ["static_secrets", "zeroize"] }
+ed25519-dalek = { version = "3", features = ["zeroize"] }
+# Aléa du système (successeur d'OsRng) attendu par les crates dalek 3.
+getrandom = { version = "0.4", features = ["sys_rng"] }
 chacha20poly1305 = "0.10"
 sha2 = "0.10"
 hkdf = "0.12"

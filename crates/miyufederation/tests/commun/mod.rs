@@ -38,29 +38,57 @@ impl CogTest {
         let emission = racine.cle(Usage::Emission, 0).unwrap();
         let registre = empreinte_cle(&identite.cle_publique());
         let cog = CogId::new(&racine.cog_id()).unwrap();
-        let candidature =
-            Candidature::preparer(identite.cle_publique(), journal.cle_publique(), registre, t, DIFFICULTE_TEST)
-                .unwrap()
-                .sceller(&identite)
-                .unwrap();
-        Self { identite, journal, emission, registre, cog, candidature }
+        let candidature = Candidature::preparer(
+            identite.cle_publique(),
+            journal.cle_publique(),
+            registre,
+            t,
+            DIFFICULTE_TEST,
+        )
+        .unwrap()
+        .sceller(&identite)
+        .unwrap();
+        Self {
+            identite,
+            journal,
+            emission,
+            registre,
+            cog,
+            candidature,
+        }
     }
 
     /// Confirmation de `autre` par ce COG.
     pub fn confirmer(&self, autre: &CogTest, t: u64) -> Vec<u8> {
-        Confirmation::nouvelle(autre.identite.cle_publique(), self.identite.cle_publique(), t)
-            .sceller(&self.identite)
-            .unwrap()
+        Confirmation::nouvelle(
+            autre.identite.cle_publique(),
+            self.identite.cle_publique(),
+            t,
+        )
+        .sceller(&self.identite)
+        .unwrap()
     }
 
     /// Tête de son registre, signée par sa clé de journal.
     pub fn tete(&self, sequence: u64, taille: u64, racine: [u8; 32], t: u64) -> Vec<u8> {
-        let tete = TeteRegistre { registre: self.registre, taille, racine, sequence, emise_a: t, validite_max_secs: JOUR };
+        let tete = TeteRegistre {
+            registre: self.registre,
+            taille,
+            racine,
+            sequence,
+            emise_a: t,
+            validite_max_secs: JOUR,
+        };
         sceller(&tete, &self.journal).unwrap()
     }
 }
 
 /// Politique de test : difficulté réduite, sans Origin.
 pub fn federation() -> Federation {
-    Federation::new(Parametres::default().avec_difficulte(DIFFICULTE_TEST).unwrap(), None)
+    Federation::new(
+        Parametres::default()
+            .avec_difficulte(DIFFICULTE_TEST)
+            .unwrap(),
+        None,
+    )
 }

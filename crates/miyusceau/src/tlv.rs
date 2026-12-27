@@ -72,9 +72,14 @@ pub(crate) fn valider_structure(donnees: &[u8]) -> Result<(), ErreurSceau> {
         if dernier.is_some_and(|d| tag <= d) {
             return Err(ErreurSceau::TagsNonCroissants);
         }
-        let entete = donnees.get(position + 1..position + 5).ok_or(ErreurSceau::ChampTronque)?;
-        let longueur = u32::from_be_bytes(entete.try_into().map_err(|_| ErreurSceau::ChampTronque)?) as usize;
-        position = (position + 5).checked_add(longueur).ok_or(ErreurSceau::ChampTronque)?;
+        let entete = donnees
+            .get(position + 1..position + 5)
+            .ok_or(ErreurSceau::ChampTronque)?;
+        let longueur =
+            u32::from_be_bytes(entete.try_into().map_err(|_| ErreurSceau::ChampTronque)?) as usize;
+        position = (position + 5)
+            .checked_add(longueur)
+            .ok_or(ErreurSceau::ChampTronque)?;
         if position > donnees.len() {
             return Err(ErreurSceau::ChampTronque);
         }
@@ -94,7 +99,11 @@ pub struct LecteurTlv<'a> {
 impl<'a> LecteurTlv<'a> {
     /// Lecteur sur une charge utile.
     pub fn new(donnees: &'a [u8]) -> Self {
-        Self { donnees, position: 0, dernier: None }
+        Self {
+            donnees,
+            position: 0,
+            dernier: None,
+        }
     }
 
     /// Tag du prochain champ sans le consommer (et contrôle d'ordre).
@@ -116,10 +125,20 @@ impl<'a> LecteurTlv<'a> {
             Some(t) if t > tag => Ok(None),
             Some(_) => {
                 let debut = self.position + 5;
-                let entete = self.donnees.get(self.position + 1..debut).ok_or(ErreurSceau::ChampTronque)?;
-                let longueur = u32::from_be_bytes(entete.try_into().map_err(|_| ErreurSceau::ChampTronque)?) as usize;
-                let fin = debut.checked_add(longueur).ok_or(ErreurSceau::ChampTronque)?;
-                let valeur = self.donnees.get(debut..fin).ok_or(ErreurSceau::ChampTronque)?;
+                let entete = self
+                    .donnees
+                    .get(self.position + 1..debut)
+                    .ok_or(ErreurSceau::ChampTronque)?;
+                let longueur =
+                    u32::from_be_bytes(entete.try_into().map_err(|_| ErreurSceau::ChampTronque)?)
+                        as usize;
+                let fin = debut
+                    .checked_add(longueur)
+                    .ok_or(ErreurSceau::ChampTronque)?;
+                let valeur = self
+                    .donnees
+                    .get(debut..fin)
+                    .ok_or(ErreurSceau::ChampTronque)?;
                 self.position = fin;
                 self.dernier = Some(tag);
                 Ok(Some(valeur))
@@ -135,7 +154,9 @@ impl<'a> LecteurTlv<'a> {
     /// Entier obligatoire (exactement 8 octets).
     pub fn exiger_u64(&mut self, tag: u8) -> Result<u64, ErreurSceau> {
         let v = self.exiger(tag)?;
-        Ok(u64::from_be_bytes(v.try_into().map_err(|_| ErreurSceau::ValeurInvalide(tag))?))
+        Ok(u64::from_be_bytes(
+            v.try_into().map_err(|_| ErreurSceau::ValeurInvalide(tag))?,
+        ))
     }
 
     /// Texte obligatoire (UTF-8 valide).

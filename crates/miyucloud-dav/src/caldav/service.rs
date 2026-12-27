@@ -38,7 +38,11 @@ impl CalDavService {
 
     // -- Calendar CRUD --
 
-    pub fn create_calendar(&self, owner_id: &str, display_name: &str) -> Result<Calendar, DavError> {
+    pub fn create_calendar(
+        &self,
+        owner_id: &str,
+        display_name: &str,
+    ) -> Result<Calendar, DavError> {
         let cal = Calendar::new(owner_id, display_name);
         let conn = self.conn()?;
         conn.execute(
@@ -54,9 +58,7 @@ impl CalDavService {
             "SELECT id, owner_id, display_name, description, color, timezone, ctag, created_at, updated_at
              FROM cloud_calendars WHERE owner_id = ?1"
         )?;
-        let rows = stmt.query_map(params![owner_id], |row| {
-            Ok(row_to_calendar(row))
-        })?;
+        let rows = stmt.query_map(params![owner_id], |row| Ok(row_to_calendar(row)))?;
         let mut calendars = Vec::new();
         for row in rows {
             calendars.push(row??);
@@ -70,9 +72,7 @@ impl CalDavService {
             "SELECT id, owner_id, display_name, description, color, timezone, ctag, created_at, updated_at
              FROM cloud_calendars WHERE id = ?1"
         )?;
-        let mut rows = stmt.query_map(params![calendar_id], |row| {
-            Ok(row_to_calendar(row))
-        })?;
+        let mut rows = stmt.query_map(params![calendar_id], |row| Ok(row_to_calendar(row)))?;
         match rows.next() {
             Some(row) => Ok(Some(row??)),
             None => Ok(None),
@@ -100,7 +100,10 @@ impl CalDavService {
 
     pub fn delete_calendar(&self, calendar_id: &str) -> Result<(), DavError> {
         let conn = self.conn()?;
-        conn.execute("DELETE FROM cloud_calendars WHERE id = ?1", params![calendar_id])?;
+        conn.execute(
+            "DELETE FROM cloud_calendars WHERE id = ?1",
+            params![calendar_id],
+        )?;
         Ok(())
     }
 
@@ -156,9 +159,7 @@ impl CalDavService {
             "SELECT id, calendar_id, uid, ical_data, etag, summary, dtstart, dtend, created_at, updated_at
              FROM cloud_calendar_events WHERE calendar_id = ?1"
         )?;
-        let rows = stmt.query_map(params![calendar_id], |row| {
-            Ok(row_to_event(row))
-        })?;
+        let rows = stmt.query_map(params![calendar_id], |row| Ok(row_to_event(row)))?;
         let mut events = Vec::new();
         for row in rows {
             events.push(row??);
@@ -166,15 +167,17 @@ impl CalDavService {
         Ok(events)
     }
 
-    pub fn get_event(&self, calendar_id: &str, uid: &str) -> Result<Option<CalendarEvent>, DavError> {
+    pub fn get_event(
+        &self,
+        calendar_id: &str,
+        uid: &str,
+    ) -> Result<Option<CalendarEvent>, DavError> {
         let conn = self.conn()?;
         let mut stmt = conn.prepare(
             "SELECT id, calendar_id, uid, ical_data, etag, summary, dtstart, dtend, created_at, updated_at
              FROM cloud_calendar_events WHERE calendar_id = ?1 AND uid = ?2"
         )?;
-        let mut rows = stmt.query_map(params![calendar_id, uid], |row| {
-            Ok(row_to_event(row))
-        })?;
+        let mut rows = stmt.query_map(params![calendar_id, uid], |row| Ok(row_to_event(row)))?;
         match rows.next() {
             Some(row) => Ok(Some(row??)),
             None => Ok(None),
@@ -197,14 +200,14 @@ impl CalDavService {
         );
         let conn = self.conn()?;
         let mut stmt = conn.prepare(&sql)?;
-        let mut params_vec: Vec<Box<dyn rusqlite::types::ToSql>> = vec![Box::new(calendar_id.to_string())];
+        let mut params_vec: Vec<Box<dyn rusqlite::types::ToSql>> =
+            vec![Box::new(calendar_id.to_string())];
         for uid in uids {
             params_vec.push(Box::new(uid.clone()));
         }
-        let params_refs: Vec<&dyn rusqlite::types::ToSql> = params_vec.iter().map(std::convert::AsRef::as_ref).collect();
-        let rows = stmt.query_map(&*params_refs, |row| {
-            Ok(row_to_event(row))
-        })?;
+        let params_refs: Vec<&dyn rusqlite::types::ToSql> =
+            params_vec.iter().map(std::convert::AsRef::as_ref).collect();
+        let rows = stmt.query_map(&*params_refs, |row| Ok(row_to_event(row)))?;
         let mut events = Vec::new();
         for row in rows {
             events.push(row??);
@@ -263,7 +266,8 @@ fn hash_bytes(data: &[u8]) -> u64 {
 
 fn row_to_calendar(row: &rusqlite::Row) -> Result<Calendar, DavError> {
     Ok(Calendar {
-        id: row.get::<_, String>(0)?
+        id: row
+            .get::<_, String>(0)?
             .parse()
             .map_err(|_| DavError::Internal("Invalid UUID in DB".into()))?,
         owner_id: row.get(1)?,
@@ -272,37 +276,33 @@ fn row_to_calendar(row: &rusqlite::Row) -> Result<Calendar, DavError> {
         color: row.get(4)?,
         timezone: row.get(5)?,
         ctag: row.get(6)?,
-        created_at: row.get::<_, String>(7)?
-            .parse()
-            .unwrap_or_default(),
-        updated_at: row.get::<_, String>(8)?
-            .parse()
-            .unwrap_or_default(),
+        created_at: row.get::<_, String>(7)?.parse().unwrap_or_default(),
+        updated_at: row.get::<_, String>(8)?.parse().unwrap_or_default(),
     })
 }
 
 fn row_to_event(row: &rusqlite::Row) -> Result<CalendarEvent, DavError> {
     Ok(CalendarEvent {
-        id: row.get::<_, String>(0)?
+        id: row
+            .get::<_, String>(0)?
             .parse()
             .map_err(|_| DavError::Internal("Invalid UUID in DB".into()))?,
-        calendar_id: row.get::<_, String>(1)?
+        calendar_id: row
+            .get::<_, String>(1)?
             .parse()
             .map_err(|_| DavError::Internal("Invalid UUID in DB".into()))?,
         uid: row.get(2)?,
         ical_data: row.get(3)?,
         etag: row.get(4)?,
         summary: row.get(5)?,
-        dtstart: row.get::<_, Option<String>>(6)?
+        dtstart: row
+            .get::<_, Option<String>>(6)?
             .and_then(|s| s.parse().ok()),
-        dtend: row.get::<_, Option<String>>(7)?
+        dtend: row
+            .get::<_, Option<String>>(7)?
             .and_then(|s| s.parse().ok()),
-        created_at: row.get::<_, String>(8)?
-            .parse()
-            .unwrap_or_default(),
-        updated_at: row.get::<_, String>(9)?
-            .parse()
-            .unwrap_or_default(),
+        created_at: row.get::<_, String>(8)?.parse().unwrap_or_default(),
+        updated_at: row.get::<_, String>(9)?.parse().unwrap_or_default(),
     })
 }
 
@@ -367,7 +367,9 @@ mod tests {
         let cal = svc.create_calendar("user1", "Work").unwrap();
         svc.create_event(&cal.id.to_string(), SAMPLE_ICAL).unwrap();
 
-        let event = svc.get_event(&cal.id.to_string(), "evt-001@miyucloud").unwrap();
+        let event = svc
+            .get_event(&cal.id.to_string(), "evt-001@miyucloud")
+            .unwrap();
         assert!(event.is_some());
     }
 
@@ -378,7 +380,9 @@ mod tests {
         svc.create_event(&cal.id.to_string(), SAMPLE_ICAL).unwrap();
 
         let updated_ical = "BEGIN:VCALENDAR\r\nVERSION:2.0\r\nBEGIN:VEVENT\r\nUID:evt-001@miyucloud\r\nSUMMARY:Updated Standup\r\nDTSTART:20260310T100000Z\r\nDTEND:20260310T101500Z\r\nEND:VEVENT\r\nEND:VCALENDAR";
-        let updated = svc.update_event(&cal.id.to_string(), "evt-001@miyucloud", updated_ical).unwrap();
+        let updated = svc
+            .update_event(&cal.id.to_string(), "evt-001@miyucloud", updated_ical)
+            .unwrap();
         assert_eq!(updated.ical_data, updated_ical);
     }
 
@@ -387,9 +391,12 @@ mod tests {
         let svc = setup_service();
         let cal = svc.create_calendar("user1", "Work").unwrap();
         svc.create_event(&cal.id.to_string(), SAMPLE_ICAL).unwrap();
-        svc.delete_event(&cal.id.to_string(), "evt-001@miyucloud").unwrap();
+        svc.delete_event(&cal.id.to_string(), "evt-001@miyucloud")
+            .unwrap();
 
-        let event = svc.get_event(&cal.id.to_string(), "evt-001@miyucloud").unwrap();
+        let event = svc
+            .get_event(&cal.id.to_string(), "evt-001@miyucloud")
+            .unwrap();
         assert!(event.is_none());
     }
 

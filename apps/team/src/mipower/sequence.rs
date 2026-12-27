@@ -76,7 +76,11 @@ pub fn load_sequences(sequences_dir: &Path) -> Vec<MiPowerSequence> {
         }
         match load_sequence(&path) {
             Ok(seq) => {
-                tracing::info!("Séquence chargée : {} ({} étapes)", seq.name, seq.steps.len());
+                tracing::info!(
+                    "Séquence chargée : {} ({} étapes)",
+                    seq.name,
+                    seq.steps.len()
+                );
                 sequences.push(seq);
             }
             Err(e) => {
@@ -137,22 +141,26 @@ mod tests {
         fs::create_dir_all(&seq_dir).unwrap();
 
         let index: Vec<serde_json::Value> = (1..=steps)
-            .map(|i| serde_json::json!({
-                "id": format!("E{i:02}"),
-                "title": format!("Étape {i}"),
-                "description": format!("Description de l'étape {i}"),
-            }))
+            .map(|i| {
+                serde_json::json!({
+                    "id": format!("E{i:02}"),
+                    "title": format!("Étape {i}"),
+                    "description": format!("Description de l'étape {i}"),
+                })
+            })
             .collect();
 
         fs::write(
             seq_dir.join("index.json"),
             serde_json::to_string_pretty(&index).unwrap(),
-        ).unwrap();
+        )
+        .unwrap();
 
         fs::write(
             seq_dir.join("brief.md"),
             format!("# {name}\n\nObjectif de test."),
-        ).unwrap();
+        )
+        .unwrap();
 
         seq_dir
     }

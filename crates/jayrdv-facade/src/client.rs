@@ -17,15 +17,18 @@
 
 use jayrdv_traite::{DemandeCreneaux, Reservation, SERVICE, VERSION};
 use miyauth::http::{
-    b64_decoder, b64_encoder, formater_autorisation_visa, formater_delegations, formater_pop, liaison_requete,
-    signer_pop, IdDefi, ENTETE_DELEGATIONS,
+    b64_decoder, b64_encoder, formater_autorisation_visa, formater_delegations, formater_pop,
+    liaison_requete, signer_pop, IdDefi, ENTETE_DELEGATIONS,
 };
 use miyuhybride::{
-    declaration_entrante, liaison_demande_visa, portees_texte, signer_auteur, ErreurHybride, IdService, MessageTraite,
+    declaration_entrante, liaison_demande_visa, portees_texte, signer_auteur, ErreurHybride,
+    IdService, MessageTraite,
 };
 use miyusceau::CleSignature;
 
-use crate::api::{DefiJson, DemandeCreneauxJson, DemandeVisaJson, RequeteHttp, ReservationJson, VisaJson};
+use crate::api::{
+    DefiJson, DemandeCreneauxJson, DemandeVisaJson, RequeteHttp, ReservationJson, VisaJson,
+};
 
 /// Défi reçu de la façade.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,7 +41,10 @@ impl DefiRecu {
     /// Décode la réponse de `POST /v1/defi`.
     pub fn depuis(corps: &[u8]) -> Option<Self> {
         let d: DefiJson = serde_json::from_slice(corps).ok()?;
-        Some(Self { id: b64_decoder(&d.id)?.try_into().ok()?, defi: b64_decoder(&d.defi)?.try_into().ok()? })
+        Some(Self {
+            id: b64_decoder(&d.id)?.try_into().ok()?,
+            defi: b64_decoder(&d.defi)?.try_into().ok()?,
+        })
     }
 }
 
@@ -57,7 +63,11 @@ impl VisaRecu {
     /// Décode la réponse 200 de `GET /v1/visa/<demande>`.
     pub fn depuis(corps: &[u8]) -> Option<Self> {
         let v: VisaJson = serde_json::from_slice(corps).ok()?;
-        Some(Self { visa: b64_decoder(&v.visa)?, delegation: b64_decoder(&v.delegation)?, pas_apres: v.pas_apres })
+        Some(Self {
+            visa: b64_decoder(&v.visa)?,
+            delegation: b64_decoder(&v.delegation)?,
+            pas_apres: v.pas_apres,
+        })
     }
 }
 
@@ -78,10 +88,21 @@ pub struct ParametresDemandeVisa<'a> {
 
 /// `POST /v1/visa` : demande de visa signée par la clé d'appareil (preuve de
 /// possession sur tout le contenu, défi `defi` de la façade).
-pub fn requete_demande_visa(cle: &CleSignature, defi: &DefiRecu, p: &ParametresDemandeVisa<'_>) -> RequeteHttp {
+pub fn requete_demande_visa(
+    cle: &CleSignature,
+    defi: &DefiRecu,
+    p: &ParametresDemandeVisa<'_>,
+) -> RequeteHttp {
     let portees = portees_texte(p.portees);
     let cle_appareil = cle.cle_publique();
-    let liaison = liaison_demande_visa(p.passeport, &cle_appareil, SERVICE, &portees, p.duree_secs, p.emise_le);
+    let liaison = liaison_demande_visa(
+        p.passeport,
+        &cle_appareil,
+        SERVICE,
+        &portees,
+        p.duree_secs,
+        p.emise_le,
+    );
     let preuve = signer_pop(cle, &defi.defi, SERVICE, &liaison);
     let corps = DemandeVisaJson {
         passeport: b64_encoder(p.passeport),
@@ -103,7 +124,12 @@ pub fn requete_demande_visa(cle: &CleSignature, defi: &DefiRecu, p: &ParametresD
 
 /// `GET /v1/visa/<demande>`.
 pub fn requete_lire_visa(demande: &str) -> RequeteHttp {
-    RequeteHttp { methode: "GET".into(), chemin: format!("/v1/visa/{demande}"), entetes: Vec::new(), corps: Vec::new() }
+    RequeteHttp {
+        methode: "GET".into(),
+        chemin: format!("/v1/visa/{demande}"),
+        entetes: Vec::new(),
+        corps: Vec::new(),
+    }
 }
 
 /// Client d'un appareil fédéré (détient la clé d'appareil, le visa, le passeport).
@@ -119,7 +145,13 @@ pub struct ClientFedere {
 impl ClientFedere {
     /// Client avec ses titres.
     pub fn new(cle: CleSignature, visa: Vec<u8>, passeport: Vec<u8>) -> Self {
-        Self { cle, visa, passeport, delegations: Vec::new(), sequence: 0 }
+        Self {
+            cle,
+            visa,
+            passeport,
+            delegations: Vec::new(),
+            sequence: 0,
+        }
     }
 
     /// Délégations `0x45` présentées avec le visa (`X-Miyu-Delegations`).
@@ -140,23 +172,51 @@ impl ClientFedere {
 
     /// `POST /v1/defi`.
     pub fn requete_defi() -> RequeteHttp {
-        RequeteHttp { methode: "POST".into(), chemin: "/v1/defi".into(), entetes: Vec::new(), corps: Vec::new() }
+        RequeteHttp {
+            methode: "POST".into(),
+            chemin: "/v1/defi".into(),
+            entetes: Vec::new(),
+            corps: Vec::new(),
+        }
     }
 
-    fn authentifiee(&self, defi: &DefiRecu, methode: &str, chemin: &str, corps: Vec<u8>) -> RequeteHttp {
-        let pop = signer_pop(&self.cle, &defi.defi, SERVICE, &liaison_requete(methode, chemin, &corps));
+    fn authentifiee(
+        &self,
+        defi: &DefiRecu,
+        methode: &str,
+        chemin: &str,
+        corps: Vec<u8>,
+    ) -> RequeteHttp {
+        let pop = signer_pop(
+            &self.cle,
+            &defi.defi,
+            SERVICE,
+            &liaison_requete(methode, chemin, &corps),
+        );
         let mut entetes = vec![
-            ("authorization".into(), formater_autorisation_visa(&self.visa, &self.passeport)),
+            (
+                "authorization".into(),
+                formater_autorisation_visa(&self.visa, &self.passeport),
+            ),
             ("x-miyu-pop".into(), formater_pop(&defi.id, &pop)),
         ];
         if !self.delegations.is_empty() {
             let d: Vec<&[u8]> = self.delegations.iter().map(Vec::as_slice).collect();
             entetes.push((ENTETE_DELEGATIONS.into(), formater_delegations(&d)));
         }
-        RequeteHttp { methode: methode.into(), chemin: chemin.into(), entetes, corps }
+        RequeteHttp {
+            methode: methode.into(),
+            chemin: chemin.into(),
+            entetes,
+            corps,
+        }
     }
 
-    fn signer<M: MessageTraite>(&mut self, m: &M, emise_le: u64) -> Result<(u64, String), ErreurHybride> {
+    fn signer<M: MessageTraite>(
+        &mut self,
+        m: &M,
+        emise_le: u64,
+    ) -> Result<(u64, String), ErreurHybride> {
         self.sequence += 1;
         let service = IdService::new(SERVICE)?;
         let d = declaration_entrante(&service, VERSION, m, self.sequence, emise_le)?;
@@ -172,10 +232,26 @@ impl ClientFedere {
         fin: &str,
         emise_le: u64,
     ) -> Result<RequeteHttp, ErreurHybride> {
-        let m = DemandeCreneaux { debut: debut.into(), fin: fin.into(), ressource: None };
+        let m = DemandeCreneaux {
+            debut: debut.into(),
+            fin: fin.into(),
+            ressource: None,
+        };
         let (sequence, signature) = self.signer(&m, emise_le)?;
-        let corps = DemandeCreneauxJson { sequence, emise_le, debut: m.debut, fin: m.fin, ressource: None, signature };
-        Ok(self.authentifiee(defi, "POST", "/v1/creneaux", serde_json::to_vec(&corps).unwrap_or_default()))
+        let corps = DemandeCreneauxJson {
+            sequence,
+            emise_le,
+            debut: m.debut,
+            fin: m.fin,
+            ressource: None,
+            signature,
+        };
+        Ok(self.authentifiee(
+            defi,
+            "POST",
+            "/v1/creneaux",
+            serde_json::to_vec(&corps).unwrap_or_default(),
+        ))
     }
 
     /// `POST /v1/reservations`.
@@ -187,7 +263,12 @@ impl ClientFedere {
         contact: Option<&str>,
         emise_le: u64,
     ) -> Result<RequeteHttp, ErreurHybride> {
-        let m = Reservation { creneau: creneau.into(), nom: nom.into(), contact: contact.map(Into::into), note: None };
+        let m = Reservation {
+            creneau: creneau.into(),
+            nom: nom.into(),
+            contact: contact.map(Into::into),
+            note: None,
+        };
         let (sequence, signature) = self.signer(&m, emise_le)?;
         let corps = ReservationJson {
             sequence,
@@ -198,7 +279,12 @@ impl ClientFedere {
             note: None,
             signature,
         };
-        Ok(self.authentifiee(defi, "POST", "/v1/reservations", serde_json::to_vec(&corps).unwrap_or_default()))
+        Ok(self.authentifiee(
+            defi,
+            "POST",
+            "/v1/reservations",
+            serde_json::to_vec(&corps).unwrap_or_default(),
+        ))
     }
 
     /// `GET /v1/reponses/<demande>`.

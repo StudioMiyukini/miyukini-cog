@@ -66,11 +66,16 @@ use std::collections::HashMap;
 use std::future::Future;
 use std::path::Path;
 
-use kindmother_client::{ClientError, KindMotherClient, OperatorCredential, SchemaMigration, TypedSelect, TypedWriteIntent};
+use kindmother_client::{
+    ClientError, KindMotherClient, OperatorCredential, SchemaMigration, TypedSelect,
+    TypedWriteIntent,
+};
 use serde_json::Value;
 
 use crate::persistance::ErreurEtat;
-use crate::support::{assembler_morceaux, de_hex, decouper, hex, Pointeur, SupportEtat, TAILLE_MORCEAU};
+use crate::support::{
+    assembler_morceaux, de_hex, decouper, hex, Pointeur, SupportEtat, TAILLE_MORCEAU,
+};
 
 /// Opérateur et base KindMother de l'état fédéral.
 pub const OPERATEUR_DEFAUT: &str = "miyufederation";
@@ -117,7 +122,9 @@ fn entier(l: &HashMap<String, Value>, c: &'static str) -> Result<u64, ErreurEtat
 }
 
 fn texte<'a>(l: &'a HashMap<String, Value>, c: &'static str) -> Result<&'a str, ErreurEtat> {
-    l.get(c).and_then(Value::as_str).ok_or(ErreurEtat::Illisible("colonne texte"))
+    l.get(c)
+        .and_then(Value::as_str)
+        .ok_or(ErreurEtat::Illisible("colonne texte"))
 }
 
 fn i64_de(v: u64) -> Result<i64, ErreurEtat> {
@@ -135,7 +142,8 @@ fn pointeur_de(l: &HashMap<String, Value>) -> Result<Pointeur, ErreurEtat> {
     }
     Ok(Pointeur {
         generation,
-        morceaux: u32::try_from(entier(l, "morceaux")?).map_err(|_| ErreurEtat::Illisible("morceaux"))?,
+        morceaux: u32::try_from(entier(l, "morceaux")?)
+            .map_err(|_| ErreurEtat::Illisible("morceaux"))?,
         taille: entier(l, "taille")?,
         empreinte,
     })
@@ -148,7 +156,9 @@ pub struct SupportKindMother {
 
 impl std::fmt::Debug for SupportKindMother {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.debug_struct("SupportKindMother").field("base", &self.client.database()).finish_non_exhaustive()
+        f.debug_struct("SupportKindMother")
+            .field("base", &self.client.database())
+            .finish_non_exhaustive()
     }
 }
 
@@ -178,7 +188,9 @@ impl SupportKindMother {
             None => OperatorCredential::load(operateur),
         }
         .map_err(|e| support(&e))?;
-        let client = KindMotherClient::connect(adresse, &justificatif, operateur).await.map_err(|e| support(&e))?;
+        let client = KindMotherClient::connect(adresse, &justificatif, operateur)
+            .await
+            .map_err(|e| support(&e))?;
         Self::depuis_client(client).await
     }
 
@@ -186,10 +198,15 @@ impl SupportKindMother {
     /// migration du schéma, puis contrôle du chiffrement de la base (base en
     /// clair ⇒ refus). Ne contrôle pas le nom de la base (intégration, tests).
     pub async fn depuis_client(client: KindMotherClient) -> Result<Self, ErreurEtat> {
-        client.apply_migrations(migrations()).await.map_err(|e| support(&e))?;
+        client
+            .apply_migrations(migrations())
+            .await
+            .map_err(|e| support(&e))?;
         let info = client.database_info().await.map_err(|e| support(&e))?;
         if !info.encrypted {
-            return Err(ErreurEtat::Support("KindMother : base de l'état fédéral non chiffrée".to_string()));
+            return Err(ErreurEtat::Support(
+                "KindMother : base de l'état fédéral non chiffrée".to_string(),
+            ));
         }
         Ok(Self { client })
     }
@@ -213,7 +230,9 @@ impl SupportKindMother {
     }
 
     async fn lire_etat(&self) -> Result<Option<Vec<u8>>, ErreurEtat> {
-        let Some(p) = self.pointeur().await? else { return Ok(None) };
+        let Some(p) = self.pointeur().await? else {
+            return Ok(None);
+        };
         // Bornes du pointeur contrôlées avant toute lecture de morceau.
         if p.morceaux == 0 || p.morceaux as usize > crate::support::MAX_MORCEAUX {
             return Err(ErreurEtat::Illisible("pointeur hors bornes"));
@@ -230,7 +249,9 @@ impl SupportKindMother {
                 )
                 .await
                 .map_err(|e| support(&e))?;
-            let [l] = lignes.as_slice() else { return Err(ErreurEtat::Illisible("morceau absent ou multiple")) };
+            let [l] = lignes.as_slice() else {
+                return Err(ErreurEtat::Illisible("morceau absent ou multiple"));
+            };
             if entier(l, "generation")? != p.generation || entier(l, "rang")? != u64::from(rang) {
                 return Err(ErreurEtat::Illisible("morceau d'une autre génération"));
             }
@@ -244,7 +265,10 @@ impl SupportKindMother {
         assembler_morceaux(&p, &vue).map(Some)
     }
 
-    async fn soumettre(&self, lot: Vec<TypedWriteIntent>) -> Result<Vec<kindmother_client::IntentOutcome>, ErreurEtat> {
+    async fn soumettre(
+        &self,
+        lot: Vec<TypedWriteIntent>,
+    ) -> Result<Vec<kindmother_client::IntentOutcome>, ErreurEtat> {
         if lot.is_empty() {
             return Ok(Vec::new());
         }
@@ -258,8 +282,9 @@ impl SupportKindMother {
         let (p, morceaux) = decouper(octets, nouvelle)?;
         let g = i64_de(nouvelle)?;
 
-        let mut nettoyage =
-            vec![TypedWriteIntent::delete("etat_morceaux").key("generation", g).purpose("federation_etat_restes")];
+        let mut nettoyage = vec![TypedWriteIntent::delete("etat_morceaux")
+            .key("generation", g)
+            .purpose("federation_etat_restes")];
         if ancienne >= 2 {
             nettoyage.push(
                 TypedWriteIntent::delete("etat_morceaux")
@@ -301,7 +326,8 @@ impl SupportKindMother {
             let mut inserts = inserts;
             while !inserts.is_empty() {
                 let reste = inserts.split_off(inserts.len().min(MORCEAUX_PAR_LOT));
-                self.soumettre(std::mem::replace(&mut inserts, reste)).await?;
+                self.soumettre(std::mem::replace(&mut inserts, reste))
+                    .await?;
             }
             self.soumettre(vec![bascule]).await?
         };
@@ -340,7 +366,15 @@ mod tests {
     #[test]
     fn noms_de_base() {
         assert!(nom_valide(OPERATEUR_DEFAUT));
-        for refuse in ["", "maia-alice", "cog-federee", "Federation", "-a", "a/b", &"a".repeat(65)] {
+        for refuse in [
+            "",
+            "maia-alice",
+            "cog-federee",
+            "Federation",
+            "-a",
+            "a/b",
+            &"a".repeat(65),
+        ] {
             assert!(!nom_valide(refuse), "{refuse:?}");
         }
     }

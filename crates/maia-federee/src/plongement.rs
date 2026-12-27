@@ -37,7 +37,10 @@ impl PlongementLocal {
     pub fn calculer(texte: &str) -> Self {
         let cle = cle_comparaison(texte);
         let mut composantes = vec![0f32; DIMENSION];
-        for mot in cle.split(|c: char| !c.is_alphanumeric()).filter(|m| !m.is_empty()) {
+        for mot in cle
+            .split(|c: char| !c.is_alphanumeric())
+            .filter(|m| !m.is_empty())
+        {
             composantes[indice(mot)] += 1.0;
             let lettres: Vec<char> = mot.chars().collect();
             for paire in lettres.windows(2) {
@@ -56,7 +59,11 @@ impl PlongementLocal {
 
     /// Similarité cosinus (vecteurs normés).
     pub fn similarite(&self, autre: &Self) -> f32 {
-        self.composantes.iter().zip(&autre.composantes).map(|(a, b)| a * b).sum()
+        self.composantes
+            .iter()
+            .zip(&autre.composantes)
+            .map(|(a, b)| a * b)
+            .sum()
     }
 }
 

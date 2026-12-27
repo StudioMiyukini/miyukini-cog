@@ -42,9 +42,11 @@ impl IdService {
         !octets.is_empty()
             && octets.len() <= MAX_ID_SERVICE
             && octets[0].is_ascii_lowercase()
-            && octets
-                .iter()
-                .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'_' | b':' | b'-'))
+            && octets.iter().all(|b| {
+                b.is_ascii_lowercase()
+                    || b.is_ascii_digit()
+                    || matches!(b, b'.' | b'_' | b':' | b'-')
+            })
     }
 
     /// Forme textuelle.
@@ -143,14 +145,17 @@ pub struct TypeMime {
 impl TypeMime {
     /// Valide et construit un type MIME.
     pub fn new(mime: &str) -> Result<Self, ErreurPortail> {
-        Self::depuis_octets(mime.as_bytes()).ok_or(ErreurPortail::ContratInvalide("type MIME invalide"))
+        Self::depuis_octets(mime.as_bytes())
+            .ok_or(ErreurPortail::ContratInvalide("type MIME invalide"))
     }
 
     fn depuis_octets(o: &[u8]) -> Option<Self> {
         let partie = |p: &[u8]| {
             !p.is_empty()
                 && (p[0].is_ascii_lowercase() || p[0].is_ascii_digit())
-                && p.iter().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-'))
+                && p.iter().all(|b| {
+                    b.is_ascii_lowercase() || b.is_ascii_digit() || matches!(b, b'.' | b'+' | b'-')
+                })
         };
         if o.len() > MAX_TYPE_MIME {
             return None;
@@ -164,7 +169,10 @@ impl TypeMime {
         }
         let mut octets = [0u8; MAX_TYPE_MIME];
         octets[..o.len()].copy_from_slice(o);
-        Some(Self { octets, longueur: o.len() as u8 })
+        Some(Self {
+            octets,
+            longueur: o.len() as u8,
+        })
     }
 
     /// Forme textuelle.
@@ -300,7 +308,15 @@ impl Traite {
 
     /// Restreint le traité à un sens (le sas ne reçoit que les types entrants).
     pub fn restreindre(&self, sens: Sens) -> Self {
-        Self { version: self.version, types: self.types.iter().filter(|t| t.sens == sens).cloned().collect() }
+        Self {
+            version: self.version,
+            types: self
+                .types
+                .iter()
+                .filter(|t| t.sens == sens)
+                .cloned()
+                .collect(),
+        }
     }
 
     /// Contrôle de cohérence : bornes, tags strictement croissants, codes uniques par sens.
@@ -309,7 +325,10 @@ impl Traite {
             return Err(ErreurPortail::ContratInvalide("trop de types"));
         }
         for (i, t) in self.types.iter().enumerate() {
-            if self.types[..i].iter().any(|u| u.sens == t.sens && u.code == t.code) {
+            if self.types[..i]
+                .iter()
+                .any(|u| u.sens == t.sens && u.code == t.code)
+            {
                 return Err(ErreurPortail::ContratInvalide("code de type dupliqué"));
             }
             if t.champs.len() > MAX_CHAMPS {
@@ -318,7 +337,9 @@ impl Traite {
             let mut precedent = 0u8;
             for c in &t.champs {
                 if c.tag == 0 || c.tag <= precedent {
-                    return Err(ErreurPortail::ContratInvalide("tags de champs non croissants"));
+                    return Err(ErreurPortail::ContratInvalide(
+                        "tags de champs non croissants",
+                    ));
                 }
                 precedent = c.tag;
                 let max = c.nature.max() as usize;
@@ -326,11 +347,23 @@ impl Traite {
                     return Err(ErreurPortail::ContratInvalide("borne de champ invalide"));
                 }
                 match c.nature {
-                    NatureChamp::Document { nature: NatureDocument::Document, mime: None, .. } => {
-                        return Err(ErreurPortail::ContratInvalide("document sans type MIME déclaré"));
+                    NatureChamp::Document {
+                        nature: NatureDocument::Document,
+                        mime: None,
+                        ..
+                    } => {
+                        return Err(ErreurPortail::ContratInvalide(
+                            "document sans type MIME déclaré",
+                        ));
                     }
-                    NatureChamp::Document { nature: NatureDocument::Image | NatureDocument::Archive, mime: Some(_), .. } => {
-                        return Err(ErreurPortail::ContratInvalide("type MIME réservé aux documents"));
+                    NatureChamp::Document {
+                        nature: NatureDocument::Image | NatureDocument::Archive,
+                        mime: Some(_),
+                        ..
+                    } => {
+                        return Err(ErreurPortail::ContratInvalide(
+                            "type MIME réservé aux documents",
+                        ));
                     }
                     _ => {}
                 }
@@ -416,7 +449,11 @@ impl Traite {
                     },
                     _ => return Err(RefusDecodage::Requete),
                 };
-                champs.push(ChampTraite { tag, nature, obligatoire });
+                champs.push(ChampTraite {
+                    tag,
+                    nature,
+                    obligatoire,
+                });
             }
             types.push(TypeDeclaration { code, sens, champs });
         }
@@ -490,11 +527,23 @@ mod tests {
                     code: 1,
                     sens: Sens::Entrante,
                     champs: vec![
-                        ChampTraite { tag: 1, nature: NatureChamp::Texte { max: 256 }, obligatoire: true },
-                        ChampTraite { tag: 2, nature: NatureChamp::Entier, obligatoire: false },
+                        ChampTraite {
+                            tag: 1,
+                            nature: NatureChamp::Texte { max: 256 },
+                            obligatoire: true,
+                        },
+                        ChampTraite {
+                            tag: 2,
+                            nature: NatureChamp::Entier,
+                            obligatoire: false,
+                        },
                         ChampTraite {
                             tag: 5,
-                            nature: NatureChamp::Document { max: 4096, nature: NatureDocument::Image, mime: None },
+                            nature: NatureChamp::Document {
+                                max: 4096,
+                                nature: NatureDocument::Image,
+                                mime: None,
+                            },
                             obligatoire: false,
                         },
                     ],
@@ -502,7 +551,11 @@ mod tests {
                 TypeDeclaration {
                     code: 1,
                     sens: Sens::Sortante,
-                    champs: vec![ChampTraite { tag: 1, nature: NatureChamp::Booleen, obligatoire: true }],
+                    champs: vec![ChampTraite {
+                        tag: 1,
+                        nature: NatureChamp::Booleen,
+                        obligatoire: true,
+                    }],
                 },
             ],
         }
@@ -535,7 +588,11 @@ mod tests {
         let mut t = exemple();
         t.types[0].champs.push(ChampTraite {
             tag: 6,
-            nature: NatureChamp::Document { max: 1024, nature: NatureDocument::Document, mime: None },
+            nature: NatureChamp::Document {
+                max: 1024,
+                nature: NatureDocument::Document,
+                mime: None,
+            },
             obligatoire: false,
         });
         assert!(t.valider().is_err(), "document sans type MIME");
@@ -547,8 +604,11 @@ mod tests {
         t.valider().unwrap();
         assert_eq!(Traite::decoder(&t.encoder()).unwrap(), t);
         // Type MIME sur une image : refusé.
-        t.types[0].champs[2].nature =
-            NatureChamp::Document { max: 4096, nature: NatureDocument::Image, mime: Some(TypeMime::new("image/png").unwrap()) };
+        t.types[0].champs[2].nature = NatureChamp::Document {
+            max: 4096,
+            nature: NatureDocument::Image,
+            mime: Some(TypeMime::new("image/png").unwrap()),
+        };
         assert!(t.valider().is_err());
     }
 
@@ -556,7 +616,16 @@ mod tests {
     fn type_mime_strict() {
         assert_eq!(TypeMime::new("text/plain").unwrap().as_str(), "text/plain");
         assert!(TypeMime::new("application/vnd.oasis.opendocument.text").is_ok());
-        for faux in ["", "text", "Text/plain", "text/plain; charset=utf-8", "a/b/c", "/x", "x/", "text/pl ain"] {
+        for faux in [
+            "",
+            "text",
+            "Text/plain",
+            "text/plain; charset=utf-8",
+            "a/b/c",
+            "/x",
+            "x/",
+            "text/pl ain",
+        ] {
             assert!(TypeMime::new(faux).is_err(), "{faux}");
         }
         assert!(TypeMime::new(&format!("a/{}", "b".repeat(MAX_TYPE_MIME))).is_err());

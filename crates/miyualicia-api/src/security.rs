@@ -45,7 +45,11 @@ pub struct ClientGrant {
 /// Un client inconnu declenche quand meme une verification factice pour limiter
 /// l'enumeration par timing. La comparaison du hash est en temps constant (crate argon2).
 #[cfg(feature = "jeton-secret-client")]
-pub fn authenticate_client(config: &ApiConfig, client_id: &str, secret: &str) -> Option<ClientGrant> {
+pub fn authenticate_client(
+    config: &ApiConfig,
+    client_id: &str,
+    secret: &str,
+) -> Option<ClientGrant> {
     // Hash factice Argon2id valide (secret inconnu) pour egaliser le temps de reponse.
     const DUMMY: &str = "$argon2id$v=19$m=19456,t=2,p=1$ZHVtbXlzYWx0ZHVtbXk$Kq3b3m3mQ4h7m1o0cYk3x5v0o4d8Qm0pJm3wq0ZkZ9o";
     if client_id.is_empty() || secret.is_empty() || config.clients.is_empty() {
@@ -97,7 +101,10 @@ impl RateLimiter {
             return Ok(());
         }
         let now = Instant::now();
-        let mut map = self.hits.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+        let mut map = self
+            .hits
+            .lock()
+            .unwrap_or_else(std::sync::PoisonError::into_inner);
         if map.len() > 10_000 {
             let w = self.window;
             map.retain(|_, (start, _)| now.duration_since(*start) < w);
@@ -107,7 +114,10 @@ impl RateLimiter {
             *entry = (now, 0);
         }
         if entry.1 >= self.max_per_min {
-            let left = self.window.saturating_sub(now.duration_since(entry.0)).as_secs();
+            let left = self
+                .window
+                .saturating_sub(now.duration_since(entry.0))
+                .as_secs();
             return Err(left.max(1));
         }
         entry.1 += 1;
